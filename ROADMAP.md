@@ -1,0 +1,74 @@
+# Orbit implementation roadmap
+
+Five updates, each with its own testable release and a pause for webview feedback. This is the implementation plan. The deployed Orbit app and its deck files are the baseline.
+
+**Baseline** · `carlslab0/orbitcanvas` main at `9c726f4a9104e5c064209c706c9579130ac5acdd`. The workspace commit `2b13fda` has the same source tree. The baseline passed all 13 Chromium smoke checks. The research audit is saved as `ORBIT_PREZI_GAPS.md` in the Cloud workspace. [GitHub baseline](https://github.com/carlslab0/orbitcanvas/commit/9c726f4a9104e5c064209c706c9579130ac5acdd)
+
+## Release and resume checkpoints
+
+| Update | Milestone | First test tag | Accepted tag | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Independent story stops | `v0.2.0-rc.1` | `v0.2.0` | Planned |
+| 2 | Object animations | `v0.3.0-rc.1` | `v0.3.0` | Planned |
+| 3 | Creative editing tools | `v0.4.0-rc.1` | `v0.4.0` | Planned |
+| 4 | Presenter tools and exports | `v0.5.0-rc.1` | `v0.5.0` | Planned |
+| 5 | Deck library and collaboration | `v0.6.0-rc.1` | `v0.6.0` | Planned |
+
+1. Start each update from the last accepted release. For Update 1, use the GitHub history at the baseline plus any roadmap-only commits, after confirming the app source matches. The workspace root commit and GitHub commit have different ancestry. Fetch and branch from GitHub main once Git transport works, or publish using a commit with the verified remote parent through the connector. Check proposed tag names for collisions. Verify the GitHub tag-publishing path in parallel with local work and record the two ref states separately. Branch publication through the connector does not confirm tag access.
+2. Keep the current JSON import working. When a release changes the deck schema, validate the migrated copy before writing to a new versioned storage key. Preserve the existing key and original import. Distinguish missing, invalid, and newer-version data, and pause autosave until load or recovery succeeds. Keep a version 1 test deck with a named frame, anchored zoom-out, arrow, and uploaded image. Verify upgrade, rollback, and resume preserve each version's data. Run the existing smoke suite and update-specific checks against the actual Cloud serving entry point. Register new modules, assets, or routes with `serve.py` when needed.
+3. Create an immutable candidate tag after internal checks. Start the private Cloud webview from that exact commit. Verify the app loads and serves the expected build. Record the tag, commit, launch and test commands, preview URL and port, fixture and backup details, and a short manual test script here. Share the working preview and pause for the user's verdict before starting the next update.
+4. Address feedback on the current update and use the next RC number for the revised build. After acceptance, tag the exact accepted commit with the final version. Confirm the GitHub tag when published and record the result in the roadmap. Keep the checkpoint in GitHub or save a downloadable Git bundle for local-only tags before pausing. To resume, check out the recorded tag, restart its server, and rerun its test script. Use a separate browser profile or origin for legacy or destructive test cases. Preview URLs on different paths of one origin still share browser storage.
+
+## Update 1 · Independent story stops
+
+**Goal** · Build an animation path around the ideas on the canvas. Authors can use the same frame or object more than once, aim at a canvas region, and organize long paths into expandable sections.
+
+- **1A · Model and migration.** Store story order separately from frame paint order. Give stops IDs independent of their typed target, which can be a frame, object, region, wide view, or the whole canvas. Let nested sections group stops without affecting canvas stacking or connectors. Use one order for the editor and presenter. Migrate legacy frames and before-first or same-anchor overviews in their effective playback order, preserving IDs, group membership, and the camera motion actually used on each arrival. Convert object bounds from frame-local coordinates to visible canvas bounds. Define wide-region visibility by intersecting frames and show connectors whose endpoints are included. Keep legacy overview cleanup when membership falls below two. Newly authored independent stops with a deleted target become visible, repairable missing targets.
+- **1B · Authoring and playback.** Add a default stop when creating or duplicating a frame, and make duplicating a stop reuse its existing target. Add select, move, nest, and remove controls with touch and keyboard alternatives to drag and drop. Provide a visible target picker and touch-friendly region selection. Add bend, timing, and preview for all stop types. Clicking a frame from the overview goes to its earliest frame stop. A frame without a stop opens a temporary view with a return to the story. Draw the path from the ordered stops and preserve the existing labeled relationships between frames. Separate story resolution and camera interpolation from rendering for testing.
+- **1C · Candidate and webview.** Import an existing deck. Create a region stop and an object stop, reuse the opening frame, group a subset into a section, and play forward and backward across close and wide views. Move the target object and verify its camera stop follows. Export, import, and confirm the same order and transitions. Test a deleted target, bad or newer saves, failed writes, and reduced motion.
+
+## Update 2 · Object animations
+
+**Goal** · Reveal ideas in the order the author chooses. Add click-driven appearance, fade-in, and fade-out actions for text, images, and shapes.
+
+- **2A · Timeline semantics.** Add an ordered animation list and starting visibility to each stop, keyed by stable item IDs. Entering or jumping to a stop starts before its first effect. Previous reverses one effect, or returns to the preceding stop in its final state. Skip advances past the remaining effects to the next stop. Derive visibility from stop ID and action index, independent of the camera and any effects still animating.
+- **2B · Editor and presenter.** Add a compact animation list with target, action, order, and preview controls. Advance one reveal or exit per presenter input, then advance to the next stop. Apply the computed visibility immediately under reduced motion. Cancel stale effects on rapid navigation and handle removed targets without breaking the remaining sequence.
+- **2C · Candidate and webview.** Reveal a title and an arrow, fade out a label, and move to the next stop. Go backward and jump in from the overview. Check repeated stops can use different reveals for the same object. Repeat with reduced motion, quick key presses, a viewport resize during an effect, and a saved/reopened deck.
+
+## Update 3 · Creative editing tools
+
+**Goal** · Make arranging, styling, and reusing a deck fast on desktop and touch.
+
+- **3A · Selection and layout.** Start with multi-select within one frame. Add group move, duplicate, align/distribute, stacking order, and locking. Make Shift-click and an explicit touch selection mode available. Locked objects remain selectable for unlocking through the inspector and are excluded from edits. Commit a compound gesture once for undo and autosave. Cancelled gestures restore the initial state. Give copies new IDs, preserve external references to originals, and remap internal references only when duplicating a frame plus its story actions.
+- **3B · Styling and reusable layouts.** Add font size, weight, alignment, spacing, and color with accessible inspector controls. Add non-destructive image cropping with stored crop coordinates. Ship a small set of original editable frame layouts and reusable styles. Ensure older text and images render with their existing defaults when new properties are absent.
+- **3C · Candidate and webview.** Align three shapes, change their stacking order, duplicate a group, and undo each operation. Set text typography and crop an image. Start from an original layout and make the same selection and move on touch. Confirm referenced objects still zoom and animate after the edits.
+
+## Update 4 · Presenter tools and exports
+
+**Goal** · Rehearse privately, present cleanly, and carry the deck to a venue with limited connectivity.
+
+- **4A · Presenter and audience views.** Add per-step notes, elapsed time, next-step cue, and audience-only display. Pair windows in a specific same-origin session, sending a sequenced playback cursor and an allowlisted audience snapshot. Reuse that projection for playback exports and hosted viewers. Handle initial connection, reconnect, window closure, and a popup-blocked fallback. Keep notes in the editing document and presenter view.
+- **4B · Download and print.** Prototype one representative output with an openly licensed PPTX library and static renderer before building out the export UI. Build a self-contained, read-only HTML playback export with inlined or bundled viewer, styles, and supported assets. Add static print/PDF and PowerPoint outputs using a fully revealed snapshot of each stop. Treat wide views, repeated stops, and object details as separate pages or slides. Preflight remote assets and require an explicit choice of placeholders or cancellation when they cannot be embedded. Preserve the editable JSON workflow.
+- **4C · Candidate and webview.** Open separate presenter and audience views, advance a reveal, and verify a sample private note is absent from both audience messages and export contents. Open the downloaded HTML from disk with networking disabled. Inspect PDF and PPTX page/slide counts and visual output in compatible viewers. Check that the editable JSON still restores the original deck.
+
+## Update 5 · Deck library and collaboration
+
+**Goal** · Manage multiple decks in one browser and share selected decks through an optional self-hosted service.
+
+- **5A · Local library.** Migrate the current active deck into a local project list with rename, duplicate, import/export, and delete or restore. Store deck, assets, and active project ID in one IndexedDB transaction. Keep legacy data until migration is verified and make retries from multiple tabs idempotent. Scope undo history and pending writes to each deck. Keep the local editor useful when the service is absent or unreachable.
+- **5B · Hosted links and permissions.** Add an optional service with persistent storage, user sessions, and owner/editor/viewer roles enforced on the server for requests, asset downloads, and live connections. Add revocable view links and invitation-based editing. Keep decks private by default and serve the audience projection to viewers. Keep preview UI, API and live synchronization on one private origin, and verify the preview proxy supports the chosen transport.
+- **5C · Shared editing and comments.** Choose a maintained open-source collaboration library or equivalent conflict-aware model. Converge changes to separate fields, define behavior for simultaneous edits and deletes, deduplicate retried writes, and scope undo to changes authored in the current session. Anchor resolvable comments to stable IDs. Decide how editing behaves while disconnected before the implementation review. Revoking a link or role cuts off subsequent requests and live subscriptions.
+- **5D · Candidate and webview.** Test local migration retry and switching decks with a pending save. In two isolated browser sessions with distinct demo identities, edit the same deck, reconnect one session, and add or resolve a comment. Open a view-only link, verify edits and notes are unavailable, and revoke it while connected. Check future requests, active streams, and asset access. Verify local-only editing in a standalone instance. Use test accounts and sample content for the hosted preview.
+
+## Review and checkpoint log
+
+| Checkpoint | State | Evidence |
+| --- | --- | --- |
+| Draft roadmap | Complete | Five scoped updates, version tags, data migrations, and test handoffs above |
+| Independent plan review | Complete | Story and editor architecture, presenter exports and collaboration, and release QA reviewed. Folded in migration recovery, deterministic replay, audience data filtering, Git history and tag verification, and test fixtures. |
+| Update 1 candidate | Pending | Record the RC commit, tests, and private webview |
+| Update 1 acceptance | Pending | Record feedback and the accepted release tag before Update 2 |
+| Update 2 candidate and acceptance | Pending | Same evidence and user test checkpoint |
+| Update 3 candidate and acceptance | Pending | Same evidence and user test checkpoint |
+| Update 4 candidate and acceptance | Pending | Same evidence and user test checkpoint |
+| Update 5 candidate and acceptance | Pending | Same evidence and user test checkpoint |
