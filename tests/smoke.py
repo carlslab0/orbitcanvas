@@ -152,6 +152,172 @@ def exercise_zoom_step(page, url):
     print("PASS Save and present a multi-frame zoom step with a labeled link and arrow shape")
 
 
+def add_story_entry(page, kind, target_label=None):
+    page.get_by_role("button", name="Add story stop", exact=True).click()
+    page.locator("#stop-type").select_option(kind)
+    if target_label:
+        page.locator("#stop-target").select_option(label=target_label)
+    page.locator("#confirm-stop").click()
+
+
+def rename_stop(page, title):
+    field = page.locator("#stop-title")
+    field.fill(title)
+    field.press("Tab")
+
+
+def exercise_independent_story(page, url, directory):
+    page.goto(url)
+    story = page.locator("#story-list .story-row")
+    opening = story.first
+    opening.click()
+    page.locator("#add-arrow").click()
+    add_story_entry(page, "object")
+    rename_stop(page, "Arrow detail")
+    arrow_stop = story.filter(has_text="Arrow detail")
+    expect(arrow_stop).to_have_count(1)
+
+    def object_camera():
+        arrow_stop.click()
+        page.locator("#preview-overview").click()
+        expect(page.locator("#presentation-name")).to_have_text("Arrow detail")
+        transform = page.locator("#presentation-world").evaluate("(e) => e.style.transform")
+        page.locator("#exit-presentation").click()
+        return transform
+
+    before = object_camera()
+    opening.click()
+    page.locator("#fit").click()
+    arrow = page.locator("#viewport .item-arrow")
+    arrow.click()
+    page.locator("#field-x").fill("250")
+    page.locator("#field-x").press("Tab")
+    assert object_camera() != before, "The camera did not follow the moved object"
+
+    arrow_stop.click()
+    add_story_entry(page, "region")
+    canvas = page.locator("#viewport").bounding_box()
+    page.mouse.move(canvas["x"] + canvas["width"] * .3, canvas["y"] + canvas["height"] * .3)
+    page.mouse.down()
+    page.mouse.move(canvas["x"] + canvas["width"] * .7, canvas["y"] + canvas["height"] * .68, steps=6)
+    page.mouse.up()
+    page.locator("#save-region").click()
+    rename_stop(page, "Selected region")
+    region = story.filter(has_text="Selected region")
+    region.click()
+    page.locator("#motion-duration").fill("950")
+    page.locator("#motion-duration").press("Tab")
+    page.locator("#preview-move").click()
+    expect(page.locator("#presentation-name")).to_have_text("Selected region")
+    assert page.locator("#presentation-world").evaluate(
+        "(world) => world.getAnimations().some(a => a.effect.getTiming().duration === 950)"
+    ), "The region arrival did not use its custom duration"
+    page.locator("#previous-frame").click()
+    expect(page.locator("#presentation-name")).to_have_text("Arrow detail")
+    page.locator("#exit-presentation").click()
+
+    story.last.click()
+    add_story_entry(page, "section")
+    rename_stop(page, "Recap")
+    add_story_entry(page, "section")
+    rename_stop(page, "Return")
+    add_story_entry(page, "frame", "Beyond the Horizon")
+    rename_stop(page, "Back to the beginning")
+    repeat = story.filter(has_text="Back to the beginning")
+    expect(repeat).to_have_attribute("style", "--story-depth:2")
+    page.get_by_role("button", name="Toggle Recap").click()
+    expect(repeat).to_have_count(0)
+    page.get_by_role("button", name="Toggle Recap").click()
+    expect(repeat).to_have_count(1)
+    repeat.click()
+    page.locator("#preview-overview").click()
+    expect(page.locator("#presentation-name")).to_have_text("Back to the beginning")
+    page.locator("#exit-presentation").click()
+
+    open_file_menu(page)
+    with page.expect_download() as downloading:
+        page.locator("#export-deck").click()
+    path = directory / "story-v2.orbit.json"
+    downloading.value.save_as(path)
+    data = json.loads(path.read_text())
+    assert len(data["frames"]) == 4
+    assert data["story"][-1]["children"][0]["children"][0]["target"] == data["story"][0]["target"]
+    assert any(step.get("target", {}).get("type") == "region" for step in data["story"])
+    page.locator("#import-file").set_input_files(path)
+    expect(repeat).to_have_count(1)
+    print("PASS Independent region and object stops, custom move, nested sections, repeated frame and JSON round-trip")
+
+    opening.click()
+    page.locator("#fit").click()
+    arrow.click()
+    page.locator("#delete-element").click()
+    expect(arrow_stop).to_contain_text("Repair target")
+    arrow_stop.click()
+    expect(page.locator("#preview-overview")).to_be_disabled()
+    page.locator("#retarget-stop").click()
+    page.locator("#stop-type").select_option("canvas")
+    page.locator("#confirm-stop").click()
+    expect(page.locator("#preview-overview")).to_be_enabled()
+    print("PASS Repair a missing object target without deleting its story stop")
+
+
+def exercise_storage_migration(browser, url):
+    png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+    legacy = json.dumps({
+        "version": 1, "title": "Version one deck",
+        "frames": [
+            {"id": "intro", "title": "Introduction", "x": 0, "y": 0, "items": [
+                {"id": "arrow", "type": "arrow", "direction": "up"},
+                {"id": "image", "type": "image", "src": "data:image/png;base64," + png},
+            ]},
+            {"id": "detail", "title": "Details", "x": 600, "y": 0, "transition": {"bend": 42, "duration": 1200}},
+            {"id": "end", "title": "End", "x": 300, "y": 400, "transition": {"bend": 22, "duration": 950}},
+        ],
+        "overviews": [
+            {"id": "before", "title": "Overview first", "frameIds": ["intro", "detail"], "afterFrameId": None},
+            {"id": "wide", "title": "Related frames", "frameIds": ["intro", "detail"], "afterFrameId": "intro"},
+            {"id": "wide-next", "title": "Second related view", "frameIds": ["intro", "end"], "afterFrameId": "intro"},
+        ],
+    })
+    with browser.new_context() as context:
+        page = context.new_page()
+        page.add_init_script(f"localStorage.setItem('orbit.deck.v1', {json.dumps(legacy)})")
+        page.goto(url)
+        story = page.locator("#story-list .story-text strong")
+        expect(story).to_have_text(["Overview first", "Introduction", "Related frames", "Second related view", "Details", "End"])
+        state = page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v2'))")
+        assert page.evaluate("localStorage.getItem('orbit.deck.v1')") == legacy
+        assert state["story"][0]["id"] == "before"
+        assert state["story"][4]["transition"]["duration"] == 620
+        assert state["story"][5]["transition"]["duration"] == 950
+        expect(page.locator("#viewport .item-arrow")).to_have_attribute("data-direction", "up")
+        expect(page.locator("#viewport .item-image img")).to_have_count(1)
+        second = context.new_page()
+        second.goto(url)
+        page.locator("#deck-name").fill("Saved in first tab")
+        page.locator("#deck-name").press("Tab")
+        second.locator("#deck-name").fill("Change from stale tab")
+        second.locator("#deck-name").press("Tab")
+        expect(second.locator("#save-status")).to_contain_text("Autosave paused")
+        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v2')).title") == "Saved in first tab"
+    with browser.new_context() as context:
+        page = context.new_page()
+        page.add_init_script("""localStorage.setItem('orbit.deck.v2', '{"version":99,"frames":[]}')""")
+        page.goto(url)
+        expect(page.locator("#save-status")).to_contain_text("Autosave paused")
+        page.locator("#add-frame").click()
+        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v2')).version") == 99
+    with browser.new_context() as context:
+        page = context.new_page()
+        page.add_init_script("""Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };""")
+        page.goto(url)
+        expect(page.locator("#save-status")).to_contain_text("Local save unavailable")
+        page.locator("#add-frame").click()
+        expect(page.locator("#story-list .story-row")).to_have_count(5)
+        assert page.evaluate("localStorage.getItem('orbit.deck.v2')") is None
+    print("PASS Migrate version one without overwriting it, and protect newer, full or competing storage")
+
+
 def exercise_camera(page):
     viewport = page.locator("#viewport")
     frame = viewport.locator(".frame[data-frame-id]").first
@@ -204,7 +370,7 @@ def exercise_editor(page, url, directory):
     expect(story).to_have_count(4)
     expect(canvas_frames).to_have_count(4)
     expect(story.first).to_contain_text("Beyond the Horizon")
-    for asset in ("app.js", "model.js", "styles.css"):
+    for asset in ("app.js", "model.js", "story.js", "styles.css"):
         assert any(
             path.endswith(f"/{asset}") and status == 200
             for path, status in responses.items()
@@ -299,12 +465,13 @@ def exercise_editor(page, url, directory):
     exported = directory / "deck.json"
     downloading.value.save_as(exported)
     data = json.loads(exported.read_text(encoding="utf-8"))
-    assert data["version"] == 1
+    assert data["version"] == 2
     assert data["title"] == "Smoke Test Deck"
     assert len(data["frames"]) == 5
-    assert data["frames"][3]["title"] == "Release notes"
-    assert data["frames"][3]["subtitle"] == "Frame restored from a portable file"
-    assert len(data["frames"][3]["items"]) == item_count + 3
+    assert data["frames"][-1]["title"] == "Release notes"
+    assert data["story"][3]["target"]["frameId"] == data["frames"][-1]["id"]
+    assert data["frames"][-1]["subtitle"] == "Frame restored from a portable file"
+    assert len(data["frames"][-1]["items"]) == item_count + 3
     print("PASS Export a complete deck as JSON")
 
     with page.context.browser.new_context() as import_context:
@@ -335,7 +502,22 @@ def check_small_viewport(browser, url, screenshot_dir):
         assert width <= 391, f"Mobile page has horizontal overflow ({width}px at 390px)"
         if screenshot_dir:
             page.screenshot(path=screenshot_dir / "mobile.png")
-        exercise_insert_drag(page, context.new_cdp_session(page))
+        touch = context.new_cdp_session(page)
+        exercise_insert_drag(page, touch)
+        add_story_entry(page, "region")
+        box = page.locator("#viewport").bounding_box()
+        start = {"x": box["x"] + box["width"] * .3, "y": box["y"] + box["height"] * .38}
+        end = {"x": box["x"] + box["width"] * .7, "y": box["y"] + box["height"] * .65}
+        for phase, points in (("touchStart", [start]), ("touchMove", [end]), ("touchEnd", [])):
+            touch.send("Input.dispatchTouchEvent", {"type": phase, "touchPoints": points})
+        page.locator("#save-region").tap()
+        expect(page.locator("#stop-title")).to_be_visible()
+        page.emulate_media(reduced_motion="reduce")
+        page.locator("#preview-move").tap()
+        expect(page.locator("#presentation-name")).to_have_text("Canvas region")
+        assert page.locator("#presentation-world").evaluate("(e) => e.getAnimations().length") == 0
+        page.locator("#exit-presentation").tap()
+        print("PASS Draw a region by touch and preview its camera move with reduced motion")
     print("PASS Open the editor in a narrow mobile viewport")
 
 
@@ -365,6 +547,9 @@ def main():
             exercise_insert_drag(page)
         with browser.new_context(viewport={"width": 1440, "height": 900}) as context:
             exercise_zoom_step(context.new_page(), args.url)
+        with browser.new_context(viewport={"width": 1440, "height": 900}) as context:
+            exercise_independent_story(context.new_page(), args.url, Path(working_directory))
+        exercise_storage_migration(browser, args.url)
         check_small_viewport(browser, args.url, args.screenshot_dir)
         browser.close()
 

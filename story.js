@@ -1,0 +1,94 @@
+export const DEFAULT_MOVE = Object.freeze({ bend: 0, duration: 620 });
+
+export function storyEntries(deck) {
+  const entries = [];
+  function visit(siblings, parent, depth, ancestors) {
+    siblings.forEach((node, index) => {
+      entries.push({ node, siblings, parent, index, depth, ancestors });
+      if (node.type === 'section') visit(node.children, node, depth + 1, [...ancestors, node.id]);
+    });
+  }
+  visit(deck.story, null, 0, []);
+  return entries;
+}
+
+export function storySteps(deck) {
+  return storyEntries(deck).map(({ node }) => node).filter((node) => node.type === 'stop');
+}
+
+export function frameStop(deck, frameId) {
+  return storySteps(deck).find(({ target }) => target.type === 'frame' && target.frameId === frameId);
+}
+
+export function boundsForFrames(frames) {
+  if (!frames.length) return { x: 0, y: 0, w: 0, h: 0 };
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const { x, y, w, h } of frames) {
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x + w);
+    bottom = Math.max(bottom, y + h);
+  }
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+function intersection(a, b) {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const w = Math.min(a.x + a.w, b.x + b.w) - x;
+  const h = Math.min(a.y + a.h, b.y + b.h) - y;
+  return w > 0 && h > 0 ? { x, y, w, h } : null;
+}
+
+export function viewForStop(deck, stop) {
+  const target = stop?.target ?? { type: 'canvas' };
+  const frame = deck.frames.find(({ id }) => id === target.frameId);
+  switch (target.type) {
+    case 'frame':
+      return frame ? { rect: frame, frameIds: [frame.id], wide: false, maxScale: 2.2 } : null;
+    case 'object': {
+      const item = frame?.items.find(({ id }) => id === target.itemId);
+      const rect = item && intersection(frame, { ...item, x: frame.x + item.x, y: frame.y + item.y });
+      return rect ? { rect, frameIds: [frame.id], wide: false, maxScale: 6 } : null;
+    }
+    case 'region':
+      return {
+        rect: target.rect, wide: true, maxScale: 6,
+        frameIds: deck.frames.filter((candidate) => intersection(candidate, target.rect)).map(({ id }) => id),
+      };
+    case 'wide': {
+      const frames = deck.frames.filter(({ id }) => target.frameIds.includes(id));
+      return frames.length >= 2 ? {
+        rect: boundsForFrames(frames), frameIds: frames.map(({ id }) => id), wide: true, maxScale: 2.2,
+      } : null;
+    }
+    case 'canvas':
+      return { rect: boundsForFrames(deck.frames), frameIds: deck.frames.map(({ id }) => id), wide: true, maxScale: 2.2 };
+    default:
+      return null;
+  }
+}
+
+export function motionCurve(from, to, bend = 0) {
+  const start = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
+  const end = { x: to.x + to.w / 2, y: to.y + to.h / 2 };
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const distance = Math.hypot(dx, dy);
+  const normal = distance ? { x: -dy / distance, y: dx / distance } : { x: 0, y: -1 };
+  return {
+    start, end, normal,
+    control: { x: (start.x + end.x) / 2 + 2 * normal.x * bend, y: (start.y + end.y) / 2 + 2 * normal.y * bend },
+  };
+}
+
+export function pointOnCurve({ start, end, control }, progress) {
+  const remaining = 1 - progress;
+  return {
+    x: remaining ** 2 * start.x + 2 * remaining * progress * control.x + progress ** 2 * end.x,
+    y: remaining ** 2 * start.y + 2 * remaining * progress * control.y + progress ** 2 * end.y,
+  };
+}

@@ -8,7 +8,7 @@ Five updates, each with its own testable release and a pause for webview feedbac
 
 | Update | Milestone | First test tag | Accepted tag | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Independent story stops | `v0.2.0-rc.1` | `v0.2.0` | Planned |
+| 1 | Independent story stops | `v0.2.0-rc.1` | `v0.2.0` | Candidate ready for webview feedback |
 | 2 | Object animations | `v0.3.0-rc.1` | `v0.3.0` | Planned |
 | 3 | Creative editing tools | `v0.4.0-rc.1` | `v0.4.0` | Planned |
 | 4 | Presenter tools and exports | `v0.5.0-rc.1` | `v0.5.0` | Planned |
@@ -66,9 +66,16 @@ Five updates, each with its own testable release and a pause for webview feedbac
 | --- | --- | --- |
 | Draft roadmap | Complete | Five scoped updates, version tags, data migrations, and test handoffs above |
 | Independent plan review | Complete | Story and editor architecture, presenter exports and collaboration, and release QA reviewed. Folded in migration recovery, deterministic replay, audience data filtering, Git history and tag verification, and test fixtures. |
-| Update 1 candidate | Pending | Record the RC commit, tests, and private webview |
+| Update 1 candidate | Ready for review | `v0.2.0-rc.1` · 17 Chromium checks passed · [Private Cloud webview](https://5ccdacaa5510819181588447ad00f65a--3000--preview.chatgpt.site/) |
 | Update 1 acceptance | Pending | Record feedback and the accepted release tag before Update 2 |
 | Update 2 candidate and acceptance | Pending | Same evidence and user test checkpoint |
 | Update 3 candidate and acceptance | Pending | Same evidence and user test checkpoint |
 | Update 4 candidate and acceptance | Pending | Same evidence and user test checkpoint |
 | Update 5 candidate and acceptance | Pending | Same evidence and user test checkpoint |
+
+### Update 1 resume notes
+
+- Check out the candidate using the `v0.2.0-rc.1` tag or the verified `update/independent-story-stops` GitHub branch. Start it with `python3 serve.py --bind 0.0.0.0 --port 3000`.
+- Use `python3 tests/smoke.py http://localhost:3000/` with Playwright Chromium installed. The smoke suite includes a v1 deck fixture with anchored overviews, an arrow, and an embedded image. The v1 autosave remains at `orbit.deck.v1`. The current release uses `orbit.deck.v2`, and the project menu offers recovery for unreadable data.
+- In the webview, choose **Add stop → Canvas region**, draw a rectangle, and choose **Save region**. Add an **Object** stop after selecting or inserting a shape. Use **Duplicate stop** on the Stop tab to revisit a view. Create a **Section** and place a stop inside it, then use **Present** and step backward and forward.
+- The candidate awaits webview feedback. Record the outcome before tagging the accepted version and starting Update 2.

@@ -58,6 +58,8 @@
         <button id="open-sample"><svg class="icon"><use href="#i-orbit"/></svg>Open sample deck</button>
         <button id="import-deck"><svg class="icon"><use href="#i-upload"/></svg>Import .orbit.json</button>
         <button id="export-deck"><svg class="icon"><use href="#i-download"/></svg>Export .orbit.json</button>
+        <button id="download-saved" hidden><svg class="icon"><use href="#i-download"/></svg>Download stored deck for recovery</button>
+        <button id="recover-saved" hidden><svg class="icon"><use href="#i-copy"/></svg>Back up stored deck and save this copy</button>
       </div>
     </div>
     <div class="header-actions">
@@ -102,6 +104,7 @@
       <div class="workspace-meta"><svg class="icon"><use href="#i-layout"/></svg><span>Workspace</span><svg class="icon workspace-chevron"><use href="#i-chevron-right"/></svg><span class="canvas-label">Canvas</span></div>
       <div id="viewport" class="viewport"><div id="world" class="world"></div></div>
       <div class="canvas-authoring" aria-label="Canvas authoring">
+        <button id="add-stop" class="secondary-button" aria-label="Add story stop" title="Add story stop"><svg class="icon"><use href="#i-plus"/></svg><span>Add stop</span></button>
         <button id="group-tool" class="secondary-button" aria-label="Add zoom-out step" aria-pressed="false" title="Add zoom-out step"><svg class="icon"><use href="#i-fit"/></svg><span>Zoom-out step</span></button>
         <button id="connect-tool" class="secondary-button" aria-label="Connect frames" aria-pressed="false" title="Connect frames"><svg class="icon"><use href="#i-arrow-right"/></svg><span>Connect frames</span></button>
       </div>
@@ -113,6 +116,12 @@
         <span id="builder-hint" aria-live="polite"></span>
         <button id="finish-builder" class="secondary-button">Save step</button>
         <button id="cancel-builder" class="secondary-button">Cancel</button>
+      </div>
+      <div id="region-controls" class="path-controls" hidden>
+        <span>Drag to draw a region.</span>
+        <button id="use-current-region" class="secondary-button">Use view</button>
+        <button id="save-region" class="secondary-button">Save region</button>
+        <button id="cancel-region" class="icon-button" aria-label="Cancel region"><svg class="icon"><use href="#i-close"/></svg></button>
       </div>
       <div class="canvas-tools" aria-label="Canvas view controls">
         <button id="zoom-out" class="icon-button" aria-label="Zoom out" title="Zoom out"><svg class="icon"><use href="#i-minus"/></svg></button>
@@ -133,6 +142,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
+    <span class="build-version">v0.2.0-rc.1</span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>
 
@@ -148,7 +158,21 @@
       <button id="next-frame" class="presentation-button" aria-label="Next frame" title="Next frame (→)"><svg class="icon"><use href="#i-arrow-right"/></svg></button>
       <button id="presentation-overview" class="presentation-button" aria-label="Presentation overview" title="Overview (O)"><svg class="icon"><use href="#i-map"/></svg></button>
       <button id="presentation-path" class="presentation-button" aria-label="Show story path" aria-pressed="true" title="Show or hide story path"><svg class="icon"><use href="#i-route"/></svg></button>
+      <button id="return-story" class="presentation-button" aria-label="Return to story" title="Return to story" hidden><svg class="icon"><use href="#i-layers"/></svg></button>
     </div>
+  </dialog>
+
+  <dialog id="stop-dialog" class="utility-dialog stop-dialog" aria-labelledby="stop-dialog-title">
+    <div class="dialog-heading"><h2 id="stop-dialog-title">Add story stop</h2></div>
+    <form id="stop-form">
+      <label class="field-label"><span>Type</span><select id="stop-type"></select></label>
+      <label id="stop-target-field" class="field-label"><span id="stop-target-label">Target</span><select id="stop-target"></select></label>
+      <p id="stop-dialog-hint" class="inspector-hint" hidden></p>
+      <div class="stop-dialog-actions">
+        <button id="cancel-stop" class="secondary-button" type="button">Cancel</button>
+        <button id="confirm-stop" class="primary-button" type="submit">Add stop</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="shortcuts-dialog" class="utility-dialog" aria-labelledby="shortcuts-title">

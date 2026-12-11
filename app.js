@@ -1,7 +1,11 @@
 import {
-  ARROW_DIRECTIONS, boundsForFrames, createBlankDeck, createHistory, createSampleDeck,
-  loadDeck, newConnection, newFrame, newItem, newOverview, parseDeck, saveDeck, storySteps,
+  ARROW_DIRECTIONS, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
+  loadDeck, newConnection, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
 } from './model.js';
+import {
+  DEFAULT_MOVE, boundsForFrames, frameStop, motionCurve, pointOnCurve,
+  storyEntries, storySteps, viewForStop,
+} from './story.js';
 
 const byId = (id) => document.getElementById(id);
 const viewport = byId('viewport');
@@ -20,10 +24,12 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (char) =>
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const px = (value) => `${value}px`;
 
-let deck = loadDeck() ?? createSampleDeck();
+let savedDeck = loadDeck();
+let saveConflict = false;
+let deck = savedDeck.deck ?? createSampleDeck();
 let selectedFrameId = deck.frames[0]?.id;
 let selectedItemId;
-let selectedOverviewId;
+let selectedStoryId;
 let selectedConnectionId;
 let builder;
 let tool = 'select';
@@ -34,6 +40,11 @@ let storyDrag;
 let pathPicked = [];
 let cameraAnimation;
 let presentedSize;
+let temporaryFrame;
+let currentPresentationView;
+let regionDraft;
+let editingStop;
+const collapsedSections = new Set();
 let toastTimer;
 let presentationIndex = -1;
 let presentationSteps = [];
@@ -43,10 +54,16 @@ let camera = { x: 0, y: 0, scale: 1 };
 
 const selectedFrame = () => deck.frames.find(({ id }) => id === selectedFrameId);
 const selectedItem = () => selectedFrame()?.items.find(({ id }) => id === selectedItemId);
-const selectedOverview = () => deck.overviews.find(({ id }) => id === selectedOverviewId);
+const storyEntry = (id) => storyEntries(deck).find(({ node }) => node.id === id);
+const selectedStory = () => storyEntry(selectedStoryId)?.node;
+const activeStop = () => selectedStoryId
+  ? (selectedStory()?.type === 'stop' ? selectedStory() : undefined)
+  : frameStop(deck, selectedFrameId);
+const overviewFrames = (stop) => deck.frames.filter(({ id }) => stop.target.frameIds.includes(id));
+const targetLabels = { frame: 'Frame', object: 'Object', region: 'Canvas region', wide: 'Selected frames', canvas: 'Whole canvas' };
 const selectedConnection = () => deck.connections.find(({ id }) => id === selectedConnectionId);
 const picking = () => tool === 'group' || tool === 'connect';
-const overviewFrames = (overview) => deck.frames.filter(({ id }) => overview.frameIds.includes(id));
+
 
 function notify(message) {
   const toast = byId('toast');
@@ -57,10 +74,18 @@ function notify(message) {
 }
 
 function persist() {
-  const ok = saveDeck(deck);
   const status = byId('save-status');
-  status.classList.toggle('save-error', !ok);
-  status.querySelector('span').textContent = ok ? 'Saved locally' : 'Local save unavailable';
+  const result = savedDeck.error || saveConflict ? {} : saveDeck(deck, savedDeck.snapshot);
+  if (result.snapshot !== undefined) savedDeck.snapshot = result.snapshot;
+  if (result.conflict) saveConflict = true;
+  const message = savedDeck.error ? 'Autosave paused · saved deck needs recovery'
+    : saveConflict ? 'Autosave paused · another tab saved a deck'
+    : result.unavailable ? 'Local save unavailable' : 'Saved locally';
+  status.classList.toggle('save-error', Boolean(savedDeck.error || saveConflict || result.unavailable));
+  status.querySelector('span').textContent = message;
+  status.title = savedDeck.error ?? message;
+  byId('recover-saved').hidden = !savedDeck.error;
+  byId('download-saved').hidden = !savedDeck.error || savedDeck.raw === null;
 }
 
 function mutate(update, inspect = true) {
@@ -78,14 +103,14 @@ function stepHistory(action) {
   pathPicked = [];
   if (!selectedFrame()) selectedFrameId = deck.frames[0]?.id;
   if (!selectedItem()) selectedItemId = undefined;
-  if (!selectedOverview()) selectedOverviewId = undefined;
+  if (!selectedStory()) selectedStoryId = undefined;
   if (!selectedConnection()) selectedConnectionId = undefined;
   persist();
   render();
 }
 
 function setSelection(frameId, itemId) {
-  selectedOverviewId = undefined;
+  selectedStoryId = undefined;
   selectedConnectionId = undefined;
   selectedFrameId = frameId;
   selectedItemId = itemId;
@@ -93,26 +118,50 @@ function setSelection(frameId, itemId) {
   render();
 }
 
+function storyTitle(node) {
+  if (node.type === 'section') return node.title || 'Untitled section';
+  const frame = deck.frames.find(({ id }) => id === node.target.frameId);
+  const item = frame?.items.find(({ id }) => id === node.target.itemId);
+  return node.title || (node.target.type === 'frame' ? frame?.title || 'Missing frame'
+    : node.target.type === 'object' ? item?.text.trim().slice(0, 60) || itemLabels[item?.type] || 'Missing object'
+    : node.target.type === 'wide' ? 'Zoom out' : targetLabels[node.target.type]);
+}
+
 function renderStory() {
   const count = deck.frames.length;
-  const steps = storySteps(deck);
+  const entries = storyEntries(deck);
+  const steps = entries.filter(({ node }) => node.type === 'stop');
+  const positions = new Map(steps.map(({ node }, index) => [node.id, index + 1]));
+  const active = selectedStoryId ?? (!selectedConnectionId ? activeStop()?.id : undefined);
   byId('story-count').textContent = steps.length;
   byId('status-frames').textContent = `${count} ${count === 1 ? 'frame' : 'frames'} on canvas`;
-  storyList.innerHTML = steps.map((step, index) => {
-    const overview = Boolean(step.frameIds);
-    const active = overview ? step.id === selectedOverviewId :
-      !selectedOverviewId && !selectedConnectionId && step.id === selectedFrameId;
-    return `<div class="story-row${active ? ' selected' : ''}" draggable="${!overview}" data-id="${step.id}">
-      <button class="story-select"${active ? ' aria-current="step"' : ''}>
-        <span class="story-number">${String(index + 1).padStart(2, '0')}</span>
-        <span class="story-thumb ${overview ? 'overview-thumb' : `theme-${step.theme}`}" aria-hidden="true">
-          ${overview ? icon('fit') : '<span class="thumb-mark"></span>'}
-        </span>
-        <span class="story-text"><strong>${escapeHtml(step.title || 'Untitled frame')}</strong><small>${overview ? `${step.frameIds.length} frames` : `Frame ${index + 1}`}</small></span>
-      </button>
-      ${overview ? '' : icon('grip')}
-    </div>`;
-  }).join('') || '<p class="story-empty">Add a frame to start your story.</p>';
+  storyList.innerHTML = entries.filter(({ ancestors }) => !ancestors.some((id) => collapsedSections.has(id)))
+    .map(({ node, depth }) => {
+      const current = node.id === active;
+      const title = escapeHtml(storyTitle(node));
+      const common = `class="story-row${current ? ' selected' : ''}${node.type === 'section' ? ' story-section' : ''}" draggable="true"
+        data-id="${node.id}" style="--story-depth:${depth}"`;
+      if (node.type === 'section') {
+        return `<div ${common}><button class="section-toggle icon-button" data-section-toggle="${node.id}"
+          aria-label="Toggle ${title}" aria-expanded="${!collapsedSections.has(node.id)}">${icon('chevron-right')}</button>
+          <button class="story-select"${current ? ' aria-current="true"' : ''}><strong>${title}</strong></button>
+          ${icon('grip')}</div>`;
+      }
+      const frame = node.target.type === 'frame' ? deck.frames.find(({ id }) => id === node.target.frameId) : undefined;
+      const missing = !viewForStop(deck, node);
+      const label = missing ? 'Repair target' : node.target.type === 'wide'
+        ? `${node.target.frameIds.length} frames` : targetLabels[node.target.type];
+      return `<div ${common}>
+        <button class="story-select"${current ? ' aria-current="step"' : ''}>
+          <span class="story-number">${String(positions.get(node.id)).padStart(2, '0')}</span>
+          <span class="story-thumb ${frame ? `theme-${frame.theme}` : 'overview-thumb'}" aria-hidden="true">
+            ${frame ? '<span class="thumb-mark"></span>' : icon(missing ? 'close' : 'fit')}
+          </span>
+          <span class="story-text"><strong>${title}</strong><small>${label}</small></span>
+        </button>
+        ${icon('grip')}
+      </div>`;
+    }).join('') || '<p class="story-empty">Add a frame or a stop to start your story.</p>';
 }
 
 function artMarkup(illustration) {
@@ -136,9 +185,12 @@ function itemMarkup(item, editing) {
 }
 
 function pathMarkup() {
-  return deck.frames.slice(1).map((frame, index) => {
-    const { start, end, control } = motionCurve(deck.frames[index], frame);
-    return `<path data-from="${deck.frames[index].id}" data-to="${frame.id}" d="M${start.x} ${start.y} Q${control.x} ${control.y} ${end.x} ${end.y}"/>`;
+  const steps = storySteps(deck).map((stop) => ({ stop, view: viewForStop(deck, stop) })).filter(({ view }) => view);
+  return steps.slice(1).map(({ stop, view }, index) => {
+    const from = steps[index].view;
+    const { start, end, control } = motionCurve(from.rect, view.rect, stop.transition.bend);
+    return `<path data-edge-from="${from.frameIds.join(' ')}" data-edge-to="${view.frameIds.join(' ')}"
+      d="M${start.x} ${start.y} Q${control.x} ${control.y} ${end.x} ${end.y}"/>`;
   }).join('');
 }
 
@@ -184,46 +236,36 @@ function renderConnections(scope, editing) {
   </svg>`;
 }
 
-function motionCurve(from, to) {
-  const start = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
-  const end = { x: to.x + to.w / 2, y: to.y + to.h / 2 };
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const distance = Math.hypot(dx, dy);
-  const normal = distance ? { x: -dy / distance, y: dx / distance } : { x: 0, y: -1 };
-  const bend = to.transition?.bend ?? 0;
-  const control = {
-    x: (start.x + end.x) / 2 + 2 * normal.x * bend,
-    y: (start.y + end.y) / 2 + 2 * normal.y * bend,
-  };
-  return { start, end, control, normal };
-}
-
-function pointOnCurve({ start, end, control }, progress) {
-  const remaining = 1 - progress;
-  return {
-    x: remaining ** 2 * start.x + 2 * remaining * progress * control.x + progress ** 2 * end.x,
-    y: remaining ** 2 * start.y + 2 * remaining * progress * control.y + progress ** 2 * end.y,
-  };
-}
-
 function renderWorld(target, editing) {
   const route = `<svg class="route-lines" aria-hidden="true" width="1" height="1">${pathMarkup()}</svg>`;
-  const index = deck.frames.findIndex((frame) => frame.id === selectedFrameId);
+  const stop = activeStop();
+  const playable = storySteps(deck).filter((entry) => viewForStop(deck, entry));
+  const index = playable.indexOf(stop);
   let handle = '';
   if (editing && tool === 'path' && index > 0) {
-    const midpoint = pointOnCurve(motionCurve(deck.frames[index - 1], deck.frames[index]), 0.5);
+    const from = viewForStop(deck, playable[index - 1]);
+    const to = viewForStop(deck, stop);
+    const midpoint = pointOnCurve(motionCurve(from.rect, to.rect, stop.transition.bend), 0.5);
     handle = `<span class="bend-handle" data-bend title="Drag to bend this camera move"
       style="left:${px(midpoint.x)};top:${px(midpoint.y)};--handle-scale:${1 / camera.scale}"></span>`;
   }
-  const positions = new Map(storySteps(deck).map(({ id }, index) => [id, index + 1]));
+  const positions = new Map();
+  playable.forEach(({ target }, index) => {
+    if (target.type === 'frame' && !positions.has(target.frameId)) positions.set(target.frameId, index + 1);
+  });
+  const selectedView = editing && selectedStoryId && stop && viewForStop(deck, stop);
+  const region = editing && (regionDraft?.rect ?? (stop?.target.type === 'region' && selectedStoryId ? stop.target.rect : null));
+  if (region) {
+    handle += `<div class="region-outline" aria-hidden="true" style="left:${px(region.x)};top:${px(region.y)};width:${px(region.w)};height:${px(region.h)}"></div>`;
+  }
   target.innerHTML = route + renderConnections(target.id, editing) + deck.frames.map((frame) => {
-    const selected = editing && !selectedOverviewId && !selectedConnectionId && frame.id === selectedFrameId;
+    const selected = editing && !selectedStoryId && !selectedConnectionId && frame.id === selectedFrameId;
     const item = selected ? selectedItem() : undefined;
-    const picked = editing && (tool === 'path' ? pathPicked : builder?.frameIds ?? []).includes(frame.id);
-    const overviewMember = editing && selectedOverview()?.frameIds.includes(frame.id);
+    const picked = editing && (tool === 'path'
+      ? pathPicked.includes(frameStop(deck, frame.id)?.id) : builder?.frameIds.includes(frame.id));
+    const overviewMember = selectedView && selectedView.frameIds.includes(frame.id);
     const position = positions.get(frame.id);
-    const number = String(position).padStart(2, '0');
+    const number = position ? String(position).padStart(2, '0') : '·';
     return `<article class="frame theme-${frame.theme}${selected ? ' selected' : ''}${picked ? ' path-picked' : ''}${overviewMember ? ' overview-member' : ''}${frame.illustration ? ' illustrated' : ''}"
       data-frame-id="${frame.id}" style="left:${px(frame.x)};top:${px(frame.y)};width:${px(frame.w)};height:${px(frame.h)}"
       aria-label="${escapeHtml(frame.title || 'Untitled frame')}">
@@ -239,7 +281,7 @@ function renderWorld(target, editing) {
       ${item ? `<span class="resize-handle item-resize" data-resize data-item-id="${item.id}"
         style="left:${px(item.x + item.w)};top:${px(item.y + item.h)};--handle-scale:${1 / camera.scale}"
         aria-hidden="true"></span>` : ''}
-      ${!editing ? `<button class="frame-jump" aria-label="Go to frame ${position}: ${escapeHtml(frame.title || 'Untitled frame')}"></button>` : ''}
+      ${!editing ? `<button class="frame-jump" aria-label="${position ? `Go to frame ${position}` : 'View frame'}: ${escapeHtml(frame.title || 'Untitled frame')}"></button>` : ''}
     </article>`;
   }).join('') + handle;
 }
@@ -286,30 +328,104 @@ function bindGeometry(target, minimum) {
   }
 }
 
-function renderOverviewInspector(overview) {
-  const frames = overviewFrames(overview);
-  inspector.innerHTML = `<div class="field-group">
-    <h3>Zoom-out step</h3>
-    ${field('Title', 'overview-title', overview.title)}
-    <label class="field-label"><span>Show after</span><select id="overview-anchor">
-      <option value="">Start of story</option>
-      ${deck.frames.map((frame) => `<option value="${frame.id}"${frame.id === overview.afterFrameId ? ' selected' : ''}>${escapeHtml(frame.title || 'Untitled frame')}</option>`).join('')}
-    </select></label>
-    <ul class="overview-members">${frames.map((frame) => `<li>${escapeHtml(frame.title || 'Untitled frame')}</li>`).join('')}</ul>
-    <div class="action-grid">
-      ${actionButton('edit-overview', 'fit', 'Choose frames')}
-      ${actionButton('preview-overview', 'play', 'Preview step')}
+function motionFields(stop) {
+  const playable = storySteps(deck).filter((entry) => viewForStop(deck, entry));
+  if (!stop || playable.indexOf(stop) === -1) return '';
+  const label = playable.indexOf(stop) === 0 ? 'Camera move from overview' : 'Camera move into this stop';
+  return `<div class="field-group motion-fields"><h3>${label}</h3>
+    <div class="geometry-grid">
+      ${field('Bend', 'motion-bend', stop.transition.bend, { type: 'number' })}
+      ${field('Time (ms)', 'motion-duration', stop.transition.duration, { type: 'number', min: 100 })}
     </div>
-    ${actionButton('delete-overview', 'trash', 'Delete step')}
+    ${actionButton('preview-move', 'play', 'Preview move')}
   </div>`;
-  bindField('overview-title', overview, 'title');
-  byId('overview-anchor').onchange = (event) => {
-    const anchor = event.target.value || null;
-    mutate(() => { overview.afterFrameId = anchor; }, false);
+}
+
+function bindMotionFields(stop) {
+  if (!byId('motion-bend')) return;
+  for (const [key, min, max] of [['bend', -2000, 2000], ['duration', 100, 4000]]) {
+    bindField(`motion-${key}`, stop.transition, key, (raw, fallback) =>
+      raw.trim() && Number.isFinite(Number(raw)) ? Math.round(clamp(Number(raw), min, max)) : fallback);
+  }
+  byId('preview-move').onclick = () => {
+    const index = storySteps(deck).filter((entry) => viewForStop(deck, entry)).indexOf(stop);
+    startPresentation(index - 1);
+    requestAnimationFrame(() => { if (presentation.open) movePresentation(index); });
   };
-  byId('edit-overview').onclick = () => beginBuilder('group', overview);
-  byId('preview-overview').onclick = () => startPresentation(storySteps(deck).indexOf(overview));
+}
+
+function storyOrderFields(node, prefix) {
+  const entry = node && storyEntry(node.id);
+  if (!entry) return '';
+  const sections = storyEntries(deck).filter((candidate) =>
+    candidate.node.type === 'section' && candidate.node !== node && !candidate.ancestors.includes(node.id) &&
+    canMoveTo(entry, candidate));
+  return `<div class="field-group"><h3>Story order</h3>
+    <label class="field-label"><span>Section</span><select id="story-parent">
+      <option value="">Top level</option>
+      ${sections.map((candidate) => `<option value="${candidate.node.id}"${entry.parent === candidate.node ? ' selected' : ''}>
+        ${escapeHtml('↳ '.repeat(candidate.depth) + storyTitle(candidate.node))}</option>`).join('')}
+    </select></label>
+    <div class="action-grid">
+      ${actionButton(`move-${prefix}-up`, 'arrow-up', 'Move earlier', entry.index === 0)}
+      ${actionButton(`move-${prefix}-down`, 'arrow-down', 'Move later', entry.index === entry.siblings.length - 1)}
+    </div>
+  </div>`;
+}
+
+function bindStoryOrder(node, prefix) {
+  if (!node) return;
+  byId(`move-${prefix}-up`).onclick = () => moveStoryBy(node.id, -1);
+  byId(`move-${prefix}-down`).onclick = () => moveStoryBy(node.id, 1);
+  byId('story-parent').onchange = (event) => moveToSection(node.id, event.target.value);
+}
+
+function renderStoryInspector(node) {
+  const section = node.type === 'section';
+  const wide = node.target?.type === 'wide';
+  const view = !section && viewForStop(deck, node);
+  const titleField = wide ? 'overview-title' : 'stop-title';
+  const titleOptions = { type: 'text' };
+  const attachedFrame = node.target?.type === 'frame' && deck.frames.find(({ id }) => id === node.target.frameId);
+  byId('inspector-tabs').innerHTML = attachedFrame
+    ? '<button class="inspector-tab" id="frame-tab">Frame</button><button class="inspector-tab selected" aria-current="true">Stop</button>' : '';
+  if (attachedFrame) byId('frame-tab').onclick = () => setSelection(attachedFrame.id);
+  inspector.innerHTML = `<div class="field-group">
+    <h3>${section ? 'Section' : wide ? 'Zoom-out step' : 'Story stop'}</h3>
+    ${field('Title', titleField, node.title, titleOptions)}
+    ${!section ? `<p class="inspector-hint">${escapeHtml(targetLabels[node.target.type])}${node.title ? '' : ` · ${escapeHtml(storyTitle(node))}`}</p>
+      ${view ? '' : '<p class="stop-missing" role="status">This target is missing. Choose a new target to include this stop in playback.</p>'}
+      ${wide ? `<ul class="overview-members">${overviewFrames(node).map((frame) => `<li>${escapeHtml(frame.title || 'Untitled frame')}</li>`).join('')}</ul>` : ''}
+      <div class="action-grid">
+        ${actionButton('retarget-stop', 'fit', view ? 'Change target' : 'Repair target')}
+        ${actionButton('preview-overview', 'play', 'Preview stop', !view)}
+        ${wide ? actionButton('edit-overview', 'layout', 'Choose frames') : ''}
+      </div>`
+      : actionButton('add-child-stop', 'plus', 'Add stop inside')}
+    </div>
+    ${node.target?.type === 'region' ? `<div class="field-group"><h3>Region bounds</h3>${geometryFields(node.target.rect, 1)}</div>` : ''}
+    ${!section ? motionFields(node) : ''}
+    ${storyOrderFields(node, 'stop')}
+    <div class="field-group action-grid">
+      ${!section ? actionButton('duplicate-stop', 'copy', 'Duplicate stop') : ''}
+      ${actionButton('delete-overview', 'trash', section ? 'Remove section' : 'Delete stop')}
+    </div>`;
+  bindField(titleField, node, 'title');
+  bindStoryOrder(node, 'stop');
   byId('delete-overview').onclick = deleteSelection;
+  if (section) {
+    byId('add-child-stop').onclick = () => openStopDialog();
+    return;
+  }
+  bindMotionFields(node);
+  if (node.target.type === 'region') bindGeometry(node.target.rect, 1);
+  if (wide) byId('edit-overview').onclick = () => beginBuilder('group', node);
+  byId('retarget-stop').onclick = () => openStopDialog(node);
+  byId('preview-overview').onclick = () => startPresentation(
+    storySteps(deck).filter((entry) => viewForStop(deck, entry)).indexOf(node));
+  byId('duplicate-stop').onclick = () => insertStop(newStop(structuredClone(node.target), {
+    title: `${storyTitle(node)} copy`, transition: node.transition,
+  }));
 }
 
 function renderConnectionInspector(connection) {
@@ -331,24 +447,27 @@ function renderConnectionInspector(connection) {
 }
 
 function renderInspector() {
-  const overview = selectedOverview();
+  const entry = selectedStory();
   const connection = selectedConnection();
-  if (overview || connection) {
+  if (entry || connection) {
     byId('inspector-tabs').replaceChildren();
-    if (overview) renderOverviewInspector(overview);
+    if (entry) renderStoryInspector(entry);
     else renderConnectionInspector(connection);
     return;
   }
   const frame = selectedFrame();
   const item = selectedItem();
+  const stop = frame && frameStop(deck, frame.id);
   byId('inspector-tabs').innerHTML = frame ? `
     <button class="inspector-tab${!item && inspectorTab === 'frame' ? ' selected' : ''}" id="frame-tab">Frame</button>
-    <button class="inspector-tab${item || inspectorTab === 'elements' ? ' selected' : ''}" id="elements-tab">Elements</button>` : '';
+    <button class="inspector-tab${item || inspectorTab === 'elements' ? ' selected' : ''}" id="elements-tab">Elements</button>
+    ${stop ? '<button class="inspector-tab" id="stop-tab">Stop</button>' : ''}` : '';
   if (!frame) {
     inspector.innerHTML = '<div class="inspector-empty"><strong>No frame selected</strong><p>Select a frame to see its properties.</p></div>';
     return;
   }
   byId('frame-tab').onclick = () => { setSelection(frame.id); };
+  if (stop) byId('stop-tab').onclick = () => selectStory(stop, true);
   byId('elements-tab').onclick = () => {
     inspectorTab = 'elements';
     selectedItemId = undefined;
@@ -399,16 +518,9 @@ function renderInspector() {
     });
     return;
   }
-  const index = deck.frames.indexOf(frame);
   const connections = deck.connections.filter(({ from, to }) => from === frame.id || to === frame.id);
   inspector.innerHTML = `
-    ${index > 0 ? `<div class="field-group motion-fields"><h3>Camera move into this frame</h3>
-      <div class="geometry-grid">
-        ${field('Bend', 'motion-bend', frame.transition?.bend ?? 0, { type: 'number' })}
-        ${field('Time (ms)', 'motion-duration', frame.transition?.duration ?? 620, { type: 'number', min: 100 })}
-      </div>
-      ${actionButton('preview-move', 'play', 'Preview move')}
-    </div>` : ''}
+    ${motionFields(stop)}
     <div class="field-group"><h3>Content</h3>
       ${field('Title', 'frame-title', frame.title)}
       ${field('Subtitle', 'frame-subtitle', frame.subtitle, { multiline: true })}
@@ -418,10 +530,8 @@ function renderInspector() {
       <div class="palette" aria-label="Frame color">${themes.map((theme) =>
         `<button class="swatch theme-${theme}${theme === frame.theme ? ' selected' : ''}" title="${theme}" aria-label="${theme}" aria-pressed="${theme === frame.theme}" data-theme="${theme}"></button>`).join('')}</div>
     </div>
-    <div class="field-group"><h3>Story order</h3><div class="action-grid">
-      ${actionButton('move-frame-up', 'arrow-up', 'Move earlier', index === 0)}
-      ${actionButton('move-frame-down', 'arrow-down', 'Move later', index === deck.frames.length - 1)}
-    </div></div>
+    ${storyOrderFields(stop, 'frame')}
+    ${stop ? '' : `<div class="field-group">${actionButton('add-frame-stop', 'plus', 'Add frame stop')}</div>`}
     ${connections.length ? `<div class="field-group"><h3>Connections</h3><div class="connection-links">
       ${connections.map((connection) => {
         const outgoing = connection.from === frame.id;
@@ -435,22 +545,9 @@ function renderInspector() {
       ${actionButton('duplicate-frame', 'copy', 'Duplicate')}
       ${actionButton('delete-frame', 'trash', 'Delete frame')}
     </div>`;
-  if (index > 0) {
-    for (const [key, min, max, fallback] of [['bend', -2000, 2000, 0], ['duration', 100, 4000, 620]]) {
-      byId(`motion-${key}`).onchange = (event) => {
-        const previous = frame.transition?.[key] ?? fallback;
-        const raw = event.target.value.trim();
-        const value = raw ? Math.round(clamp(Number(raw), min, max)) : previous;
-        event.target.value = value;
-        if (value !== previous) mutate(() => setMotion(frame, key, value), false);
-      };
-    }
-    byId('preview-move').onclick = () => {
-      const step = storySteps(deck).indexOf(frame);
-      startPresentation(step - 1);
-      requestAnimationFrame(() => movePresentation(step));
-    };
-  }
+  bindMotionFields(stop);
+  bindStoryOrder(stop, 'frame');
+  if (!stop) byId('add-frame-stop').onclick = () => insertStop(newStop({ type: 'frame', frameId: frame.id }));
   bindField('frame-title', frame, 'title');
   bindField('frame-subtitle', frame, 'subtitle');
   bindGeometry(frame, 48);
@@ -459,8 +556,6 @@ function renderInspector() {
       if (button.dataset.theme !== frame.theme) mutate(() => { frame.theme = button.dataset.theme; });
     };
   });
-  byId('move-frame-up').onclick = () => reorder(index, index - 1);
-  byId('move-frame-down').onclick = () => reorder(index, index + 1);
   byId('duplicate-frame').onclick = duplicateFrame;
   byId('delete-frame').onclick = deleteSelection;
   inspector.querySelectorAll('[data-select-connection]').forEach((button) => {
@@ -472,8 +567,8 @@ function render(inspect = true) {
   if (document.activeElement !== byId('deck-name')) byId('deck-name').value = deck.title;
   byId('undo').disabled = !history.canUndo;
   byId('redo').disabled = !history.canRedo;
-  byId('present').disabled = deck.frames.length === 0;
-  byId('path-tool').disabled = deck.frames.length < 2 && tool !== 'path';
+  byId('present').disabled = !storySteps(deck).some((stop) => viewForStop(deck, stop));
+  byId('path-tool').disabled = storySteps(deck).length < 2 && tool !== 'path';
   byId('group-tool').disabled = deck.frames.length < 2;
   byId('connect-tool').disabled = deck.frames.length < 2;
   const picked = builder?.frameIds.length ?? 0;
@@ -482,10 +577,9 @@ function render(inspect = true) {
   byId('builder-hint').textContent = tool === 'group'
     ? (picked ? `${picked} selected. Tap frames to add or remove them.` : 'Tap two or more frames for this step.')
     : (picked ? 'Tap the destination frame.' : 'Tap the frame where the arrow starts.');
-  const remaining = deck.frames.length - pathPicked.length;
-  byId('path-hint').textContent = remaining
-    ? 'Tap frames in playback order. Drag the diamond to bend a move.'
-    : 'Path set. Select a frame to adjust its camera move.';
+  byId('path-hint').textContent = 'Tap stops in playback order within a section. Drag the diamond to bend a move.';
+  byId('region-controls').hidden = tool !== 'region';
+  byId('save-region').disabled = !regionDraft?.rect;
   renderStory();
   renderWorld(world, true);
   if (inspect) renderInspector();
@@ -561,7 +655,8 @@ function addFrame() {
   });
   mutate(() => {
     deck.frames.push(frame);
-    selectedOverviewId = undefined;
+    deck.story.push(newStop({ type: 'frame', frameId: frame.id }, { automatic: true }));
+    selectedStoryId = undefined;
     selectedConnectionId = undefined;
     selectedFrameId = frame.id;
     selectedItemId = undefined;
@@ -587,7 +682,7 @@ function addItem(type, properties = {}) {
   item.y = clamp(item.y, 0, frame.h - item.h);
   mutate(() => {
     frame.items.push(item);
-    selectedOverviewId = undefined;
+    selectedStoryId = undefined;
     selectedConnectionId = undefined;
     selectedItemId = item.id;
   });
@@ -611,20 +706,28 @@ function duplicateFrame() {
   clone.items = frame.items.map((item) => newItem(item.type, item));
   mutate(() => {
     deck.frames.splice(deck.frames.indexOf(frame) + 1, 0, clone);
+    const beside = storyEntry(frameStop(deck, frame.id)?.id);
+    const next = newStop({ type: 'frame', frameId: clone.id }, { automatic: true });
+    if (beside) beside.siblings.splice(beside.index + 1, 0, next);
+    else deck.story.push(next);
+    selectedStoryId = undefined;
     selectedFrameId = clone.id;
   });
   focusFrame(clone);
 }
 
 function deleteSelection() {
-  if (picking()) setTool('select');
-  const overview = selectedOverview();
+  if (picking() || tool === 'region') setTool('select');
+  const story = storyEntry(selectedStoryId);
   const connection = selectedConnection();
-  if (overview || connection) {
+  if (story || connection) {
     mutate(() => {
-      if (overview) deck.overviews = deck.overviews.filter(({ id }) => id !== overview.id);
+      if (story) {
+        const children = story.node.type === 'section' ? story.node.children : [];
+        story.siblings.splice(story.index, 1, ...children);
+      }
       if (connection) deck.connections = deck.connections.filter(({ id }) => id !== connection.id);
-      selectedOverviewId = undefined;
+      selectedStoryId = undefined;
       selectedConnectionId = undefined;
     });
     return;
@@ -638,14 +741,18 @@ function deleteSelection() {
     } else {
       const index = deck.frames.indexOf(frame);
       deck.frames.splice(index, 1);
-      const previous = deck.frames[index - 1]?.id ?? null;
-      for (const overview of deck.overviews) {
-        overview.frameIds = overview.frameIds.filter((id) => id !== frame.id);
-        if (overview.afterFrameId === frame.id) overview.afterFrameId = previous;
+      const entries = storyEntries(deck);
+      for (const { node } of entries) {
+        if (node.target?.type === 'wide') {
+          node.target.frameIds = node.target.frameIds.filter((id) => id !== frame.id);
+        }
       }
-      deck.overviews = deck.overviews.filter(({ frameIds }) => frameIds.length >= 2);
+      for (const { node, siblings, index } of entries.reverse()) {
+        if (node.automatic && ((node.target.type === 'frame' && node.target.frameId === frame.id) ||
+            (node.target.type === 'wide' && node.target.frameIds.length < 2))) siblings.splice(index, 1);
+      }
       deck.connections = deck.connections.filter(({ from, to }) => from !== frame.id && to !== frame.id);
-      pathPicked = pathPicked.filter((id) => id !== frame.id);
+      pathPicked = pathPicked.filter((id) => storyEntry(id));
       selectedFrameId = deck.frames[Math.min(index, deck.frames.length - 1)]?.id;
     }
     selectedItemId = undefined;
@@ -653,16 +760,83 @@ function deleteSelection() {
   if (!item) fitCanvas();
 }
 
-function reorder(from, to) {
-  if (from === to || from < 0 || to < 0 || to >= deck.frames.length) return;
-  if (tool === 'path') setTool('select');
+function canMoveTo(entry, section) {
+  const relativeDepth = Math.max(0, ...storyEntries(deck)
+    .filter(({ ancestors }) => ancestors.includes(entry.node.id)).map(({ depth }) => depth - entry.depth));
+  return section.depth + 1 + relativeDepth <= 11;
+}
+
+function moveStoryBy(id, delta) {
+  const entry = storyEntry(id);
+  const destination = entry.index + delta;
+  if (destination < 0 || destination >= entry.siblings.length) return;
   mutate(() => {
-    const [frame] = deck.frames.splice(from, 1);
-    deck.frames.splice(to, 0, frame);
+    entry.siblings.splice(entry.index, 1);
+    entry.siblings.splice(destination, 0, entry.node);
+  });
+  restoreStoryFocus(id);
+}
+
+function moveToSection(id, sectionId) {
+  const entry = storyEntry(id);
+  const section = storyEntry(sectionId);
+  if (!entry || section?.node === entry.node || section?.ancestors.includes(id) ||
+      (section && (section.node.type !== 'section' || !canMoveTo(entry, section)))) return;
+  const siblings = section?.node.children ?? deck.story;
+  if (siblings === entry.siblings) return;
+  mutate(() => {
+    entry.siblings.splice(entry.index, 1);
+    siblings.push(entry.node);
+    if (section) collapsedSections.delete(section.node.id);
+    section?.ancestors.forEach((ancestor) => collapsedSections.delete(ancestor));
   });
 }
 
+function insertStop(stop, beside = selectedStoryId ?? activeStop()?.id) {
+  const anchor = storyEntry(beside);
+  mutate(() => {
+    if (anchor?.node.type === 'section' && anchor.depth < 11) {
+      anchor.node.children.push(stop);
+      collapsedSections.delete(anchor.node.id);
+    } else if (anchor) anchor.siblings.splice(anchor.index + 1, 0, stop);
+    else deck.story.push(stop);
+    selectedStoryId = stop.id;
+    selectedItemId = undefined;
+    selectedConnectionId = undefined;
+  });
+  revealInspector();
+}
+
+function selectStory(node, details = false) {
+  const frame = node.target?.type === 'frame' && deck.frames.find(({ id }) => id === node.target.frameId);
+  if (!details && frame && frameStop(deck, frame.id) === node) {
+    if (selectedStoryId || selectedItemId || selectedConnectionId || selectedFrameId !== frame.id || inspectorTab !== 'frame') {
+      setSelection(frame.id);
+    }
+    const left = frame.x * camera.scale + camera.x;
+    const top = frame.y * camera.scale + camera.y;
+    if (left + frame.w * camera.scale < 0 || left > viewport.clientWidth ||
+        top + frame.h * camera.scale < 0 || top > viewport.clientHeight) focusFrame(frame);
+    return;
+  }
+  selectedStoryId = node.id;
+  selectedItemId = undefined;
+  selectedConnectionId = undefined;
+  if (frame) selectedFrameId = frame.id;
+  if (!details && node.type === 'stop' && tool !== 'path') {
+    const view = viewForStop(deck, node);
+    if (view) focusFrame(view.rect, view.maxScale);
+  }
+  render();
+  if (tool !== 'path') revealInspector();
+}
+
+function restoreStoryFocus(id) {
+  storyList.querySelector(`[data-id="${id}"] .story-select`)?.focus({ preventScroll: true });
+}
+
 function setTool(value) {
+  const previous = tool;
   const pathChanged = (tool === 'path') !== (value === 'path');
   const wasPicking = picking();
   tool = value;
@@ -674,14 +848,15 @@ function setTool(value) {
   viewport.classList.toggle('pan-mode', tool === 'pan' || spaceHeld);
   viewport.classList.toggle('path-mode', tool === 'path');
   viewport.classList.toggle('picking-mode', picking());
+  viewport.classList.toggle('region-mode', tool === 'region');
   byId('path-controls').hidden = tool !== 'path';
   byId('builder-controls').hidden = !picking();
   if (!picking()) builder = undefined;
-  if (!pathChanged && wasPicking === picking()) return;
+  if (tool !== 'region') regionDraft = undefined;
+  if (previous === value || (!pathChanged && wasPicking === picking() && previous !== 'region' && tool !== 'region')) return;
   if (pathChanged) pathPicked = [];
   if (tool === 'path') {
     selectedItemId = undefined;
-    selectedOverviewId = undefined;
     selectedConnectionId = undefined;
     inspectorTab = 'frame';
     fitCanvas();
@@ -689,13 +864,15 @@ function setTool(value) {
   render();
 }
 
-function beginBuilder(mode, overview) {
+function beginBuilder(mode, stop, fromDialog = false) {
   if (deck.frames.length < 2) return;
+  const anchor = selectedStoryId ?? activeStop()?.id;
   setTool(mode);
   builder = {
-    overview,
-    frameIds: overview ? [...overview.frameIds] : [],
-    anchor: overview ? overview.afterFrameId : selectedFrameId ?? null,
+    stop,
+    frameIds: stop?.target.type === 'wide' ? [...stop.target.frameIds] : [],
+    anchor,
+    fromDialog,
   };
   fitCanvas();
   render();
@@ -719,7 +896,7 @@ function chooseBuilderFrame(frameId) {
     mutate(() => {
       deck.connections.push(connection);
       selectedConnectionId = connection.id;
-      selectedOverviewId = undefined;
+      selectedStoryId = undefined;
       selectedItemId = undefined;
     });
     revealInspector();
@@ -730,123 +907,246 @@ function chooseBuilderFrame(frameId) {
 
 function finishOverview() {
   if (tool !== 'group' || !builder || builder.frameIds.length < 2) return;
-  const { overview, frameIds, anchor } = builder;
-  const entry = overview ?? newOverview(frameIds, anchor);
+  const { stop, frameIds, anchor, fromDialog } = builder;
+  const target = { type: 'wide', frameIds };
   setTool('select');
-  mutate(() => {
-    entry.frameIds = frameIds;
-    if (!overview) deck.overviews.push(entry);
-    selectedOverviewId = entry.id;
-    selectedConnectionId = undefined;
-    selectedItemId = undefined;
-  });
-  revealInspector();
+  if (stop) {
+    mutate(() => {
+      stop.target = target;
+      if (fromDialog) stop.automatic = false;
+      selectedStoryId = stop.id;
+    });
+    revealInspector();
+  } else insertStop(newStop(target, { automatic: !fromDialog, title: 'Zoom out' }), anchor);
 }
 
 function selectConnection(id) {
   selectedConnectionId = id;
-  selectedOverviewId = undefined;
+  selectedStoryId = undefined;
   selectedItemId = undefined;
   render();
   revealInspector();
 }
 
-function selectOverview(overview) {
-  selectedOverviewId = overview.id;
-  selectedConnectionId = undefined;
-  selectedItemId = undefined;
-  focusFrame(boundsForFrames(overviewFrames(overview)));
-  render();
-  revealInspector();
+function choosePathStop(stop) {
+  if (!stop || stop.type !== 'stop') return;
+  if (!pathPicked.includes(stop.id)) {
+    const entry = storyEntry(stop.id);
+    const position = entry.siblings.filter(({ id }) => pathPicked.includes(id)).length;
+    pathPicked.push(stop.id);
+    if (entry.index !== position) {
+      mutate(() => {
+        entry.siblings.splice(entry.index, 1);
+        entry.siblings.splice(position, 0, stop);
+      });
+    }
+  }
+  selectStory(stop);
 }
 
 function choosePathFrame(id) {
-  const frame = deck.frames.find((entry) => entry.id === id);
-  if (pathPicked.includes(id)) {
-    setSelection(id);
-    return;
-  }
-  const position = pathPicked.length;
-  pathPicked.push(id);
-  mutate(() => {
-    deck.frames.splice(deck.frames.indexOf(frame), 1);
-    deck.frames.splice(position, 0, frame);
-    selectedFrameId = id;
-    selectedOverviewId = undefined;
-    selectedConnectionId = undefined;
-  });
+  const stop = frameStop(deck, id);
+  if (stop) choosePathStop(stop);
+  else notify('Add a story stop for this frame first.');
 }
 
-function setMotion(frame, key, value) {
-  frame.transition ??= { bend: 0, duration: 620 };
-  frame.transition[key] = value;
-}
-
-function animateCamera(from, to, destination, settings) {
+function animateCamera(from, to, destination, settings, reverse) {
   const width = presentationViewport.clientWidth;
   const height = presentationViewport.clientHeight;
-  const initial = fitView(presentationViewport, from, 75, 2.2);
-  const curve = motionCurve(from, to);
-  const frames = Array.from({ length: 25 }, (_, index) => {
+  const rendered = new DOMMatrixReadOnly(getComputedStyle(presentationWorld).transform);
+  const initialScale = rendered.a;
+  const start = { x: (width / 2 - rendered.e) / initialScale, y: (height / 2 - rendered.f) / initialScale };
+  const expected = { x: from.rect.x + from.rect.w / 2, y: from.rect.y + from.rect.h / 2 };
+  const interrupted = Math.hypot(expected.x - start.x, expected.y - start.y) > 0.1;
+  let curve = reverse
+    ? motionCurve(to.rect, from.rect, settings.bend)
+    : motionCurve(from.rect, to.rect, settings.bend);
+  if (reverse) curve = { ...curve, start: curve.end, end: curve.start };
+  if (interrupted) curve = motionCurve({ ...start, w: 0, h: 0 }, to.rect, reverse ? -settings.bend : settings.bend);
+  cameraAnimation?.cancel();
+  transform(presentationWorld, destination);
+  const keyframes = Array.from({ length: 25 }, (_, index) => {
     const progress = index / 24;
     const center = pointOnCurve(curve, progress);
-    const scale = initial.scale * (destination.scale / initial.scale) ** progress;
+    const scale = initialScale * (destination.scale / initialScale) ** progress;
     return { transform: `translate(${px(width / 2 - center.x * scale)}, ${px(height / 2 - center.y * scale)}) scale(${scale})` };
   });
-  cameraAnimation = presentationWorld.animate(frames, {
-    duration: settings.duration,
-    easing: 'cubic-bezier(.27, .73, .26, 1)',
+  cameraAnimation = presentationWorld.animate(keyframes, {
+    duration: settings.duration, easing: 'cubic-bezier(.27, .73, .26, 1)',
   });
 }
 
-function movePresentation(index) {
+function movePresentation(index, { frame, immediate = false, resize = false } = {}) {
   presentedSize = [presentationViewport.clientWidth, presentationViewport.clientHeight];
   const previous = presentationIndex;
+  const wasTemporary = Boolean(temporaryFrame);
   presentationIndex = clamp(index, -1, presentationSteps.length - 1);
-  const step = presentationSteps[presentationIndex];
-  const from = presentationSteps[previous];
-  const group = Boolean(step?.frameIds);
-  const visible = new Set((group ? overviewFrames(step) : step ? [step] : deck.frames).map(({ id }) => id));
-  const wide = !step || group;
+  temporaryFrame = frame;
+  const step = frame ? { target: { type: 'frame', frameId: frame.id } } : presentationSteps[presentationIndex];
+  const view = viewForStop(deck, step);
+  const visible = new Set(view.frameIds);
+  const group = Boolean(step && view.wide);
   presentation.classList.toggle('is-overview', !step);
   presentation.classList.toggle('is-group', group);
-  const bounds = wide ? boundsForFrames(deck.frames.filter(({ id }) => visible.has(id))) : step;
-  const view = fitView(presentationViewport, bounds, wide ? 90 : 75, 2.2);
-  const adjacent = from && step && !from.frameIds && !group && Math.abs(previous - presentationIndex) === 1;
-  const settings = adjacent && presentationSteps[Math.max(previous, presentationIndex)].transition;
-  const animate = settings && !matchMedia('(prefers-reduced-motion: reduce)').matches &&
-    cameraAnimation?.playState !== 'running';
-  cameraAnimation?.cancel();
-  presentationWorld.style.transition = animate ? 'none' : '';
-  transform(presentationWorld, view);
-  if (animate) {
-    // The higher-index frame owns this edge. Reverse the curve when going back.
-    const target = previous < presentationIndex ? step : { ...step, transition: { ...settings, bend: -settings.bend } };
-    animateCamera(from, target, view, settings);
+  const destination = fitView(presentationViewport, view.rect, view.wide ? 90 : 75, view.maxScale);
+  const reverse = !wasTemporary && !frame && previous === presentationIndex + 1;
+  const settings = (reverse ? presentationSteps[previous]?.transition : step?.transition) ?? DEFAULT_MOVE;
+  const animate = currentPresentationView && !immediate && !resize &&
+    (previous !== presentationIndex || wasTemporary || frame) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  presentationWorld.style.transition = 'none';
+  if (animate) animateCamera(currentPresentationView, view, destination, settings, reverse);
+  else {
+    cameraAnimation?.cancel();
+    transform(presentationWorld, destination);
   }
+  currentPresentationView = view;
   presentationWorld.querySelectorAll('.frame').forEach((element) => {
     const inView = visible.has(element.dataset.frameId);
     element.classList.toggle('is-current', inView && Boolean(step));
-    element.querySelector('.frame-jump').disabled = !wide || !inView;
+    element.querySelector('.frame-jump').disabled = !view.wide || !inView;
   });
-  presentationWorld.querySelectorAll('[data-from][data-to]').forEach((element) => {
+  presentationWorld.querySelectorAll('.connection').forEach((element) => {
     element.classList.toggle('outside-step', !visible.has(element.dataset.from) || !visible.has(element.dataset.to));
   });
-  byId('presentation-progress').textContent = step ? `${presentationIndex + 1} / ${presentationSteps.length}` : 'Overview';
-  byId('presentation-name').textContent = group ? step.title : deck.title;
-  byId('previous-frame').disabled = presentationIndex < 0;
-  byId('next-frame').disabled = presentationIndex >= presentationSteps.length - 1;
+  presentationWorld.querySelectorAll('[data-edge-from]').forEach((element) => {
+    const from = element.dataset.edgeFrom.split(' ');
+    const to = element.dataset.edgeTo.split(' ');
+    element.classList.toggle('outside-step', ![...from, ...to].some((id) => visible.has(id)) ||
+      [...from, ...to].some((id) => id && !visible.has(id)));
+  });
+  byId('presentation-progress').textContent = frame ? 'Frame detail' :
+    step ? `${presentationIndex + 1} / ${presentationSteps.length}` : 'Overview';
+  byId('presentation-name').textContent = frame?.title || (step ? storyTitle(step) : deck.title);
+  byId('previous-frame').disabled = !frame && presentationIndex < 0;
+  byId('next-frame').disabled = !frame && presentationIndex >= presentationSteps.length - 1;
+  byId('return-story').hidden = !frame;
   byId('presentation-overview').setAttribute('aria-pressed', String(!step));
 }
 
 function startPresentation(index = 0) {
-  if (!deck.frames.length) return;
-  presentationSteps = storySteps(deck);
+  presentationSteps = storySteps(deck).filter((stop) => viewForStop(deck, stop));
+  if (!presentationSteps.length) return;
   renderWorld(presentationWorld, false);
   presentation.showModal();
   presentationIndex = -1;
-  movePresentation(index);
+  temporaryFrame = undefined;
+  currentPresentationView = undefined;
+  movePresentation(index, { immediate: true });
 }
+
+function navigatePresentation(delta) {
+  movePresentation(temporaryFrame ? presentationIndex : presentationIndex + delta);
+}
+
+function openStopDialog(stop) {
+  editingStop = stop;
+  const types = Object.entries(targetLabels);
+  if (!stop) types.push(['section', 'Section']);
+  byId('stop-dialog-title').textContent = stop ? 'Change stop target' : 'Add story stop';
+  byId('stop-type').replaceChildren(...types.map(([value, name]) => new Option(name, value)));
+  byId('stop-type').value = stop?.target.type ?? (selectedItem() ? 'object' : deck.frames.length ? 'frame' : 'canvas');
+  updateStopDialog();
+  byId('stop-dialog').showModal();
+}
+
+function updateStopDialog() {
+  const type = byId('stop-type').value;
+  const select = byId('stop-target');
+  let options = [];
+  if (type === 'frame') options = deck.frames.map((frame) => [frame.id, frame.title || 'Untitled frame']);
+  if (type === 'object') options = deck.frames.flatMap((frame) =>
+    frame.items.map((item) => [`${frame.id}:${item.id}`,
+      `${frame.title || 'Untitled frame'} · ${item.text.trim().slice(0, 60) || itemLabels[item.type]}`]));
+  const needsTarget = type === 'frame' || type === 'object';
+  byId('stop-target-field').hidden = !needsTarget;
+  byId('stop-target-label').textContent = type === 'object' ? 'Object' : 'Frame';
+  select.replaceChildren(...options.map(([value, label]) => new Option(label, value)));
+  const target = editingStop?.target;
+  const frameId = target?.frameId ?? selectedFrameId;
+  const itemId = target?.itemId ?? selectedItemId;
+  const preferred = type === 'frame' ? frameId : `${frameId}:${itemId}`;
+  if (options.some(([value]) => value === preferred)) select.value = preferred;
+  const hint = needsTarget && !options.length ? 'Place an eligible frame or object on the canvas first.'
+    : type === 'wide' && deck.frames.length < 2 ? 'Add two frames to create a zoom-out step.'
+    : type === 'section' ? 'Organize stops inside this section using their Section setting.' : '';
+  byId('stop-dialog-hint').textContent = hint;
+  byId('stop-dialog-hint').hidden = !hint;
+  byId('confirm-stop').disabled = (needsTarget && !options.length) || (type === 'wide' && deck.frames.length < 2);
+  byId('confirm-stop').textContent = type === 'region' ? 'Draw region' : type === 'wide'
+    ? 'Choose frames' : type === 'section' ? 'Add section' : editingStop ? 'Save target' : 'Add stop';
+}
+
+function assignTarget(stop, target, anchor) {
+  if (stop) {
+    mutate(() => {
+      stop.target = target;
+      stop.automatic = false;
+      selectedStoryId = stop.id;
+    });
+    revealInspector();
+  } else insertStop(newStop(target), anchor);
+}
+
+function currentRegion() {
+  const pad = Math.min(42, viewport.clientWidth * 0.1);
+  return {
+    x: Math.round(clamp((pad - camera.x) / camera.scale, -10000000, 10000000)),
+    y: Math.round(clamp((pad - camera.y) / camera.scale, -10000000, 10000000)),
+    w: Math.round(clamp((viewport.clientWidth - 2 * pad) / camera.scale, 1, 100000)),
+    h: Math.round(clamp((viewport.clientHeight - 2 * pad) / camera.scale, 1, 100000)),
+  };
+}
+
+function worldPoint(event) {
+  const { left, top } = viewport.getBoundingClientRect();
+  return {
+    x: Math.round(clamp((event.clientX - left - camera.x) / camera.scale, -10000000, 10000000)),
+    y: Math.round(clamp((event.clientY - top - camera.y) / camera.scale, -10000000, 10000000)),
+  };
+}
+
+byId('add-stop').onclick = () => openStopDialog();
+byId('stop-type').onchange = updateStopDialog;
+byId('cancel-stop').onclick = () => byId('stop-dialog').close();
+byId('stop-form').onsubmit = (event) => {
+  event.preventDefault();
+  const type = byId('stop-type').value;
+  const [frameId, itemId] = byId('stop-target').value.split(':');
+  const stop = editingStop;
+  const anchor = selectedStoryId ?? activeStop()?.id;
+  byId('stop-dialog').close();
+  setTool('select');
+  if (type === 'region') {
+    setTool('region');
+    regionDraft = { stop, anchor, rect: stop?.target.type === 'region' ? { ...stop.target.rect } : null };
+    render();
+  } else if (type === 'wide') beginBuilder('group', stop, true);
+  else if (type === 'section') insertStop(newSection(), anchor);
+  else if (type === 'frame' && frameId) assignTarget(stop, { type, frameId }, anchor);
+  else if (type === 'object' && frameId && itemId) assignTarget(stop, { type, frameId, itemId }, anchor);
+  else if (type === 'canvas') assignTarget(stop, { type }, anchor);
+};
+byId('use-current-region').onclick = () => {
+  if (!regionDraft) return;
+  regionDraft.rect = currentRegion();
+  render();
+};
+function saveRegion() {
+  if (!regionDraft?.rect) return;
+  const { stop, anchor, rect } = regionDraft;
+  setTool('select');
+  assignTarget(stop, { type: 'region', rect }, anchor);
+}
+byId('save-region').onclick = saveRegion;
+byId('save-region').onpointerup = (event) => {
+  if (event.pointerType !== 'touch' || !event.isPrimary) return;
+  const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+  if (event.clientX >= left && event.clientX <= right && event.clientY >= top && event.clientY <= bottom) {
+    // A touch browser can suppress the click immediately after a canvas drag.
+    saveRegion();
+  }
+};
+byId('cancel-region').onclick = () => setTool('select');
 
 function openMenu(open) {
   byId('file-menu').hidden = !open;
@@ -855,9 +1155,10 @@ function openMenu(open) {
 
 function replaceDeck(nextDeck) {
   setTool('select');
+  collapsedSections.clear();
   mutate(() => {
     deck = nextDeck;
-    selectedOverviewId = undefined;
+    selectedStoryId = undefined;
     selectedConnectionId = undefined;
     selectedFrameId = deck.frames[0]?.id;
     selectedItemId = undefined;
@@ -867,16 +1168,52 @@ function replaceDeck(nextDeck) {
   openMenu(false);
 }
 
-function exportDeck() {
-  const blob = new Blob([JSON.stringify(deck, null, 2)], { type: 'application/json' });
+function downloadJson(text, filename) {
+  const blob = new Blob([text], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `${deck.title.trim().replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-+|-+$/g, '') || 'presentation'}.orbit.json`;
+  link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   openMenu(false);
 }
+
+function exportDeck() {
+  const name = deck.title.trim().replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-+|-+$/g, '') || 'presentation';
+  downloadJson(JSON.stringify(deck, null, 2), `${name}.orbit.json`);
+}
+
+byId('download-saved').onclick = () => {
+  if (savedDeck.raw !== null) downloadJson(savedDeck.raw, 'orbit-stored-recovery.orbit.json');
+};
+byId('recover-saved').onclick = () => {
+  if (saveConflict) {
+    notify('Export this copy and reload to see the other tab’s saved deck.');
+    return;
+  }
+  try {
+    if (localStorage.getItem(STORAGE_KEY) !== savedDeck.snapshot) {
+      saveConflict = true;
+      throw new Error('Another tab changed the saved deck. Export this copy and reload.');
+    }
+    if (savedDeck.snapshot !== null) {
+      localStorage.setItem(`orbit.deck.recovery.${Date.now()}`, savedDeck.snapshot);
+    }
+    savedDeck.error = undefined;
+    persist();
+    openMenu(false);
+  } catch (error) {
+    notify(error.message || 'The backup could not be saved.');
+  }
+};
+window.addEventListener('storage', (event) => {
+  if ((event.key === STORAGE_KEY || event.key === null) && event.newValue !== savedDeck.snapshot) {
+    saveConflict = true;
+    persist();
+    notify('Another tab changed the saved deck. Export this copy before reloading.');
+  }
+});
 
 function togglePanel(panelId, buttonId) {
   const panel = byId(panelId);
@@ -973,42 +1310,25 @@ byId('show-shortcuts').onclick = () => byId('shortcuts-dialog').showModal();
 storyList.addEventListener('click', (event) => {
   const row = event.target.closest('.story-row');
   if (!row) return;
-  const id = row.dataset.id;
-  const overview = deck.overviews.find((entry) => entry.id === id);
-  if (overview) {
-    if (!picking()) {
-      if (tool === 'path') setTool('select');
-      selectOverview(overview);
-      storyList.querySelector(`[data-id="${id}"] .story-select`)?.focus({ preventScroll: true });
-    }
+  const node = storyEntry(row.dataset.id)?.node;
+  if (!node) return;
+  if (event.target.closest('[data-section-toggle]')) {
+    if (collapsedSections.has(node.id)) collapsedSections.delete(node.id);
+    else collapsedSections.add(node.id);
+    renderStory();
+    storyList.querySelector(`[data-section-toggle="${node.id}"]`)?.focus({ preventScroll: true });
     return;
   }
   if (picking()) {
-    chooseBuilderFrame(id);
-    storyList.querySelector(`[data-id="${id}"] .story-select`)?.focus({ preventScroll: true });
-    return;
-  }
-  if (tool === 'path') {
-    choosePathFrame(id);
-    storyList.querySelector(`[data-id="${id}"] .story-select`)?.focus({ preventScroll: true });
-    return;
-  }
-  if (id !== selectedFrameId || selectedItemId || selectedOverviewId || selectedConnectionId || inspectorTab !== 'frame') {
-    setSelection(id);
-    storyList.querySelector(`[data-id="${id}"] .story-select`)?.focus({ preventScroll: true });
-  }
-  const frame = selectedFrame();
-  const left = frame.x * camera.scale + camera.x;
-  const top = frame.y * camera.scale + camera.y;
-  if (left + frame.w * camera.scale < 0 || left > viewport.clientWidth ||
-      top + frame.h * camera.scale < 0 || top > viewport.clientHeight) {
-    focusFrame(frame);
-  }
+    if (node.target?.type === 'frame') chooseBuilderFrame(node.target.frameId);
+  } else if (tool === 'path' && node.type === 'stop') choosePathStop(node);
+  else selectStory(node);
+  restoreStoryFocus(node.id);
 });
 storyList.addEventListener('dblclick', (event) => {
-  const row = event.target.closest('.story-row');
-  const frame = row && deck.frames.find((entry) => entry.id === row.dataset.id);
-  if (frame && !picking()) focusFrame(frame);
+  const node = storyEntry(event.target.closest('.story-row')?.dataset.id)?.node;
+  const view = node?.type === 'stop' && viewForStop(deck, node);
+  if (view && !picking()) focusFrame(view.rect, view.maxScale);
 });
 storyList.addEventListener('dragstart', (event) => {
   storyDrag = event.target.closest('.story-row[draggable="true"]')?.dataset.id;
@@ -1026,14 +1346,26 @@ storyList.addEventListener('drop', (event) => {
   const row = event.target.closest('.story-row');
   if (!row || !storyDrag) return;
   event.preventDefault();
-  reorder(deck.frames.findIndex((frame) => frame.id === storyDrag), deck.frames.findIndex((frame) => frame.id === row.dataset.id));
+  const from = storyEntry(storyDrag);
+  const to = storyEntry(row.dataset.id);
   storyDrag = undefined;
+  if (!from || !to || from.node === to.node || to.ancestors.includes(from.node.id)) return;
+  if (to.parent && !canMoveTo(from, storyEntry(to.parent.id))) return;
+  const { top, height } = row.getBoundingClientRect();
+  const after = event.clientY > top + height / 2;
+  const adjustment = from.siblings === to.siblings && from.index < to.index ? 1 : 0;
+  mutate(() => {
+    from.siblings.splice(from.index, 1);
+    to.siblings.splice(to.index + Number(after) - adjustment, 0, from.node);
+  });
+  restoreStoryFocus(from.node.id);
 });
 storyList.addEventListener('dragend', () => { storyDrag = undefined; });
 
 viewport.tabIndex = 0;
 viewport.addEventListener('wheel', (event) => {
   event.preventDefault();
+  if (drag?.region) return;
   const { left, top } = viewport.getBoundingClientRect();
   const delta = event.deltaY * (event.deltaMode ? 22 : 1);
   zoomTo(camera.scale * Math.exp(-delta * 0.0015), event.clientX - left, event.clientY - top);
@@ -1050,6 +1382,11 @@ viewport.addEventListener('pointerdown', (event) => {
   const hand = tool === 'pan' || spaceHeld || event.button === 1;
   const pan = hand || (!frameId && !bending);
   viewport.focus({ preventScroll: true });
+  if (!hand && tool === 'region' && regionDraft) {
+    drag = { id: event.pointerId, region: true, origin: worldPoint(event), previous: regionDraft.rect };
+    viewport.setPointerCapture(event.pointerId);
+    return;
+  }
   if (!hand && picking() && frameId) {
     chooseBuilderFrame(frameId);
     return;
@@ -1063,25 +1400,41 @@ viewport.addEventListener('pointerdown', (event) => {
     return;
   }
   if (!pan && !bending && (frameId !== selectedFrameId || itemId !== selectedItemId ||
-      selectedOverviewId || selectedConnectionId)) {
+      selectedStoryId || selectedConnectionId)) {
     setSelection(frameId, itemId);
   }
-  const target = pan ? camera : selectedItem() ?? selectedFrame();
+  const target = pan ? camera : bending ? activeStop() : selectedItem() ?? selectedFrame();
+  if (!target) return;
   drag = {
     id: event.pointerId, pan, resize, target, moved: false,
     startX: event.clientX, startY: event.clientY,
     x: target.x, y: target.y, w: target.w, h: target.h,
   };
   if (bending && !pan) {
-    const index = deck.frames.indexOf(target);
-    drag.normal = motionCurve(deck.frames[index - 1], target).normal;
-    drag.bend = target.transition?.bend ?? 0;
+    const steps = storySteps(deck).filter((entry) => viewForStop(deck, entry));
+    const previous = viewForStop(deck, steps[steps.indexOf(target) - 1]);
+    const current = viewForStop(deck, target);
+    drag.normal = motionCurve(previous.rect, current.rect).normal;
+    drag.bend = target.transition.bend;
   }
   viewport.setPointerCapture(event.pointerId);
 });
 
 viewport.addEventListener('pointermove', (event) => {
   if (event.pointerId !== drag?.id) return;
+  if (drag.region) {
+    const current = worldPoint(event);
+    const x = Math.min(drag.origin.x, current.x);
+    const y = Math.min(drag.origin.y, current.y);
+    const w = Math.min(100000, Math.abs(drag.origin.x - current.x));
+    const h = Math.min(100000, Math.abs(drag.origin.y - current.y));
+    if (regionDraft && w * camera.scale >= 4 && h * camera.scale >= 4) {
+      regionDraft.rect = { x, y, w, h };
+      byId('save-region').disabled = false;
+      renderWorld(world, true);
+    }
+    return;
+  }
   const dx = event.clientX - drag.startX;
   const dy = event.clientY - drag.startY;
   if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
@@ -1098,7 +1451,7 @@ viewport.addEventListener('pointermove', (event) => {
   const frame = selectedFrame();
   if (drag.normal) {
     const displacement = (dx * drag.normal.x + dy * drag.normal.y) / camera.scale;
-    setMotion(drag.target, 'bend', Math.round(clamp(drag.bend + displacement, -2000, 2000)));
+    drag.target.transition.bend = Math.round(clamp(drag.bend + displacement, -2000, 2000));
   } else if (drag.resize) {
     drag.target.w = Math.round(clamp(drag.w + dx / camera.scale, item ? 1 : 48,
       item ? Math.max(1, frame.w - item.x) : 100000));
@@ -1115,6 +1468,12 @@ viewport.addEventListener('pointermove', (event) => {
 
 function finishDrag(event) {
   if (event.pointerId !== drag?.id) return;
+  if (drag.region) {
+    if (regionDraft && event.type !== 'pointerup') regionDraft.rect = drag.previous;
+    drag = undefined;
+    render();
+    return;
+  }
   const text = event.type === 'pointerup' && !drag.moved && !drag.pan && !drag.resize && !drag.normal
     ? selectedItem() : undefined;
   if (!drag.pan && drag.moved) {
@@ -1155,8 +1514,9 @@ function editSelectedText() {
 byId('present').onclick = () => startPresentation();
 byId('exit-presentation').onclick = () => presentation.close();
 presentation.addEventListener('close', () => cameraAnimation?.cancel());
-byId('previous-frame').onclick = () => movePresentation(presentationIndex - 1);
-byId('next-frame').onclick = () => movePresentation(presentationIndex + 1);
+byId('previous-frame').onclick = () => navigatePresentation(-1);
+byId('next-frame').onclick = () => navigatePresentation(1);
+byId('return-story').onclick = () => movePresentation(presentationIndex);
 byId('presentation-overview').onclick = () => movePresentation(-1);
 byId('presentation-path').onclick = () => {
   const hidden = presentation.classList.toggle('hide-story-path');
@@ -1164,7 +1524,10 @@ byId('presentation-path').onclick = () => {
 };
 presentationWorld.addEventListener('click', (event) => {
   const frameId = event.target.closest('.frame-jump:not(:disabled)')?.closest('.frame').dataset.frameId;
-  if (frameId) movePresentation(presentationSteps.findIndex((step) => step.id === frameId));
+  if (!frameId) return;
+  const index = presentationSteps.findIndex(({ target }) => target.type === 'frame' && target.frameId === frameId);
+  if (index >= 0) movePresentation(index);
+  else movePresentation(presentationIndex, { frame: deck.frames.find(({ id }) => id === frameId) });
 });
 
 document.addEventListener('click', (event) => {
@@ -1172,17 +1535,17 @@ document.addEventListener('click', (event) => {
 });
 document.addEventListener('keydown', (event) => {
   if (presentation.open) {
-    if (event.key === 'ArrowRight' || event.key === 'PageDown') movePresentation(presentationIndex + 1);
-    else if (event.key === 'ArrowLeft' || event.key === 'PageUp') movePresentation(presentationIndex - 1);
+    if (event.key === 'ArrowRight' || event.key === 'PageDown') navigatePresentation(1);
+    else if (event.key === 'ArrowLeft' || event.key === 'PageUp') navigatePresentation(-1);
     else if (event.key.toLowerCase() === 'o') movePresentation(-1);
     else return;
     event.preventDefault();
     return;
   }
-  if (byId('shortcuts-dialog').open) return;
+  if (byId('shortcuts-dialog').open || byId('stop-dialog').open) return;
   if (event.key === 'Escape') {
     openMenu(false);
-    if (tool === 'path' || picking()) setTool('select');
+    if (tool === 'path' || tool === 'region' || picking()) setTool('select');
   }
   if (event.target.closest('input, textarea, select, [contenteditable]')) return;
   const key = event.key.toLowerCase();
@@ -1219,9 +1582,12 @@ new ResizeObserver(() => {
 }).observe(viewport);
 new ResizeObserver(() => {
   if (presentation.open && (presentedSize[0] !== presentationViewport.clientWidth ||
-      presentedSize[1] !== presentationViewport.clientHeight)) movePresentation(presentationIndex);
+      presentedSize[1] !== presentationViewport.clientHeight)) {
+    movePresentation(presentationIndex, { frame: temporaryFrame, resize: true });
+  }
 }).observe(presentationViewport);
 
 persist();
 render();
 fitCanvas();
+if (savedDeck.error) notify('Autosave is paused. Open the project menu to download or back up the stored deck.');
