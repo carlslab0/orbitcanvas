@@ -2,6 +2,46 @@
 
 Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on a shared canvas, put them in story order, and present by moving the camera from frame to frame. The included **Beyond the Horizon** deck demonstrates the workflow.
 
+## Orbit 0.12 · Motion and presenting
+
+- Try **First flight** at [localhost:3000/?demo=first-flight](http://localhost:3000/?demo=first-flight) when running the editor. Choose **Templates → First flight → Use** to open an editable copy. Generate the same example with `node examples/flightpath.mjs > flightpath.orbit.json`.
+- Shift-click frame backgrounds or use **Multi**. Drag, align, distribute and duplicate several frames with their internal story and notes. Use **Add zoom-out stop** to visit the whole selection in one step.
+- Select several objects and open **Animate**. Play them together or open **Timing** to stagger their entrances. Preview fades, rises, wipes and pops. Rewind or skip a group in one press.
+- In Present or offline HTML, use **L** for a laser pointer, **S** for a spotlight and **B** to blank the screen. **Esc** clears a tool. Open an unlisted frame from a wide view, then return to the same reveal with Next.
+- Compare up to three bar or line series. Paste a table with a header row or edit the data directly. Play a local audio or video clip on entry, loop it, or start muted.
+- Search, sort, star and file local decks in folders. The organization stays in the browser. The optional [MCP server](MCP.md) can edit timings, playback flags and series data.
+- The [release notes](RELEASE.md) cover compatibility and known limits. The in-app Help has step-by-step instructions.
+
+## Orbit 0.11 · Interactive MCP
+
+- Open **Project menu → MCP workspace → Story map** for an offline preview of the route in the current project. In a connected client, call `show_story` for the same interactive map of a workspace file. Clients without MCP Apps get a text outline.
+- Use **Client setup** to configure your local Python installation. The [server guide](MCP.md) covers the installable wheel, source installation, Codex, VS Code, stdio and Streamable HTTP. Orbit has no built-in generation service.
+- Choose **Project menu → Deck styles** to preview five combinations of frame colors and type. Include free text to try a different font on gallery templates. The choice is optional and the edit is undoable.
+- In **Present**, zoom with the magnifier, wheel or pinch. Select **+ Save view** to remember a camera position. Exit Present to insert the new regions after their original stops. Undo once to remove the set.
+
+## Orbit 0.10 · Explore and reuse
+
+- During a talk, wheel or pinch to zoom. You can also press **E** or use the magnifier, tap to enlarge a detail and drag to pan. **Back to story** or **Esc** restores the same view and animation step. This works in the live audience window and exported HTML too.
+- Select a frame or objects and choose **Save to collection**. In another local project, open **Project menu → My collection** to place a fresh, editable copy. Collections live in this browser. Move projects between devices with JSON.
+- MCP clients can preview unsaved changes as an image, reuse a frame across files and reorder a section in one operation. See the [tool reference](MCP.md#tools).
+
+## Orbit 0.9 · MCP workspace
+
+Open **Project menu → MCP workspace** to exchange files with a local Model Context Protocol client. The optional [Orbit MCP server](MCP.md) inspects and audits decks, turns supplied outlines into linked presentations, edits objects and camera stops, and can render previews and exports. The server has no model or generation API, runs separately from the web editor and starts read-only.
+
+- Use the **Chart** tool to insert editable bar, line and donut charts from spreadsheet data. Select the group to edit its data and design.
+- Highlight a phrase in the Inspector or inline text editor and apply bold, italic, underline or a distinct color.
+- PowerPoint import handles grouped objects, simple master and layout content, theme colors and mixed text styles.
+- Orbit reads project versions 1–8. The MCP server works with versions 7 and 8. Open older files in the browser and export a fresh copy.
+
+## Creative Studio
+
+- Preview seven editable templates, sketch directly on the canvas or create a branching **Topic** map. Each topic includes a map stop, cards with links and a return path.
+- Group, rotate, resize, snap, nudge and align objects within a layer. Alt-click selects a single group member. Change typography, opacity and image orientation. Link objects to a stop or a web page.
+- Use **Media** for browser-playable video or audio up to 10 MB per clip and PDFs up to 25 MB. Up to 24 PDF pages become images per import. PDF.js and its worker are bundled under the Apache 2.0 license in assets/media-LICENSE.txt.
+- Use **Project menu → Insert PowerPoint slides** for up to 24 slides at a time from a .pptx file up to 25 MB. Editable text, solid shapes, grouped artwork and embedded pictures are supported. Nested groups are flattened. Charts, gradients, animations, font metrics and complex master layouts may differ or be missing. For visual fidelity, use a PDF.
+- On phones, pinch to zoom and swipe to present. The player and downloaded HTML support timed steps, looping and full screen where available. Autoplay pauses on manual navigation or embedded playback.
+
 ## Run locally
 
 Run the development server from this directory. It requires Python 3 and uses only the standard library.
@@ -10,21 +50,56 @@ Run the development server from this directory. It requires Python 3 and uses on
 python3 serve.py
 ```
 
-Open [localhost:3000](http://localhost:3000/). To self-host on an existing static server, publish `index.html`, `styles.css`, `app.js`, and `model.js` together. There is no build step, database, or runtime dependency.
+Open [localhost:3000](http://localhost:3000/). The editor works without a build step. Static hosting supports local editing and exports. Publish the HTML, CSS and JavaScript files at the project root together with the assets directory and the public file `orbit_mcp/story_map.html`. Keep workspace files outside the site.
+
+## Offline editing
+
+For a standalone editor, run `python3 portable.py Orbit.html` and open the resulting file in a current Chromium browser. It includes the editor, Help and all four export formats. Back up work as editable JSON. Browser storage for file URLs can depend on the browser and file path.
+
+On HTTPS or localhost, open the project menu and wait for **Ready offline** before disconnecting. The service worker caches the application shell, Help, presenter and export dependencies. Hosted copies, API responses and remote images are excluded. Increment the cache version in offline.js whenever publishing changed assets.
+
+## Start with the canvas
+
+Double-click empty space and type. Tap a spot before choosing Shape or Arrow. Drag an object across the edge of a frame to detach it. Drop it entirely inside a frame to attach it. Shift-click several free objects and choose **Frame selection** to wrap them. Choose **Zoom stop** to track one object, or **Draw view** to save any area of the composition as a stop. See [the editor comparison](RESEARCH.md) for the design rationale.
+
+## Save and collaborate
+
+The project menu opens **Deck library** for new projects, switching, renaming, duplication and trash recovery. Each browser stores decks and embedded images in IndexedDB. Orbit imports the previous browser save once, keeping the old localStorage keys intact. Two tabs editing the same local project can diverge. In the stale tab use **Deck library → Save as copy**. When IndexedDB is unavailable the editor falls back to one localStorage deck. Export portable JSON backups before clearing site data.
+
+To enable optional collaboration, choose a private database location outside the project. For example, run the following from the project directory.
+
+```sh
+mkdir -p ../orbit-private
+python3 serve.py --db ../orbit-private/decks.sqlite3
+```
+
+For a network deployment, use an HTTPS reverse proxy with site-level access controls, request limits, and backups for the SQLite file. Anyone who can reach the sharing service can create a hosted copy. Keep the database and its directory private. The bundled Python server is intended for development and trusted deployments.
+
+1. Choose **Share & comments → Create hosted copy**. This creates a separate project. Open the shared editor and bookmark the private owner link.
+2. In the shared editor choose **Share & comments** to issue a viewer or editor link. Anyone with that link and site access receives its role. Editors see notes and comments. The server removes these fields from viewer responses. Display names on comments are self-reported.
+3. Invitations remain valid until revoked. Sessions expire after 24 hours. The server authorizes each poll and write. Revoke a link to end future access. This cannot erase previously downloaded content.
+4. Keep the shared tab open until Synced appears. Edits retry after reconnection. A revision check and three-way merge combine separate changes. The first saved value wins simultaneous edits to a field. Deletions win over edits. Download the conflicting local draft from the sharing dialog before leaving. Undo history resets when another user's edits are applied.
 
 ## Edit and present
 
 - Start from the sample or choose **New presentation** from the project menu. Add frames from the toolbar. Drag them on the canvas or enter positions and sizes in the inspector.
 - Use the inspector to edit a frame’s title, subtitle, and color. The toolbar adds text, shapes, and images to the selected frame and switches to Select. Drag the new element to move it, or drag its corner handle to resize it. Double-click or double-tap text to edit it in the inspector.
-- Drag frames within **Story path** or use **Move earlier** and **Move later** in the inspector to change playback order. The canvas layout stays in place.
+- Use **Add stop** to visit a frame again, focus on one object, draw a canvas region, or return to the whole canvas. For a region, draw the rectangle or choose **Use view**, then choose **Save region**. Use **Change target** to retarget an existing stop.
+- Drag stops in **Story path** or use **Move earlier** and **Move later** in the inspector. Create a **Section** from **Add stop**, select it to add stops inside it, or use the **Section** field to move existing stops and sections. Story order is independent of canvas stacking.
 - Use the **Hand** tool to pan and the wheel or canvas controls to zoom. **Fit canvas** returns to the overview.
-- Use **Path** to set playback order directly on the canvas. Tap frames in the order you want to visit them. Frames you skip follow the ones you picked. Select a destination frame and drag the diamond on its incoming line to bend the camera move. In the inspector, adjust **Time (ms)** and choose **Preview move** to watch it.
-- To make a multi-frame view part of the presentation, select a frame, choose **Zoom-out step** above the canvas, then select at least two frames and choose **Save step**. The step plays after the original selection. Change its title, position, or included frames in the inspector.
+- Use **Path** to set playback order within a section. Tap frames or story stops and drag the diamond on an incoming line to bend the move. Adjust **Time (ms)** and choose **Preview move** in the inspector to watch it.
+- Choose **Zoom-out step** to select several frames for one wide view. Tap at least two frames and choose **Save step**. Change the step's title, position, or included frames in the inspector.
 - Use **Connect frames** to draw a relationship. Select the starting frame and then the destination. Select the line to label it or reverse its arrow. Use **Arrow** in the toolbar for an arrow shape inside a frame, with color, size, and direction in the inspector.
+- Open **Animate** for a story stop, choose an object, and add an **Appear**, **Fade in**, or **Fade out** effect. Set starting visibility and reorder effects. Choose **Preview animations** to try them. Next and Previous step through groups of effects before moving the camera.
 - Choose **Present**. Use the arrow keys to advance and the map button to jump to any frame from the overview. Press **Esc** to return to the editor. Orbit respects the browser’s reduced-motion preference.
 - The map button shows all frames at any time. The path button shows or hides the dotted story path. Labeled frame connections are visible in the overview and in zoom-out steps that include both endpoints.
+- Choose **Help** in the top bar for a plain-language guide to the editor, story, animations, presentation controls, and file handling.
 
-Orbit autosaves one active deck in the browser. The project menu exports an `.orbit.json` file with the frame layout, sequence, and content, including images uploaded through the editor. Import that file to continue on another browser or instance. Export a copy before clearing browser storage. When browser storage fills, the save indicator reports that local autosave is unavailable and the current deck remains exportable.
+The project menu exports an editable `.orbit.json` file with content, private notes, layouts, story stops, animations and connections. JSON imports open as separate projects in the library.
+
+## Deliver a presentation
+
+Write notes in the Stop tab. Open Present and select Presenter to see the timer, notes, next cue and separate audience window. Only share the audience window. Use the project menu for offline HTML playback, PDF or PowerPoint. PDF and PPTX contain one image per playable stop showing all objects. Text in these two exports is static. Notes stay in the editable JSON. Third-party export licenses are in assets/EXPORT-LICENSES.txt.
 
 ## Verify
 
@@ -32,6 +107,29 @@ With the server running, use the Chromium smoke suite. The suite requires Python
 
 ```sh
 python3 tests/smoke.py http://localhost:3000/
+python3 tests/presenter.py http://localhost:3000/
+python3 tests/free_canvas.py http://localhost:3000/
+python3 tests/studio.py http://localhost:3000/
+python3 tests/richtext.py http://localhost:3000/
+python3 tests/charts.py http://localhost:3000/
+python3 tests/workspace.py http://localhost:3000/
+python3 tests/explore.py http://localhost:3000/
+python3 tests/rehearsal.py http://localhost:3000/
+python3 tests/stylesets.py http://localhost:3000/
+python3 tests/local_map.py http://localhost:3000/
+python3 tests/collection.py http://localhost:3000/
+python3 tests/drawing.py http://localhost:3000/
+python3 tests/media.py http://localhost:3000/
+python3 tests/powerpoint.py http://localhost:3000/
+python3 tests/library_e2e.py http://localhost:3000/
+node tests/frame_selection.mjs
+for scenario in first_flight frame_sets choreography presenter_tools stage_focus story_safety library_organize multiseries media_controls
+do
+  python3 "tests/$scenario.py" http://localhost:3000/ || exit 1
+done
+python3 -m unittest discover -s tests -v
+# Run against a separate server with --db pointing to a test database
+python3 tests/sharing_e2e.py http://localhost:3002/
 ```
 
 Read [the product research brief](RESEARCH.md) for the Prezi workflows and open-source projects that informed Orbit’s design. See [LICENSE](LICENSE) for reuse terms.

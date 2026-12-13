@@ -1,6 +1,6 @@
 # Orbit implementation roadmap
 
-Five updates, each with its own testable release and a pause for webview feedback. This is the implementation plan. The deployed Orbit app and its deck files are the baseline.
+All five updates are complete. The initial plan below is retained for reference. Following the request to finish without further pauses, the last two releases moved through automated checks in one run.
 
 **Baseline** · `carlslab0/orbitcanvas` main at `9c726f4a9104e5c064209c706c9579130ac5acdd`. The workspace commit `2b13fda` has the same source tree. The baseline passed all 13 Chromium smoke checks. The research audit is saved as `ORBIT_PREZI_GAPS.md` in the Cloud workspace. [GitHub baseline](https://github.com/carlslab0/orbitcanvas/commit/9c726f4a9104e5c064209c706c9579130ac5acdd)
 
@@ -8,11 +8,11 @@ Five updates, each with its own testable release and a pause for webview feedbac
 
 | Update | Milestone | First test tag | Accepted tag | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Independent story stops | `v0.2.0-rc.1` | `v0.2.0` | Planned |
-| 2 | Object animations | `v0.3.0-rc.1` | `v0.3.0` | Planned |
-| 3 | Creative editing tools | `v0.4.0-rc.1` | `v0.4.0` | Planned |
-| 4 | Presenter tools and exports | `v0.5.0-rc.1` | `v0.5.0` | Planned |
-| 5 | Deck library and collaboration | `v0.6.0-rc.1` | `v0.6.0` | Planned |
+| 1 | Independent story stops | `v0.2.0-rc.1` | `v0.2.0` | Accepted for continuation |
+| 2 | Object animations and in-app Help | `v0.3.0-rc.1` | `v0.3.0` | Accepted for continuation |
+| 3 | Creative editing tools | `v0.4.0-rc.1` | `v0.4.0` | Complete |
+| 4 | Presenter tools and exports | `v0.5.0-rc.1` | `v0.5.0` | Complete |
+| 5 | Deck library and collaboration | `v0.6.0-rc.1` | `v0.6.0` | Complete |
 
 1. Start each update from the last accepted release. For Update 1, use the GitHub history at the baseline plus any roadmap-only commits, after confirming the app source matches. The workspace root commit and GitHub commit have different ancestry. Fetch and branch from GitHub main once Git transport works, or publish using a commit with the verified remote parent through the connector. Check proposed tag names for collisions. Verify the GitHub tag-publishing path in parallel with local work and record the two ref states separately. Branch publication through the connector does not confirm tag access.
 2. Keep the current JSON import working. When a release changes the deck schema, validate the migrated copy before writing to a new versioned storage key. Preserve the existing key and original import. Distinguish missing, invalid, and newer-version data, and pause autosave until load or recovery succeeds. Keep a version 1 test deck with a named frame, anchored zoom-out, arrow, and uploaded image. Verify upgrade, rollback, and resume preserve each version's data. Run the existing smoke suite and update-specific checks against the actual Cloud serving entry point. Register new modules, assets, or routes with `serve.py` when needed.
@@ -66,9 +66,116 @@ Five updates, each with its own testable release and a pause for webview feedbac
 | --- | --- | --- |
 | Draft roadmap | Complete | Five scoped updates, version tags, data migrations, and test handoffs above |
 | Independent plan review | Complete | Story and editor architecture, presenter exports and collaboration, and release QA reviewed. Folded in migration recovery, deterministic replay, audience data filtering, Git history and tag verification, and test fixtures. |
-| Update 1 candidate | Pending | Record the RC commit, tests, and private webview |
-| Update 1 acceptance | Pending | Record feedback and the accepted release tag before Update 2 |
-| Update 2 candidate and acceptance | Pending | Same evidence and user test checkpoint |
-| Update 3 candidate and acceptance | Pending | Same evidence and user test checkpoint |
-| Update 4 candidate and acceptance | Pending | Same evidence and user test checkpoint |
-| Update 5 candidate and acceptance | Pending | Same evidence and user test checkpoint |
+| Update 1 candidate | Ready for review | `v0.2.0-rc.1` · 17 Chromium checks passed · [Private Cloud webview](https://5ccdacaa5510819181588447ad00f65a--3000--preview.chatgpt.site/) |
+| Update 1 acceptance | Complete | User asked to continue. Local `v0.2.0` points to the exact tested candidate. The verified GitHub source remains on `update/independent-story-stops`. |
+| Update 2 candidate | Ready for review | `v0.3.0-rc.1` · 20 Chromium checks · [Private Cloud webview](https://5ccdacaa5510819181588447ad00f65a--3000--preview.chatgpt.site/) |
+| Update 2 acceptance | Complete | User requested continuation. Local v0.3.0 matches v0.3.0-rc.1 at 94e4e05. |
+| Update 3 release | Complete | v0.4.0 on update/creative-editing. |
+| Update 4 release | Complete | v0.5.0 · 23 editor checks and 4 presenter/export checks |
+| Update 5 release | Complete | v0.6.0 · library, hosted sharing and comments |
+
+### Update 1 resume notes
+
+- Check out the candidate using the `v0.2.0-rc.1` tag or the verified `update/independent-story-stops` GitHub branch. Start it with `python3 serve.py --bind 0.0.0.0 --port 3000`.
+- Use `python3 tests/smoke.py http://localhost:3000/` with Playwright Chromium installed. The smoke suite includes a v1 deck fixture with anchored overviews, an arrow, and an embedded image. The v1 autosave remains at `orbit.deck.v1`. The current release uses `orbit.deck.v2`, and the project menu offers recovery for unreadable data.
+- In the webview, choose **Add stop → Canvas region**, draw a rectangle, and choose **Save region**. Add an **Object** stop after selecting or inserting a shape. Use **Duplicate stop** on the Stop tab to revisit a view. Create a **Section** and place a stop inside it, then use **Present** and step backward and forward.
+- The user asked to continue. The local accepted tag is `v0.2.0`.
+
+### Update 2 resume notes
+
+- Check out `v0.3.0-rc.1` from its Git bundle or use the verified `update/object-animations` GitHub branch. Start it with `python3 serve.py --bind 0.0.0.0 --port 3000`.
+- Use `python3 tests/smoke.py http://localhost:3000/` with Playwright Chromium installed. Version 1 and 2 browser saves stay in their original keys. The candidate writes to `orbit.deck.v3`. Its portable JSON format is version 3.
+- Add a text box and arrow, select a stop, then choose **Animate**. Add effects and preview them. Use Next and Previous to move through effects, then use the map to jump back. Choose **Help** to find instructions and return to the editor.
+- The candidate was accepted for continuation. Git transport still lacks access for publishing tags. Automatic approval review also rejected moving the shared default branch. The candidate branch and local bundle preserve the tested code and checkpoints.
+
+### Update 3 resume notes
+
+- Check out the local tag `v0.4.0-rc.1` from the bundle or use GitHub branch `update/creative-editing`. Run `python3 serve.py --bind 0.0.0.0 --port 3000` and `python3 tests/smoke.py http://localhost:3000/`. The [private webview](https://5ccdacaa5510819181588447ad00f65a--3000--preview.chatgpt.site/) uses that port.
+- The editor saves to `orbit.deck.v4` and leaves v1 through v3 in place. Export JSON before switching versions. The legacy fixture and animation round-trip tests are in tests/smoke.py.
+- Select a frame, choose Process, then use Multi to select the three labels. Drag, undo, align, duplicate and lock. Select a single label to copy its style. Try cropping an image and resetting it. Help covers each step.
+- After webview acceptance, tag the exact accepted build as v0.4.0 and start presenter tools. For revisions increment the candidate suffix.
+
+### Update 4 release
+
+The user requested completing all remaining updates without further pauses. Local v0.4.0 matches the tested creative editing build. Update 4 is tagged v0.5.0. Use the server and tests in README.md to resume. Browser saves now use orbit.deck.v5. Earlier keys remain intact. Private notes are kept out of the audience window, offline HTML and static slide exports.
+
+### Update 5 release
+
+Use `v0.6.0` from the complete Git bundle or the GitHub branch `update/library-sharing`. The previous release is on `update/presenter`. Release tags are local and included in the bundle. The default branch remains unchanged.
+
+- Start the private Cloud preview in /workspace/orbit with `python3 serve.py --bind 0.0.0.0 --port 3000 --db /workspace/orbit-private/decks.sqlite3`. Use a separate database on port 3002 for collaboration tests.
+- Run the commands in README.md. The fixtures cover legacy migration, independent user contexts, offline conflicts and revoking active sessions. Library version 1 stores version 5 decks. Export JSON backups before rolling back to any pre-library build.
+- In the [private webview](https://5ccdacaa5510819181588447ad00f65a--3000--preview.chatgpt.site/) open Deck library and duplicate a deck. Create a hosted copy of the duplicate, keep the owner link private, and test a viewer link from another authorized session. The private preview requires site access even when using a sharing link.
+
+
+### Canvas-first follow-up · v0.7.0
+
+Free objects share a transparent layer in deck version 6. Their positions use world coordinates. Frame tools ignore that layer. Object targets retain their IDs when changing parents. Local editing and all exports can run in a standalone browser file built by portable.py or in the cached web app. Run tests/free_canvas.py against both the HTTP URL and the built file URI. Hosted access remains optional.
+
+### Creative Studio · v0.8.0
+
+Resume on branch `update/creative-studio` or from the v0.8.0 tag in the Git bundle. Deck schema 7 reads v1–6. Export a backup before using an older editor.
+
+| Milestone | Implemented | Regression check |
+| --- | --- | --- |
+| Start quickly | Six previewable starter decks and nested topic maps with return links | tests/studio.py |
+| Edit freely | Groups, alignment guides, rotation, proportional resizing, drag selection, typography, clipboards and links | tests/studio.py and tests/smoke.py |
+| Sketch | Vector palette, pen, highlighter, touch input and individual stroke editing | tests/drawing.py |
+| Reuse files | Local clips, PDF page picker and editable PowerPoint subset | tests/media.py and tests/powerpoint.py |
+| Deliver | Pinch zoom, swipe navigation, timed playback, full screen, offline reader and portable editor | tests/studio.py, tests/free_canvas.py and tests/presenter.py |
+
+Run the commands in README.md after starting the development server. To validate a portable release, build with portable.py and run studio.py, drawing.py, media.py, powerpoint.py and free_canvas.py with the resulting absolute file URL in place of the HTTP URL. The hosted collaboration checks require a separate writable test database.
+
+Potential next work includes editable charts, richer mixed text formatting, cross-frame groups and precise import of master layouts. Larger embedded projects need storage and export size management before increasing the current file limits.
+
+### MCP workspace · v0.9.0
+
+Branch `update/mcp-workspace` adds file-based MCP authoring in place of a built-in generation service. Python and Node are optional for browser users. See [the server guide](MCP.md) for access modes and test commands.
+
+| Milestone | Delivered | Check |
+| --- | --- | --- |
+| Local file permissions | Explicit folder, read-only default, revision checks and atomic edits | test_workspace_storage.py, mcp_soak.py |
+| MCP interoperability | Official SDK stdio and authenticated loopback Streamable HTTP, resources, typed changes and audit | mcp_e2e.py, mcp_client.mjs |
+| Creation and export | Linked outline layouts, templates, native chart data, offline rendered stop previews and file exports | test_outline.py, test_mcp_charts.py, render_mcp.py |
+| Browser exchange | Workspace review, optional folder monitoring, note-free copies and client configurations | workspace.py |
+| Creative editing | Inline formatting, editable charts, CSV/TSV and grouped PowerPoint import | richtext.py, charts.py, powerpoint.py |
+
+Schema 8 stores formatting runs with UTF-16 offsets. Browser imports retain versions 1–7. The server reads versions 7 and 8. Keep JSON backups when switching versions.
+
+### Explore and reuse · v0.10.0
+
+Branch `update/interactive-presenting` keeps deck schema 8. The local v0.10.0 tag can be checked out from the Git bundle.
+
+| Milestone | Delivered | Check |
+| --- | --- | --- |
+| Present flexibly | Pinch, wheel, tap, pan and restore a partial reveal, synchronized with the audience window | explore.py, presenter.py |
+| Collect designs | Local reusable frames, grouped selections, charts and embedded media | collection.py |
+| Review edits | Full detail pagination, draft PNGs, exact sibling ordering and chart guards | test_inspection.py, test_operations.py, mcp_e2e.py |
+| Reuse across files | Revision-checked layout copy with remapped effects and private fields stripped | test_reuse.py, mcp_e2e.py |
+
+### Interactive MCP · v0.11.0
+
+Resume on GitHub branch `update/interactive-mcp` or from the local v0.11.0 tag in the Git bundle. Deck version 8 is unchanged. The optional region field `fit` allows tighter zoom for captured camera positions. Older readers may limit that zoom.
+
+| Milestone | Delivered | Check |
+| --- | --- | --- |
+| MCP Apps | Sandboxed story map, nonvisual fallback, user-triggered PNG preview, offline mirror in the editor | apps_bridge.py, local_map.py, mcp_client.mjs |
+| Easy setup | Python wheel, dependency check, source or installed launch, three client configuration formats | wheel_install.py, test_mcp_cli.py, workspace.py |
+| Deck styles | Five presets with preview and undo, optional gallery typography, matching MCP renderer | stylesets.py, mcp_e2e.py |
+| Rehearse a path | Save one or more live camera positions, retain the original talk, insert the views on exit | rehearsal.py, explore.py |
+
+Test changes in a temporary MCP folder with read-only access first. Use a separate database for sharing tests. Further parity work could include multi-series charts, cross-layer groups, richer media timelines and physical phone testing. The server remains local and opt-in.
+
+### Motion and presenting · v0.12.0
+
+Integration branch `update/animation-sequences`. See [release notes](RELEASE.md) for migration and scope. No file migration or database version change is required.
+
+| Milestone | Delivered | Regression checks |
+| --- | --- | --- |
+| Frame editing | Select and move, align, distribute, duplicate a story subset and add a wide stop | frame_selection.mjs, frame_sets.py |
+| Animation timing | Simultaneous and sequential reveals, delays, adjustable duration, four motion styles, synchronized rewind | choreography.py, test_operations.py |
+| Presenting | Highlights, blank screen, off-path detail, keyboard and focus fixes | presenter_tools.py, stage_focus.py, story_safety.py |
+| Local media and charts | Entry playback, loop and mute, editable comparison charts and MCP operations | media_controls.py, multiseries.py, test_media_options.py, test_mcp_charts.py |
+| Local library | Favorites, folders, filtering and sorting that survive other tabs editing deck content | library_organize.py, library_e2e.py |
+
+The next research priorities are native editable PowerPoint output, cross-layer selections, more flexible media timelines and testing on physical phones. Preserve a completely local authoring path. Treat an online audience service as an optional deployment with its own privacy and retention decisions.

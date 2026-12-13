@@ -8,10 +8,31 @@
   <title>Orbit — Presentation Studio</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235749e9'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='5' transform='rotate(-40 16 16)' fill='none' stroke='white' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./presenter.css">
+  <link rel="stylesheet" href="./library.css">
+  <link rel="stylesheet" href="./sharing.css">
+  <link rel="stylesheet" href="./polish.css">
+  <link rel="stylesheet" href="./drawing.css">
+  <link rel="stylesheet" href="./media.css">
+  <link rel="stylesheet" href="./topics.css">
+  <link rel="stylesheet" href="./templates.css">
+  <link rel="stylesheet" href="./creative.css">
+  <link rel="stylesheet" href="./workspace.css">
+  <link rel="stylesheet" href="./collection.css">
+  <link rel="stylesheet" href="./stylesets.css">
+  <link rel="stylesheet" href="./richtext.css">
+  <link rel="stylesheet" href="./charts.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+    <symbol id="i-chart" viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="3" width="4" height="18" rx="1"/><rect x="17" y="8" width="4" height="13" rx="1"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 19V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 10h18"/></symbol>
+    <symbol id="i-template" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="14" y="3" width="7" height="6" rx="1"/><rect x="3" y="16" width="8" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/></symbol>
+    <symbol id="i-draw" viewBox="0 0 24 24"><path d="m3 17 13-13a3 3 0 0 1 4 4L7 21l-5 1zM14 6l4 4M3 17l4 4"/></symbol>
+    <symbol id="i-media" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></symbol>
+    <symbol id="i-topic" viewBox="0 0 24 24"><circle cx="6" cy="12" r="4"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M10 12h2l3-6m-3 6 3 6"/></symbol>
+    <symbol id="i-snap" viewBox="0 0 24 24"><path d="M4 3v10a8 8 0 0 0 16 0V3h-5v10a3 3 0 0 1-6 0V3zM4 8h5m6 0h5"/></symbol>
     <symbol id="i-orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-40 12 12)"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
@@ -23,6 +44,7 @@
     <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6h14m-7 0v13m-3 0h6M5 6v3m14-3v3"/></symbol>
     <symbol id="i-shape" viewBox="0 0 24 24"><rect x="4" y="4" width="10" height="10" rx="2"/><circle cx="15" cy="15" r="5"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m4 17 4-4 3 3 4-5 5 6"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.7 0 2.4-1.6 1.4-3-1.4-2-.1-4 2.1-4h2.3A3.2 3.2 0 0 0 21 10.8C21 6.3 17 3 12 3Z"/><circle cx="7.5" cy="12" r="1"/><circle cx="10" cy="7.7" r="1"/><circle cx="15.3" cy="8" r="1"/></symbol>
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 6 4 10l4 4m-4-4h10a5 5 0 0 1 0 10h-2"/></symbol>
     <symbol id="i-redo" viewBox="0 0 24 24"><path d="m16 6 4 4-4 4m4-4H10a5 5 0 0 0 0 10h2"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -42,6 +64,8 @@
     <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h.01m5 0h.01m5 0h.01M7 13h.01m5 0h.01m5 0h.01M9 16h6"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.1 1.9c-1 .7-1.6 1.2-1.6 2.6m0 3h.01"/></symbol>
+    <symbol id="i-skip" viewBox="0 0 24 24"><path d="m6 6 6 6-6 6m6-12 6 6-6 6"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></symbol>
@@ -51,17 +75,33 @@
     <div class="brand"><span class="brand-icon"><svg class="icon"><use href="#i-orbit"/></svg></span><strong>Orbit</strong></div>
     <div class="header-divider"></div>
     <div class="project-menu">
-      <input id="deck-name" class="deck-name" aria-label="Presentation name" maxlength="160" spellcheck="false">
+      <input id="deck-name" disabled class="deck-name" aria-label="Presentation name" maxlength="160" spellcheck="false">
       <button id="file-toggle" class="icon-button file-toggle" aria-label="Project menu" aria-controls="file-menu" aria-expanded="false" title="Project menu"><svg class="icon"><use href="#i-chevron-down"/></svg></button>
       <div id="file-menu" class="file-menu" hidden>
+        <button id="open-library" hidden><svg class="icon"><use href="#i-layers"/></svg>Deck library</button>
+        <button id="deck-styles"><svg class="icon"><use href="#i-palette"/></svg>Deck styles</button>
+        <button id="collection"><svg class="icon"><use href="#i-template"/></svg>My collection</button>
+        <button id="mcp-workspace"><svg class="icon"><use href="#i-folder"/></svg>MCP workspace</button>
+        <button id="share-deck"><svg class="icon"><use href="#i-route"/></svg>Share &amp; comments</button>
+        <a id="local-decks" href="./" hidden>Back to local decks</a>
         <button id="new-deck"><svg class="icon"><use href="#i-plus"/></svg>New presentation</button>
+        <button id="new-template"><svg class="icon"><use href="#i-template"/></svg>Start from a template</button>
         <button id="open-sample"><svg class="icon"><use href="#i-orbit"/></svg>Open sample deck</button>
         <button id="import-deck"><svg class="icon"><use href="#i-upload"/></svg>Import .orbit.json</button>
+        <button id="import-pptx"><svg class="icon"><use href="#i-upload"/></svg>Insert PowerPoint slides</button>
         <button id="export-deck"><svg class="icon"><use href="#i-download"/></svg>Export .orbit.json</button>
+        <button id="export-html"><svg class="icon"><use href="#i-play"/></svg>Offline presentation (.html)</button>
+        <button id="export-pdf"><svg class="icon"><use href="#i-download"/></svg>Download PDF</button>
+        <button id="export-pptx"><svg class="icon"><use href="#i-download"/></svg>PowerPoint (.pptx)</button>
+        <span id="offline-state" role="status">Preparing offline tools…</span>
+        <button id="download-saved" hidden><svg class="icon"><use href="#i-download"/></svg>Download stored deck for recovery</button>
+        <button id="recover-saved" hidden><svg class="icon"><use href="#i-copy"/></svg>Back up stored deck and save this copy</button>
       </div>
     </div>
     <div class="header-actions">
       <span class="save-status" id="save-status" role="status"><svg class="icon"><use href="#i-check"/></svg><span>Saved locally</span></span>
+      <button id="templates" class="templates-button" aria-label="Templates" title="Browse templates"><svg class="icon"><use href="#i-template"/></svg><span>Templates</span></button>
+      <a id="open-help" class="help-link" href="./help.html" rel="noopener" aria-label="Help" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
       <button id="present" class="primary-button"><svg class="icon"><use href="#i-play"/></svg> Present</button>
     </div>
   </header>
@@ -69,21 +109,29 @@
   <nav class="app-toolbar" aria-label="Editor tools">
     <div class="toolbar-group">
       <button id="select-tool" class="toolbar-button selected" aria-pressed="true" title="Select (V)"><svg class="icon"><use href="#i-select"/></svg><span>Select</span></button>
+      <button id="multi-tool" class="toolbar-button" aria-label="Multi-select" aria-pressed="false" title="Select multiple objects"><svg class="icon"><use href="#i-copy"/></svg><span>Multi</span></button>
       <button id="pan-tool" class="toolbar-button" aria-pressed="false" title="Hand (H)"><svg class="icon"><use href="#i-hand"/></svg><span>Hand</span></button>
       <button id="path-tool" class="toolbar-button" aria-pressed="false" aria-label="Path tool" title="Build an animation path"><svg class="icon"><use href="#i-route"/></svg><span>Path</span></button>
     </div>
     <div class="toolbar-divider"></div>
     <div class="toolbar-group">
+      <button id="free-canvas" class="toolbar-button" aria-pressed="false" aria-label="Free canvas" title="Place objects anywhere"><svg class="icon"><use href="#i-orbit"/></svg><span>Free canvas</span></button>
       <button id="add-frame" class="toolbar-button" title="Add frame (F)"><svg class="icon"><use href="#i-frame"/></svg><span>Frame</span></button>
+      <button id="topics-tool" class="toolbar-button" title="Add topic or subtopic" aria-label="Topic"><svg class="icon"><use href="#i-topic"/></svg><span>Topic</span></button>
       <button id="add-text" class="toolbar-button" title="Add text (T)"><svg class="icon"><use href="#i-text"/></svg><span>Text</span></button>
       <button id="add-shape" class="toolbar-button" title="Add shape"><svg class="icon"><use href="#i-shape"/></svg><span>Shape</span></button>
+      <button id="shapes-tool" class="toolbar-button" title="More shapes" aria-label="More shapes"><svg class="icon"><use href="#i-chevron-down"/></svg></button>
       <button id="add-arrow" class="toolbar-button" aria-label="Add arrow" title="Add arrow"><svg class="icon"><use href="#i-arrow-right"/></svg><span>Arrow</span></button>
+      <button id="draw-tool" class="toolbar-button" title="Freehand drawing" aria-label="Draw"><svg class="icon"><use href="#i-draw"/></svg><span>Draw</span></button>
       <button id="add-image" class="toolbar-button" title="Add image"><svg class="icon"><use href="#i-image"/></svg><span>Image</span></button>
+      <button id="chart-tool" class="toolbar-button" title="Insert an editable chart" aria-label="Chart"><svg class="icon"><use href="#i-chart"/></svg><span>Chart</span></button>
+      <button id="media-tool" class="toolbar-button" title="Insert video, audio or PDF" aria-label="Media"><svg class="icon"><use href="#i-media"/></svg><span>Media</span></button>
     </div>
     <div class="toolbar-divider"></div>
     <div class="toolbar-group">
       <button id="undo" class="toolbar-button tool-icon-only" aria-label="Undo" title="Undo"><svg class="icon"><use href="#i-undo"/></svg></button>
       <button id="redo" class="toolbar-button tool-icon-only" aria-label="Redo" title="Redo"><svg class="icon"><use href="#i-redo"/></svg></button>
+      <button id="snap-tool" class="toolbar-button" title="Snap to alignment guides (hold Alt to bypass)" aria-label="Snap to alignment guides (hold Alt to bypass)" aria-pressed="true"><svg class="icon"><use href="#i-snap"/></svg></button>
     </div>
     <div class="toolbar-group toolbar-end">
       <button id="toggle-story" class="toolbar-button tool-icon-only" aria-label="Toggle story panel" aria-controls="story-panel" title="Toggle story panel"><svg class="icon"><use href="#i-layout"/></svg></button>
@@ -100,8 +148,11 @@
 
     <section class="editor-area" aria-label="Canvas editor">
       <div class="workspace-meta"><svg class="icon"><use href="#i-layout"/></svg><span>Workspace</span><svg class="icon workspace-chevron"><use href="#i-chevron-right"/></svg><span class="canvas-label">Canvas</span></div>
-      <div id="viewport" class="viewport"><div id="world" class="world"></div></div>
+      <div id="viewport" class="viewport"><div id="world" class="world"></div>
+        <div id="blank-guide" hidden><strong>Start anywhere</strong>Double-tap to write, drop an image or choose a shape.<br>Draw a view when you’re ready to tell the story.</div></div>
       <div class="canvas-authoring" aria-label="Canvas authoring">
+        <button id="add-stop" class="secondary-button" aria-label="Add story stop" title="Add story stop"><svg class="icon"><use href="#i-plus"/></svg><span>Add stop</span></button>
+        <button id="draw-view" class="secondary-button" aria-label="Draw a view" title="Draw a camera view"><svg class="icon"><use href="#i-frame"/></svg><span>Draw view</span></button>
         <button id="group-tool" class="secondary-button" aria-label="Add zoom-out step" aria-pressed="false" title="Add zoom-out step"><svg class="icon"><use href="#i-fit"/></svg><span>Zoom-out step</span></button>
         <button id="connect-tool" class="secondary-button" aria-label="Connect frames" aria-pressed="false" title="Connect frames"><svg class="icon"><use href="#i-arrow-right"/></svg><span>Connect frames</span></button>
       </div>
@@ -113,6 +164,12 @@
         <span id="builder-hint" aria-live="polite"></span>
         <button id="finish-builder" class="secondary-button">Save step</button>
         <button id="cancel-builder" class="secondary-button">Cancel</button>
+      </div>
+      <div id="region-controls" class="path-controls" hidden>
+        <span>Drag to draw a region.</span>
+        <button id="use-current-region" class="secondary-button">Use view</button>
+        <button id="save-region" class="secondary-button">Save region</button>
+        <button id="cancel-region" class="icon-button" aria-label="Cancel region"><svg class="icon"><use href="#i-close"/></svg></button>
       </div>
       <div class="canvas-tools" aria-label="Canvas view controls">
         <button id="zoom-out" class="icon-button" aria-label="Zoom out" title="Zoom out"><svg class="icon"><use href="#i-minus"/></svg></button>
@@ -133,29 +190,70 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
+    <span class="build-version">v0.12.0</span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>
 
   <dialog id="presentation" class="presentation" aria-label="Presentation">
-    <div id="presentation-viewport" class="viewport"><div id="presentation-world" class="world"></div></div>
+    <div id="presentation-viewport" class="viewport" tabindex="0" aria-label="Presentation canvas"><div id="presentation-world" class="world"></div></div>
     <div class="presentation-header">
       <span class="presentation-name" id="presentation-name"></span>
+      <button class="presentation-button" id="presenter-toggle" aria-controls="presenter-panel" aria-expanded="false">Presenter</button>
       <button id="exit-presentation" class="presentation-button" aria-label="Exit presentation" title="Exit presentation (Esc)"><svg class="icon"><use href="#i-close"/></svg></button>
     </div>
+    <aside id="presenter-panel" hidden>
+      <div class="speaker-heading">Presenter view <time id="elapsed">00:00</time></div>
+      <h3>Private notes</h3><div id="private-notes"></div>
+      <h3>Up next</h3><strong id="next-cue"></strong>
+      <button id="audience-open" class="primary-button">Open audience window</button>
+      <small id="audience-status" role="status"></small>
+    </aside>
     <div class="presentation-controls">
       <button id="previous-frame" class="presentation-button" aria-label="Previous frame" title="Previous frame (←)"><svg class="icon"><use href="#i-arrow-left"/></svg></button>
-      <span id="presentation-progress" aria-live="polite"></span>
+      <span class="presentation-counter" aria-live="polite"><span id="presentation-progress"></span><span id="presentation-effect-progress" hidden></span></span>
       <button id="next-frame" class="presentation-button" aria-label="Next frame" title="Next frame (→)"><svg class="icon"><use href="#i-arrow-right"/></svg></button>
+      <button id="skip-effects" class="presentation-button" aria-label="Skip remaining effects" title="Skip remaining effects" hidden><svg class="icon"><use href="#i-skip"/></svg></button>
       <button id="presentation-overview" class="presentation-button" aria-label="Presentation overview" title="Overview (O)"><svg class="icon"><use href="#i-map"/></svg></button>
       <button id="presentation-path" class="presentation-button" aria-label="Show story path" aria-pressed="true" title="Show or hide story path"><svg class="icon"><use href="#i-route"/></svg></button>
+      <button id="return-story" class="presentation-button" aria-label="Return to story" title="Return to story" hidden><svg class="icon"><use href="#i-layers"/></svg></button>
     </div>
+  </dialog>
+
+  <dialog id="stop-dialog" class="utility-dialog stop-dialog" aria-labelledby="stop-dialog-title">
+    <div class="dialog-heading"><h2 id="stop-dialog-title">Add story stop</h2></div>
+    <form id="stop-form">
+      <label class="field-label"><span>Type</span><select id="stop-type"></select></label>
+      <label id="stop-target-field" class="field-label"><span id="stop-target-label">Target</span><select id="stop-target"></select></label>
+      <p id="stop-dialog-hint" class="inspector-hint" hidden></p>
+      <div class="stop-dialog-actions">
+        <button id="cancel-stop" class="secondary-button" type="button">Cancel</button>
+        <button id="confirm-stop" class="primary-button" type="submit">Add stop</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="shortcuts-dialog" class="utility-dialog" aria-labelledby="shortcuts-title">
     <div class="dialog-heading"><h2 id="shortcuts-title">Keyboard shortcuts</h2><form method="dialog"><button class="icon-button" aria-label="Close shortcuts"><svg class="icon"><use href="#i-close"/></svg></button></form></div>
-    <dl><div><dt>Select tool</dt><dd><kbd>V</kbd></dd></div><div><dt>Hand tool</dt><dd><kbd>H</kbd></dd></div><div><dt>Pan temporarily</dt><dd><kbd>Space</kbd> + drag</dd></div><div><dt>Fit canvas</dt><dd><kbd>0</kbd></dd></div><div><dt>Add a frame</dt><dd><kbd>F</kbd></dd></div><div><dt>Add text</dt><dd><kbd>T</kbd></dd></div><div><dt>Undo / redo</dt><dd><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Shift</kbd> + <kbd>Z</kbd></dd></div><div><dt>Delete selection</dt><dd><kbd>Delete</kbd></dd></div><div><dt>Present</dt><dd><kbd>P</kbd></dd></div><div><dt>Previous / next in presentation</dt><dd><kbd>←</kbd> / <kbd>→</kbd></dd></div><div><dt>Presentation overview</dt><dd><kbd>O</kbd></dd></div></dl>
+    <dl><div><dt>Select tool</dt><dd><kbd>V</kbd></dd></div><div><dt>Hand tool</dt><dd><kbd>H</kbd></dd></div><div><dt>Pan temporarily</dt><dd><kbd>Space</kbd> + drag</dd></div><div><dt>Fit canvas</dt><dd><kbd>0</kbd></dd></div><div><dt>Add a frame</dt><dd><kbd>F</kbd></dd></div><div><dt>Add text</dt><dd><kbd>T</kbd></dd></div><div><dt>Draw / shapes</dt><dd>D / S</dd></div>
+    <div><dt>Select all in layer</dt><dd>Ctrl + A</dd></div>
+    <div><dt>Group / ungroup</dt><dd>Ctrl + G / Ctrl + Shift + G</dd></div>
+    <div><dt>Copy, cut, paste</dt><dd>Ctrl + C, X, V</dd></div>
+    <div><dt>Duplicate</dt><dd>Ctrl + D</dd></div>
+    <div><dt>Move 1 / 10 pixels</dt><dd>Arrows / Shift + arrows</dd></div>
+    <div><dt>Undo / redo</dt><dd><kbd>Ctrl</kbd> + <kbd>Z</kbd> / Ctrl + Shift + Z</dd></div><div><dt>Delete selection</dt><dd><kbd>Delete</kbd></dd></div><div><dt>Present</dt><dd><kbd>P</kbd></dd></div><div><dt>Previous / next in presentation</dt><dd><kbd>←</kbd> / <kbd>→</kbd></dd></div><div><dt>Presentation overview</dt><dd><kbd>O</kbd></dd></div></dl>
   </dialog>
 
+  <dialog id="ppt-import" class="utility-dialog" aria-labelledby="ppt-title">
+    <div class="dialog-heading"><h2 id="ppt-title">Insert PowerPoint slides</h2>
+      <button class="icon-button" id="ppt-cancel" aria-label="Close">✕</button></div>
+    <form>
+      <p role="status"></p>
+      <label class="field-label">Slides in order<input id="ppt-range" placeholder="1, 3-5" required></label>
+      <p>Choose up to 24 slides. Each becomes a frame with editable text, simple shapes and embedded pictures. Formatting may change. For embedded charts and complex layouts, try importing a PDF.</p>
+      <button class="primary-button" id="ppt-add" type="submit">Insert slides</button>
+    </form>
+  </dialog>
+  <input id="ppt-file" type="file" accept=".pptx" hidden>
   <input id="import-file" type="file" accept=".json,application/json" hidden>
   <input id="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
   <div id="toast" class="toast" role="status" hidden></div>

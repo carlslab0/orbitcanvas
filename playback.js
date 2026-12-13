@@ -1,0 +1,542 @@
+import { setupStageFocus } from './focus.js';
+import { syncMedia } from './media.js';
+import { setupPresenterTools, paintPresenterTools, mapPresenterPoint } from './presenter.js';
+import { motionCurve, pointOnCurve } from './story.js';
+
+// These functions are also embedded in the offline HTML file. Keep them self-contained.
+// The editor, live audience and offline reader share the same rendering rules.
+// Settle to the previous cue before advancing so a quick double click cannot
+// leave an invisible object interactive or a partial animation running.
+export function paintEffects(world, visible, cue, overview = false) {
+  const playing = new Map((cue || []).map(effect => [effect.itemId, effect]));
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const item of world.querySelectorAll('.frame-item')) {
+    item.orbitEffect?.cancel();
+    item.orbitEffect = null;
+    const id = item.dataset.itemId;
+    const wasHidden = item.classList.contains('effect-hidden');
+    const hidden = visible.get(id) === false;
+    item.classList.toggle('effect-hidden', hidden);
+    item.inert = hidden || (!overview && !item.closest('.frame.is-current'));
+    if (hidden) item.setAttribute('aria-hidden', 'true');
+    else item.removeAttribute('aria-hidden');
+    if (item.inert) item.querySelectorAll('audio,video').forEach(player => player.pause());
+    const effect = playing.get(id);
+    if (!effect || reduced || wasHidden === hidden || (!effect.wait && !effect.duration)) continue;
+    const off = { opacity: 0 };
+    const on = { opacity: Number(item.style.getPropertyValue('--item-opacity') || '1') };
+    if (effect.duration && effect.motion === 'rise') {
+      off.translate = hidden ? '0 -24px' : '0 24px';
+      on.translate = '0 0';
+    } else if (effect.duration && effect.motion === 'pop') {
+      off.scale = '.72';
+      on.scale = '1';
+    } else if (effect.duration && effect.motion === 'wipe') {
+      off.clipPath = 'inset(0 100% 0 0)';
+      on.clipPath = 'inset(0 0 0 0)';
+    }
+    const animation = item.animate(hidden ? [on, off] : [off, on], {
+      duration: effect.duration, delay: effect.wait, easing: 'ease-in-out', fill: 'backwards',
+    });
+    item.orbitEffect = animation;
+    // Do not allow an invisible link to activate in the delay before an entrance.
+    if (!hidden && effect.wait) {
+      item.inert = true;
+      const unlock = () => {
+        if (item.orbitEffect === animation) item.inert = false;
+      };
+      animation.finished.then(unlock, () => {});
+    }
+  }
+}
+
+export function paintView(stage, view, cursor, width, height, revealAll = false, cue) {
+  const { rect, wide, frameIds, initial, effects } = view;
+  const pad = wide ? 90 : 75;
+  const scale = Math.min(view.maxScale, (width - 2 * Math.min(pad, width * .12)) / (rect.w || 1),
+    (height - 2 * Math.min(pad, height * .12)) / (rect.h || 1));
+  const x = width / 2 - (rect.x + rect.w / 2) * scale;
+  const y = height / 2 - (rect.y + rect.h / 2) * scale;
+  const world = stage.querySelector('.world');
+  world.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
+  stage.classList.toggle('is-group', wide && !view.overview);
+  stage.classList.toggle('is-overview', !!view.overview);
+  const frames = new Set(frameIds);
+  for (const frame of world.querySelectorAll('.frame')) {
+    frame.classList.toggle('is-current', frames.has(frame.dataset.frameId));
+  }
+  for (const edge of world.querySelectorAll('.connection,[data-edge-from]')) {
+    const { from, to, edgeFrom, edgeTo } = edge.dataset;
+    const ids = from ? [from, to] : (edgeFrom + ' ' + edgeTo).split(' ').filter(Boolean);
+    edge.classList.toggle('outside-step', !ids.length || ids.some(id => !frames.has(id)));
+  }
+  const visible = new Map(initial);
+  for (const group of effects.slice(0, cursor)) {
+    for (const effect of group) visible.set(effect.itemId, effect.kind !== 'fade-out');
+  }
+  paintEffects(world, revealAll ? new Map() : visible, cue, view.overview);
+}
+
+// Store a world-space focal point so projector and presenter can have different aspect ratios.
+// Individual transforms compose outside the animated story transform, leaving the stop untouched.
+export function paintExploration(world, state) {
+  world.style.scale = '';
+  world.style.translate = '';
+  if (!state) return;
+  for (const animation of world.getAnimations()) animation.cancel();
+  const viewport = world.parentElement;
+  const base = new DOMMatrixReadOnly(world.style.transform);
+  const x = viewport.clientWidth / 2 - (base.e + state.x * base.a) * state.zoom;
+  const y = viewport.clientHeight / 2 - (base.f + state.y * base.a) * state.zoom;
+  world.style.translate = x + 'px ' + y + 'px';
+  world.style.scale = String(state.zoom);
+}
+
+export function setupExploration(stage, panel, pause, report) {
+  const viewport = stage.querySelector('.viewport');
+  const world = viewport.querySelector('.world');
+  const toggle = document.createElement('button');
+  toggle.className = 'explore-toggle';
+  toggle.title = 'Explore freely (E)';
+  toggle.setAttribute('aria-label', toggle.title);
+  toggle.setAttribute('aria-pressed', 'false');
+  toggle.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg>';
+  panel.prepend(toggle);
+  const dock = document.createElement('div');
+  dock.className = 'explore-dock';
+  dock.hidden = true;
+  dock.innerHTML = '<span>Drag to pan · Tap to zoom</span><button aria-label="Zoom out" title="Zoom out (−)">−</button><output></output><button aria-label="Zoom in" title="Zoom in (+)">+</button><button title="Return to this view (Esc)">Back to story</button>';
+  stage.append(dock);
+  const [, minus, percent, plus, resume] = dock.children;
+  let state, notification;
+  const pointers = new Map();
+  function paint() {
+    paintExploration(world, state);
+    if (!state) return;
+    percent.textContent = Math.round(state.zoom * 100) + '%';
+    minus.disabled = state.zoom <= .25;
+    plus.disabled = state.zoom >= 12;
+    if (report && !notification) notification = requestAnimationFrame(() => { notification = null; report(); });
+  }
+  function begin() {
+    if (state) return;
+    pause();
+    const base = new DOMMatrixReadOnly(world.style.transform);
+    state = {
+      x: (viewport.clientWidth / 2 - base.e) / base.a,
+      y: (viewport.clientHeight / 2 - base.f) / base.a,
+      zoom: 1,
+    };
+    toggle.setAttribute('aria-pressed', 'true');
+    dock.hidden = false;
+    stage.classList.add('exploring');
+    paint();
+  }
+  function reset(notify = true) {
+    if (!state) return;
+    state = null;
+    pointers.clear();
+    if (notification) cancelAnimationFrame(notification);
+    notification = null;
+    if (dock.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+    toggle.setAttribute('aria-pressed', 'false');
+    dock.hidden = true;
+    stage.classList.remove('exploring');
+    paint();
+    if (notify) report?.();
+  }
+  function move(factor, from = { x: 0, y: 0 }, to = from) {
+    begin();
+    const scale = new DOMMatrixReadOnly(world.style.transform).a;
+    const zoom = Math.max(.25, Math.min(12, state.zoom * factor));
+    state.x += (from.x / state.zoom - to.x / zoom) / scale;
+    state.y += (from.y / state.zoom - to.y / zoom) / scale;
+    state.zoom = zoom;
+    paint();
+  }
+  function point(event) {
+    const rect = viewport.getBoundingClientRect();
+    return { x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height / 2 };
+  }
+  function gesture() {
+    const [a, b] = pointers.values();
+    return b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2,
+      distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) } : { x: a.x, y: a.y, distance: 1 };
+  }
+  viewport.addEventListener('wheel', event => {
+    if (event.target.closest('audio,video') || !event.deltaY) return;
+    event.preventDefault();
+    const amount = event.deltaY * (event.deltaMode ? 30 : 1);
+    move(Math.exp(-Math.max(-1, Math.min(1, amount * (event.ctrlKey ? .009 : .002)))), point(event));
+  }, { passive: false });
+  viewport.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.target.closest('audio,video') || pointers.size >= 2) return;
+    const start = point(event);
+    pointers.set(event.pointerId, { ...start, start, tap: !!state });
+    if (pointers.size > 1) {
+      begin();
+      for (const p of pointers.values()) p.tap = false;
+    }
+    if (state) viewport.setPointerCapture(event.pointerId);
+  });
+  viewport.addEventListener('pointermove', event => {
+    const pointer = pointers.get(event.pointerId);
+    if (!pointer) return;
+    const before = gesture();
+    const p = point(event);
+    if (Math.hypot(p.x - pointer.start.x, p.y - pointer.start.y) > 5) pointer.tap = false;
+    Object.assign(pointer, p);
+    if (!state) return;
+    const after = gesture();
+    move(after.distance / before.distance, before, after);
+  });
+  function release(event) {
+    const pointer = pointers.get(event.pointerId);
+    pointers.delete(event.pointerId);
+    if (event.type === 'pointerup' && state && pointer?.tap) move(1.7, point(event));
+  }
+  viewport.addEventListener('pointerup', release);
+  viewport.addEventListener('pointercancel', release);
+  viewport.addEventListener('pointerleave', release);
+  viewport.addEventListener('click', event => {
+    if (!state || event.target.closest('audio,video')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  minus.onclick = () => move(1 / 1.4);
+  plus.onclick = () => move(1.4);
+  resume.onclick = () => reset();
+  toggle.onclick = () => state ? reset() : begin();
+  stage.addEventListener('cancel', event => {
+    if (state) { event.preventDefault(); reset(); }
+  });
+  stage.addEventListener('close', () => reset(false));
+  stage.querySelector('.presentation-controls').addEventListener('click', event => {
+    if (event.target.closest('button:not(#presentation-path)')) reset();
+  }, true);
+  window.addEventListener('keydown', event => {
+    if (!stage.isConnected || (stage.matches('dialog') && !stage.open) ||
+        event.altKey || event.metaKey || event.ctrlKey || event.target.closest?.('select,audio,video,input,textarea')) return;
+    const key = event.key.toLowerCase();
+    if (key === 'e' && !event.repeat) toggle.click();
+    else if (['=', '+', '-'].includes(key)) move(key === '-' ? 1 / 1.4 : 1.4);
+    else if (!state) return;
+    else if (['escape', '0', 'arrowright', 'arrowleft', 'pageup', 'pagedown'].includes(key)) reset();
+    else if (key === 'o') return reset();
+    else if (key === ' ' && !event.target.closest('button')) reset();
+    else return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  return { get state() { return state; }, reset, paint };
+}
+
+// Shared by Present, the standalone HTML reader and the hosted viewer.
+// Keep this function self-contained so readerScript can embed it.
+export function setupPlaybackTools(stage, next, back, ended, restart, report) {
+  const panel = document.createElement('div');
+  panel.className = 'playback-tools';
+  panel.innerHTML = `<button class="auto-toggle" title="Start autoplay" aria-label="Start autoplay" aria-pressed="false">▶︎</button>
+    <select aria-label="Autoplay interval" title="Time per step">
+      <option value="2">2s</option><option value="5" selected>5s</option><option value="10">10s</option>
+      <option value="15">15s</option><option value="30">30s</option><option value="60">60s</option>
+    </select>
+    <button class="repeat-toggle" aria-pressed="false" aria-label="Loop presentation" title="Loop presentation">↻</button>
+    <button class="screen-toggle" title="Full screen" aria-label="Full screen">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5"/></svg>
+    </button>`;
+  const header = stage.querySelector('.presentation-header');
+  if (header) header.querySelector('#presenter-toggle').before(panel);
+  else stage.append(panel);
+  const [toggle, speed, repeat, screen] = panel.children;
+  const canvas = stage.querySelector('.viewport');
+  let timer, start, ownsScreen = false;
+  function play(active) {
+    clearTimeout(timer);
+    timer = undefined;
+    toggle.textContent = active ? 'Ⅱ' : '▶︎';
+    toggle.title = active ? 'Pause autoplay' : 'Start autoplay';
+    toggle.setAttribute('aria-label', toggle.title);
+    toggle.setAttribute('aria-pressed', String(active));
+    if (!active) return;
+    let interval = Number(speed.value) * 1000;
+    for (const animation of canvas.getAnimations({ subtree: true })) {
+      if (animation.playState !== 'running' || animation.effect?.target?.orbitEffect !== animation) continue;
+      const remaining = animation.effect.getComputedTiming().endTime - (animation.currentTime || 0);
+      interval = Math.max(interval, remaining + 250);
+    }
+    timer = setTimeout(() => {
+      if (!stage.isConnected || (stage.matches('dialog') && !stage.open)) return play(false);
+      if (ended()) {
+        if (repeat.getAttribute('aria-pressed') !== 'true') return play(false);
+        restart();
+      } else next();
+      play(true);
+    }, interval);
+  }
+  function stop() { if (timer) play(false); }
+  const explore = setupExploration(stage, panel, stop, report);
+  toggle.onclick = () => {
+    explore.reset();
+    if (timer) return stop();
+    if (ended()) restart();
+    play(true);
+  };
+  repeat.onclick = () => repeat.setAttribute('aria-pressed', String(repeat.getAttribute('aria-pressed') !== 'true'));
+  speed.onchange = () => { if (timer) play(true); };
+  screen.hidden = !document.fullscreenEnabled;
+  screen.onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else {
+        await document.documentElement.requestFullscreen();
+        ownsScreen = true;
+      }
+    } catch { screen.title = 'Full screen is unavailable in this window'; }
+  };
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) ownsScreen = false;
+    screen.title = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+    screen.setAttribute('aria-label', screen.title);
+  });
+  stage.addEventListener('close', () => {
+    stop();
+    if (ownsScreen && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  });
+  stage.addEventListener('click', event => {
+    if (canvas.contains(event.target) || event.target.closest('.presentation-controls')) stop();
+  }, true);
+  stage.addEventListener('keydown', event => {
+    if (event.target.closest('select')) return event.stopPropagation();
+    if (['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'o', 'O'].includes(event.key) ||
+        (event.key === ' ' && !event.target.closest('button'))) stop();
+  });
+  canvas.addEventListener('play', stop, true);
+  canvas.addEventListener('touchstart', event => {
+    start = !explore.state && event.touches.length === 1 && !event.target.closest('audio,video') ? event.touches[0] : null;
+  }, { passive: true });
+  canvas.addEventListener('touchcancel', () => { start = null; });
+  canvas.addEventListener('touchend', event => {
+    if (!start || explore.state) { start = null; return; }
+    const dx = event.changedTouches[0].clientX - start.clientX;
+    const dy = event.changedTouches[0].clientY - start.clientY;
+    start = null;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+    if (event.cancelable) event.preventDefault();
+    stop();
+    if (dx < 0) next();
+    else back();
+  }, { passive: false });
+  return explore;
+}
+
+export function startReader(data, live = false, localSession) {
+  document.body.innerHTML = '<main class="presentation"><div class="viewport"><div class="world"></div></div></main>';
+  const stage = document.querySelector('.presentation');
+  const world = stage.querySelector('.world');
+  setupStageFocus(stage);
+  let index = 0, cursor = 0, detail, lastSequence = -1;
+  let previous, forward, progress, lastView, lastIndex, motion, explore, liveZoom;
+  world.style.transition = 'none';
+  function load(snapshot) {
+    data = snapshot;
+    document.title = data.title;
+    lastView = null;
+    world.innerHTML = data.html;
+  }
+  function draw(animateCue = false) {
+    if (!data) return;
+    const view = detail || data.steps[index] || data.overview;
+    const initial = new DOMMatrixReadOnly(getComputedStyle(world).transform);
+    paintView(stage, view, cursor, innerWidth, innerHeight, false,
+      animateCue ? view.effects[cursor - 1] : undefined);
+    if (lastView !== view) {
+      motion?.cancel();
+      world.querySelectorAll('audio,video').forEach(player => player.pause());
+      if (lastView && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const reverse = lastIndex === index + 1;
+        const settings = reverse ? lastView : view;
+        const origin = { x: (innerWidth / 2 - initial.e) / initial.a,
+          y: (innerHeight / 2 - initial.f) / initial.a, w: 0, h: 0 };
+        const curve = motionCurve(origin, view.rect, reverse ? -settings.bend : settings.bend);
+        const destination = new DOMMatrixReadOnly(world.style.transform);
+        const keys = Array.from({ length: 25 }, (_, i) => {
+          const point = pointOnCurve(curve, i / 24);
+          const scale = initial.a * (destination.a / initial.a) ** (i / 24);
+          const x = innerWidth / 2 - point.x * scale, y = innerHeight / 2 - point.y * scale;
+          return { transform: 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')' };
+        });
+        motion = world.animate(keys, { duration: settings.duration, easing: 'cubic-bezier(.27,.73,.26,1)' });
+      }
+    }
+    if (live) paintExploration(world, liveZoom);
+    else if (explore?.state) explore.paint();
+    syncMedia(world, view, live);
+    lastView = view;
+    lastIndex = index;
+    if (!live) {
+      previous.disabled = !detail && !cursor && index < 0;
+      forward.disabled = !detail && index === data.steps.length - 1 && cursor >= view.effects.length;
+      progress.textContent = detail ? 'Frame detail' : index < 0 ? 'Overview' : (index + 1) + ' / ' + data.steps.length;
+    }
+  }
+  window.addEventListener('resize', () => { motion?.cancel(); draw(); });
+  if (live) {
+    const session = localSession || location.hash.slice(1);
+    const receive = event => {
+      const msg = event.data;
+      if (msg?.session !== session ||
+          !Number.isInteger(msg.sequence) || msg.sequence <= lastSequence) return;
+      lastSequence = msg.sequence;
+      if (msg.toolsOnly) return paintPresenterTools(stage, msg.presenter);
+      if (!msg.motionOnly) paintPresenterTools(stage, msg.presenter);
+      liveZoom = msg.explore;
+      if (msg.motionOnly && data) return paintExploration(world, liveZoom);
+      if (msg.snapshot) load(msg.snapshot);
+      index = msg.index;
+      cursor = msg.cursor;
+      detail = msg.detail;
+      stage.classList.toggle('hide-story-path', msg.hidePath);
+      draw(msg.animateCue === true);
+    };
+    if (localSession) {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = receive;
+      opener?.postMessage({ session, ready: true }, '*', [channel.port2]);
+    } else {
+      window.addEventListener('message', event => {
+        if (event.origin === location.origin && event.source === opener) receive(event);
+      });
+      opener?.postMessage({ session, ready: true }, location.origin);
+    }
+    return;
+  }
+  load(data);
+  const controls = document.createElement('nav');
+  controls.className = 'presentation-controls';
+  controls.innerHTML = '<button class="presentation-button" aria-label="Previous">←</button><span id="presentation-progress"></span><button class="presentation-button" aria-label="Next">→</button><button class="presentation-button" aria-label="Overview">⌂</button>';
+  stage.append(controls);
+  [previous, progress, forward] = controls.children;
+  const presenterTools = setupPresenterTools(stage, () => {});
+  const blank = () => presenterTools.state?.mode === 'blank';
+  function advance(delta) {
+    if (blank()) return;
+    if (detail) {
+      detail = undefined;
+      draw();
+      return;
+    }
+    const animateCue = delta > 0 && cursor < (data.steps[index]?.effects.length || 0);
+    if (animateCue) cursor++;
+    else if (delta < 0 && cursor) cursor--;
+    else if (index + delta >= -1 && index + delta < data.steps.length) {
+      index += delta;
+      cursor = delta > 0 ? 0 : data.steps[index]?.effects.length || 0;
+    }
+    draw(animateCue);
+  }
+  explore = setupPlaybackTools(stage, () => advance(1), () => advance(-1),
+    () => forward.disabled, () => { if (!blank()) { index = 0; cursor = 0; draw(); } });
+  previous.onclick = () => advance(-1);
+  forward.onclick = () => advance(1);
+  controls.lastElementChild.onclick = () => { if (!blank()) { detail = undefined; index = -1; cursor = 0; draw(); } };
+  stage.querySelector('.viewport').onclick = event => {
+    if (blank()) return;
+    if (event.target.closest('audio,video')) return;
+    const link = event.target.closest('[data-link],[data-jump-id]');
+    if (link?.dataset.link) {
+      const url = new URL(link.dataset.link);
+      if (['http:', 'https:'].includes(url.protocol)) window.open(url.href, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (link?.dataset.jumpId) {
+      const destination = data.steps.findIndex(step => step.id === link.dataset.jumpId);
+      if (destination >= 0 && (detail || destination !== index)) {
+        detail = undefined;
+        index = destination;
+        cursor = 0;
+        draw();
+        return;
+      }
+    }
+    if (detail) return advance(1);
+    const frameId = event.target.closest('.frame:not(.free-layer)')?.dataset.frameId;
+    const wide = data.steps[index]?.wide && data.steps[index].frameIds.includes(frameId);
+    const jump = (index < 0 || wide) && frameId ? data.steps.findIndex(step => step.frameId === frameId) : -1;
+    if (jump >= 0) { index = jump; cursor = 0; draw(); }
+    else if ((wide || index < 0) && frameId && data.details?.some(view => view.frameId === frameId)) {
+      // Preserve the story cursor. A click, Next or Back returns to this exact reveal.
+      detail = data.details.find(view => view.frameId === frameId);
+      draw();
+    } else advance(1);
+  };
+  window.onkeydown = event => {
+    if (event.target.closest('audio,video')) return;
+    if (event.key === 'Enter' && event.target.matches('[role="link"]')) return event.target.click();
+    if (event.key === 'ArrowLeft' || event.key === 'PageUp') advance(-1);
+    if (event.key === 'ArrowRight' || event.key === 'PageDown' || (event.key === ' ' && event.target === document.body)) advance(1);
+    if (event.key.toLowerCase() === 'o') controls.lastElementChild.click();
+  };
+  draw();
+  return snapshot => {
+    detail = undefined;
+    const id = data.steps[index]?.id;
+    const updated = snapshot.steps.findIndex(step => step.id === id);
+    index = index < 0 ? -1 : updated >= 0 ? updated : Math.min(index, snapshot.steps.length - 1);
+    cursor = updated < 0 ? 0 : Math.min(cursor, snapshot.steps[updated].effects.length);
+    explore.reset();
+    load(snapshot);
+    draw();
+  };
+}
+
+export async function embedPictures(snapshot) {
+  const container = document.createElement('template');
+  container.innerHTML = snapshot.html;
+  const failed = [];
+  for (const img of container.content.querySelectorAll('img')) {
+    if (img.src.startsWith('data:')) continue;
+    try {
+      const response = await fetch(img.src, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) });
+      const blob = await response.blob();
+      if (!response.ok || !/^image\/(png|jpeg|webp|gif)$/i.test(blob.type)) throw Error();
+      const reader = new FileReader();
+      img.src = await new Promise((resolve, reject) => {
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+      await img.decode();
+    } catch {
+      failed.push(img);
+    }
+  }
+  if (failed.length && !confirm(failed.length + ' remote image(s) could not be embedded. Export with placeholders?')) return false;
+  for (const img of failed) img.replaceWith(document.createTextNode(img.alt || 'Image unavailable'));
+  snapshot.html = container.innerHTML;
+  return true;
+}
+
+export function readerScript() {
+  return [motionCurve, pointOnCurve, paintEffects, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, syncMedia, mapPresenterPoint, paintPresenterTools, setupPresenterTools, startReader].join('\n');
+}
+
+export function offlineFile(data, css) {
+  const json = JSON.stringify(data).replaceAll('<', '\\u003c');
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbit</title>
+  <style>${css}</style><body><script>${readerScript()}\nstartReader(${json});</script></body></html>`;
+}
+
+export function staticSlides(snapshot) {
+  const stage = document.createElement('div');
+  stage.className = 'presentation';
+  stage.innerHTML = '<div class="world" style="transition:none">' + snapshot.html + '</div>';
+  stage.querySelectorAll('audio,video').forEach(player => {
+    if (player.tagName === 'AUDIO') player.parentElement.remove();
+    else player.remove();
+  });
+  return snapshot.steps.map(view => {
+    paintView(stage, view, 0, 1280, 720, true);
+    return { html: stage.innerHTML, width: 1280, height: 720, className: stage.className };
+  });
+}

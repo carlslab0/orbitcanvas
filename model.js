@@ -1,9 +1,19 @@
-export const STORAGE_KEY = 'orbit.deck.v1';
+import { normalizeRuns } from './richtext.js';
+import { normalizeDrawing } from './drawing.js';
+import { DEFAULT_MOVE } from './story.js';
+import { EFFECT_LABELS } from './animation.js';
+
+const DECK_VERSION = 8;
+export const STORAGE_KEY = 'orbit.deck.v8';
+const LEGACY_STORAGE_KEYS = ['orbit.deck.v7', 'orbit.deck.v6', 'orbit.deck.v5', 'orbit.deck.v4', 'orbit.deck.v3', 'orbit.deck.v2', 'orbit.deck.v1'];
 
 const THEMES = ['violet', 'aqua', 'amber', 'coral', 'white'];
 const ILLUSTRATIONS = ['orbit', 'globe', 'signal', 'spark'];
 const ITEM_DEFAULTS = {
   text: { w: 200, h: 48, text: 'Add your text', color: '#26233e' },
+  video: { w: 320, h: 180, text: '', color: '#22203e' },
+  audio: { w: 300, h: 80, text: '', color: '#22203e' },
+  drawing: { w: 120, h: 100, text: '', color: '#774ce0' },
   shape: { w: 120, h: 72, text: '', color: '#774ce0' },
   image: { w: 180, h: 120, text: '', color: '#d8d1ee' },
   circle: { w: 72, h: 72, text: '', color: '#774ce0' },
@@ -13,7 +23,18 @@ const ITEM_DEFAULTS = {
 
 export const ARROW_DIRECTIONS = ['right', 'down', 'left', 'up'];
 
-function makeId(prefix) {
+export const FONT_FAMILIES = ['system-ui', 'Georgia', 'Verdana', 'Arial', 'Courier New', 'Trebuchet MS', 'Times New Roman'];
+
+export function webLink(value) {
+  if (typeof value !== 'string' || value.length > 2048) return '';
+  try {
+    const url = new URL(value);
+    if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) return url.href;
+  } catch { /* An incomplete link remains unset. */ }
+  return '';
+}
+
+export function makeId(prefix) {
   const suffix = globalThis.crypto?.randomUUID?.() ??
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   return `${prefix}-${suffix}`;
@@ -68,15 +89,9 @@ export function newFrame(properties = {}) {
     theme: THEMES.includes(theme) ? theme : 'white',
     items: [],
   };
+  if (properties.free === true) Object.assign(frame, { free: true, x: 0, y: 0, w: 560, h: 320 });
   if (ILLUSTRATIONS.includes(illustration)) frame.illustration = illustration;
   if (typeof eyebrow === 'string') frame.eyebrow = eyebrow;
-  const { transition } = properties;
-  if (transition && typeof transition === 'object') {
-    frame.transition = {
-      bend: Number.isFinite(transition.bend) ? Math.min(2000, Math.max(-2000, transition.bend)) : 0,
-      duration: Number.isFinite(transition.duration) ? Math.min(4000, Math.max(100, transition.duration)) : 620,
-    };
-  }
   return frame;
 }
 
@@ -94,6 +109,42 @@ export function newItem(type, properties = {}) {
     text: stringOr(text, defaults.text),
     color: colorOr(color, defaults.color),
   };
+  if (type === 'drawing') Object.assign(item, normalizeDrawing(properties));
+  if (properties.locked === true) item.locked = true;
+  if (Number.isFinite(properties.rotation)) item.rotation = Math.round(properties.rotation) % 360;
+  if (Number.isFinite(properties.opacity)) item.opacity = Math.max(0, Math.min(100, properties.opacity));
+  if (validId(properties.groupId)) item.groupId = properties.groupId;
+  if (validId(properties.jumpId)) item.jumpId = properties.jumpId;
+  else if (webLink(properties.href)) item.href = webLink(properties.href);
+  if (type === 'text') {
+    const runs = normalizeRuns(item.text, properties.runs);
+    if (runs.length) item.runs = runs;
+    if (FONT_FAMILIES.includes(properties.fontFamily)) item.fontFamily = properties.fontFamily;
+    if (properties.italic === true) item.italic = true;
+    if (properties.underline === true) item.underline = true;
+    if (Number.isFinite(properties.lineHeight)) item.lineHeight = Math.max(0.7, Math.min(3, properties.lineHeight));
+    if (['top', 'middle', 'bottom'].includes(properties.valign)) item.valign = properties.valign;
+  }
+  if (type === 'image') {
+    if (properties.flipX === true) item.flipX = true;
+    if (properties.flipY === true) item.flipY = true;
+  }
+  if (type === 'audio' || type === 'video') {
+    for (const flag of ['playOnEntry', 'loop', 'muted']) if (properties[flag] === true) item[flag] = true;
+    const src = properties.src;
+    const valid = type === 'audio'
+      ? /^data:audio\/(mpeg|mp4|wav|webm|ogg|aac|flac);base64,[a-z0-9+/]+={0,2}$/i
+      : /^data:video\/(mp4|webm|ogg);base64,[a-z0-9+/]+={0,2}$/i;
+    if (typeof src === 'string' && valid.test(src)) item.src = src;
+    if (type === 'video' && typeof properties.poster === 'string' &&
+        /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/]+={0,2}$/i.test(properties.poster)) item.poster = properties.poster;
+  }
+  const ranges = type === 'text' ? { fontSize: [6, 500], spacing: [-5, 50], weight: [100, 900] }
+    : type === 'image' ? { zoom: [100, 600], cropX: [0, 100], cropY: [0, 100] } : {};
+  for (const [key, [min, max]] of Object.entries(ranges)) {
+    if (Number.isFinite(properties[key])) item[key] = Math.max(min, Math.min(max, properties[key]));
+  }
+  if (type === 'text' && ['left', 'center', 'right'].includes(properties.align)) item.align = properties.align;
   if (type === 'image') {
     const source = imageSource(properties.src);
     if (source) item.src = source;
@@ -103,7 +154,7 @@ export function newItem(type, properties = {}) {
 }
 
 export function createBlankDeck() {
-  return { version: 1, title: 'Untitled presentation', frames: [], overviews: [], connections: [] };
+  return { version: DECK_VERSION, title: 'Untitled presentation', frames: [], story: [], connections: [] };
 }
 
 export function createSampleDeck() {
@@ -129,36 +180,54 @@ export function createSampleDeck() {
       theme: 'coral', illustration: 'spark', eyebrow: '03 / OUTLOOK',
     }),
   ];
-  return { ...createBlankDeck(), title: 'Beyond the Horizon', frames };
+  return {
+    ...createBlankDeck(), title: 'Beyond the Horizon', frames,
+    story: frames.map(({ id }) => newStop({ type: 'frame', frameId: id }, { automatic: true })),
+  };
 }
 
-export function newOverview(frameIds, afterFrameId, title = 'Zoom out') {
-  return { id: makeId('overview'), title, frameIds, afterFrameId };
+export function newStop(target, { title = '', notes = '', transition, automatic = false } = {}) {
+  const stop = {
+    type: 'stop', id: makeId('stop'), title, target, notes: stringOr(notes).slice(0, 10000), transition: normalizeMove(transition), effects: [], visibility: [],
+  };
+  if (automatic) stop.automatic = true;
+  return stop;
+}
+
+export function newEffect(itemId, kind, options = {}) {
+  const result = { id: makeId('effect'), itemId, kind };
+  if (['with', 'after'].includes(options.start)) result.start = options.start;
+  if (['rise', 'pop', 'wipe'].includes(options.motion)) result.motion = options.motion;
+  if (Number.isInteger(options.duration)) result.duration = Math.max(50, Math.min(5000, options.duration));
+  if (Number.isInteger(options.delay)) result.delay = Math.max(0, Math.min(5000, options.delay));
+  return result;
+}
+
+export function newSection(title = 'Untitled section') {
+  return { type: 'section', id: makeId('section'), title, children: [] };
 }
 
 export function newConnection(from, to, label = '') {
   return { id: makeId('connection'), from, to, label };
 }
 
-export function storySteps(deck) {
-  const byAnchor = new Map();
-  for (const overview of deck.overviews) {
-    if (!byAnchor.has(overview.afterFrameId)) byAnchor.set(overview.afterFrameId, []);
-    byAnchor.get(overview.afterFrameId).push(overview);
-  }
-  return [
-    ...(byAnchor.get(null) ?? []),
-    ...deck.frames.flatMap((frame) => [frame, ...(byAnchor.get(frame.id) ?? [])]),
-  ];
+function normalizeMove(value) {
+  return {
+    bend: Number.isFinite(value?.bend) ? Math.min(2000, Math.max(-2000, value.bend)) : DEFAULT_MOVE.bend,
+    duration: Number.isFinite(value?.duration) ? Math.min(4000, Math.max(100, value.duration)) : DEFAULT_MOVE.duration,
+  };
 }
 
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function validId(value) {
+  return typeof value === 'string' && /^[a-z\d_-]{1,128}$/i.test(value);
+}
+
 function reserveId(value, fallback, ids) {
-  const valid = typeof value === 'string' && /^[a-z\d_-]{1,128}$/i.test(value);
-  const id = valid && !ids.has(value) ? value : fallback;
+  const id = validId(value) && !ids.has(value) ? value : fallback;
   ids.add(id);
   return id;
 }
@@ -173,7 +242,7 @@ export function parseDeck(text) {
   if (!isRecord(document) || !Array.isArray(document.frames)) {
     throw new Error('The file does not contain an Orbit presentation.');
   }
-  if (document.version !== undefined && document.version !== 1) {
+  if (document.version !== undefined && ![1, 2, 3, 4, 5, 6, 7, DECK_VERSION].includes(document.version)) {
     throw new Error('This Orbit presentation uses an unsupported format version.');
   }
 
@@ -197,16 +266,6 @@ export function parseDeck(text) {
     return frame;
   });
   const frameIds = new Set(frames.map(({ id }) => id));
-  const overviews = [];
-  for (const source of Array.isArray(document.overviews) ? document.overviews : []) {
-    if (!isRecord(source) || !Array.isArray(source.frameIds)) continue;
-    const members = [...new Set(source.frameIds.filter((id) => frameIds.has(id)))];
-    if (members.length < 2) continue;
-    const anchor = frameIds.has(source.afterFrameId) ? source.afterFrameId : null;
-    const overview = newOverview(members, anchor, stringOr(source.title, 'Zoom out'));
-    overview.id = reserveId(source.id, overview.id, ids);
-    overviews.push(overview);
-  }
   const connections = [];
   for (const source of Array.isArray(document.connections) ? document.connections : []) {
     if (!isRecord(source) || source.from === source.to || !frameIds.has(source.from) || !frameIds.has(source.to)) continue;
@@ -214,24 +273,130 @@ export function parseDeck(text) {
     connection.id = reserveId(source.id, connection.id, ids);
     connections.push(connection);
   }
-  return { version: 1, title: stringOr(document.title, 'Untitled presentation'), frames, overviews, connections };
+  const story = document.version >= 2
+    ? normalizeStory(document.story, ids)
+    : migrateStory(frames, document.frames, document.overviews, ids);
+  return { version: DECK_VERSION, title: stringOr(document.title, 'Untitled presentation'), frames, story, connections };
+}
+
+function migrateStory(frames, sources, overviews, ids) {
+  const frameIds = new Set(frames.map(({ id }) => id));
+  const byAnchor = new Map();
+  for (const source of Array.isArray(overviews) ? overviews : []) {
+    if (!isRecord(source) || !Array.isArray(source.frameIds)) continue;
+    const frameIdsInView = [...new Set(source.frameIds.filter((id) => frameIds.has(id)))];
+    if (frameIdsInView.length < 2) continue;
+    const anchor = frameIds.has(source.afterFrameId) ? source.afterFrameId : null;
+    if (!byAnchor.has(anchor)) byAnchor.set(anchor, []);
+    const stop = newStop(
+      { type: 'wide', frameIds: frameIdsInView },
+      { title: stringOr(source.title, 'Zoom out'), automatic: true },
+    );
+    stop.id = reserveId(source.id, stop.id, ids);
+    byAnchor.get(anchor).push(stop);
+  }
+  const story = [...(byAnchor.get(null) ?? [])];
+  frames.forEach((frame, index) => {
+    const transition = story.at(-1)?.target.type === 'frame' ? sources[index].transition : undefined;
+    story.push(newStop({ type: 'frame', frameId: frame.id }, { automatic: true, transition }));
+    story.push(...(byAnchor.get(frame.id) ?? []));
+  });
+  return story;
+}
+
+function normalizeTarget(target) {
+  if (!isRecord(target)) throw new Error('A story stop is missing its target.');
+  switch (target.type) {
+    case 'frame':
+      if (validId(target.frameId)) return { type: 'frame', frameId: target.frameId };
+      break;
+    case 'object':
+      if (validId(target.frameId) && validId(target.itemId)) {
+        return { type: 'object', frameId: target.frameId, itemId: target.itemId };
+      }
+      break;
+    case 'region': {
+      const { x, y, w, h } = target.rect ?? {};
+      if ([x, y, w, h].every(Number.isFinite) && w > 0 && h > 0) {
+        return { type: 'region', ...(target.fit === true ? { fit: true } : {}), rect: { x: positionOr(x, 0), y: positionOr(y, 0), w: sizeOr(w, 1), h: sizeOr(h, 1) } };
+      }
+      break;
+    }
+    case 'wide':
+      if (Array.isArray(target.frameIds)) return { type: 'wide', frameIds: [...new Set(target.frameIds.filter(validId))] };
+      break;
+    case 'canvas':
+      return { type: 'canvas' };
+  }
+  throw new Error('A story stop has an invalid target.');
+}
+
+function normalizeStory(nodes, ids, depth = 0) {
+  if (!Array.isArray(nodes) || depth > 12) throw new Error('The story structure is invalid or too deeply nested.');
+  return nodes.map((source) => {
+    if (!isRecord(source)) throw new Error('The story contains an invalid entry.');
+    const title = stringOr(source.title).slice(0, 160);
+    let node;
+    if (source.type === 'section') {
+      node = newSection(title);
+      node.id = reserveId(source.id, node.id, ids);
+      node.children = normalizeStory(source.children, ids, depth + 1);
+    } else if (source.type === 'stop') {
+      node = newStop(normalizeTarget(source.target), { ...source, title, automatic: source.automatic === true });
+      node.id = reserveId(source.id, node.id, ids);
+      normalizeEffects(node, source, ids);
+    } else {
+      throw new Error('The story contains an unsupported entry.');
+    }
+    return node;
+  });
+}
+
+function normalizeEffects(node, source, ids) {
+  const { effects = [], visibility = [] } = source;
+  if (!Array.isArray(effects) || !Array.isArray(visibility)) throw new Error('A story stop has an invalid animation list.');
+  node.effects = effects.map((effect) => {
+    if (!isRecord(effect) || !validId(effect.itemId) || typeof effect.kind !== 'string' ||
+        !Object.hasOwn(EFFECT_LABELS, effect.kind)) {
+      throw new Error('A story stop has an invalid object effect.');
+    }
+    const restored = newEffect(effect.itemId, effect.kind, effect);
+    restored.id = reserveId(effect.id, restored.id, ids);
+    return restored;
+  });
+  const animatedItems = new Set(node.effects.map(({ itemId }) => itemId));
+  const starting = new Map(visibility
+    .filter((entry) => isRecord(entry) && animatedItems.has(entry.itemId) && typeof entry.visible === 'boolean')
+    .map(({ itemId, visible }) => [itemId, visible]));
+  node.visibility = [...starting].map(([itemId, visible]) => ({ itemId, visible }));
 }
 
 export function loadDeck(storage) {
+  let snapshot = null;
+  let raw = null;
   try {
-    const saved = (storage ?? globalThis.localStorage).getItem(STORAGE_KEY);
-    return saved === null ? null : parseDeck(saved);
-  } catch {
-    return null;
+    storage ??= globalThis.localStorage;
+    snapshot = storage.getItem(STORAGE_KEY);
+    raw = snapshot;
+    for (const key of LEGACY_STORAGE_KEYS) {
+      if (raw !== null) break;
+      raw = storage.getItem(key);
+    }
+    return { deck: raw === null ? null : parseDeck(raw), snapshot, raw };
+  } catch (error) {
+    return { deck: null, snapshot, raw, error: error.message };
   }
 }
 
-export function saveDeck(deck, storage) {
+export function saveDeck(deck, expected, storage) {
   try {
-    (storage ?? globalThis.localStorage).setItem(STORAGE_KEY, JSON.stringify(deck));
-    return true;
+    storage ??= globalThis.localStorage;
+    if (storage.getItem(STORAGE_KEY) !== expected) return { conflict: true };
+    const snapshot = JSON.stringify(deck);
+    if (snapshot !== expected) storage.setItem(STORAGE_KEY, snapshot);
+    return { snapshot };
   } catch {
-    return false;
+    return { unavailable: true };
   }
 }
 
@@ -263,19 +428,4 @@ export function createHistory(limit = 50) {
       future.length = 0;
     },
   };
-}
-
-export function boundsForFrames(frames) {
-  if (!frames.length) return { x: 0, y: 0, w: 0, h: 0 };
-  let left = Infinity;
-  let top = Infinity;
-  let right = -Infinity;
-  let bottom = -Infinity;
-  for (const { x, y, w, h } of frames) {
-    left = Math.min(left, x);
-    top = Math.min(top, y);
-    right = Math.max(right, x + w);
-    bottom = Math.max(bottom, y + h);
-  }
-  return { x: left, y: top, w: right - left, h: bottom - top };
 }
