@@ -10,6 +10,15 @@ const validName = name => /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(name) &&
 const canPick = typeof window.showDirectoryPicker === 'function' && window.isSecureContext;
 const stamp = file => file.lastModified + '-' + file.size;
 
+// Paths are for the computer running the MCP client, which may have a
+// different OS from the browser. A filesystem root cannot be a workspace.
+function absolutePathStyle(value) {
+  if (/^\/[^/]/.test(value)) return 'posix';
+  if (/^[a-z]:[\\/][^\\/]/i.test(value) ||
+      /^(?:\\\\|\/\/)[^\\/]+[\\/][^\\/]+[\\/][^\\/]/.test(value)) return 'windows';
+  return null;
+}
+
 function nameFor(title) {
   const base = title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-zA-Z0-9]+/g, '-').slice(0, 64).replace(/^-|-$/g, '') || 'presentation';
@@ -53,9 +62,18 @@ async function createFile(directory, name, data) {
 // opened or reviewed. No source JSON, media or presenter notes are retained.
 function summarize(deck) {
   const labels = new Map();
-  const snippet = value => String(value || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+  let omitted = false, shortened = false;
+  const snippet = value => {
+    const text = String(value || '').trim().replace(/\s+/g, ' ');
+    if (text.length <= 100) return text;
+    shortened = true;
+    return text.slice(0, 100).replace(/[\ud800-\udbff]$/, '') + '…';
+  };
+  const title = snippet(deck.title);
   const add = (key, value) => {
-    if (value && labels.size < 100) labels.set(key, snippet(value));
+    if (!value) return;
+    if (labels.size >= 100) omitted = true;
+    else labels.set(key, snippet(value));
   };
   let objects = 0, frames = 0;
   for (const frame of deck.frames) {
@@ -67,7 +85,7 @@ function summarize(deck) {
     objects += frame.items.length;
     for (const item of frame.items) if (item.type === 'text') add(item.id, item.text);
   }
-  return { title: snippet(deck.title), frames, objects, stops: storySteps(deck).length, labels };
+  return { title, frames, objects, stops: storySteps(deck).length, labels, omitted, shortened };
 }
 
 function reviewContent(summary, prior) {
@@ -85,14 +103,20 @@ function reviewContent(summary, prior) {
     details.append(li);
   }
   if (prior) {
+    // Missing IDs only prove a change when that version's sample is complete.
+    // An insertion before label 100 can push an unchanged label out of view.
+    if (prior.omitted || summary.omitted || prior.shortened || summary.shortened) {
+      counts.textContent += ' · Partial comparison of sampled text';
+    }
     if (summary.title !== prior.title) line('Renamed from “' + prior.title + '”');
     for (const [id, value] of summary.labels) {
       const earlier = prior.labels.get(id);
-      if (!earlier) line('Added “' + value + '”');
-      else if (earlier !== value) line('“' + earlier + '” → “' + value + '”');
+      if (earlier === undefined) {
+        if (!prior.omitted) line('Added “' + value + '”');
+      } else if (earlier !== value) line('“' + earlier + '” → “' + value + '”');
     }
     for (const [id, value] of prior.labels) {
-      if (!summary.labels.has(id)) line('Removed “' + value + '”');
+      if (!summary.omitted && !summary.labels.has(id)) line('Removed “' + value + '”');
     }
     if (!details.childElementCount) line('No changes in the sampled text. Open a copy to compare layouts.');
   } else {
@@ -200,20 +224,22 @@ function createDialog() {
         <h3>Connect a local MCP client</h3>
         <p>Your client runs the server over stdio. Orbit exchanges files with it locally.</p>
         <ol>
-          <li>In the Orbit source folder, use Python 3.11 or newer to run <code>python -m pip install -r requirements-mcp.txt</code></li>
-          <li>Make a dedicated folder for shared decks. Enter the full paths below using the same Python environment.</li>
+          <li>In the Orbit source folder, activate a Python 3.11 or newer virtual environment and run <code>python -m pip install -r requirements-mcp.txt</code></li>
+          <li>Make a private folder just for shared decks. Enter absolute paths on the computer running your client. Use the same Python environment.</li>
           <li>Merge this configuration into your client settings. Restart the client and choose the same folder in Deck files.</li>
         </ol>
+        <p>For charts and templates, install Node.js 22.7 or newer on the client’s PATH.</p>
         <div class="ws-config-fields">
           <label>Client format<select id="workspace-format">
             <option value="json">Claude Desktop and other mcpServers clients · JSON</option>
             <option value="vscode">VS Code · .vscode/mcp.json</option>
             <option value="codex">Codex · config.toml</option>
           </select></label>
-          <label>Python executable<input id="workspace-python" value="/absolute/path/to/python" spellcheck="false" autocomplete="off"></label>
-          <label>Server script<input id="workspace-script" value="/absolute/path/to/orbit/orbit_mcp_server.py" spellcheck="false" autocomplete="off"></label>
-          <label>Deck folder<input id="workspace-path" value="/absolute/path/to/decks" spellcheck="false" autocomplete="off"></label>
+          <label>Python executable<input id="workspace-python" value="/absolute/path/to/orbit/.venv/bin/python" aria-describedby="workspace-path-hint" spellcheck="false" autocomplete="off"></label>
+          <label>Server script<input id="workspace-script" value="/absolute/path/to/orbit/orbit_mcp_server.py" aria-describedby="workspace-path-hint" spellcheck="false" autocomplete="off"></label>
+          <label>Deck folder<input id="workspace-path" value="/absolute/path/to/orbit-decks" aria-describedby="workspace-path-hint" spellcheck="false" autocomplete="off"></label>
         </div>
+        <p id="workspace-path-hint" aria-live="polite"></p>
         <label class="ws-check"><input type="checkbox" id="workspace-write">Allow the MCP client to create and edit deck files</label>
         <label class="ws-check"><input type="checkbox" id="workspace-render">Enable slide previews and, with write access, exports</label>
         <p id="workspace-render-hint" hidden>Rendering also needs Playwright and Chromium. Run
@@ -223,8 +249,7 @@ function createDialog() {
           <h3>Client configuration</h3>
           <button id="workspace-copy"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span id="workspace-copy-label">Copy JSON</span></button>
         </div>
-        <textarea id="workspace-config" readonly aria-label="Client configuration JSON" spellcheck="false"></textarea>
-        <p id="workspace-path-hint"></p>
+        <textarea id="workspace-config" readonly aria-label="Client configuration JSON" placeholder="Enter absolute paths above to preview the configuration." spellcheck="false"></textarea>
         <p>Read-only by default. Settings take effect when installed in your client. Disconnecting this tab leaves the server running.</p>
       </section>
     </div>
@@ -396,6 +421,9 @@ export function setupWorkspace({ getDeck, replaceDeck, notify, openMenu }) {
         const fresh = await latest();
         const sample = summarize(await readDeck(fresh));
         panel.replaceChildren(...reviewContent(sample, summary));
+        // The first review of an existing file establishes a baseline. Later
+        // revisions still require an explicit acknowledgement before advancing.
+        if (!change && !summary) acknowledge(fresh, sample);
         if (change) {
           const mark = document.createElement('button');
           mark.textContent = 'Mark reviewed';
@@ -532,12 +560,33 @@ export function setupWorkspace({ getDeck, replaceDeck, notify, openMenu }) {
   el('download').onclick = () => save(false);
 
   function config() {
-    const path = id => el(id).value.trim();
-    const args = [path('script'), '--workspace', path('path')];
+    const fields = [el('python'), el('script'), el('path')];
+    const paths = fields.map(input => input.value.trim());
+    const [command, script, folder] = paths;
+    const styles = paths.map(absolutePathStyle);
+    const invalid = styles.indexOf(null);
+    const example = paths.some(value => value.startsWith('/absolute/path/'));
+    // On Windows a POSIX-style /decks path depends on the current drive.
+    const mixed = !example && invalid < 0 && styles.some(style => style !== styles[0]);
+    fields.forEach((field, i) => {
+      field.setAttribute('aria-invalid', String(!styles[i] || (mixed && styles[i] !== styles[0])));
+    });
+    let message = '';
+    if (invalid >= 0) {
+      message = fields[invalid].labels[0].textContent + ' needs an absolute path. Start with / on macOS or Linux, or a drive like C:\\ or a network share on Windows.';
+    } else if (example) {
+      message = 'Replace the sample paths with absolute paths on your computer to enable copying.';
+    } else if (mixed) {
+      message = 'Use the same path format for all three fields. Enter Windows paths or macOS and Linux paths.';
+    } else if (directory && folder.split(/[\\/]/).filter(Boolean).at(-1) !== directory.name) {
+      message = 'Check the deck folder path. You chose “' + directory.name + '” in Deck files.';
+    }
+    if (el('path-hint').textContent !== message) el('path-hint').textContent = message;
+    el('copy').disabled = invalid >= 0 || mixed || example;
+    const args = [script, '--workspace', folder];
     if (el('write').checked) args.push('--allow-write');
     if (el('render').checked) args.push('--allow-render');
     el('render-hint').hidden = !el('render').checked;
-    const command = path('python');
     const format = el('format').value;
     // JSON string escaping is also valid for TOML basic strings, including
     // Windows paths. DEL, allowed verbatim in JSON, must be escaped in TOML.
@@ -546,18 +595,11 @@ export function setupWorkspace({ getDeck, replaceDeck, notify, openMenu }) {
       ? { servers: { orbit: { type: 'stdio', command, args } } }
       : { mcpServers: { orbit: { command, args } } };
     const type = format === 'codex' ? 'TOML' : 'JSON';
-    el('config').value = format === 'codex'
+    el('config').value = invalid >= 0 || mixed ? '' : format === 'codex'
       ? '[mcp_servers.orbit]\ncommand = ' + quote(command) + '\nargs = ' + quote(args)
       : JSON.stringify(client, null, 2);
     el('copy-label').textContent = 'Copy ' + type;
     el('config').setAttribute('aria-label', 'Client configuration ' + type);
-    const paths = [command, path('script'), path('path')];
-    const missing = paths.some(value => !value);
-    const example = paths.some(value => value.startsWith('/absolute/path/'));
-    const matches = !directory || path('path').split(/[\\/]/).filter(Boolean).at(-1) === directory.name;
-    el('path-hint').textContent = missing || example ? 'To enable copying, replace all three sample paths with full paths on your computer.'
-      : !matches ? 'Check the deck folder path. You chose “' + directory.name + '” in Deck files.' : '';
-    el('copy').disabled = missing || example;
   }
   el('setup-panel').oninput = () => { status(); config(); };
   el('copy').onclick = async () => {

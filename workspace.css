@@ -107,9 +107,10 @@
 #workspace-setup-panel ol { margin: 14px 0; padding-left: 22px; }
 #workspace-setup-panel li { margin-bottom: 4px; padding-left: 3px; }
 #workspace-setup-panel li::marker { color: var(--accent-dark); font-weight: 700; }
-#workspace-dialog .ws-config-fields { display: grid; gap: 11px; }
+#workspace-dialog .ws-config-fields { display: grid; gap: 11px; margin-top: 12px; }
 #workspace-dialog .ws-config-fields label { font-size: 12px; font-weight: 650; min-width: 0; }
 #workspace-dialog .ws-config-fields :is(input, select) { margin-top: 4px; }
+#workspace-dialog .ws-config-fields input[aria-invalid="true"] { border-color: #b64357; }
 #workspace-dialog code { display: block; margin-top: 5px; background: #f5f4fe; padding: 6px 9px;
   color: #36336f; border-radius: 6px; font: 12px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
 #workspace-setup-panel .ws-row { margin-top: 18px; }

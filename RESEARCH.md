@@ -56,3 +56,14 @@ This follow-up uses the public documentation cited above, the December 10 workfl
 | Present existing material locally | PDF page previews, basic editable OOXML slide import, local video and audio, autoplay, looping and swipe navigation | Embedded browser formats only. No slide master rendering, live charts or imported PowerPoint animations. PDF and PowerPoint exports remain static. |
 
 Prezi references for this comparison include [Present](https://prezi.com/product/), [features](https://prezi.com/features/) and [the product update history](https://support.prezi.com/hc/en-us/articles/360050232633-What-s-new-in-Prezi-Product-updates). Offline playback and file portability are explicit Orbit design priorities. The chosen limits and implementation details describe Orbit.
+
+## Reusing work and presenting freely · Orbit 0.9–0.10
+
+The comparison here builds on the documented Prezi Present workflows above. The checks exercise Orbit in Chromium. They are not measurements of another product or of a signed-in Prezi account.
+
+| Creative need | Orbit change | Remaining difference |
+| --- | --- | --- |
+| Follow a question during a talk | The camera can temporarily leave its planned position, zoom around a pointer and return at the same reveal. A projector follows the same world location. | The excursion is temporary. To repeat it, add a story stop in the editor. |
+| Keep a useful arrangement for another project | My collection saves groups and frames in the browser. The MCP workspace can reuse a frame from another file. | Collections do not automatically travel across browsers. |
+| Reuse research and team material | Spreadsheet data becomes editable bar, line or donut charts. Pasted slide elements keep common theme colors, grouping and rich text on import. | Charts use a single series. Complex PowerPoint effects and charts need manual adaptation. |
+| Start from an outline | A local MCP client can supply the titles and ordering. The server lays them out as editable linked topics and camera stops. | This is deterministic composition of supplied material. Orbit contains no generative drafting service. |

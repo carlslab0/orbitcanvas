@@ -1,3 +1,4 @@
+import { setupCollection } from './collection.js';
 import { setupWorkspace } from './workspace.js';
 import { setupCharts } from './charts.js';
 import { bindRichText, textMarkup } from './richtext.js';
@@ -42,7 +43,7 @@ const px = (value) => `${value}px`;
 const portable = !!byId('portable-styles');
 const remotePage = !portable && location.hash.startsWith('#share=');
 let viewerOnly = false, updateReader;
-let library, sharing, saveNumber = 0;
+let library, sharing, pendingSave, saveNumber = 0;
 let savedDeck = remotePage ? {} : loadDeck();
 let saveConflict = false;
 let deck = remotePage ? createBlankDeck() : savedDeck.deck ?? createSampleDeck();
@@ -309,6 +310,10 @@ function addArrangeControls(frame) {
     edit.onclick = () => charts.open(frame, groupId);
     group.prepend(edit);
   }
+  if (!remotePage) {
+    group.insertAdjacentHTML('beforeend', actionButton('save-to-collection', 'template', 'Save to collection'));
+    group.querySelector('#save-to-collection').onclick = () => collection.save();
+  }
   inspector.prepend(group);
 }
 
@@ -454,8 +459,12 @@ function persist() {
   if (library) {
     const number = ++saveNumber;
     saveStatus('Saving…');
-    library.save(deck).then(ok => {
-      if (ok && number === saveNumber) saveStatus('Saved locally');
+    pendingSave = library.save(deck).then(ok => {
+      if (number === saveNumber) {
+        pendingSave = undefined;
+        if (ok) saveStatus('Saved locally');
+      }
+      return ok;
     });
     return;
   }
@@ -1085,7 +1094,8 @@ function renderInspector() {
     <div class="field-group"><h3>New frame from layout</h3><div class="arrange">
       <button class="secondary-button" id="compare">Compare</button>
       <button class="secondary-button" id="process">Process</button>
-    </div></div>
+    </div>
+    ${remotePage ? '' : actionButton('save-to-collection', 'template', 'Save to collection')}</div>
     <div class="field-group"><h3>Content</h3>
       ${field('Title', 'frame-title', frame.title)}
       ${field('Subtitle', 'frame-subtitle', frame.subtitle, { multiline: true })}
@@ -1122,6 +1132,7 @@ function renderInspector() {
       if (button.dataset.theme !== frame.theme) mutate(() => { frame.theme = button.dataset.theme; });
     };
   });
+  if (!remotePage) byId('save-to-collection').onclick = () => collection.save('frame');
   byId('duplicate-frame').onclick = duplicateFrame;
   byId('delete-frame').onclick = deleteSelection;
   inspector.querySelectorAll('[data-select-connection]').forEach((button) => {
@@ -1231,6 +1242,10 @@ function addFrame(layout) {
     y: deck.frames.length ? bounds.y + 48 : -160,
   });
   if (template) frame.items = layoutItems(layout);
+  placeFrame(frame);
+}
+
+function placeFrame(frame) {
   mutate(() => {
     deck.frames.push(frame);
     deck.story.push(newStop({ type: 'frame', frameId: frame.id }, { automatic: true }));
@@ -1569,6 +1584,7 @@ function animateCamera(from, to, destination, settings, reverse) {
 }
 
 function movePresentation(index, { frame, immediate = false, resize = false, atEnd = false, cursor = 0 } = {}) {
+  if (!resize) explore.reset(false);
   if (!resize && (index !== presentationIndex || frame || temporaryFrame)) {
     presentationWorld.querySelectorAll('audio,video').forEach(player => player.pause());
   }
@@ -1595,6 +1611,7 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
     cameraAnimation?.cancel();
     transform(presentationWorld, destination);
   }
+  if (resize && explore.state) explore.paint();
   currentPresentationView = view;
   presentationWorld.querySelectorAll('.frame').forEach((element) => {
     const inView = visible.has(element.dataset.frameId);
@@ -1691,10 +1708,15 @@ function syncAudience(initial = false) {
   if (!audienceWindow || audienceWindow.closed) return;
   const message = {
     session, sequence: ++sequence, index: presentationIndex, cursor: effectCursor,
+    explore: explore.state,
     hidePath: presentation.classList.contains('hide-story-path'),
     detail: temporaryFrame && publicView({ target: { type: 'frame', frameId: temporaryFrame.id } }),
     snapshot: initial ? audienceSnapshot() : undefined,
   };
+  sendAudience(message);
+}
+
+function sendAudience(message) {
   if (portable) localPort?.postMessage(message);
   else audienceWindow.postMessage(message, location.origin);
 }
@@ -2297,6 +2319,55 @@ function insertPages(pages) {
 
 const drawing = setupDrawing({ viewport, worldPoint, getCamera: () => camera,
   getScale: () => camera.scale, setTool, insert: insertDrawing, notify });
+const collection = remotePage ? null : setupCollection({
+  getFrame: selectedFrame, selection, notify, itemMarkup, artMarkup,
+  insertLayout(frame) {
+    if (new Blob([JSON.stringify([deck, frame])]).size > 24 * 1024 ** 2) throw Error('This layout would make the project too large to import.');
+    drawing.cancel();
+    setTool('select');
+    const bounds = boundsForFrames(deck.frames);
+    frame.x = deck.frames.length ? bounds.x + bounds.w + 80 : -frame.w / 2;
+    frame.y = deck.frames.length ? bounds.y : -frame.h / 2;
+    placeFrame(frame);
+  },
+  insertItems(items) {
+    if (new Blob([JSON.stringify([deck, items])]).size > 24 * 1024 ** 2) throw Error('This selection would make the project too large to import.');
+    drawing.cancel();
+    setTool('select');
+    const frame = selectedFrame();
+    const box = boundsForFrames(items);
+    const free = !frame || frame.free;
+    const point = free ? insertionPoint || {
+      x: (viewport.clientWidth / 2 - camera.x) / camera.scale,
+      y: (viewport.clientHeight / 2 - camera.y) / camera.scale,
+    } : { x: frame.w / 2, y: frame.h / 2 };
+    const scale = free ? 1 : Math.min(1, frame.w * .9 / box.w, frame.h * .9 / box.h);
+    for (const item of items) {
+      item.x = point.x + (item.x - box.x - box.w / 2) * scale;
+      item.y = point.y + (item.y - box.y - box.h / 2) * scale;
+      item.w *= scale;
+      item.h *= scale;
+      if (item.fontSize) item.fontSize = clamp(item.fontSize * scale, 6, 500);
+      if (item.strokeWidth) item.strokeWidth *= scale;
+    }
+    mutate(() => {
+      const layer = free ? ensureCanvas() : frame;
+      layer.items.push(...items);
+      selectedFrameId = layer.id;
+      selectedConnectionId = selectedStoryId = insertionPoint = undefined;
+      chooseItems(items);
+    });
+    if (!free) focusFrame(frame, 1);
+    else if (box.w * camera.scale > viewport.clientWidth || box.h * camera.scale > viewport.clientHeight) {
+      focusFrame(boundsForFrames(items), 1);
+    }
+  },
+});
+if (collection) byId('collection').onclick = () => {
+  openMenu(false);
+  drawing.cancel();
+  collection.open();
+};
 const charts = setupCharts({
   getDeck: () => deck, notify, itemMarkup,
   insertChart(items, title) {
@@ -2692,6 +2763,14 @@ byId('open-help').onclick = (event) => {
     return;
   }
   event.currentTarget.target = byId('save-status').classList.contains('save-error') ? '_blank' : '_self';
+  if (pendingSave && event.currentTarget.target === '_self' && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    event.preventDefault();
+    const href = event.currentTarget.href;
+    const number = saveNumber;
+    pendingSave.then(ok => {
+      if (ok && number === saveNumber) location.assign(href);
+    });
+  }
 };
 byId('exit-presentation').onclick = () => presentation.close();
 presentation.addEventListener('close', () => {
@@ -2714,8 +2793,12 @@ reducedMotion.addEventListener('change', () => {
   cameraAnimation?.cancel();
   syncPresentationEffects();
 });
-setupPlaybackTools(presentation, () => navigatePresentation(1), () => navigatePresentation(-1),
-  () => byId('next-frame').disabled, () => movePresentation(0));
+const explore = setupPlaybackTools(presentation, () => navigatePresentation(1), () => navigatePresentation(-1),
+  () => byId('next-frame').disabled, () => movePresentation(0), () => {
+    if (audienceWindow && !audienceWindow.closed) {
+      sendAudience({ session, sequence: ++sequence, motionOnly: true, explore: explore.state });
+    }
+  });
 byId('previous-frame').onclick = () => navigatePresentation(-1);
 byId('next-frame').onclick = () => navigatePresentation(1);
 byId('return-story').onclick = () => movePresentation(presentationIndex, { cursor: returnCursor });
@@ -2876,7 +2959,7 @@ sharing = portable ? {} : setupSharing({
 byId('share-deck').onclick = () => { openMenu(false); sharing.open(); };
 byId('open-library').onclick = () => { openMenu(false); library.open(); };
 if (remotePage) {
-  for (const id of ['templates', 'new-template', 'new-deck', 'open-library', 'open-sample', 'import-deck', 'mcp-workspace']) byId(id).hidden = true;
+  for (const id of ['templates', 'new-template', 'new-deck', 'open-library', 'open-sample', 'import-deck', 'mcp-workspace', 'collection']) byId(id).hidden = true;
   byId('local-decks').hidden = false;
   byId('open-help').onclick = event => { event.currentTarget.target = '_blank'; };
 } else {
@@ -2901,6 +2984,7 @@ if (remotePage) {
   render();
   fitCanvas();
 }
+if (!viewerOnly) byId('deck-name').disabled = false;
 if (savedDeck.error) notify('Autosave is paused. Open the project menu to download or back up the stored deck.');
 
 async function prepareOfflineTools() {

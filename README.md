@@ -2,6 +2,12 @@
 
 Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on a shared canvas, put them in story order, and present by moving the camera from frame to frame. The included **Beyond the Horizon** deck demonstrates the workflow.
 
+## Orbit 0.10 · Explore and reuse
+
+- During a talk, wheel or pinch to zoom. You can also press **E** or use the magnifier, tap to enlarge a detail and drag to pan. **Back to story** or **Esc** restores the same view and animation step. This works in the live audience window and exported HTML too.
+- Select a frame or objects and choose **Save to collection**. In another local project, open **Project menu → My collection** to place a fresh, editable copy. Collections live in this browser. Move projects between devices with JSON.
+- MCP clients can preview unsaved changes as an image, reuse a frame across files and reorder a section in one operation. See the [tool reference](MCP.md#tools).
+
 ## Orbit 0.9 · MCP workspace
 
 Open **Project menu → MCP workspace** to exchange files with a local Model Context Protocol client. The optional [Orbit MCP server](MCP.md) inspects and audits decks, turns supplied outlines into linked presentations, edits objects and camera stops, and can render previews and exports. The server has no model or generation API, runs separately from the web editor and starts read-only.
@@ -90,6 +96,8 @@ python3 tests/studio.py http://localhost:3000/
 python3 tests/richtext.py http://localhost:3000/
 python3 tests/charts.py http://localhost:3000/
 python3 tests/workspace.py http://localhost:3000/
+python3 tests/explore.py http://localhost:3000/
+python3 tests/collection.py http://localhost:3000/
 python3 tests/drawing.py http://localhost:3000/
 python3 tests/media.py http://localhost:3000/
 python3 tests/powerpoint.py http://localhost:3000/

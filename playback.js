@@ -31,9 +31,163 @@ export function paintView(stage, view, cursor, width, height, revealAll = false)
   }
 }
 
+// Store a world-space focal point so projector and presenter can have different aspect ratios.
+// Individual transforms compose outside the animated story transform, leaving the stop untouched.
+export function paintExploration(world, state) {
+  world.style.scale = '';
+  world.style.translate = '';
+  if (!state) return;
+  for (const animation of world.getAnimations()) animation.cancel();
+  const viewport = world.parentElement;
+  const base = new DOMMatrixReadOnly(world.style.transform);
+  const x = viewport.clientWidth / 2 - (base.e + state.x * base.a) * state.zoom;
+  const y = viewport.clientHeight / 2 - (base.f + state.y * base.a) * state.zoom;
+  world.style.translate = x + 'px ' + y + 'px';
+  world.style.scale = String(state.zoom);
+}
+
+export function setupExploration(stage, panel, pause, report) {
+  const viewport = stage.querySelector('.viewport');
+  const world = viewport.querySelector('.world');
+  const toggle = document.createElement('button');
+  toggle.className = 'explore-toggle';
+  toggle.title = 'Explore freely (E)';
+  toggle.setAttribute('aria-label', toggle.title);
+  toggle.setAttribute('aria-pressed', 'false');
+  toggle.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg>';
+  panel.prepend(toggle);
+  const dock = document.createElement('div');
+  dock.className = 'explore-dock';
+  dock.hidden = true;
+  dock.innerHTML = '<span>Drag to pan · Tap to zoom</span><button aria-label="Zoom out" title="Zoom out (−)">−</button><output></output><button aria-label="Zoom in" title="Zoom in (+)">+</button><button title="Return to this view (Esc)">Back to story</button>';
+  stage.append(dock);
+  const [, minus, percent, plus, resume] = dock.children;
+  let state, notification;
+  const pointers = new Map();
+  function paint() {
+    paintExploration(world, state);
+    if (!state) return;
+    percent.textContent = Math.round(state.zoom * 100) + '%';
+    minus.disabled = state.zoom <= .25;
+    plus.disabled = state.zoom >= 12;
+    if (report && !notification) notification = requestAnimationFrame(() => { notification = null; report(); });
+  }
+  function begin() {
+    if (state) return;
+    pause();
+    const base = new DOMMatrixReadOnly(world.style.transform);
+    state = {
+      x: (viewport.clientWidth / 2 - base.e) / base.a,
+      y: (viewport.clientHeight / 2 - base.f) / base.a,
+      zoom: 1,
+    };
+    toggle.setAttribute('aria-pressed', 'true');
+    dock.hidden = false;
+    stage.classList.add('exploring');
+    paint();
+  }
+  function reset(notify = true) {
+    if (!state) return;
+    state = null;
+    pointers.clear();
+    if (notification) cancelAnimationFrame(notification);
+    notification = null;
+    if (dock.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+    toggle.setAttribute('aria-pressed', 'false');
+    dock.hidden = true;
+    stage.classList.remove('exploring');
+    paint();
+    if (notify) report?.();
+  }
+  function move(factor, from = { x: 0, y: 0 }, to = from) {
+    begin();
+    const scale = new DOMMatrixReadOnly(world.style.transform).a;
+    const zoom = Math.max(.25, Math.min(12, state.zoom * factor));
+    state.x += (from.x / state.zoom - to.x / zoom) / scale;
+    state.y += (from.y / state.zoom - to.y / zoom) / scale;
+    state.zoom = zoom;
+    paint();
+  }
+  function point(event) {
+    const rect = viewport.getBoundingClientRect();
+    return { x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height / 2 };
+  }
+  function gesture() {
+    const [a, b] = pointers.values();
+    return b ? { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2,
+      distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) } : { x: a.x, y: a.y, distance: 1 };
+  }
+  viewport.addEventListener('wheel', event => {
+    if (event.target.closest('audio,video') || !event.deltaY) return;
+    event.preventDefault();
+    const amount = event.deltaY * (event.deltaMode ? 30 : 1);
+    move(Math.exp(-Math.max(-1, Math.min(1, amount * (event.ctrlKey ? .009 : .002)))), point(event));
+  }, { passive: false });
+  viewport.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || event.target.closest('audio,video') || pointers.size >= 2) return;
+    const start = point(event);
+    pointers.set(event.pointerId, { ...start, start, tap: !!state });
+    if (pointers.size > 1) {
+      begin();
+      for (const p of pointers.values()) p.tap = false;
+    }
+    if (state) viewport.setPointerCapture(event.pointerId);
+  });
+  viewport.addEventListener('pointermove', event => {
+    const pointer = pointers.get(event.pointerId);
+    if (!pointer) return;
+    const before = gesture();
+    const p = point(event);
+    if (Math.hypot(p.x - pointer.start.x, p.y - pointer.start.y) > 5) pointer.tap = false;
+    Object.assign(pointer, p);
+    if (!state) return;
+    const after = gesture();
+    move(after.distance / before.distance, before, after);
+  });
+  function release(event) {
+    const pointer = pointers.get(event.pointerId);
+    pointers.delete(event.pointerId);
+    if (event.type === 'pointerup' && state && pointer?.tap) move(1.7, point(event));
+  }
+  viewport.addEventListener('pointerup', release);
+  viewport.addEventListener('pointercancel', release);
+  viewport.addEventListener('pointerleave', release);
+  viewport.addEventListener('click', event => {
+    if (!state || event.target.closest('audio,video')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  minus.onclick = () => move(1 / 1.4);
+  plus.onclick = () => move(1.4);
+  resume.onclick = () => reset();
+  toggle.onclick = () => state ? reset() : begin();
+  stage.addEventListener('cancel', event => {
+    if (state) { event.preventDefault(); reset(); }
+  });
+  stage.addEventListener('close', () => reset(false));
+  stage.querySelector('.presentation-controls').addEventListener('click', event => {
+    if (event.target.closest('button:not(#presentation-path)')) reset();
+  }, true);
+  window.addEventListener('keydown', event => {
+    if (!stage.isConnected || (stage.matches('dialog') && !stage.open) ||
+        event.altKey || event.metaKey || event.ctrlKey || event.target.closest?.('select,audio,video,input,textarea')) return;
+    const key = event.key.toLowerCase();
+    if (key === 'e' && !event.repeat) toggle.click();
+    else if (['=', '+', '-'].includes(key)) move(key === '-' ? 1 / 1.4 : 1.4);
+    else if (!state) return;
+    else if (['escape', '0', 'arrowright', 'arrowleft', 'pageup', 'pagedown'].includes(key)) reset();
+    else if (key === 'o') return reset();
+    else if (key === ' ' && !event.target.closest('button')) reset();
+    else return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  return { get state() { return state; }, reset, paint };
+}
+
 // Shared by Present, the standalone HTML reader and the hosted viewer.
 // Keep this function self-contained so readerScript can embed it.
-export function setupPlaybackTools(stage, next, back, ended, restart) {
+export function setupPlaybackTools(stage, next, back, ended, restart, report) {
   const panel = document.createElement('div');
   panel.className = 'playback-tools';
   panel.innerHTML = `<button class="auto-toggle" title="Start autoplay" aria-label="Start autoplay" aria-pressed="false">▶</button>
@@ -68,7 +222,9 @@ export function setupPlaybackTools(stage, next, back, ended, restart) {
     }, Number(speed.value) * 1000);
   }
   function stop() { if (timer) play(false); }
+  const explore = setupExploration(stage, panel, stop, report);
   toggle.onclick = () => {
+    explore.reset();
     if (timer) return stop();
     if (ended()) restart();
     play(true);
@@ -104,11 +260,11 @@ export function setupPlaybackTools(stage, next, back, ended, restart) {
   });
   canvas.addEventListener('play', stop, true);
   canvas.addEventListener('touchstart', event => {
-    start = event.touches.length === 1 && !event.target.closest('audio,video') ? event.touches[0] : null;
+    start = !explore.state && event.touches.length === 1 && !event.target.closest('audio,video') ? event.touches[0] : null;
   }, { passive: true });
   canvas.addEventListener('touchcancel', () => { start = null; });
   canvas.addEventListener('touchend', event => {
-    if (!start) return;
+    if (!start || explore.state) { start = null; return; }
     const dx = event.changedTouches[0].clientX - start.clientX;
     const dy = event.changedTouches[0].clientY - start.clientY;
     start = null;
@@ -118,6 +274,7 @@ export function setupPlaybackTools(stage, next, back, ended, restart) {
     if (dx < 0) next();
     else back();
   }, { passive: false });
+  return explore;
 }
 
 export function startReader(data, live = false, localSession) {
@@ -125,7 +282,7 @@ export function startReader(data, live = false, localSession) {
   const stage = document.querySelector('.presentation');
   const world = stage.querySelector('.world');
   let index = 0, cursor = 0, detail, lastSequence = -1;
-  let previous, forward, progress, lastView, lastIndex, motion;
+  let previous, forward, progress, lastView, lastIndex, motion, explore, liveZoom;
   world.style.transition = 'none';
   function load(snapshot) {
     data = snapshot;
@@ -157,6 +314,8 @@ export function startReader(data, live = false, localSession) {
         motion = world.animate(keys, { duration: settings.duration, easing: 'cubic-bezier(.27,.73,.26,1)' });
       }
     }
+    if (live) paintExploration(world, liveZoom);
+    else if (explore?.state) explore.paint();
     lastView = view;
     lastIndex = index;
     if (!live) {
@@ -173,6 +332,8 @@ export function startReader(data, live = false, localSession) {
       if (msg?.session !== session ||
           !Number.isInteger(msg.sequence) || msg.sequence <= lastSequence) return;
       lastSequence = msg.sequence;
+      liveZoom = msg.explore;
+      if (msg.motionOnly && data) return paintExploration(world, liveZoom);
       if (msg.snapshot) load(msg.snapshot);
       index = msg.index;
       cursor = msg.cursor;
@@ -207,7 +368,7 @@ export function startReader(data, live = false, localSession) {
     }
     draw();
   }
-  setupPlaybackTools(stage, () => advance(1), () => advance(-1),
+  explore = setupPlaybackTools(stage, () => advance(1), () => advance(-1),
     () => forward.disabled, () => { index = 0; cursor = 0; draw(); });
   previous.onclick = () => advance(-1);
   forward.onclick = () => advance(1);
@@ -248,6 +409,7 @@ export function startReader(data, live = false, localSession) {
     const updated = snapshot.steps.findIndex(step => step.id === id);
     index = index < 0 ? -1 : updated >= 0 ? updated : Math.min(index, snapshot.steps.length - 1);
     cursor = updated < 0 ? 0 : Math.min(cursor, snapshot.steps[updated].effects.length);
+    explore.reset();
     load(snapshot);
     draw();
   };
@@ -281,7 +443,7 @@ export async function embedPictures(snapshot) {
 }
 
 export function readerScript() {
-  return [motionCurve, pointOnCurve, paintView, setupPlaybackTools, startReader].join('\n');
+  return [motionCurve, pointOnCurve, paintView, paintExploration, setupExploration, setupPlaybackTools, startReader].join('\n');
 }
 
 export function offlineFile(data, css) {

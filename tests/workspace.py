@@ -185,6 +185,59 @@ def watch_files(page):
     print('PASS Skip linked images, clear reviewed badges and stop monitoring on disconnect')
 
 
+def compare_samples(page):
+    # One title and 99 text boxes fill the comparison sample. Adding a
+    # subtitle shifts the last box out of the sample without deleting it.
+    page.evaluate("""async () => {
+        await showDirectoryPicker();
+        const items = Array.from({length: 99}, (_, i) =>
+            ({id: 'item' + i, type: 'text', text: 'Label ' + i}));
+        const deck = {version: 8, title: 'Review', story: [], frames: [{id: 'f', title: 'Chart', items}]};
+        await updateFile('Large.orbit.json', JSON.stringify(deck));
+    }""")
+    workspace(page)
+    page.click('#workspace-pick')
+    review = page.get_by_role('button', name='Review Large.orbit.json')
+    panel = page.locator('.ws-review:visible')
+    review.click()
+    expect(panel).to_contain_text('Chart')
+    expect(panel.get_by_role('button', name='Mark reviewed')).to_have_count(0)
+
+    def subtitle(value):
+        page.evaluate("""async title => {
+            const deck = JSON.parse(await readFile('Large.orbit.json'));
+            deck.frames[0].subtitle = title;
+            await updateFile('Large.orbit.json', JSON.stringify(deck));
+        }""", value)
+        page.click('#workspace-refresh')
+        expect(page.locator('.ws-changed')).to_have_count(1)
+        review.click()
+        expect(panel).to_contain_text('Partial comparison')
+        expect(panel).not_to_contain_text('Label 98')
+
+    subtitle('Q2')
+    expect(panel).to_contain_text('Added “Q2”')
+    expect(panel).not_to_contain_text('Removed')
+    panel.get_by_role('button', name='Mark reviewed').click()
+    expect(page.locator('.ws-changed')).to_have_count(0)
+    subtitle('')
+    expect(panel).to_contain_text('Removed “Q2”')
+    expect(panel).not_to_contain_text('Added')
+    panel.get_by_role('button', name='Mark reviewed').click()
+    expect(page.locator('.ws-changed')).to_have_count(0)
+    page.evaluate("""async () => {
+        const deck = JSON.parse(await readFile('Large.orbit.json'));
+        deck.frames[0].items[0].text = 'a'.repeat(99) + '🌍 and more';
+        await updateFile('Large.orbit.json', JSON.stringify(deck));
+    }""")
+    page.click('#workspace-refresh')
+    expect(page.locator('.ws-changed')).to_have_count(1)
+    review.click()
+    expect(panel).to_contain_text('Partial comparison')
+    expect(panel).to_contain_text('“Label 0” → “' + 'a' * 99 + '…”')
+    print('PASS Review existing files and distinguish sampled text from actual additions and removals')
+
+
 def fallback_and_setup(page, temp):
     workspace(page)
     expect(page.locator('#workspace-pick')).to_be_hidden()
@@ -214,6 +267,25 @@ def fallback_and_setup(page, temp):
     expect(page.locator('#workspace-copy')).to_be_disabled()
     page.fill('#workspace-path', r'C:\Local decks\Travel')
     expect(page.locator('#workspace-copy')).to_be_enabled()
+    for field, value in [('python', 'python'), ('script', './orbit_mcp_server.py'),
+                         ('path', '.'), ('path', '~/decks'), ('path', r'C:decks'),
+                         ('path', r'\decks'), ('path', r'\\server'), ('path', '/')]:
+        target = page.locator('#workspace-' + field)
+        original = target.input_value()
+        target.fill(value)
+        expect(page.locator('#workspace-copy')).to_be_disabled()
+        expect(config).to_have_value('')
+        expect(page.locator('#workspace-path-hint')).to_contain_text('absolute')
+        expect(target).to_have_attribute('aria-invalid', 'true')
+        target.fill(original)
+        expect(page.locator('#workspace-copy')).to_be_enabled()
+    page.fill('#workspace-path', '/decks')
+    expect(page.locator('#workspace-copy')).to_be_disabled()
+    expect(page.locator('#workspace-path-hint')).to_contain_text('same path format')
+    page.fill('#workspace-path', r'\\office\shared\Travel')
+    expect(page.locator('#workspace-copy')).to_be_enabled()
+    assert json.loads(config.input_value())['mcpServers']['orbit']['args'][-1] == r'\\office\shared\Travel'
+    page.fill('#workspace-path', r'C:\Local decks\Travel')
     page.check('#workspace-write')
     client = json.loads(config.input_value())['mcpServers']['orbit']
     assert client['args'][-1] == '--allow-write' and client['args'][-2] == r'C:\Local decks\Travel'
@@ -231,6 +303,7 @@ def fallback_and_setup(page, temp):
     page.fill('#workspace-python', sys.executable)
     page.fill('#workspace-script', script)
     page.fill('#workspace-path', str(Path(temp).resolve()))
+    expect(page.locator('#workspace-copy')).to_be_enabled()
     command = [sys.executable, script, '--workspace', temp, '--allow-write', '--allow-render', '--print-config']
     assert json.loads(config.input_value()) == json.loads(subprocess.check_output(command))
     assert page.locator('#workspace-dialog').evaluate('el => el.scrollWidth <= el.clientWidth')
@@ -245,6 +318,7 @@ if __name__ == '__main__':
         if not URL.startswith('file:'):
             local_files(start(browser, errors))
             watch_files(start(browser, errors))
+            compare_samples(start(browser, errors))
         fallback_and_setup(start(browser, errors, mobile=True), temp)
         assert not errors, errors
         browser.close()

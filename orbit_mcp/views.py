@@ -120,3 +120,38 @@ def inspect_story(snapshot, offset=0, limit=20):
     links['entries'] = [pick(link, "id from to label") for link in links['entries']]
     return {"deck_id": snapshot.name, "revision": snapshot.revision,
             "playable_stops": playable, "story": page(nodes, offset, limit), "connections": links}
+
+
+def inspect_detail(snapshot, owner_id, field, offset=0, limit=20):
+    """Page the long fields kept out of summary responses. Only public values are eligible."""
+    public = audience_deck(snapshot.deck)
+    if field in ("runs", "text"):
+        owner = next((item for frame in public["frames"] for item in frame["items"]
+                      if item["id"] == owner_id and item["type"] == "text"), None)
+        if not owner:
+            raise WorkspaceError("Use a text object ID from inspect_frame.")
+        if field == "text":
+            text = owner.get("text", "")
+            if not isinstance(text, str):
+                raise WorkspaceError("Invalid text. Re-export the file in Orbit.")
+            # Keep each response bounded even for an unusually large imported text box.
+            values = [text[i:i + 500] for i in range(0, len(text), 500)]
+        else:
+            values = [pick(run, "start end bold italic underline color") for run in owner.get("runs", [])]
+    elif field in ("frameIds", "effects", "visibility"):
+        owner = next((step for step, _, _ in walk(public["story"])
+                      if step["id"] == owner_id and step["type"] == "stop"), None)
+        if not owner:
+            raise WorkspaceError("Use a stop ID from inspect_story.")
+        if field == "frameIds":
+            if owner["target"]["type"] != "wide":
+                raise WorkspaceError("Use a wide stop ID for frameIds.")
+            values = owner["target"]["frameIds"]
+        elif field == "visibility":
+            values = [pick(v, "itemId visible") for v in owner[field]]
+        else:
+            values = owner[field]
+    else:
+        raise WorkspaceError("Choose text, runs, frameIds, effects or visibility.")
+    return {"deck_id": snapshot.name, "revision": snapshot.revision,
+            "owner_id": owner_id, "field": field, "detail": page(values, offset, limit)}

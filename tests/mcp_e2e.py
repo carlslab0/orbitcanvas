@@ -118,6 +118,9 @@ async def exercise(folder, transport, render):
         assert (await call('inspect_frame', deck_id='trip', frame_id='plan'))['objects']['entries'][0]['jumpId'] == 'together'
         assert (await call('inspect_story', deck_id='trip'))['story']['entries'][1]['target']['type'] == 'wide'
         assert not (await call('audit_deck', deck_id='trip'))['summary']['errors']
+        page = await call('inspect_detail', deck_id='trip', owner_id='together', field='frameIds', limit=1)
+        assert page['detail']['entries'] == ['intro'] and page['detail']['next_offset'] == 1
+        await fail('inspect_detail', deck_id='trip', owner_id='detail', field='notes')
         print('PASS Tool discovery, example batch, dry run, create, edit, inspection and audit')
 
         source = json.loads(path.read_text())
@@ -145,6 +148,17 @@ async def exercise(folder, transport, render):
         assert duplicate['title'] == 'Template copy'
         assert 'SPEAKER_SECRET' not in (folder / 'public.orbit.json').read_text()
         assert 'SPEAKER_SECRET' in path.read_text()
+        layout = {'deck_id':'public', 'expected_revision':duplicate['revision'],
+                  'source_id':'trip', 'source_revision':saved['revision'], 'frame_id':'plan'}
+        await fail('reuse_frame', **{**layout, 'source_revision':snap['revision']}, mode='commit')
+        draft = await call('reuse_frame', **layout, mode='validate')
+        assert not draft['saved']
+        inserted = await call('reuse_frame', **layout, mode='commit')
+        assert inserted['frame_id'] != 'plan' and inserted['stop_id'] != 'detail'
+        assert inserted['frames'] == duplicate['frames'] + 1 and inserted['stops'] == duplicate['stops'] + 1
+        await fail('reuse_frame', **layout, mode='commit')
+        assert 'SPEAKER_SECRET' not in (folder / 'public.orbit.json').read_text()
+        print('PASS Reuse a frame across files with revision checks on both decks')
         outline = {'title': 'Fieldwork', 'topics': [{'title': 'Morning', 'body': 'Check the site',
                    'subtopics': [{'title': 'Weather', 'body': 'Log the wind'}]},
                    {'title': 'Evening', 'body': 'Compare results'}]}
@@ -177,6 +191,15 @@ async def exercise(folder, transport, render):
             result = await client.call_tool('preview_stop', {'deck_id': 'trip', 'stop': 2})
             assert not result.isError, str(result.content)[:240]
             assert base64.b64decode(result.content[0].data).startswith(b'\x89PNG')
+            before = path.read_bytes()
+            edit = {'deck_id':'trip', 'expected_revision':saved['revision'], 'stop':2,
+                    'operations':[{'op':'update_frame', 'id':'plan', 'theme':'violet'}]}
+            draft = await client.call_tool('preview_edit', edit)
+            assert not draft.isError, str(draft.content)[:240]
+            assert base64.b64decode(draft.content[0].data).startswith(b'\x89PNG')
+            assert result.content[0].data != draft.content[0].data and before == path.read_bytes()
+            await fail('preview_edit', **{**edit, 'expected_revision':snap['revision']})
+            print('PASS Pending edits preview with stale revision rejection and no file writes')
             for fmt, signature in [('html', b'<!doctype html>'), ('pdf', b'%PDF'), ('pptx', b'PK'), ('png', b'\x89PNG')]:
                 output = await call('export_deck', deck_id='trip', format=fmt,
                                     expected_revision=saved['revision'], output_id='exported')

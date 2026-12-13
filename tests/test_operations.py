@@ -161,6 +161,9 @@ class OperationTests(unittest.TestCase):
             {**INTRO, "x": "2"}, {**INTRO, "x": True}, {**INTRO, "w": 0},
             {**INTRO, "x": float("nan")}, {**LABEL, "opacity": -2},
             {**OPEN, "transition": {"duration": 4100}}, {**EFFECT, "kind": "unknown"},
+            dict(op="reorder_story", ids=["one"]),
+            dict(op="reorder_story", ids=["one", "two"], notes="private text"),
+            dict(op="reorder_story", ids=["one", "not/valid"]),
             dict(op="delete_item", id="label"),
         ):
             with self.subTest(operation=invalid), self.assertRaises(ValueError):
@@ -196,6 +199,49 @@ class OperationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "12"):
             apply_operations(deck, deep)
 
+    def test_reorder_story_round_trip_and_inverse(self):
+        deck = apply_operations(BLANK, [
+            INTRO, LABEL, dict(op="add_section", id="act", title="Act"),
+            {**OPEN, "parentId": "act", "transition": {"duration": 900, "bend": -40}},
+            {**EFFECT, "initiallyVisible": False},
+            dict(op="add_section", id="topic", parentId="act", title="Topic"),
+            {**OPEN, "id": "detail", "parentId": "topic"},
+            dict(op="add_stop", id="map", target={"type": "canvas"}),
+            dict(op="link_item", id="label", stopId="detail"),
+        ])
+        deck["story"][0]["children"][0]["notes"] = "Private rehearsal cue"
+        changed = apply_operations(deck, [
+            dict(op="reorder_story", ids=["map", "act"]),
+            dict(op="reorder_story", parentId="act", ids=["topic", "open"]),
+        ])
+        self.assertEqual(changed["story"][0], deck["story"][1])
+        self.assertEqual(changed["story"][1]["children"], deck["story"][0]["children"][::-1])
+        self.assertEqual(changed, parse_with_browser_model(changed))
+        restored = apply_operations(changed, [
+            dict(op="reorder_story", parentId="act", ids=["open", "topic"]),
+            dict(op="reorder_story", ids=["act", "map"]),
+        ])
+        self.assertEqual(restored, deck)
+
+    def test_reorder_story_requires_exact_siblings_and_is_atomic(self):
+        deck = apply_operations(BLANK, [
+            INTRO, OPEN, {**OPEN, "id": "close"}, dict(op="add_section", id="act", title="Act"),
+            {**OPEN, "id": "inner", "parentId": "act"},
+        ])
+        deck["story"][0]["notes"] = "Private rehearsal cue"
+        before = deepcopy(deck)
+        for ids in (
+            ["open", "close"], ["open", "open", "act"], ["close", "act", "open", "open"],
+            ["open", "close", "missing"], ["open", "close", "inner"], ["open", "close", "intro"],
+        ):
+            with self.subTest(ids=ids):
+                with self.assertRaisesRegex(ValueError, "exactly once") as failure:
+                    apply_operations(deck, [
+                        dict(op="move_story", id="close", index=0), dict(op="reorder_story", ids=ids),
+                    ])
+                self.assertNotIn("Private rehearsal cue", str(failure.exception))
+                self.assertEqual(deck, before)
+
     def test_effect_targets_must_stay_in_view(self):
         deck = apply_operations(BLANK, [INTRO, LABEL, OPEN, EFFECT, {**INTRO, "id": "other", "x": 600}])
         with self.assertRaisesRegex(ValueError, "effect"):
@@ -218,6 +264,43 @@ class OperationTests(unittest.TestCase):
         item["href"] = "https://example.org"
         with self.assertRaisesRegex(ValueError, "external link"):
             apply_operations(deck, [dict(op="link_item", id="label", stopId="open")])
+
+    def test_chart_guard_without_node_preserves_styling_and_ungrouped_edits(self):
+        key = "plot-value0-demo"
+        deck = apply_operations(BLANK, [INTRO, {**LABEL, "id": key, "text": "10"}, OPEN])
+        change = dict(op="update_item", id=key, text="95")
+        self.assertEqual(apply_operations(deck, [change])["frames"][0]["items"][0]["text"], "95")
+        deck["frames"][0]["items"][0]["groupId"] = "chart-demo"
+        deck["story"][0]["notes"] = "Private rehearsal cue"
+        with self.assertRaisesRegex(ValueError, "edit_chart") as failure:
+            apply_operations(deck, [dict(op="set_title", title="Changed"), change])
+        self.assertNotIn("Private rehearsal cue", str(failure.exception))
+        self.assertEqual(deck["title"], "Blank")
+        marks = [dict(start=0, end=2, bold=True)]
+        styled = apply_operations(deck, [
+            dict(op="update_item", id=key, text="10", runs=marks, opacity=85),
+            dict(op="link_item", id=key, stopId="open"),
+        ])
+        item = styled["frames"][0]["items"][0]
+        self.assertEqual((item["text"], item["runs"], item["opacity"], item["jumpId"]), ("10", marks, 85, "open"))
+
+    def test_generated_chart_values_totals_and_geometry_stay_in_sync(self):
+        from orbit_mcp.charts import ChartSpec, build_chart, chart_available
+        if not chart_available():
+            self.skipTest("Node.js 22.7+ required for native charts.")
+        rows = [dict(label="A", value=10), dict(label="B", value=100)]
+        for kind, edits in (
+            ("bar", [("value0", dict(text="95")), ("mark0", dict(h=1)), ("axis", dict(y=0))]),
+            ("line", [("segment1", dict(rotation=90)), ("mark1", dict(x=0)), ("accent", dict(color="#ff0000"))]),
+            ("donut", [("total", dict(text="99")), ("ring", dict(w=20)), ("mark0", dict(color="#ff0000"))]),
+        ):
+            deck = build_chart(BLANK, ChartSpec(title="Example", type=kind, rows=rows))
+            before = deepcopy(deck)
+            for role, patch in edits:
+                key = next(item["id"] for item in deck["frames"][0]["items"] if item["id"].startswith(f"plot-{role}-"))
+                with self.subTest(kind=kind, role=role), self.assertRaisesRegex(ValueError, "edit_chart"):
+                    apply_operations(deck, [dict(op="update_item", id=key, **patch)])
+            self.assertEqual(deck, before)
 
 
 if __name__ == "__main__":

@@ -1471,3 +1471,26 @@ main.presentation > .playback-tools { position:absolute; z-index:2; right:14px; 
 .presentation .presentation-header .presentation-name:not(:empty) {
   padding: 6px 10px; background: #1d1938db; border-radius: 7px; color: #fff;
 }
+
+/* A temporary, unscripted view in both the editor and portable player. */
+.exploring > .viewport, .exploring > .viewport *:not(audio,video) { cursor: grab !important; }
+.exploring > .viewport:active, .exploring > .viewport:active *:not(audio,video) { cursor: grabbing !important; }
+.explore-dock:not([hidden]) {
+  display: flex; position: absolute; z-index: 3; left: 50%; bottom: 68px; transform: translateX(-50%);
+  gap: 4px; padding: 5px; align-items: center; white-space: nowrap; border-radius: 12px;
+  background: #1d1938f5; color: white; border: 1px solid #ffffff3d; box-shadow: 0 6px 20px #0e0a1e45;
+  font: 600 12px system-ui, sans-serif;
+}
+.explore-dock span { padding: 0 8px; color: #e6defb; font-weight: 500; }
+.explore-dock output { min-width: 46px; text-align: center; font-variant-numeric: tabular-nums; }
+.explore-dock button { height: 34px; min-width: 34px; border: 0; border-radius: 7px; color: inherit; background: #ffffff19; font: inherit; font-size: 19px; cursor: pointer; }
+.explore-dock button:last-child { padding: 0 12px; font-size: 12px; background: #6650d2; }
+.explore-dock button:hover { background: #7562df; }
+@media (max-width: 520px) {
+  .explore-dock span { display: none; }
+  .explore-dock:not([hidden]) { bottom: 61px; }
+}
+@media (max-width: 365px) {
+  .presentation-header .playback-tools :is(button,select) { min-width: 26px; padding: 0 2px; }
+  .presentation-header #presenter-toggle { width: auto; padding: 0 6px; }
+}

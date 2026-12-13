@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./templates.css">
   <link rel="stylesheet" href="./creative.css">
   <link rel="stylesheet" href="./workspace.css">
+  <link rel="stylesheet" href="./collection.css">
   <link rel="stylesheet" href="./richtext.css">
   <link rel="stylesheet" href="./charts.css">
   <script type="module" src="./app.js"></script>
@@ -71,10 +72,11 @@
     <div class="brand"><span class="brand-icon"><svg class="icon"><use href="#i-orbit"/></svg></span><strong>Orbit</strong></div>
     <div class="header-divider"></div>
     <div class="project-menu">
-      <input id="deck-name" class="deck-name" aria-label="Presentation name" maxlength="160" spellcheck="false">
+      <input id="deck-name" disabled class="deck-name" aria-label="Presentation name" maxlength="160" spellcheck="false">
       <button id="file-toggle" class="icon-button file-toggle" aria-label="Project menu" aria-controls="file-menu" aria-expanded="false" title="Project menu"><svg class="icon"><use href="#i-chevron-down"/></svg></button>
       <div id="file-menu" class="file-menu" hidden>
         <button id="open-library" hidden><svg class="icon"><use href="#i-layers"/></svg>Deck library</button>
+        <button id="collection"><svg class="icon"><use href="#i-template"/></svg>My collection</button>
         <button id="mcp-workspace"><svg class="icon"><use href="#i-folder"/></svg>MCP workspace</button>
         <button id="share-deck"><svg class="icon"><use href="#i-route"/></svg>Share &amp; comments</button>
         <a id="local-decks" href="./" hidden>Back to local decks</a>
@@ -184,7 +186,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.9.0</span>
+    <span class="build-version">v0.10.0</span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>
 

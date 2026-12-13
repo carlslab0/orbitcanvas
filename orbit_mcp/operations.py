@@ -125,7 +125,7 @@ class AddItem(ItemFields):
 
 
 class UpdateItem(ItemFields):
-    """Change one unlocked object. Replacing text resets inline formatting."""
+    """Change one unlocked object. Replacing text resets inline formatting. Use edit_chart for chart data."""
 
     op: Literal["update_item"]
 
@@ -231,6 +231,15 @@ class MoveStory(StoryPosition):
     op: Literal["move_story"]
 
 
+class ReorderStory(Model):
+    """Reorder siblings together. Reapply the original order from inspect_story to undo."""
+
+    op: Literal["reorder_story"]
+    parentId: Id | None = Field(default=None, description="Parent section ID. Omit for root.")
+    ids: list[Id] = Field(min_length=2, max_length=500, json_schema_extra={"uniqueItems": True},
+                          description="Every direct stop and section ID exactly once, in the desired order.")
+
+
 class AddEffect(Model):
     """Append an effect for an object visible at this stop."""
 
@@ -245,7 +254,7 @@ class AddEffect(Model):
 Operation = Annotated[
     SetTitle | AddCanvas | AddFrame | UpdateFrame | AddItem | UpdateItem |
     LinkItem | AddConnection | AddSection | UpdateSection | AddStop |
-    UpdateStop | MoveStory | AddEffect,
+    UpdateStop | MoveStory | ReorderStory | AddEffect,
     Field(discriminator="op"),
 ]
 Batch = Annotated[list[Operation], Field(min_length=1, max_length=100)]
@@ -302,6 +311,15 @@ def _format_runs(text: str, runs: list[dict]) -> list[dict]:
 def _item_patch(item: dict, patch: dict) -> None:
     if item.get("locked"):
         raise ValueError("Unlock the object in Orbit before editing it.")
+    # charts.js reads the labels back as data. Only the chart editor can
+    # redraw bars, lines and embedded donut slices to match a new series.
+    group = item.get("groupId")
+    if isinstance(group, str) and group.startswith("chart-") and item["id"].startswith("plot-"):
+        protected = {"text", "x", "y", "w", "h", "rotation"}
+        if item["id"].startswith(("plot-accent-", "plot-mark", "plot-segment")):
+            protected.add("color")
+        if any(patch[key] != item.get(key) for key in protected.intersection(patch)):
+            raise ValueError("Use edit_chart or Orbit's chart editor to keep chart data and artwork in sync.")
     text_fields = _TEXT_FIELDS.intersection(patch)
     if item["type"] in ("image", "audio", "video"):
         text_fields.discard("text")  # The editor uses this field for alt text and media labels.
@@ -536,6 +554,11 @@ class _Editor:
             self.edit_stop(op)
         elif isinstance(op, MoveStory):
             self.place(op, _lookup(self.story, op.id, "story entry"))
+        elif isinstance(op, ReorderStory):
+            siblings = self.children(op.parentId)
+            if len(op.ids) != len(siblings) or set(op.ids) != {node["id"] for node in siblings}:
+                raise ValueError("List every direct stop and section ID exactly once. Use move_story to change parents.")
+            siblings[:] = [self.story[key] for key in op.ids]
         elif isinstance(op, AddEffect):
             self.reserve(op.id)
             stop = self.node(op.stopId, "stop")

@@ -63,6 +63,7 @@ The renderer loads an isolated portable editor with network requests blocked. It
 | `inspect_deck` | Read a revision, counts and frame IDs | Read |
 | `inspect_frame` | Inspect object IDs, text, position, style and internal links | Read |
 | `inspect_story` | See nested sections, camera targets, playable indexes, effects and connections | Read |
+| `inspect_detail` | Page through long text, rich text runs, effects, visibility or frame IDs | Read |
 | `audit_deck` | Find missing targets, clipped content and accessibility issues | Read |
 | `inspect_chart` | Read an editable chart's data and colors | Read + Node |
 | `create_deck` | Create an empty editable presentation | Write |
@@ -70,11 +71,25 @@ The renderer loads an isolated portable editor with network requests blocked. It
 | `create_from_template` | Start with mind-map, portfolio, roadmap, lesson, report or workshop | Write + Node |
 | `copy_deck` | Make a new working copy without speaker notes | Write |
 | `edit_deck` | Apply an ordered batch of 1–100 validated changes | Write |
+| `reuse_frame` | Copy an editable frame and its first whole-frame animation into another deck or the same deck | Write |
 | `edit_chart` | Add a chart or replace an existing chart group using its group_id | Write + Node |
 | `preview_stop` | Return an image of a 1-based playable stop | Render |
+| `preview_edit` | Render a batch of proposed edits as a PNG without saving changes | Render + write |
 | `export_deck` | Save a new HTML, PDF, PPTX or PNG file | Render + write |
 
 Each client sees only the enabled tools. For paged results use the returned `next_offset` until null. A null `playable_index` means the stop has no valid view. Resources include `orbit://workspace/index`, `orbit://workspace/guide`, `orbit://workspace/operations`, `orbit://decks/{deck_id}`, and that deck's `/story` and `/frames/{frame_id}` paths. The operations resource contains the current JSON Schema.
+
+### Review before committing
+
+1. Read the deck and keep its revision. If a preview is truncated, call `inspect_detail` with that `deck_id`, the `owner_id` and the desired `field`. Use the text object ID for `text` and `runs`, and the stop ID for `effects`, `visibility` and `frameIds`. Join the text chunks in order. Restart if any page has a different revision.
+2. Call `edit_deck` with `mode="validate"`. To see what it looks like, call `preview_edit` with the same `deck_id`, `expected_revision` and `operations`, plus the 1-based playable `stop` to show after editing. This tool runs only when writing and rendering are both enabled. It never saves the draft.
+3. Commit the same batch to `edit_deck` only after review. Use `edit_chart` for chart data and geometry so the plotted shapes stay in sync.
+
+For example, to move the overview to the front of a three-stop root path, use `{"op":"reorder_story","ids":["map","start","end"]}`. Include every direct child exactly once. Supply `parentId` to reorder a nested section. To undo, send the original order with the new revision. For moving an individual entry between sections, use `move_story`.
+
+### Reuse a layout
+
+Give `reuse_frame` the destination `deck_id` and `expected_revision`, the origin `source_id` and `source_revision`, a regular `frame_id` in the source, and `mode` set to `validate` or `commit`. Optional `x` and `y` specify the upper-left corner. By default the frame goes to the right of existing content. Optional `title` names the stop. A successful commit returns the new `frame_id` and `stop_id`. IDs, groups and effects are remapped. Private notes, remote pictures and external or internal links stay out of the copy. Browser collections are separate from workspace files.
 
 ## A camera path in two calls
 

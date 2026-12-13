@@ -141,3 +141,14 @@ Branch `update/mcp-workspace` adds file-based MCP authoring in place of a built-
 | Creative editing | Inline formatting, editable charts, CSV/TSV and grouped PowerPoint import | richtext.py, charts.py, powerpoint.py |
 
 Schema 8 stores formatting runs with UTF-16 offsets. Browser imports retain versions 1–7. The server reads versions 7 and 8. Keep JSON backups when switching versions.
+
+### Explore and reuse · v0.10.0
+
+Branch `update/interactive-presenting` keeps deck schema 8. The local v0.10.0 tag can be checked out from the Git bundle.
+
+| Milestone | Delivered | Check |
+| --- | --- | --- |
+| Present flexibly | Pinch, wheel, tap, pan and restore a partial reveal, synchronized with the audience window | explore.py, presenter.py |
+| Collect designs | Local reusable frames, grouped selections, charts and embedded media | collection.py |
+| Review edits | Full detail pagination, draft PNGs, exact sibling ordering and chart guards | test_inspection.py, test_operations.py, mcp_e2e.py |
+| Reuse across files | Revision-checked layout copy with remapped effects and private fields stripped | test_reuse.py, mcp_e2e.py |
