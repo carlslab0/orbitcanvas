@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="./workspace.css">
   <link rel="stylesheet" href="./collection.css">
   <link rel="stylesheet" href="./stylesets.css">
+  <link rel="stylesheet" href="./publish.css">
   <link rel="stylesheet" href="./richtext.css">
   <link rel="stylesheet" href="./charts.css">
   <script type="module" src="./app.js"></script>
@@ -89,10 +90,12 @@
         <button id="open-sample"><svg class="icon"><use href="#i-orbit"/></svg>Open sample deck</button>
         <button id="import-deck"><svg class="icon"><use href="#i-upload"/></svg>Import .orbit.json</button>
         <button id="import-pptx"><svg class="icon"><use href="#i-upload"/></svg>Insert PowerPoint slides</button>
+        <button id="export-options"><svg class="icon"><use href="#i-download"/></svg>Export options…</button>
         <button id="export-deck"><svg class="icon"><use href="#i-download"/></svg>Export .orbit.json</button>
         <button id="export-html"><svg class="icon"><use href="#i-play"/></svg>Offline presentation (.html)</button>
         <button id="export-pdf"><svg class="icon"><use href="#i-download"/></svg>Download PDF</button>
-        <button id="export-pptx"><svg class="icon"><use href="#i-download"/></svg>PowerPoint (.pptx)</button>
+        <button id="export-pptx"><svg class="icon"><use href="#i-download"/></svg>PowerPoint slides (.pptx)</button>
+        <button id="export-pptx-editable" title="Keep supported text, shapes and images editable. Other artwork becomes a picture."><svg class="icon"><use href="#i-layers"/></svg>Editable PowerPoint (.pptx)</button>
         <span id="offline-state" role="status">Preparing offline tools…</span>
         <button id="download-saved" hidden><svg class="icon"><use href="#i-download"/></svg>Download stored deck for recovery</button>
         <button id="recover-saved" hidden><svg class="icon"><use href="#i-copy"/></svg>Back up stored deck and save this copy</button>
@@ -102,6 +105,7 @@
       <span class="save-status" id="save-status" role="status"><svg class="icon"><use href="#i-check"/></svg><span>Saved locally</span></span>
       <button id="templates" class="templates-button" aria-label="Templates" title="Browse templates"><svg class="icon"><use href="#i-template"/></svg><span>Templates</span></button>
       <a id="open-help" class="help-link" href="./help.html" rel="noopener" aria-label="Help" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
+      <button id="open-export" aria-label="Export presentation" title="Export presentation"><svg class="icon"><use href="#i-download"/></svg><span>Export</span></button>
       <button id="present" class="primary-button"><svg class="icon"><use href="#i-play"/></svg> Present</button>
     </div>
   </header>
@@ -190,7 +194,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.12.0</span>
+    <span class="build-version">v0.13.0</span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>
 

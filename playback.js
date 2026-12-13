@@ -527,7 +527,9 @@ export function offlineFile(data, css) {
   <style>${css}</style><body><script>${readerScript()}\nstartReader(${json});</script></body></html>`;
 }
 
-export function staticSlides(snapshot) {
+// A plan entry with no cursor shows all the artwork, matching classic PDF
+// and PowerPoint exports. A numeric cursor captures that reveal exactly.
+export function staticSlides(snapshot, plan, hidePath = false) {
   const stage = document.createElement('div');
   stage.className = 'presentation';
   stage.innerHTML = '<div class="world" style="transition:none">' + snapshot.html + '</div>';
@@ -535,8 +537,13 @@ export function staticSlides(snapshot) {
     if (player.tagName === 'AUDIO') player.parentElement.remove();
     else player.remove();
   });
-  return snapshot.steps.map(view => {
-    paintView(stage, view, 0, 1280, 720, true);
-    return { html: stage.innerHTML, width: 1280, height: 720, className: stage.className };
+  stage.classList.toggle('hide-story-path', hidePath);
+  const pages = plan || snapshot.steps.map((_, index) => ({ index }));
+  return pages.map(({ index, cursor }) => {
+    const view = snapshot.steps[index];
+    paintView(stage, view, cursor ?? 0, 1280, 720, cursor == null);
+    const copy = cursor == null ? stage : stage.cloneNode(true);
+    if (copy !== stage) copy.querySelectorAll('.effect-hidden').forEach(element => element.remove());
+    return { html: copy.innerHTML, width: 1280, height: 720, className: stage.className };
   });
 }

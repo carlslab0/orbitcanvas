@@ -1,4 +1,4 @@
-# Orbit 0.12.0 · Motion and presenting
+# Orbit 0.13.0 · Editable slides and precise exports
 
 This release brings the offline editor, presenter, export tools and optional local MCP server together on the main branch. Orbit is free software under the MIT license.
 
@@ -19,6 +19,10 @@ This release brings the offline editor, presenter, export tools and optional loc
 - During offline playback, a frame outside the route opens as a temporary detail. Previous or Next returns to the same reveal.
 - The [MCP guide](MCP.md) covers typed timing, media and chart edits, the interactive story map and optional local rendering. No model or account is required to edit in the browser.
 
+## New in 0.13
+
+Preview a stop, pick a sequence such as `3, 5-7, 1` and download the result. For PDF and PowerPoint, choose to add a separate page for each reveal. Save one stop as a PNG in HD, Full HD or 4K. The editable PowerPoint option keeps supported text, shapes, images and groups editable over a picture of the remaining artwork. Font metrics and wrapping vary between apps. Both PowerPoint modes and PNG are also available through local MCP.
+
 ## Upgrading
 
 Export projects as editable JSON first. A local project belongs to the browser and site where it was created. Service workers update the cached editor when you next connect. If you use a standalone HTML file, keep a backup before changing its location. For self-hosting, update all application files together.
@@ -27,6 +31,6 @@ Editable decks stay at version 8. New timing and media fields are optional. Olde
 
 ## Scope
 
-HTML keeps camera moves and interactions. PDF and PowerPoint exports are static images, one per playable stop. Importing complex slide masters, embedded charts or PowerPoint animations can lose detail. Mobile testing uses Chromium touch emulation. Real devices, Safari and every assistive technology combination have not been verified. Shared editing requires the optional server. Orbit does not provide hosted audience polling, viewer analytics or live webcam production.
+HTML keeps camera moves and interactions. PDF and the original PowerPoint option use a picture for each chosen view. Editable PowerPoint files preserve supported objects without animation. Importing complex slide masters, embedded charts or PowerPoint animations can lose detail. Mobile testing uses simulated touch. The export panel was also exercised in Firefox and WebKit. Real devices, Safari and every assistive technology combination have not been verified. Shared editing requires the optional server. Orbit does not provide hosted audience polling, viewer analytics or live webcam production.
 
 See [README](README.md) for running Orbit and the test commands. [ROADMAP](ROADMAP.md) records the release milestones.

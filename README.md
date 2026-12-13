@@ -99,7 +99,14 @@ The project menu exports an editable `.orbit.json` file with content, private no
 
 ## Deliver a presentation
 
-Write notes in the Stop tab. Open Present and select Presenter to see the timer, notes, next cue and separate audience window. Only share the audience window. Use the project menu for offline HTML playback, PDF or PowerPoint. PDF and PPTX contain one image per playable stop showing all objects. Text in these two exports is static. Notes stay in the editable JSON. Third-party export licenses are in assets/EXPORT-LICENSES.txt.
+Write notes in the Stop tab. Open Present and select Presenter to see the timer, notes, next cue and separate audience window. Only share the audience window. Choose **Export** or **Project menu → Export options** to preview a download. Notes stay in the editable JSON.
+
+- Use **Offline presentation** for motion, interactive links and embedded media.
+- Pick **PDF** or **PowerPoint slides** for pictures of the finished views. Select **Editable PowerPoint** to keep supported text, pictures, shapes and contiguous groups editable. Complex artwork stays in a picture. Check fonts and wrapping in the destination app.
+- In any of these static documents, save all stops, one stop or a list like `4, 1-3`. Turn on **Add a slide for each reveal** to include the starting view and each subsequent change.
+- Use **PNG image** for a single moment in HD, Full HD or 4K. Use the preview arrows to choose a stop and the moment menu to capture a reveal.
+
+Third-party export licenses are in assets/EXPORT-LICENSES.txt.
 
 ## Verify
 
@@ -133,3 +140,7 @@ python3 tests/sharing_e2e.py http://localhost:3002/
 ```
 
 Read [the product research brief](RESEARCH.md) for the Prezi workflows and open-source projects that informed Orbit’s design. See [LICENSE](LICENSE) for reuse terms.
+
+### Extended export checks
+
+With Playwright installed, run `python3 tests/publish.py file:///absolute/path/to/Orbit.html firefox`. Change the last argument to `chromium` or `webkit` to test another engine. Run `python3 tests/editable_slides.py` for OOXML and reimport checks. If LibreOffice is on your path, `python3 tests/office_compare.py Orbit.html --rounds 4` renders the exported slides and compares them with the picture-based PDF. That optional test also uses PyMuPDF, NumPy and Pillow. Use `python3 tests/endurance.py Orbit.html --seconds 3600 --interval 32` to check repeated local saves, undo, reopening and note-free audience exports with an isolated, disconnected Chromium profile.

@@ -84,3 +84,7 @@ This update applies the earlier [Prezi Present](https://prezi.com/product/) and 
 | Organize projects | Search and sort decks, assign folders and star favorites in the browser. | Other devices need the editable file. Folder membership is local. |
 
 [Live polls](https://prezi.com/features/live-polls/), [audience questions](https://prezi.com/features/qa/) and [team branding](https://prezi.com/features/brand-kit/) illustrate areas where services and organizational controls would extend beyond the current local editor. Orbit intentionally leaves generative authoring out. The optional MCP server connects external clients to files chosen by the author.
+
+## From zooming story to handout · Orbit 0.13
+
+The earlier [Prezi product update review](https://support.prezi.com/hc/en-us/articles/360050232633-What-s-new-in-Prezi-Product-updates) describes turning a spatial story into slides. Orbit now lets the author control what a reader sees at each reveal, choose stops and their order, and hand off supported objects as editable PowerPoint content. Clipping, fonts and effects remain conversion limits. The browser and LibreOffice checks compare Orbit files and do not test a signed-in Prezi account.

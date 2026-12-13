@@ -179,3 +179,7 @@ Integration branch `update/animation-sequences`. See [release notes](RELEASE.md)
 | Local library | Favorites, folders, filtering and sorting that survive other tabs editing deck content | library_organize.py, library_e2e.py |
 
 The next research priorities are native editable PowerPoint output, cross-layer selections, more flexible media timelines and testing on physical phones. Preserve a completely local authoring path. Treat an online audience service as an optional deployment with its own privacy and retention decisions.
+
+## Export options · v0.13.0
+
+Preview and reorder a subset of stops, export separate reveal pages, choose a PNG moment and size, or create a PowerPoint deck with editable text, simple artwork and pictures. Preserve the earlier image-based output. Verify the panel with `tests/publish.py`, Office XML and import with `tests/editable_slides.py`, and the MCP format with `tests/mcp_e2e.py --render` and `tests/render_mcp.py`.

@@ -208,12 +208,16 @@ async def exercise(folder, transport, render):
             assert result.content[0].data != draft.content[0].data and before == path.read_bytes()
             await fail('preview_edit', **{**edit, 'expected_revision':snap['revision']})
             print('PASS Pending edits preview with stale revision rejection and no file writes')
-            for fmt, signature in [('html', b'<!doctype html>'), ('pdf', b'%PDF'), ('pptx', b'PK'), ('png', b'\x89PNG')]:
+            for fmt, signature in [('html', b'<!doctype html>'), ('pdf', b'%PDF'), ('pptx', b'PK'), ('pptx-editable', b'PK'), ('png', b'\x89PNG')]:
                 output = await call('export_deck', deck_id='trip', format=fmt,
-                                    expected_revision=saved['revision'], output_id='exported')
+                                    expected_revision=saved['revision'], output_id='editable' if fmt == 'pptx-editable' else 'exported')
+                if fmt == 'pptx-editable':
+                    assert output['filename'] == 'editable.pptx'
+                    await fail('export_deck', deck_id='trip', format=fmt,
+                               expected_revision=saved['revision'], output_id='exported')
                 file = (folder / output['filename']).read_bytes()
                 assert file.startswith(signature) and b'SPEAKER_SECRET' not in file
-            print('PASS MCP image preview and note-free HTML, PDF, PowerPoint and PNG exports')
+            print('PASS MCP image preview and note-free HTML, PDF, both PowerPoint formats and PNG exports')
 
     async with transport(make_command(folder, False, False)) as streams, ClientSession(*streams) as client:
         await client.initialize()

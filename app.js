@@ -619,6 +619,7 @@ function itemMarkup(item, editing) {
     : item.type === 'audio' || item.type === 'video' ? mediaMarkup(item, editing)
     : item.type === 'text' ? textMarkup(item) : '';
   return `<div class="frame-item item-${item.type}${selected ? ' selected' : ''}" data-item-id="${item.id}" ${item.groupId ? 'data-group-id="' + escapeHtml(item.groupId) + '"' : ''} ${link} ${accessible}
+    ${item.type === 'drawing' ? `data-variant="${escapeHtml(item.variant || '')}"` : ''}
     ${item.type === 'arrow' ? `data-direction="${item.direction}"` : ''}
     style="left:${px(item.x)};top:${px(item.y)};width:${px(item.w)};height:${px(item.h)};${color}:${item.color};${geometry}${typography}">${content}</div>`;
 }
@@ -1884,27 +1885,41 @@ function readerStyles() {
   }).join('\n');
 }
 
-async function exportPresentation(format) {
+async function exportPresentation(format, options = {}) {
   openMenu(false);
-  const snapshot = audienceSnapshot();
+  const snapshot = options.snapshot ?? audienceSnapshot();
   if (!snapshot.steps.length) return notify('Add a playable stop before exporting.');
   const title = snapshot.title.replace(/[^\p{L}\p{N}-]+/gu, '-').slice(0, 100) || 'Orbit';
   try {
-    notify('Preparing ' + format.toUpperCase() + '…');
-    if (!await embedPictures(snapshot)) return notify('Export cancelled.');
+    notify(format === 'pptx-editable' ? 'Preparing editable PowerPoint…' : 'Preparing ' + format.toUpperCase() + '…');
+    if (!await embedPictures(snapshot)) { notify('Export cancelled.'); return false; }
     if (format === 'html') {
       const css = readerStyles();
       downloadFile(offlineFile(snapshot, css), title + '.html', 'text/html');
     } else {
       const { exportSlides } = await import('./exports.js');
-      await exportSlides(format, staticSlides(snapshot), title);
+      const { plan, hidePath, scale = 1 } = options;
+      const name = format === 'png' ? title + '-' + (plan[0].index + 1) : title;
+      await exportSlides(format, staticSlides(snapshot, plan, hidePath), name, { scale });
     }
     notify('Export ready');
+    return true;
   } catch (error) {
+    if (options.snapshot) throw error;
     notify('Export failed. ' + error.message);
+    return false;
   }
 }
-for (const format of ['html', 'pdf', 'pptx']) byId('export-' + format).onclick = () => exportPresentation(format);
+byId('open-export').onclick = byId('export-options').onclick = async () => {
+  openMenu(false);
+  try {
+    const { openExport } = await import('./publish.js');
+    const stops = storySteps(deck).filter(stop => viewForStop(deck, stop));
+    openExport({ snapshot: audienceSnapshot(), labels: stops.map(storyTitle),
+      index: Math.max(0, stops.indexOf(activeStop())), exportPresentation, exportDeck, icon });
+  } catch (error) { notify('Could not open export options. ' + error.message); }
+};
+for (const format of ['html', 'pdf', 'pptx', 'pptx-editable']) byId('export-' + format).onclick = () => exportPresentation(format);
 
 function startPresentation(index = 0) {
   drawing.cancel();

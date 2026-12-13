@@ -1,6 +1,6 @@
 // The input is the same presentation viewport shown to the audience.
 // Keep the browser's own text layout, effects, crops, gradients and SVG paths.
-async function snapshot({ html, width, height, className = '' }, css) {
+async function slideCanvas({ html, width, height, className = '' }, css, scale = 1) {
   const stage = document.createElement('div');
   stage.className = 'presentation ' + className;
   stage.style.cssText = 'position:relative;width:100%;height:100%';
@@ -14,16 +14,36 @@ async function snapshot({ html, width, height, className = '' }, css) {
 
   // Serialize HTML as XHTML so embedded images and inline SVG are valid XML.
   const content = new XMLSerializer().serializeToString(stage);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-    <foreignObject width="100%" height="100%">${content}</foreignObject></svg>`;
+  // Keep the 1280 × 720 layout. Scale vectors and glyphs before rasterization.
+  const viewBox = scale === 1 ? '' : ` viewBox="0 0 ${width} ${height}"`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}"${viewBox}>
+    <foreignObject width="${width}" height="${height}">${content}</foreignObject></svg>`;
   const image = new Image();
   image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   await image.decode();
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
   canvas.getContext('2d').drawImage(image, 0, 0);
-  return canvas.toDataURL('image/jpeg', 0.96);
+  return canvas;
+}
+
+function slideStyles() {
+  const sheet = document.getElementById('portable-styles')?.sheet ?? [...document.styleSheets].find(sheet => sheet.href?.endsWith('/styles.css'));
+  if (!sheet) throw new Error('The presentation styles are missing.');
+  return [...sheet.cssRules].map(rule => rule.cssText).join('\n');
+}
+
+async function snapshot(slide, css) {
+  return (await slideCanvas(slide, css)).toDataURL('image/jpeg', 0.96);
+}
+
+export async function slidePng(slide, scale = 1) {
+  if (![1, 1.5, 3].includes(scale)) throw new Error('Choose HD, Full HD or 4K.');
+  const canvas = await slideCanvas(slide, slideStyles(), scale);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Cannot create a PNG.')), 'image/png');
+  });
 }
 
 // Minimal PDF 1.4 writer for full-page JPEGs. Use byte offsets, including
@@ -76,30 +96,43 @@ export async function loadVendor(file) {
   });
 }
 
-async function powerpoint(images) {
+async function powerpointDeck() {
   if (!window.JSZip) await loadVendor('jszip.min.js');
   if (!window.PptxGenJS) await loadVendor('pptxgen.min.js');
   const deck = new window.PptxGenJS();
   deck.layout = 'LAYOUT_WIDE';
   deck.author = 'Orbit';
   deck.company = 'Orbit';
+  return deck;
+}
+
+async function powerpoint(images) {
+  const deck = await powerpointDeck();
   images.forEach((data, i) => {
     deck.addSlide().addImage({ data, x: 0, y: 0, w: '100%', h: '100%', altText: 'Story stop ' + (i + 1) });
   });
   return deck.write({ outputType: 'blob' });
 }
 
-export async function exportSlides(format, slides, title) {
+export async function exportSlides(format, slides, title, { scale = 1 } = {}) {
   if (!slides.length) throw new Error('Add a story stop before exporting.');
-  const sheet = document.getElementById('portable-styles')?.sheet ?? [...document.styleSheets].find(sheet => sheet.href?.endsWith('/styles.css'));
-  if (!sheet) throw new Error('The presentation styles are missing.');
-  const css = [...sheet.cssRules].map(rule => rule.cssText).join('\n');
-  const images = [];
-  for (const slide of slides) images.push(await snapshot(slide, css));
-  const blob = format === 'pptx' ? await powerpoint(images) : slidePdf(images, slides[0].width, slides[0].height);
+  let blob, suffix = '.' + format;
+  if (format === 'png') {
+    blob = await slidePng(slides[0], scale);
+  } else if (format === 'pptx-editable') {
+    const { editableSlides } = await import('./editable.js');
+    const css = slideStyles();
+    blob = await editableSlides(await powerpointDeck(), slides, slide => snapshot(slide, css));
+    suffix = '-editable.pptx';
+  } else {
+    const css = slideStyles();
+    const images = [];
+    for (const slide of slides) images.push(await snapshot(slide, css));
+    blob = format === 'pptx' ? await powerpoint(images) : slidePdf(images, slides[0].width, slides[0].height);
+  }
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
-  link.download = (title || 'Orbit').replace(/[\\/:*?"<>|]/g, '-') + '.' + format;
+  link.download = (title || 'Orbit').replace(/[\\/:*?"<>|]/g, '-') + suffix;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }

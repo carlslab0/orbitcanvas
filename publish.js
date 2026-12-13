@@ -1,0 +1,211 @@
+import { staticSlides } from './playback.js';
+
+const formats = {
+  html: { label: 'Offline presentation', ext: 'HTML', help: 'Play the complete story with zoom, animation and embedded media. Open the file in a browser.' },
+  pdf: { label: 'PDF document', ext: 'PDF', help: 'A fixed layout for reading or printing. Each view is a full-page picture.' },
+  'pptx-editable': { label: 'Editable PowerPoint', ext: 'PPTX', help: 'Edit supported text, pictures and shapes in PowerPoint. Complex artwork stays in a picture. Text may wrap differently.' },
+  pptx: { label: 'PowerPoint slides', ext: 'PPTX', help: 'Keep the original layout by using one full-slide picture per view.' },
+  png: { label: 'PNG image', ext: 'PNG', help: 'Save the previewed view as a picture. Choose a reveal to capture a specific moment.' },
+  deck: { label: 'Orbit project', ext: 'JSON', help: 'Back up the entire editable project. Open it in Orbit on another device.' },
+};
+
+// Preserve a custom presentation order without duplicates. Repeated visits
+// to one frame are distinct stops and can both appear in a selection.
+export function stopRange(text, length) {
+  const values = new Set();
+  for (const part of text.split(',')) {
+    const match = part.trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
+    if (!match) return [];
+    const start = Number(match[1]), end = Number(match[2] ?? start);
+    if (start < 1 || start > length || end < 1 || end > length) return [];
+    for (let n = start; ; n += end < start ? -1 : 1) {
+      values.add(n - 1);
+      if (n === end) break;
+    }
+  }
+  return [...values];
+}
+
+export function printPlan(steps, indices, build = false) {
+  return indices.flatMap(index => build && steps[index].effects.length
+    ? Array.from({ length: steps[index].effects.length + 1 }, (_, cursor) => ({ index, cursor }))
+    : [{ index }]);
+}
+
+export function openExport({ snapshot, labels, index, exportPresentation, exportDeck, icon }) {
+  if (document.getElementById('export-dialog')) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'utility-dialog';
+  dialog.id = 'export-dialog';
+  dialog.setAttribute('aria-labelledby', 'export-heading');
+  dialog.innerHTML = `
+    <div class="dialog-heading">
+      <h2 id="export-heading">${icon('download')} Export presentation</h2>
+      <button id="export-close" aria-label="Close export options" class="icon-button">${icon('close')}</button>
+    </div>
+    <div class="out-body">
+      <div class="out-film">
+        <div id="export-preview" inert aria-hidden="true"></div>
+        <div class="out-nav">
+          <button id="export-prev" aria-label="Previous preview">${icon('arrow-left')}</button>
+          <div><strong id="export-position"></strong><small id="export-caption"></small></div>
+          <button id="export-next" aria-label="Next preview">${icon('arrow-right')}</button>
+        </div>
+      </div>
+      <div class="out-options">
+        <label>File type<select id="export-format"></select></label>
+        <p id="export-hint"></p>
+        <div id="export-scope">
+          <label>Include<select id="export-inclusion"><option value="all">All stops</option>
+            <option value="one">Current stop</option><option value="custom">Choose stops…</option></select></label>
+          <label id="export-range-group" hidden>Stop numbers<input id="export-range" placeholder="1, 3-5, 2" autocomplete="off"></label>
+          <label class="out-check"><input id="export-build" type="checkbox"> Add a slide for each reveal</label>
+        </div>
+        <div id="export-image">
+          <label>Resolution<select id="export-scale"><option value="1">HD · 1280 × 720</option>
+            <option value="1.5" selected>Full HD · 1920 × 1080</option><option value="3">4K · 3840 × 2160</option></select></label>
+          <label>Moment<select id="export-moment"></select></label>
+        </div>
+        <label class="out-check" id="export-path-row"><input id="export-path" type="checkbox" checked> Show story path</label>
+        <div id="export-notes"></div>
+      </div>
+    </div>
+    <div class="out-footer">
+      <div id="export-message" role="status" aria-live="polite"></div>
+      <button id="export-save">${icon('download')} <span>Download</span></button>
+    </div>`;
+  const el = key => dialog.querySelector('#export-' + key);
+  const steps = snapshot.steps;
+  const all = steps.map((step, i) => i);
+  const format = el('format'), inclusion = el('inclusion'), range = el('range');
+  const build = el('build'), moment = el('moment'), path = el('path');
+  const preview = el('preview'), save = el('save'), message = el('message');
+  let pages = [], position = 0, busy = false;
+  const current = index;
+  for (const [key, info] of Object.entries(formats)) {
+    const option = new Option(info.label + '  ·  ' + info.ext, key);
+    option.disabled = !steps.length && key !== 'deck';
+    format.add(option);
+  }
+  format.value = steps.length ? 'pdf' : 'deck';
+  inclusion.options[0].text = 'All stops (' + steps.length + ')';
+  inclusion.options[1].text = 'Current stop (' + (current + 1) + ')';
+  const fit = () => {
+    if (preview.firstElementChild) preview.firstElementChild.style.transform = 'scale(' + preview.clientWidth / 1280 + ')';
+  };
+  const observer = new ResizeObserver(fit);
+  observer.observe(preview);
+
+  function imageOptions() {
+    const count = steps[index]?.effects.length || 0;
+    moment.replaceChildren(new Option('All objects', ''));
+    if (count) {
+      moment.add(new Option('Before the first reveal', '0'));
+      for (let n = 1; n <= count; n++) moment.add(new Option('After reveal ' + n, String(n)));
+    }
+    moment.parentElement.hidden = !count;
+  }
+
+  function show() {
+    const chosen = pages[position];
+    const isPng = format.value === 'png';
+    if (chosen) index = chosen.index;
+    const cursor = chosen?.cursor;
+    const page = isPng && moment.value !== '' ? { index, cursor: Number(moment.value) } : chosen;
+    const total = pages.length;
+    el('prev').disabled = position <= 0;
+    el('next').disabled = position + 1 >= total;
+    el('caption').textContent = chosen ? labels[index] : '';
+    el('position').textContent = chosen ? 'Stop ' + (index + 1) + ' of ' + steps.length +
+      (cursor == null ? '' : cursor ? ' · Reveal ' + cursor : ' · Start') : 'No preview';
+    preview.replaceChildren();
+    if (chosen) {
+      const [slide] = staticSlides(snapshot, [page], !el('path-row').hidden && !path.checked);
+      const stage = document.createElement('div');
+      stage.className = slide.className;
+      stage.innerHTML = '<div class="viewport">' + slide.html + '</div>';
+      preview.append(stage);
+      fit();
+    }
+    message.classList.toggle('out-error', !total && format.value !== 'deck');
+    message.textContent = format.value === 'deck' ? 'Editable .orbit.json' :
+      !total ? 'Enter valid stop numbers from 1 to ' + steps.length + '.' :
+      format.value === 'html' ? 'Interactive · ' + total + (total === 1 ? ' stop' : ' stops') :
+      isPng ? 'One image · stop ' + (index + 1) :
+      total + (format.value === 'pdf' ? (total === 1 ? ' page' : ' pages') : (total === 1 ? ' slide' : ' slides'));
+    save.disabled = !total && format.value !== 'deck';
+  }
+
+  function refresh() {
+    const key = format.value;
+    const image = key === 'png', full = key === 'deck' || key === 'html';
+    el('hint').textContent = formats[key].help;
+    el('image').hidden = !image;
+    el('scope').hidden = full || image;
+    el('range-group').hidden = inclusion.value !== 'custom';
+    el('path-row').hidden = full;
+    el('notes').textContent = key === 'deck' ? 'Includes private presenter notes.' : 'Presenter notes stay private.';
+    el('notes').classList.toggle('out-warning', key === 'deck');
+    const indices = full || image || inclusion.value === 'all' ? all :
+      inclusion.value === 'one' ? [current] : stopRange(range.value, steps.length);
+    build.parentElement.hidden = !indices.some(i => steps[i].effects.length);
+    pages = printPlan(steps, indices, !full && !image && build.checked);
+    position = Math.max(0, pages.findIndex(page => page.index === index));
+    range.setAttribute('aria-invalid', String(!indices.length && !full && !image));
+    save.querySelector('span').textContent = 'Download ' + formats[key].ext;
+    if (image) {
+      index = pages[position]?.index ?? current;
+      imageOptions();
+    }
+    show();
+  }
+
+  function step(delta) {
+    position = Math.max(0, Math.min(pages.length - 1, position + delta));
+    index = pages[position]?.index ?? 0;
+    if (format.value === 'png') imageOptions();
+    show();
+  }
+  el('prev').onclick = () => step(-1);
+  el('next').onclick = () => step(1);
+  el('close').onclick = () => dialog.close();
+  format.onchange = inclusion.onchange = build.onchange = refresh;
+  range.oninput = () => { index = -1; refresh(); };
+  moment.onchange = path.onchange = show;
+  dialog.oncancel = event => { if (busy) event.preventDefault(); };
+  dialog.onclose = () => { observer.disconnect(); dialog.remove(); };
+  save.onclick = async () => {
+    if (busy) return;
+    if (format.value === 'deck') {
+      exportDeck();
+      dialog.close();
+      return;
+    }
+    busy = true;
+    dialog.setAttribute('aria-busy', 'true');
+    const enabled = Array.from(dialog.querySelectorAll('button:enabled,input:enabled,select:enabled'));
+    enabled.forEach(node => { node.disabled = true; });
+    message.classList.remove('out-error');
+    message.textContent = 'Preparing file…';
+    try {
+      const image = format.value === 'png';
+      const plan = image ? [{ index, cursor: moment.value === '' ? undefined : Number(moment.value) }] : pages;
+      const success = await exportPresentation(format.value, {
+        snapshot: { ...snapshot }, plan, hidePath: !path.checked, scale: Number(el('scale').value),
+      });
+      if (success) dialog.close();
+      else message.textContent = 'Export cancelled.';
+    } catch (error) {
+      message.classList.add('out-error');
+      message.textContent = 'Could not export. ' + error.message;
+    } finally {
+      busy = false;
+      dialog.removeAttribute('aria-busy');
+      enabled.forEach(node => { node.disabled = false; });
+    }
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+  refresh();
+  format.focus();
+}
