@@ -82,6 +82,32 @@ class Files(unittest.TestCase):
         self.assertEqual(new.deck['title'], 'New')
         self.assertNotEqual(new.revision, self.start.revision)
 
+    def test_atomic_replacement_during_open_is_a_revision_conflict(self):
+        # Another process commits after lstat() but before open(). Even a
+        # perfectly valid new file must not be used as if it were the old one.
+        replacement = self.directory / 'replacement.tmp'
+        replacement.write_text(json.dumps({**sample(), "title": "New version"}))
+        original_open = os.open
+
+        def replace_then_open(path, flags):
+            os.replace(replacement, path)
+            return original_open(path, flags)
+
+        with patch("orbit_mcp.storage.os.open", side_effect=replace_then_open):
+            with self.assertRaisesRegex(WorkspaceError, "conflict"):
+                self.store.load(self.name)
+        self.assertEqual(self.store.load(self.name).deck["title"], "New version")
+        with self.assertRaisesRegex(WorkspaceError, "conflict"):
+            self.store.save(self.name, sample(), expected=self.start.revision)
+
+    def test_detached_regular_file_is_rejected_as_conflict(self):
+        old = self.path.lstat()
+        detached = os.stat_result((*old[:3], 0, *old[4:]))
+        original = Path.lstat
+        with patch.object(Path, 'lstat', lambda path: detached if path == self.path else original(path)):
+            with self.assertRaisesRegex(WorkspaceError, "conflict"):
+                self.store.load(self.name)
+
     def test_read_only_never_creates_a_lock_or_file(self):
         folder = self.directory / "read-only"
         folder.mkdir()

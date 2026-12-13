@@ -10,17 +10,17 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from . import views
+from . import story_map, views
 from .audit import audit
 from .charts import ChartSpec, build_chart, chart_available, read_chart
-from .native import Template, build_template
+from .native import Style, Template, build_template, style_deck
 from .outline import Outline, build_outline
 from .operations import Batch, apply_operations, operations_adapter
 from .reuse import insert_layout
 from .storage import NAME, Workspace, WorkspaceError, encode
 
 
-VERSION = "0.10.0"
+VERSION = "0.11.0"
 DeckID = Annotated[str, Field(pattern=f"^{NAME}$", description="Bare ID without .orbit.json")]
 ObjectID = Annotated[str, Field(pattern="^[a-zA-Z0-9_-]{1,128}$")]
 Revision = Annotated[str, Field(pattern="^[a-f0-9]{64}$", description="Current revision from a fresh read")]
@@ -113,6 +113,7 @@ def make_server(store: Workspace, *, port=8765):
     )
     server._mcp_server.version = VERSION
     charts = chart_available()
+    story_map.register(server, store, READ, charts)
 
     @server.resource("orbit://workspace/index", mime_type="application/json")
     def workspace_index() -> str:
@@ -238,6 +239,17 @@ def make_server(store: Workspace, *, port=8765):
             return result
 
         if charts:
+            @server.tool(annotations=EDIT)
+            def apply_style(deck_id: DeckID, expected_revision: Revision, style: Style, mode: Mode,
+                            include_free_text: bool = False) -> dict[str, Any]:
+                """Apply a built-in deck style with contrast safeguards. Keeps charts and rich text intact. For template text opt into include_free_text.
+                Validate to count changes. With render enabled, use preview_stop(style=...) to see a draft first.
+                """
+                snapshot = check_revision(store, deck_id, expected_revision)
+                candidate, counts = style_deck(snapshot.deck, style, include_free_text)
+                result = changes(store, deck_id, candidate, mode, expected_revision)
+                return {**result, "style": style, "changes": counts}
+
             @server.tool(annotations=CREATE)
             def create_from_template(deck_id: DeckID, template: Template) -> dict[str, Any]:
                 """Create a fresh deck from an Orbit gallery design. Edit the new frame and item IDs with edit_deck."""
@@ -262,11 +274,14 @@ def make_server(store: Workspace, *, port=8765):
         render_lock = asyncio.Lock()
 
         @server.tool(annotations=READ)
-        async def preview_stop(deck_id: DeckID, stop: Annotated[int, Field(ge=1)] = 1) -> Image:
-            """Show a PNG of a playable story stop by its 1-based position, with all objects revealed."""
+        async def preview_stop(deck_id: DeckID, stop: Annotated[int, Field(ge=1)] = 1,
+                               expected_revision: Revision | None = None, style: Style | None = None,
+                               include_free_text: bool = False) -> Image:
+            """Show a PNG of a playable story stop by its 1-based position, with all objects revealed. Optional style previews need Node."""
             async with render_lock:
-                snapshot = store.load(deck_id)
-                data = await render(snapshot.deck, "png", stop=stop)
+                snapshot = check_revision(store, deck_id, expected_revision) if expected_revision else store.load(deck_id)
+                deck = style_deck(snapshot.deck, style, include_free_text)[0] if style else snapshot.deck
+                data = await render(deck, "png", stop=stop)
                 return Image(data=data, format="png")
 
         if store.writable:

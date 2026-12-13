@@ -172,6 +172,13 @@ async def exercise(folder, transport, render):
                    expected_revision=built['revision'], validate_only=True)
         print('PASS Note-free copies, structured outlines and strict tool arguments')
         if 'edit_chart' in tools:
+            style_args = {'deck_id':'public', 'expected_revision':inserted['revision'], 'style':'paper'}
+            draft = await call('apply_style', mode='validate', **style_args)
+            assert draft['changes']['frame_colors'] >= 1 and not draft['saved']
+            changed = await call('apply_style', mode='commit', **style_args)
+            assert changed['changes'] == draft['changes'] and changed['revision'] != inserted['revision']
+            await fail('apply_style', mode='commit', **style_args)
+            print('PASS Validate and apply deck styles with stale-write protection')
             starter = await call('create_from_template', deck_id='map', template='mind-map')
             assert starter['stops'] == 7
             assert starter['title'] == 'The 15-minute city'
@@ -190,6 +197,7 @@ async def exercise(folder, transport, render):
         if render:
             result = await client.call_tool('preview_stop', {'deck_id': 'trip', 'stop': 2})
             assert not result.isError, str(result.content)[:240]
+            await fail('preview_stop', deck_id='trip', stop=2, expected_revision=snap['revision'])
             assert base64.b64decode(result.content[0].data).startswith(b'\x89PNG')
             before = path.read_bytes()
             edit = {'deck_id':'trip', 'expected_revision':saved['revision'], 'stop':2,

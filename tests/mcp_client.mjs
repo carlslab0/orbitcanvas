@@ -41,6 +41,14 @@ try {
   const live = await tool('edit_deck', { ...edit, mode: 'commit' });
   assert.equal(live.stops, 3);
   assert.notEqual(live.revision, empty.revision);
+  const storyMap = tools.find(t => t.name === 'show_story');
+  const resourceUri = storyMap._meta.ui.resourceUri;
+  const mapResource = await client.readResource({uri: resourceUri});
+  assert.equal(mapResource.contents[0].mimeType, 'text/html;profile=mcp-app');
+  const result = await client.callTool({name: 'show_story', arguments: {deck_id}});
+  assert.equal(result._meta.orbitStory.steps.length, 3);
+  assert.match(result.content[0].text, /3 playable stops/);
+  console.log('PASS TypeScript client sees MCP Apps resource, metadata and text fallback');
   const conflict = await client.callTool({ name: 'edit_deck', arguments: { ...edit, mode: 'commit' } });
   assert.equal(conflict.isError, true);
   const story = await client.readResource({ uri: 'orbit://decks/launch/story' });

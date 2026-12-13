@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit · Story map</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--ink:#221e40;--soft:#64607a;--edge:#dbd9e8;--card:#fff;--button:#f5f4fa;--active:#5941cb}
+@media (prefers-color-scheme:dark){:root{--ink:#f2efff;--soft:#c4c1d9;--edge:#46405d;--card:#231f35;--button:#342f4b;--active:#b2a1ff}}
+body{margin:0;color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+main{border:1px solid var(--edge);background:var(--card);border-radius:16px;overflow:hidden}
+header,footer,.row{display:flex;gap:8px;align-items:center}
+header,footer{padding:14px 16px}
+header{gap:12px}
+h1,h2,p{margin:0}
+h1,h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;font-weight:650;line-height:1.45}
+h2{font-size:15px}
+p{font-size:12px;color:var(--soft)}
+#mark{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:11px;background:#6046d8}
+.grow{flex:1;min-width:0}
+button,select{background:var(--button);color:var(--ink);border:1px solid var(--edge);font:600 13px system-ui;cursor:pointer;height:36px;border-radius:9px;padding:0 12px}
+button:disabled,select:disabled{opacity:.42;cursor:default}
+button:hover:enabled,select:hover:enabled{color:var(--active);border-color:var(--active)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--active);outline-offset:1px}
+.map{position:relative;background:radial-gradient(circle at 36% 20%,#2b2350,#18162e 86%);height:clamp(210px,49vw,340px)}
+#map,#image{display:block;width:100%;height:100%;object-fit:contain}
+#map{background-image:radial-gradient(#d2cdff19 1px,transparent 1px);background-size:18px 18px;font:600 14px system-ui,sans-serif}
+#map g[role=button]{cursor:pointer}
+#map g[role=button]:is(:focus,:hover) rect{stroke:white;stroke-width:3}
+#map g:focus{outline:none}
+#preview,#style{position:absolute;right:10px;bottom:10px;min-width:82px;height:31px;color:#fff;background:#332a58ee;border-color:#9388b999;font-size:12px}
+#style{right:auto;left:10px;max-width:145px}#style option{background:#332a58;color:white}
+#preview:hover{background:#6150c9}
+#steps{max-width:145px;min-width:0;text-overflow:ellipsis}
+#previous,#next{font-size:18px;width:36px;padding:0}
+#next{background:#5b45cc;color:white;border:0}
+#next:enabled:hover{background:#4733ad;color:white}
+#cursor{min-width:44px;font-size:12px;font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+#status:not(:empty){padding:7px 16px 12px}
+#track{height:3px;background:var(--edge)}
+#progress{height:100%;background:#9375ff}
+[hidden]{display:none!important}
+@media(max-width:470px){header,footer{padding:11px 10px;gap:7px}#steps{max-width:86px;padding:0 5px}h1{font-size:15px}#mark{width:29px;height:29px}#cursor{min-width:38px}#details{max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}.row{gap:4px}}
+</style>
+<main>
+<header>
+  <div id="mark"><svg width="26" height="26" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="7" fill="#fff"/><ellipse cx="15" cy="15" rx="14" ry="5.2" fill="none" stroke="#adf1e4" stroke-width="1.8" transform="rotate(-37 15 15)"/></svg></div>
+  <div class="grow"><p>Orbit · Story map</p><h1 id="title">Loading presentation…</h1></div>
+  <select id="steps" aria-label="Jump to a stop" disabled></select>
+</header>
+<div class="map">
+  <svg id="map" role="group" aria-label="Canvas and camera path" viewBox="0 0 720 320"></svg>
+  <img id="image" alt="Rendered presentation stop" hidden>
+  <select id="style" aria-label="Preview style" hidden>
+    <option value="">Original style</option><option value="spectrum">Spectrum</option>
+    <option value="tidepool">Tidepool</option><option value="paper">Paper &amp; Ink</option>
+    <option value="daybreak">Daybreak</option><option value="midnight">Midnight</option>
+  </select>
+  <button id="preview" hidden>Preview</button>
+</div>
+<div id="track"><div id="progress"></div></div>
+<footer>
+  <div class="grow" aria-live="polite"><h2 id="stop-title">Waiting for the story</h2><p id="details"></p></div>
+  <div class="row"><button id="previous" aria-label="Previous stop" disabled>←</button><span id="cursor">–</span><button id="next" aria-label="Next stop" disabled>→</button></div>
+</footer>
+<p id="status" role="status"></p>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const map = byId('map'), image = byId('image'), preview = byId('preview'), jump = byId('steps');
+const style = byId('style');
+const colors = new Map([['aqua','#a6ebdf'],['amber','#ffe1a0'],['coral','#ffb8ad'],['violet','#c2b6fd'],['white','#edf0ff']]);
+const descriptions = {frame:'Frame', object:'Detail', wide:'Wide view', region:'Custom view', canvas:'Overview'};
+let story, index = 0, canPreview = false, initialized = false, lastId = 1, pending, timeout, observer;
+function send(message) {
+  parent.postMessage({ jsonrpc:'2.0', ...message }, '*');
+}
+function svg(parent, name, attrs = {}, text) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const [k,v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text) node.textContent = text;
+  parent.append(node);
+  return node;
+}
+function draw() {
+  map.replaceChildren();
+  const [left,top,width,height] = story.bounds;
+  const W = Math.max(220,map.clientWidth), H = Math.max(180,map.clientHeight);
+  const heightForMap = H - (preview.hidden?0:30);
+  map.setAttribute('viewBox', '0 0 '+W+' '+H);
+  const typeSize = W<400?11:13;
+  const scale = Math.min((W-42) / Math.max(1,width), (heightForMap-46) / Math.max(1,height));
+  const box = ([x,y,w,h]) => ({
+    x:W/2 + (x - left - width/2) * scale, y:heightForMap/2 + (y - top - height/2) * scale,
+    width:w * scale, height:h * scale,
+  });
+  const point = b => { const r = box(b); return [r.x + r.width/2, r.y + r.height/2]; };
+  const current = story.steps[index];
+  const defs = svg(map,'defs');
+  const arrow = svg(defs,'marker',{id:'head',markerWidth:7,markerHeight:7,refX:6,refY:3.5,orient:'auto'});
+  svg(arrow,'path',{d:'M0 0L7 3.5L0 7Z',fill:'#b6adf9'});
+  for (const [from,to,label] of story.links) {
+    const [x1,y1] = point(from), [x2,y2] = point(to);
+    const portion = Math.min(.95,Math.min(to[2]*scale / (2*Math.abs(x2-x1)||1),to[3]*scale/(2*Math.abs(y2-y1)||1)));
+    const line = svg(map,'line',{x1,y1,x2:x2+(x1-x2)*portion,y2:y2+(y1-y2)*portion,stroke:'#b6adf9','stroke-width':2,'marker-end':'url(#head)'});
+    if (label) {
+      svg(line,'title',{},label);
+      if (Math.hypot(x1-x2,y1-y2)>180) svg(map,'text',{x:(x1+x2)/2,y:(y1+y2)/2-8,'text-anchor':'middle',fill:'#e5dfff','font-size':typeSize*.8},label.slice(0,20));
+    }
+  }
+  if (story.steps.length > 1) {
+    svg(map,'polyline',{points:story.steps.map(s=>point(s.box).join(',')).join(' '),
+      fill:'none',stroke:'#9ffce1','stroke-opacity':.61,'stroke-width':2,'stroke-dasharray':'4 6'});
+  }
+  for (const card of story.cards) {
+    const b = box(card.box);
+    const destination = story.steps.findIndex(s=>s.focus===card.id && (card.free || s.kind==='frame'));
+    const group = svg(map,'g');
+    const chosen = current?.focus === card.id;
+    svg(group,'rect',{...b,rx:Math.min(9, b.height/8), fill:card.free?'#aba0ee':colors.get(card.theme)||'#e5ddff',
+      opacity:chosen ? 1 : card.free ? .5 : .94,stroke:chosen?'#fff':'transparent','stroke-width':2});
+    if (!card.free && b.width > 40 && b.height > typeSize*1.5) {
+      const n = Math.max(3,Math.floor((b.width-14)/(typeSize*.59)));
+      const lines = [];
+      let remaining = card.name;
+      const maxLines = Math.max(1,Math.min(3,Math.floor((b.height-10)/(typeSize*1.25))));
+      while (remaining && lines.length < maxLines) {
+        if (remaining.length<=n) { lines.push(remaining); break; }
+        if (lines.length===maxLines-1) { lines.push(remaining.slice(0,n-1)+'…'); break; }
+        const space = remaining.lastIndexOf(' ',n);
+        const size = space>0?space:n;
+        lines.push(remaining.slice(0,size));
+        remaining = remaining.slice(size).trimStart();
+      }
+      for (const [i,line] of lines.entries()) {
+        const y = b.y+b.height/2 + (i-(lines.length-1)/2)*typeSize*1.2 + typeSize*.32;
+        svg(group,'text',{x:b.x+b.width/2,y,'text-anchor':'middle',fill:'#262040','font-size':typeSize},line);
+      }
+    }
+    if (destination>=0) {
+      group.setAttribute('role','button');
+      group.setAttribute('aria-label','Go to '+story.steps[destination].title);
+      group.setAttribute('tabindex','0');
+      group.onclick = () => select(destination);
+      group.onkeydown = event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          select(destination);
+          jump.focus();
+        }
+      };
+    }
+  }
+  if (current) {
+    const b = box(current.box), mark = svg(map,'g',{'pointer-events':'none'});
+    svg(mark,'rect',{x:b.x-6,y:b.y-6,width:b.width+12,height:b.height+12,rx:10,fill:'none',stroke:'#89f8d7','stroke-width':3});
+    svg(mark,'circle',{cx:b.x+2,cy:b.y-5,r:Math.max(11,typeSize),fill:'#89f8d7'});
+    svg(mark,'text',{x:b.x+2,y:b.y-5+typeSize*.33,'text-anchor':'middle',fill:'#152137','font-size':typeSize},String(index+1));
+  } else if (!story.cards.length) svg(map,'text',{x:W/2,y:H/2,fill:'#e4ddff','text-anchor':'middle'},'Empty canvas');
+}
+function closePreview() {
+  clearTimeout(timeout);
+  pending = null;
+  preview.textContent = 'Preview';
+  preview.disabled = false;
+  image.removeAttribute('src');
+  image.hidden = true;
+  const wasHidden = map.hasAttribute('hidden');
+  map.removeAttribute('hidden');
+  if (wasHidden && story) draw();
+}
+function select(i) {
+  if (!story) return;
+  closePreview();
+  index = Math.max(0,Math.min(story.steps.length-1, i));
+  const s = story.steps[index];
+  byId('stop-title').textContent = s?.title || 'No playable stops';
+  byId('details').textContent = s ? descriptions[s.kind] + ' · ' + (s.effects ? s.effects + (s.effects===1?' effect':' effects') : 'No effects') : 'Add a camera stop in Orbit.';
+  byId('cursor').textContent = (s ? index+1 : 0)+' / '+story.steps.length;
+  byId('previous').disabled = index===0;
+  byId('next').disabled = index>=story.steps.length-1;
+  byId('progress').style.width = (s?100*(index+1)/story.steps.length:0)+'%';
+  byId('status').textContent = story.skipped ? story.skipped + (story.skipped===1 ? ' unresolved stop omitted.' : ' unresolved stops omitted.') : '';
+  jump.value = String(index);
+  preview.hidden = !(canPreview && story.render && s);
+  style.hidden = preview.hidden || !story.styles;
+  style.title = story.freeText ? 'Preview includes free canvas fonts. No changes are saved.' : 'Preview a deck style';
+  draw();
+}
+function load(data) {
+  if (!data) return fail('Run show_story again to refresh this map.');
+  story = data;
+  style.value = '';
+  byId('title').textContent = data.title;
+  jump.replaceChildren(...data.steps.map((s,i)=>new Option((i+1)+'. '+s.title,String(i))));
+  jump.disabled = !data.steps.length;
+  select(0);
+}
+function fail(message) {
+  closePreview();
+  byId('status').textContent = message;
+  if (!story) byId('title').textContent = 'Story unavailable';
+}
+style.onchange = () => {
+  closePreview();
+  byId('status').textContent = style.value ? 'Choose Preview to try this style without saving.' : '';
+};
+window.addEventListener('resize',()=>{ if (story && image.hidden) draw(); });
+jump.onchange = () => select(Number(jump.value));
+byId('next').onclick = () => select(index+1);
+byId('previous').onclick = () => select(index-1);
+document.addEventListener('keydown', event=>{
+  if (event.target===jump || event.target===style || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.key==='ArrowRight') select(index+1);
+  if (event.key==='ArrowLeft') select(index-1);
+  if (event.key==='Escape') closePreview();
+});
+preview.onclick = () => {
+  if (!image.hidden) return closePreview();
+  if (!canPreview || !story?.render || pending) return;
+  pending = ++lastId;
+  preview.disabled = true;
+  preview.textContent = 'Rendering…';
+  byId('status').textContent = '';
+  send({id:pending, method:'tools/call', params:{name:'preview_stop',arguments:{
+    deck_id:story.deck_id, expected_revision:story.revision, stop:index+1,
+    ...(style.value && story.styles ? {style:style.value, include_free_text:!!story.freeText} : {})
+  }}});
+  timeout = setTimeout(()=>fail('Preview timed out. Try again.'),45000);
+};
+// Only the parent host can initialize this view. The only outgoing tool request is a user-triggered read.
+window.addEventListener('message', event=>{
+  const msg = event.data;
+  if (event.source!==parent || msg?.jsonrpc!=='2.0') return;
+  if (msg.method==='ping') return send({ id:msg.id,result:{} });
+  if (msg.method==='ui/resource-teardown') {
+    observer?.disconnect();
+    closePreview();
+    initialized = false;
+    story = null;
+    return send({id:msg.id,result:{}});
+  }
+  if (!initialized && msg.id===1 && !msg.method) {
+    if (msg.error || !msg.result?.protocolVersion) return fail('This client could not load the map.');
+    initialized = true;
+    canPreview = !!msg.result.hostCapabilities?.serverTools;
+    send({method:'ui/notifications/initialized',params:{}});
+    observer = new ResizeObserver(()=>send({method:'ui/notifications/size-changed',
+      params:{height:Math.ceil(document.querySelector('main').getBoundingClientRect().height)}}));
+    observer.observe(document.querySelector('main'));
+    return;
+  }
+  if (!initialized) return;
+  if (msg.method==='ui/notifications/tool-result') return load(msg.params?._meta?.orbitStory);
+  if (msg.method==='ui/notifications/tool-cancelled') return fail('Story request canceled.');
+  if (pending && msg.id===pending && !msg.method) {
+    clearTimeout(timeout);
+    pending = null;
+    const png = msg.result?.content?.find(c=>c.type==='image' && c.mimeType==='image/png');
+    if (!png || msg.result?.isError) return fail('Preview unavailable. Refresh the story if the file changed.');
+    image.src = 'data:image/png;base64,'+png.data;
+    image.alt = story.steps[index].title;
+    image.hidden = false;
+    map.setAttribute('hidden','');
+    preview.textContent = 'Back to map';
+    preview.disabled = false;
+  }
+});
+if (parent!==window) send({id:1,method:'ui/initialize',params:{
+  protocolVersion:'2026-01-26',appInfo:{name:'Orbit story map',version:'0.11.0'},appCapabilities:{}
+}});
+else fail('Run show_story in an MCP Apps client.');
+</script>
+</html>

@@ -312,7 +312,7 @@ function normalizeTarget(target) {
     case 'region': {
       const { x, y, w, h } = target.rect ?? {};
       if ([x, y, w, h].every(Number.isFinite) && w > 0 && h > 0) {
-        return { type: 'region', rect: { x: positionOr(x, 0), y: positionOr(y, 0), w: sizeOr(w, 1), h: sizeOr(h, 1) } };
+        return { type: 'region', ...(target.fit === true ? { fit: true } : {}), rect: { x: positionOr(x, 0), y: positionOr(y, 0), w: sizeOr(w, 1), h: sizeOr(h, 1) } };
       }
       break;
     }

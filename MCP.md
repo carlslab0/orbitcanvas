@@ -2,7 +2,45 @@
 
 Connect an MCP client to a dedicated folder of editable Orbit presentations. This optional Python process can inspect a story, lay out supplied content, edit a deck and render it locally. It uses no model, cloud generation service or API key. The regular editor, standalone HTML editor and file exports work independently.
 
-## Five-minute setup
+## Try the map without installing anything
+
+In Orbit, open the menu next to the presentation title and choose **MCP workspace → Story map**. This is a local preview using the open browser project. It needs no MCP connection, reads no workspace files and works offline.
+
+## Install from the included wheel
+
+The release kit contains the editor, a Python wheel, an example deck folder and the source. Extract the kit and run the following in its root. Use Python 3.11 or newer. An internet connection is needed once for dependencies unless you have them cached.
+
+**macOS or Linux**
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install orbitcanvas_mcp-0.11.0-py3-none-any.whl
+.venv/bin/orbit-mcp --workspace decks --check
+.venv/bin/orbit-mcp --workspace decks --print-config
+```
+
+**Windows PowerShell**
+
+```powershell
+py -3 -m venv .venv
+.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.11.0-py3-none-any.whl
+.venv\Scripts\orbit-mcp.exe --workspace decks --check
+.venv\Scripts\orbit-mcp.exe --workspace decks --print-config
+```
+
+Merge the output with your client's settings. Add `--client codex` to print TOML or `--client vscode` for VS Code JSON. The default `--client standard` prints `mcpServers` JSON. The same formats are available in **Client setup → Installed Python package**. Only use the printed paths on the computer where you ran the command.
+
+Restart the client and try `list_decks` followed by `show_story` with `{"deck_id":"Orbit-MCP-tour"}`. Enable `--allow-write` or `--allow-render` explicitly before printing settings if you want those capabilities. Use `--check --allow-render` to check Chromium too. Setup checks never edit or print the contents of deck files. They check file counts and dependencies. An OS permission or disk space issue may still prevent saving.
+
+## Interactive story map
+
+`show_story` declares the [MCP Apps](https://github.com/modelcontextprotocol/ext-apps) resource `ui://orbit/story-map-v1.html` with MIME type `text/html;profile=mcp-app`. The client renders the sandboxed HTML. It has no network dependencies. Navigation uses the frame geometry, titles, connections and playable stop order. Click a frame with a corresponding stop, select a stop, or use the arrows. Ordinary clients receive a text outline of the first 40 playable stops and a count.
+
+When the host can proxy tools and rendering is enabled, **Preview** requests a PNG from `preview_stop` on demand. A selected style affects the preview only. Template previews include free text. The tool checks the file revision before rendering. Run `show_story` again after an edit. No file is changed by the map. It omits presenter notes, external URLs and embedded media. Rendered images naturally include visible artwork and text.
+
+The schematic map supports 300 frames, 500 free objects, 500 connections and 500 stops. Use `inspect_story` on larger files. The full renderer has separate limits below. Host behavior varies. The test suite uses the official AppBridge implementation and a sandboxed browser.
+
+## Install from source
 
 1. Download the source ZIP, extract it, and open a terminal in the folder containing `orbit_mcp_server.py`. Use Python 3.11 or newer. An Internet connection is needed to install packages unless you have them cached.
 2. Create a virtual environment and an empty deck folder. These examples use a sibling folder so files stay outside the source checkout and the web root.
@@ -43,7 +81,7 @@ Open the printed .orbit.json file in Orbit. To use it with the server, move it d
 
 ## Optional capabilities
 
-- **Templates and charts** use the editor's own layout code. Install Node.js 22.7+ on the client's PATH and restart the MCP client. No npm dependencies are needed for these tools. Without Node, inspection, regular edits and structured outlines still work.
+- **Templates, styles and charts** use the editor's own layout code. Install Node.js 22.7+ on the client's PATH and restart the MCP client. No npm dependencies are needed for these tools. Without Node, inspection, regular edits and structured outlines still work.
 - **Previews and exports** require `--allow-render` and Chromium. Install in the same environment. Some Linux systems also need the operating-system libraries listed in the [Playwright installation guide](https://playwright.dev/python/docs/intro).
 
 ```sh
@@ -62,6 +100,7 @@ The renderer loads an isolated portable editor with network requests blocked. It
 | `list_decks` | Page through eligible filenames | Read |
 | `inspect_deck` | Read a revision, counts and frame IDs | Read |
 | `inspect_frame` | Inspect object IDs, text, position, style and internal links | Read |
+| `show_story` | Inspect an interactive map or a text outline of the route | Read |
 | `inspect_story` | See nested sections, camera targets, playable indexes, effects and connections | Read |
 | `inspect_detail` | Page through long text, rich text runs, effects, visibility or frame IDs | Read |
 | `audit_deck` | Find missing targets, clipped content and accessibility issues | Read |
@@ -72,6 +111,7 @@ The renderer loads an isolated portable editor with network requests blocked. It
 | `copy_deck` | Make a new working copy without speaker notes | Write |
 | `edit_deck` | Apply an ordered batch of 1–100 validated changes | Write |
 | `reuse_frame` | Copy an editable frame and its first whole-frame animation into another deck or the same deck | Write |
+| `apply_style` | Validate or apply a frame palette and font across a deck | Write + Node |
 | `edit_chart` | Add a chart or replace an existing chart group using its group_id | Write + Node |
 | `preview_stop` | Return an image of a 1-based playable stop | Render |
 | `preview_edit` | Render a batch of proposed edits as a PNG without saving changes | Render + write |
@@ -86,6 +126,10 @@ Each client sees only the enabled tools. For paged results use the returned `nex
 3. Commit the same batch to `edit_deck` only after review. Use `edit_chart` for chart data and geometry so the plotted shapes stay in sync.
 
 For example, to move the overview to the front of a three-stop root path, use `{"op":"reorder_story","ids":["map","start","end"]}`. Include every direct child exactly once. Supply `parentId` to reorder a nested section. To undo, send the original order with the new revision. For moving an individual entry between sections, use `move_story`.
+
+### Try a style
+
+Pass a `style` of `spectrum`, `tidepool`, `paper`, `daybreak` or `midnight` to `preview_stop` to see a temporary version. To keep it, call `apply_style` with the same `deck_id`, `expected_revision`, `style` and `mode="validate"` followed by `mode="commit"`. Both tools accept optional `include_free_text=true` to update plain text fonts on the free canvas. Use this on gallery templates. Confirm the number of affected frames and text boxes before saving. Always check wrapping after switching fonts.
 
 ### Reuse a layout
 
@@ -174,3 +218,15 @@ For a second, independent protocol implementation, install the TypeScript SDK in
 npm install --prefix ../orbit-sdk-test --ignore-scripts @modelcontextprotocol/sdk@1
 node tests/mcp_client.mjs ../orbit-sdk-test
 ```
+
+### Test the interactive host and packaged server
+
+```sh
+npm install --prefix ../orbit-apps-test --ignore-scripts @modelcontextprotocol/ext-apps@2.0.4 @modelcontextprotocol/sdk@1.32.2 esbuild@0.27.4
+python tests/apps_bridge.py ../orbit-apps-test
+python -m pip install setuptools wheel
+python tools/build_mcp.py --out-dir dist
+python tests/wheel_install.py dist/orbitcanvas_mcp-0.11.0-py3-none-any.whl
+```
+
+The packaged-server smoke test installs into an isolated environment with access to the test interpreter's packages. It runs outside the checkout. The wheel includes the editor and its third-party license files. No user presentations are bundled in the wheel.

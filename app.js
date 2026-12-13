@@ -1,3 +1,4 @@
+import { setupStyles, styleFontStack } from './stylesets.js';
 import { setupCollection } from './collection.js';
 import { setupWorkspace } from './workspace.js';
 import { setupCharts } from './charts.js';
@@ -585,7 +586,7 @@ function artMarkup(illustration) {
 function itemMarkup(item, editing) {
   const selected = editing && selectedIds.has(item.id);
   const typography = item.type !== 'text' ? '' :
-    (item.fontFamily ? 'font-family:' + item.fontFamily + ';' : '') +
+    (item.fontFamily ? 'font-family:' + styleFontStack(item.fontFamily) + ';' : '') +
     (item.italic ? 'font-style:italic;' : '') + (item.underline ? 'text-decoration:underline;' : '') +
     (item.lineHeight ? 'line-height:' + item.lineHeight + ';' : '') +
     (item.valign && item.valign !== 'top' ? 'align-content:' + (item.valign === 'middle' ? 'center;' : 'end;') : '') +
@@ -2799,6 +2800,70 @@ const explore = setupPlaybackTools(presentation, () => navigatePresentation(1), 
       sendAudience({ session, sequence: ++sequence, motionOnly: true, explore: explore.state });
     }
   });
+// Keep the live route stable until the presenter exits. New stops then become one undoable edit.
+const rehearsedViews = [];
+if (!remotePage) {
+  const capture = document.createElement('button');
+  capture.id = 'capture-view';
+  capture.title = 'Add this view to the story when you leave Present';
+  capture.textContent = '+ Save view';
+  const dock = presentation.querySelector('.explore-dock');
+  dock.lastElementChild.before(capture);
+  const feedback = document.createElement('div');
+  feedback.className = 'capture-feedback';
+  feedback.setAttribute('role', 'status');
+  dock.append(feedback);
+  let timer;
+  function show(message) {
+    clearTimeout(timer);
+    feedback.textContent = message;
+    timer = setTimeout(() => { feedback.textContent = ''; }, 2500);
+  }
+  capture.onclick = () => {
+    const center = explore.state;
+    if (!center) return;
+    const { clientWidth: width, clientHeight: height } = presentationViewport;
+    const scale = new DOMMatrixReadOnly(presentationWorld.style.transform).a * center.zoom;
+    // Invert the padding from fitView() for a custom camera region.
+    const w = (width - 2 * Math.min(90, width * .12)) / scale;
+    const h = (height - 2 * Math.min(90, height * .12)) / scale;
+    const rect = { x: center.x - w / 2, y: center.y - h / 2, w, h };
+    if (w > 1e5 || h > 1e5 || Math.abs(rect.x) > 1e7 || Math.abs(rect.y) > 1e7) {
+      return show('Move closer to the canvas to save a view.');
+    }
+    const after = presentationSteps[presentationIndex]?.id;
+    const last = rehearsedViews.at(-1);
+    if (last && last.after === after && Object.keys(rect).every(key => Math.abs(last.rect[key] - rect[key]) < .001)) {
+      return show('Already saved. Move or zoom for a new view.');
+    }
+    rehearsedViews.push({ after, rect });
+    show('View ' + rehearsedViews.length + ' saved · Added to path on exit');
+  };
+  presentation.addEventListener('close', () => {
+    clearTimeout(timer);
+    feedback.textContent = '';
+    if (!rehearsedViews.length) return;
+    const views = rehearsedViews.splice(0);
+    mutate(() => {
+      // Insert in reverse so multiple views after the same stop retain capture order.
+      for (let i = views.length - 1; i >= 0; i--) {
+        const { after, rect } = views[i];
+        const anchor = after && storyEntry(after);
+        const title = 'Saved view ' + (i + 1);
+        const stop = newStop({ type: 'region', fit: true, rect }, { title });
+        if (anchor) {
+          anchor.siblings.splice(anchor.index + 1, 0, stop);
+          anchor.ancestors.forEach(id => collapsedSections.delete(id));
+        } else deck.story.unshift(stop);
+        selectedStoryId = stop.id;
+      }
+      selectedItemId = selectedConnectionId = undefined;
+      inspectorTab = 'stop';
+    });
+    notify(views.length + (views.length === 1 ? ' view added' : ' views added') + ' to the story. Undo to remove.');
+  });
+}
+
 byId('previous-frame').onclick = () => navigatePresentation(-1);
 byId('next-frame').onclick = () => navigatePresentation(1);
 byId('return-story').onclick = () => movePresentation(presentationIndex, { cursor: returnCursor });
@@ -2959,10 +3024,11 @@ sharing = portable ? {} : setupSharing({
 byId('share-deck').onclick = () => { openMenu(false); sharing.open(); };
 byId('open-library').onclick = () => { openMenu(false); library.open(); };
 if (remotePage) {
-  for (const id of ['templates', 'new-template', 'new-deck', 'open-library', 'open-sample', 'import-deck', 'mcp-workspace', 'collection']) byId(id).hidden = true;
+  for (const id of ['templates', 'new-template', 'new-deck', 'open-library', 'open-sample', 'import-deck', 'mcp-workspace', 'collection', 'deck-styles']) byId(id).hidden = true;
   byId('local-decks').hidden = false;
   byId('open-help').onclick = event => { event.currentTarget.target = '_blank'; };
 } else {
+  setupStyles({ getDeck: () => deck, apply: operation => mutate(operation), closeMenu: () => openMenu(false), notify });
   setupWorkspace({ getDeck: () => deck, replaceDeck, notify, openMenu });
   if (!savedDeck.error) {
     document.body.inert = true;

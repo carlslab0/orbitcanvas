@@ -59,7 +59,7 @@ async def rehearsal(folder, seconds, interval):
                     winners = [v for v in responses if not v.isError]
                     assert len(winners) == 1, str(responses)[:300]
                     loser = next(v for v in responses if v.isError)
-                    assert any(word in loser.content[0].text.lower() for word in ("busy", "conflict"))
+                    assert any(word in loser.content[0].text.lower() for word in ("busy", "conflict")), loser.content[0].text
                     current = await tool(remote, "inspect_deck", deck_id="live")
                     assert current['revision'] == winners[0].structuredContent['revision']
                     assert current['title'] == json.loads(path.read_text())['title']

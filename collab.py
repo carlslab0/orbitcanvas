@@ -116,6 +116,8 @@ def audience_deck(deck):
             require(all(type(rect.get(k)) in (int, float) for k in "xywh") and
                     rect["w"] > 0 and rect["h"] > 0)
             view["rect"] = rect
+            if target.get("fit") is True:
+                view["fit"] = True
         if kind == "wide":
             frame_ids = target.get("frameIds")
             require(isinstance(frame_ids, list) and all(map(identifier, frame_ids)))

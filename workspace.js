@@ -1,5 +1,5 @@
 import { parseDeck } from './model.js';
-import { storySteps } from './story.js';
+import { boundsForFrames, storySteps, viewForStop, visualBox } from './story.js';
 
 // Browser and MCP server exchange files offline. Keep the folder handle in this
 // tab only and load a copy of each file into the editor.
@@ -160,6 +160,94 @@ async function confirmImages(deck) {
   return ['skip', 'load'].includes(prompt.returnValue);
 }
 
+// Feed the same sandboxed MCP App a small local projection. There is no client connection
+// and no access to the browser's file handles, notes, web links, graphics or player HTML.
+function mapData(deck) {
+  const box = ({x,y,w,h}) => [x,y,w,h];
+  const cards = [];
+  const frames = new Map();
+  for (const f of deck.frames) {
+    if (f.free) {
+      for (const item of f.items) cards.push({id:item.id, box:box(visualBox(item)), free:true});
+    } else {
+      const label = f.title || f.items.find(i => i.type === 'text')?.text || 'Untitled frame';
+      cards.push({id:f.id, box:box(f), name:label.trim().slice(0,120), theme:f.theme});
+    }
+    frames.set(f.id, f);
+  }
+  const route = storySteps(deck);
+  if (route.length>500 || deck.frames.length>300 || cards.length>800 || deck.connections.length>500) {
+    throw Error('This deck is too large for the small map. Use the editor overview instead.');
+  }
+  const regions = [];
+  const steps = [];
+  const names = {canvas:'Overview',wide:'Wide view',object:'Detail',region:'Custom view',frame:'Frame'};
+  for (const stop of route) {
+    const view = viewForStop(deck, stop);
+    if (!view) continue;
+    const t = stop.target, frame = frames.get(t.frameId);
+    const item = t.type==='object' && frame?.items.find(i=>i.id===t.itemId);
+    const title = stop.title || (item ? item.text : frame?.title) || names[t.type];
+    const focus = frame?.free ? item?.id : frame?.id;
+    steps.push({title:title.slice(0,120), kind:t.type, box:box(view.rect), focus, effects:stop.effects.length});
+    if (t.type === 'region') regions.push(view.rect);
+  }
+  const links = deck.connections.flatMap(line=>{
+    const a=frames.get(line.from), b=frames.get(line.to);
+    return a && b ? [[box(a),box(b),(line.label||'').slice(0,120)]] : [];
+  });
+  return {title:deck.title, cards, steps, links, skipped:route.length-steps.length,
+    bounds:box(boundsForFrames([...deck.frames,...regions])), render:false};
+}
+
+async function mountStoryMap(panel, deck, signal) {
+  const message = panel.querySelector('[role=status]');
+  message.textContent = 'Opening the map…';
+  let data, html;
+  try {
+    data = mapData(deck);
+    const embedded = document.getElementById('portable-map');
+    if (embedded) {
+      const bytes = Uint8Array.from(atob(embedded.content.textContent), c=>c.charCodeAt(0));
+      html = new TextDecoder().decode(bytes);
+    } else {
+      const response = await fetch('./orbit_mcp/story_map.html', { signal, redirect:'error', credentials:'same-origin' });
+      if (!response.ok) throw Error();
+      html = await response.text();
+    }
+  } catch {
+    if (!signal.aborted) message.textContent = data ? 'Map unavailable. Reopen Orbit to reload its offline tools.' :
+      'Use the editor overview for a large presentation.';
+    return;
+  }
+  if (signal.aborted) return;
+  const frame = document.createElement('iframe');
+  frame.setAttribute('sandbox', 'allow-scripts');
+  frame.title = 'Interactive story map';
+  frame.referrerPolicy = 'no-referrer';
+  let initialized = false;
+  function send(body) { frame.contentWindow.postMessage({jsonrpc:'2.0',...body}, '*'); }
+  window.addEventListener('message', event=>{
+    const request = event.data;
+    if (event.source !== frame.contentWindow || event.origin !== 'null' || request?.jsonrpc !== '2.0') return;
+    if (request.method === 'ui/initialize' && !initialized) {
+      initialized = true;
+      send({id:request.id, result:{protocolVersion:'2026-01-26',hostInfo:{name:'Orbit',version:'0.11.0'},
+        hostCapabilities:{}, hostContext:{}}});
+    } else if (initialized && request.method === 'ui/notifications/initialized') {
+      message.textContent = '';
+      send({method:'ui/notifications/tool-input',params:{arguments:{deck_id:'local'}}});
+      send({method:'ui/notifications/tool-result',params:{content:[],_meta:{orbitStory:data}}});
+    } else if (initialized && request.method === 'ui/notifications/size-changed') {
+      const height = request.params?.height;
+      if (Number.isFinite(height)) frame.style.height = Math.min(640, Math.max(220, height+1))+'px';
+    }
+  }, {signal});
+  signal.addEventListener('abort', ()=>frame.remove(), {once:true});
+  frame.srcdoc = html;
+  panel.querySelector('.map-preview').append(frame);
+}
+
 function createDialog() {
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog';
@@ -172,6 +260,7 @@ function createDialog() {
     </div>
     <div class="ws-nav">
       <button id="workspace-files" aria-pressed="true" aria-controls="workspace-file-panel">Deck files</button>
+      <button id="workspace-map" aria-pressed="false" aria-controls="workspace-map-panel">Story map</button>
       <button id="workspace-setup" aria-pressed="false" aria-controls="workspace-setup-panel">Client setup</button>
     </div>
     <div class="ws-content">
@@ -220,15 +309,28 @@ function createDialog() {
           <div id="workspace-list"></div>
         </section>
       </section>
+      <section id="workspace-map-panel" hidden>
+        <div class="map-preview"><p role="status"></p></div>
+        <p>Try <strong>show_story</strong> with your current project. This local preview uses the same map as MCP Apps. No file is sent and no server connection is needed.</p>
+        <p>In a compatible client, enable rendering on the server to preview actual slides and try deck styles.</p>
+      </section>
       <section id="workspace-setup-panel" hidden>
         <h3>Connect a local MCP client</h3>
-        <p>Your client runs the server over stdio. Orbit exchanges files with it locally.</p>
-        <ol>
+        <p>Run the server on the same computer as your MCP client. The editor exchanges files through a folder.</p>
+        <label class="ws-package">Installation
+          <select id="workspace-install"><option value="source">Orbit source folder</option><option value="wheel">Installed Python package</option></select>
+        </label>
+        <ol id="workspace-source-help">
           <li>In the Orbit source folder, activate a Python 3.11 or newer virtual environment and run <code>python -m pip install -r requirements-mcp.txt</code></li>
           <li>Make a private folder just for shared decks. Enter absolute paths on the computer running your client. Use the same Python environment.</li>
           <li>Merge this configuration into your client settings. Restart the client and choose the same folder in Deck files.</li>
         </ol>
-        <p>For charts and templates, install Node.js 22.7 or newer on the client’s PATH.</p>
+        <div id="workspace-package-help" hidden>
+          <p>Install the included wheel in a Python 3.11+ environment. Create a folder for shared decks, then enter the interpreter and folder paths below.</p>
+          <code>python -m pip install orbitcanvas_mcp-0.11.0-py3-none-any.whl</code>
+          <p>Merge the configuration into your client settings. Restart the client and choose the same folder in Deck files.</p>
+        </div>
+        <p>For charts, templates and styles, install Node.js 22.7 or newer on the client’s PATH.</p>
         <div class="ws-config-fields">
           <label>Client format<select id="workspace-format">
             <option value="json">Claude Desktop and other mcpServers clients · JSON</option>
@@ -560,9 +662,13 @@ export function setupWorkspace({ getDeck, replaceDeck, notify, openMenu }) {
   el('download').onclick = () => save(false);
 
   function config() {
-    const fields = [el('python'), el('script'), el('path')];
+    const installed = el('install').value === 'wheel';
+    el('script').closest('label').hidden = installed;
+    el('source-help').hidden = installed;
+    el('package-help').hidden = !installed;
+    const fields = [el('python'), ...(installed?[]:[el('script')]), el('path')];
     const paths = fields.map(input => input.value.trim());
-    const [command, script, folder] = paths;
+    const command = paths[0], folder = paths.at(-1);
     const styles = paths.map(absolutePathStyle);
     const invalid = styles.indexOf(null);
     const example = paths.some(value => value.startsWith('/absolute/path/'));
@@ -577,13 +683,14 @@ export function setupWorkspace({ getDeck, replaceDeck, notify, openMenu }) {
     } else if (example) {
       message = 'Replace the sample paths with absolute paths on your computer to enable copying.';
     } else if (mixed) {
-      message = 'Use the same path format for all three fields. Enter Windows paths or macOS and Linux paths.';
+      message = 'Use the same path format for all fields. Enter Windows paths or macOS and Linux paths.';
     } else if (directory && folder.split(/[\\/]/).filter(Boolean).at(-1) !== directory.name) {
       message = 'Check the deck folder path. You chose “' + directory.name + '” in Deck files.';
     }
     if (el('path-hint').textContent !== message) el('path-hint').textContent = message;
     el('copy').disabled = invalid >= 0 || mixed || example;
-    const args = [script, '--workspace', folder];
+    const launcher = installed ? ['-P', '-m', 'orbit_mcp'] : [paths[1]];
+    const args = [...launcher, '--workspace', folder];
     if (el('write').checked) args.push('--allow-write');
     if (el('render').checked) args.push('--allow-render');
     el('render-hint').hidden = !el('render').checked;
@@ -613,22 +720,31 @@ export function setupWorkspace({ getDeck, replaceDeck, notify, openMenu }) {
     }
   };
 
-  function select(setup) {
+  let mapSession;
+  function select(setup, map = false) {
     if (busy) return;
     status();
-    el('file-panel').hidden = setup;
+    mapSession?.abort();
+    el('file-panel').hidden = setup || map;
     el('setup-panel').hidden = !setup;
-    el('files').setAttribute('aria-pressed', String(!setup));
+    el('map-panel').hidden = !map;
+    el('map').setAttribute('aria-pressed', String(map));
+    el('files').setAttribute('aria-pressed', String(!setup && !map));
     el('setup').setAttribute('aria-pressed', String(setup));
     dialog.querySelector('.ws-content').scrollTop = 0;
     if (setup) config();
-    else refresh();
+    else if (map) {
+      mapSession = new AbortController();
+      mountStoryMap(el('map-panel'), getDeck(), mapSession.signal);
+    } else refresh();
   }
   el('files').onclick = () => select(false);
+  el('map').onclick = () => select(false, true);
   el('setup').onclick = () => select(true);
   el('close').onclick = () => { if (!busy) dialog.close(); };
   dialog.oncancel = event => { if (busy) event.preventDefault(); };
   dialog.onclose = () => {
+    mapSession?.abort();
     scanId++;
     projectMenu.focus({ preventScroll: true });
     list.replaceChildren();

@@ -190,7 +190,7 @@ export function setupExploration(stage, panel, pause, report) {
 export function setupPlaybackTools(stage, next, back, ended, restart, report) {
   const panel = document.createElement('div');
   panel.className = 'playback-tools';
-  panel.innerHTML = `<button class="auto-toggle" title="Start autoplay" aria-label="Start autoplay" aria-pressed="false">▶</button>
+  panel.innerHTML = `<button class="auto-toggle" title="Start autoplay" aria-label="Start autoplay" aria-pressed="false">▶︎</button>
     <select aria-label="Autoplay interval" title="Time per step">
       <option value="2">2s</option><option value="5" selected>5s</option><option value="10">10s</option>
       <option value="15">15s</option><option value="30">30s</option><option value="60">60s</option>
@@ -208,7 +208,7 @@ export function setupPlaybackTools(stage, next, back, ended, restart, report) {
   function play(active) {
     clearTimeout(timer);
     timer = undefined;
-    toggle.textContent = active ? 'Ⅱ' : '▶';
+    toggle.textContent = active ? 'Ⅱ' : '▶︎';
     toggle.title = active ? 'Pause autoplay' : 'Start autoplay';
     toggle.setAttribute('aria-label', toggle.title);
     toggle.setAttribute('aria-pressed', String(active));

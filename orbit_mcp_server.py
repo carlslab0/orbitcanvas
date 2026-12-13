@@ -36,6 +36,55 @@ def local_http(app, token):
     return authenticated
 
 
+def client_config(client, arguments):
+    entry = {"command": sys.executable, "args": arguments}
+    if client == "codex":
+        # JSON strings are valid TOML basic strings if DEL is also escaped.
+        def quote(value):
+            return json.dumps(value, ensure_ascii=False).replace("\x7f", "\\u007f")
+        return "[mcp_servers.orbit]\ncommand = " + quote(sys.executable) + "\nargs = " + quote(arguments)
+    if client == "vscode":
+        return json.dumps({"servers": {"orbit": {"type": "stdio", **entry}}}, indent=2)
+    return json.dumps({"mcpServers": {"orbit": entry}}, indent=2)
+
+
+def diagnose(store):
+    """Check selected dependencies and folder access without starting a listener or changing files."""
+    from importlib.metadata import PackageNotFoundError, version
+    problems = []
+    report = {"python": sys.version.split()[0], "write_requested": store.writable,
+              "render_requested": store.render, "problems": problems}
+    try:
+        report["eligible_files"] = len(store.names())
+    except WorkspaceError:
+        problems.append("Cannot list the workspace. Check the directory permissions.")
+    if store.writable and not os.access(store.root, os.W_OK):
+        problems.append("The folder does not appear writable. Check its permissions.")
+    try:
+        report["mcp_sdk"] = version("mcp")
+        from orbit_mcp.server import VERSION, make_server
+        from orbit_mcp.native import available
+        report["orbit"] = VERSION
+        report["templates_charts_styles"] = available()
+        make_server(store)
+    except (PackageNotFoundError, ImportError, AttributeError, ValueError, TypeError):
+        problems.append("Could not load the server. Install Orbit MCP and its declared Python dependencies.")
+    if store.render:
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch()
+                try:
+                    report["chromium"] = browser.version
+                finally:
+                    browser.close()
+        except Exception:
+            problems.append("Rendering unavailable. Install Playwright and its Chromium browser and system dependencies.")
+    report["ready"] = not problems
+    print(json.dumps(report, indent=2))
+    return 1 if problems else 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", type=Path, required=True, help="Existing dedicated folder with *.orbit.json files")
@@ -44,7 +93,10 @@ def main():
     parser.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio",
                         help="Default stdio. HTTP listens only on 127.0.0.1 and requires ORBIT_MCP_TOKEN.")
     parser.add_argument("--port", type=int, default=8765, help="Local Streamable HTTP port (default 8765)")
-    parser.add_argument("--print-config", action="store_true", help="Print stdio mcpServers JSON and exit")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--print-config", action="store_true", help="Print stdio settings and exit")
+    actions.add_argument("--check", action="store_true", help="Check local prerequisites without modifying deck files")
+    parser.add_argument("--client", choices=["standard", "vscode", "codex"], help="Output format for --print-config")
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535:
         parser.error("Choose an unprivileged port between 1024 and 65535.")
@@ -52,6 +104,10 @@ def main():
         store = Workspace(args.workspace, writable=args.allow_write, render=args.allow_render)
     except (WorkspaceError, OSError):
         parser.error("Choose an existing, accessible folder dedicated to Orbit decks.")
+    if args.client and not args.print_config:
+        parser.error("--client is for --print-config only.")
+    if args.check:
+        raise SystemExit(diagnose(store))
     if args.print_config:
         if args.transport != "stdio":
             parser.error("--print-config emits stdio settings only.")
@@ -60,7 +116,7 @@ def main():
             command.append("--allow-write")
         if store.render:
             command.append("--allow-render")
-        print(json.dumps({"mcpServers": {"orbit": {"command": sys.executable, "args": command}}}, indent=2))
+        print(client_config(args.client, command))
         return
     if importlib.util.find_spec("mcp") is None:
         parser.error("Install the optional server with python -m pip install -r requirements-mcp.txt.")

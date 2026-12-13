@@ -169,6 +169,7 @@ class Rect(Model):
 class RegionTarget(Model):
     type: Literal["region"]
     rect: Rect
+    fit: bool | None = Field(default=None, description="Allow a tight fit for small details captured during rehearsal.")
 
 
 class WideTarget(Model):

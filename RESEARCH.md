@@ -67,3 +67,7 @@ The comparison here builds on the documented Prezi Present workflows above. The 
 | Keep a useful arrangement for another project | My collection saves groups and frames in the browser. The MCP workspace can reuse a frame from another file. | Collections do not automatically travel across browsers. |
 | Reuse research and team material | Spreadsheet data becomes editable bar, line or donut charts. Pasted slide elements keep common theme colors, grouping and rich text on import. | Charts use a single series. Complex PowerPoint effects and charts need manual adaptation. |
 | Start from an outline | A local MCP client can supply the titles and ordering. The server lays them out as editable linked topics and camera stops. | This is deterministic composition of supplied material. Orbit contains no generative drafting service. |
+
+## Interactive MCP and rehearsal · Orbit 0.11
+
+Follow-up to the comparison above. The editor now turns unscripted camera positions into editable region stops. This addresses the earlier gap around keeping a useful excursion. A deck-wide style picker combines five palettes with simple typography, including optional free-canvas fonts. The MCP Apps view shows the route, supports navigation and can request rendered slides from the local server. The MCP integration is an Orbit-specific design choice. Comparison to Prezi still concerns creative workflows and presentation behavior.

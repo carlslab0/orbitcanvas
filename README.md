@@ -2,6 +2,13 @@
 
 Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on a shared canvas, put them in story order, and present by moving the camera from frame to frame. The included **Beyond the Horizon** deck demonstrates the workflow.
 
+## Orbit 0.11 · Interactive MCP
+
+- Open **Project menu → MCP workspace → Story map** for an offline preview of the route in the current project. In a connected client, call `show_story` for the same interactive map of a workspace file. Clients without MCP Apps get a text outline.
+- Use **Client setup** to configure your local Python installation. The [server guide](MCP.md) covers the installable wheel, source installation, Codex, VS Code, stdio and Streamable HTTP. Orbit has no built-in generation service.
+- Choose **Project menu → Deck styles** to preview five combinations of frame colors and type. Include free text to try a different font on gallery templates. The choice is optional and the edit is undoable.
+- In **Present**, zoom with the magnifier, wheel or pinch. Select **+ Save view** to remember a camera position. Exit Present to insert the new regions after their original stops. Undo once to remove the set.
+
 ## Orbit 0.10 · Explore and reuse
 
 - During a talk, wheel or pinch to zoom. You can also press **E** or use the magnifier, tap to enlarge a detail and drag to pan. **Back to story** or **Esc** restores the same view and animation step. This works in the live audience window and exported HTML too.
@@ -33,7 +40,7 @@ Run the development server from this directory. It requires Python 3 and uses on
 python3 serve.py
 ```
 
-Open [localhost:3000](http://localhost:3000/). The editor works without a build step. Static hosting supports local editing and exports. Publish the HTML, CSS and JavaScript files at the project root together with the assets directory.
+Open [localhost:3000](http://localhost:3000/). The editor works without a build step. Static hosting supports local editing and exports. Publish the HTML, CSS and JavaScript files at the project root together with the assets directory and the public file `orbit_mcp/story_map.html`. Keep workspace files outside the site.
 
 ## Offline editing
 
@@ -97,6 +104,9 @@ python3 tests/richtext.py http://localhost:3000/
 python3 tests/charts.py http://localhost:3000/
 python3 tests/workspace.py http://localhost:3000/
 python3 tests/explore.py http://localhost:3000/
+python3 tests/rehearsal.py http://localhost:3000/
+python3 tests/stylesets.py http://localhost:3000/
+python3 tests/local_map.py http://localhost:3000/
 python3 tests/collection.py http://localhost:3000/
 python3 tests/drawing.py http://localhost:3000/
 python3 tests/media.py http://localhost:3000/

@@ -117,6 +117,7 @@
       <section id="presenting" class="help-card">
         <h2>Present</h2>
         <p><strong>Go off the path for a moment.</strong> Pinch or use the wheel to zoom around a detail. You can also press <kbd>E</kbd> or tap the magnifier, then tap to enlarge and drag to move. The audience window follows. Choose <strong>Back to story</strong> or press <kbd>Esc</kbd> to resume at the same reveal. The first arrow key returns to your view too.</p>
+        <p><strong>Keep a view you like.</strong> When rehearsing a local deck, select <strong>+ Save view</strong> in the zoom controls. Continue the talk as usual. On exit, Orbit puts each view after its original stop. A view from the overview goes first. These stops remember the camera area. They start with all objects visible. Rename them, bend their moves or add effects in the Inspector. One Undo removes the set.</p>
         <p>Swipe left to advance or right to go back. Choose an interval and press ▶ for autoplay. Turn on ↻ to repeat. Each effect and stop gets one interval. Manual navigation or playing media pauses autoplay. The corner icon enters full screen when the browser allows it.</p>
         <ul>
           <li>Choose a story stop, open <strong>Stop</strong> and write private presenter notes. In Present, choose <strong>Presenter</strong> to see notes, elapsed time and what comes next.</li>
@@ -133,6 +134,7 @@
           <div><dt>What needs a connection?</dt><dd>Local projects, embedded images, audio, video, slide imports and all four exports work offline. Hosted sharing and remote images need a connection. Download online pictures first and insert them as files to keep them available.</dd></div>
           <div><dt>Present offline</dt><dd>In the project menu choose <strong>Offline presentation</strong>. Open the downloaded HTML in a browser and use the arrow keys. PDF and PowerPoint give you one static slide per stop with every object visible. Media appears as a still image or audio card. Only HTML keeps motion and interactive links. If an online image is unavailable, you can cancel or use a placeholder.</dd></div>
           <div><dt>Keep notes private</dt><dd>Only the editable JSON includes notes among the download formats. Share the HTML, PDF or PowerPoint with your audience.</dd></div>
+          <div><dt>Restyle a deck</dt><dd>In the project menu choose <strong>Deck styles</strong>. Preview a palette and font. For gallery templates, opt into free canvas text. Chart labels, locked items and mixed formatting stay intact. Check text wrapping after changing fonts. Undo once to restore the previous style.</dd></div>
           <div><dt>Reuse a layout</dt><dd>Select a frame or some objects and choose <strong>Save to collection</strong> in the inspector. In another project, open <strong>My collection</strong> from the project menu and insert a copy. Notes, story links and web links stay behind. Use local images. Clear browser storage only after exporting decks you want to keep. Temporary collections last until the page closes.</dd></div>
           <div><dt>Save a copy</dt><dd>Orbit saves your work in this browser. Open <strong>Deck library</strong> in the project menu to switch, rename, duplicate or move a deck to Trash. Choose Trash to restore a deck. Use <strong>Export .orbit.json</strong> in the project menu to keep a backup.</dd></div>
           <div><dt>Open a deck</dt><dd>Use <strong>Import .orbit.json</strong> in the project menu. The library keeps imported files as separate projects. Older Orbit files can be imported too.</dd></div>
@@ -142,10 +144,11 @@
       </section>
       <section id="workspace" class="help-card">
         <h2>MCP workspace</h2>
+        <p><strong>Try it first.</strong> Open the project menu beside the title and choose <strong>MCP workspace → Story map</strong>. Click a frame, choose a stop or use the arrows. This preview runs entirely in the browser. The <strong>show_story</strong> tool opens the same map for a saved file in clients with MCP Apps support. Other clients get a text outline.</p>
         <p>Use a local app that supports the Model Context Protocol to check, edit or export decks. Your browser projects stay private until you choose a file to exchange.</p>
         <ol>
-          <li>Open the menu beside the project title and choose <strong>MCP workspace → Client setup</strong>. On your computer, use the Orbit source package to install the optional Python server. Pick a dedicated folder for deck files.</li>
-          <li>Choose the format for your client, enter the three absolute paths and copy the settings. Keep read-only access for inspection. Enable writing for edits. Rendering needs Playwright and Chromium.</li>
+          <li>Open the menu beside the project title and choose <strong>MCP workspace → Client setup</strong>. On your computer, install the optional Python server from the included wheel or source folder. Pick a dedicated folder for deck files.</li>
+          <li>Choose the installation and client format, enter the requested absolute paths and copy the settings. Keep read-only access for inspection. Enable writing for edits. Rendering needs Playwright and Chromium.</li>
           <li>In <strong>Deck files</strong>, choose the same folder and save a new copy. Leave private notes unchecked. Without folder access, download a copy and put it in that folder.</li>
           <li>Try <strong>list_decks</strong> and <strong>audit_deck</strong> from your MCP client. For a new story, supply an outline to <strong>create_from_outline</strong>. Validate the changes before committing them.</li>
           <li>Refresh or enable <strong>Watch for changes</strong>. Review the updated file and open it as a new project. On mobile, use <strong>Choose file</strong> to import the latest copy.</li>

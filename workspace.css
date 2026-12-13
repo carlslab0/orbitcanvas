@@ -172,3 +172,15 @@
 #workspace-images h2 { margin: 0; font-size: 16px; }
 #workspace-images p { color: var(--muted); }
 #workspace-images form > div { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
+
+#workspace-map-panel iframe { display:block; width:100%; height:385px; border:0; color-scheme:light; }
+#workspace-map-panel p:not(:empty) { margin-top:12px; }
+#workspace-map-panel strong { color:var(--ink); }
+@media (max-width:380px) {
+  #workspace-dialog .ws-nav { gap:12px; }
+  #workspace-dialog .ws-nav button { font-size:12px; }
+}
+#workspace-dialog .ws-package { display:block; margin-top:12px; font-size:12px; font-weight:650; }
+#workspace-dialog .ws-package select { margin-top:4px; }
+#workspace-package-help:not([hidden]) { display:grid; gap:7px; margin-top:12px; }
+#workspace-package-help code { white-space: pre-wrap; overflow-wrap: anywhere; }

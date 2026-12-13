@@ -15,7 +15,7 @@ from mcp.client.stdio import stdio_client
 
 OUTLINE = {
     "title": "Orbit and MCP",
-    "subtitle": "A hands-on guide to a shared folder, editable slides and offline playback.",
+    "subtitle": "Click a topic to explore or follow the arrows through this offline tour.",
     "theme": "dusk",
     "topics": [
         {"title": "Choose a workspace", "body": "Create a folder for the decks you want your MCP client to see.",
@@ -25,12 +25,12 @@ OUTLINE = {
          ]},
         {"title": "Make an edit", "body": "Start with inspect_deck. Copy its revision so you can catch changes by another editor.",
          "subtopics": [
-             {"title": "Check first", "body": "Send your changes to edit_deck in validate mode. The server checks them without writing."},
+             {"title": "Check first", "body": "Use edit_deck in validate mode. With rendering on, preview_edit shows the result before you save."},
              {"title": "Save once", "body": "Send the same revision and operations in commit mode. For a conflict, read the deck again."},
          ]},
-        {"title": "Present anywhere", "body": "Open a copy from your workspace. Your new browser edits stay local until you save another copy.",
+        {"title": "Present anywhere", "body": "Press E and click a detail. Drag to pan. Press Esc to return. In the editor, Save view remembers a camera position.",
          "subtopics": [
-             {"title": "Check the path", "body": "Use audit_deck to flag missing targets. Choose preview_stop to see a single view."},
+             {"title": "Check the path", "body": "Try show_story for a map or outline. Select a frame, or use the arrows to follow the route."},
              {"title": "Take it offline", "body": "Export HTML for interactive playback. Choose PDF or PPTX for static slides."},
          ]},
     ],
@@ -66,6 +66,10 @@ async def create(directory: Path, render: bool):
         ]
         await call("edit_deck", operations=edits, expected_revision=deck["revision"], mode="validate")
         deck = await call("edit_deck", operations=edits, expected_revision=deck["revision"], mode="commit")
+        route = await call("show_story")
+        if route["skipped"] or route["revision"] != deck["revision"]:
+            raise RuntimeError("The story has changed or contains an unresolved stop.")
+        print("Playable stops", route["playable_stops"])
         report = await call("audit_deck")
         print("Final checks", report['summary'])
         print(directory / (deck_id + ".orbit.json"))

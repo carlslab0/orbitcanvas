@@ -152,3 +152,16 @@ Branch `update/interactive-presenting` keeps deck schema 8. The local v0.10.0 ta
 | Collect designs | Local reusable frames, grouped selections, charts and embedded media | collection.py |
 | Review edits | Full detail pagination, draft PNGs, exact sibling ordering and chart guards | test_inspection.py, test_operations.py, mcp_e2e.py |
 | Reuse across files | Revision-checked layout copy with remapped effects and private fields stripped | test_reuse.py, mcp_e2e.py |
+
+### Interactive MCP · v0.11.0
+
+Resume on GitHub branch `update/interactive-mcp` or from the local v0.11.0 tag in the Git bundle. Deck version 8 is unchanged. The optional region field `fit` allows tighter zoom for captured camera positions. Older readers may limit that zoom.
+
+| Milestone | Delivered | Check |
+| --- | --- | --- |
+| MCP Apps | Sandboxed story map, nonvisual fallback, user-triggered PNG preview, offline mirror in the editor | apps_bridge.py, local_map.py, mcp_client.mjs |
+| Easy setup | Python wheel, dependency check, source or installed launch, three client configuration formats | wheel_install.py, test_mcp_cli.py, workspace.py |
+| Deck styles | Five presets with preview and undo, optional gallery typography, matching MCP renderer | stylesets.py, mcp_e2e.py |
+| Rehearse a path | Save one or more live camera positions, retain the original talk, insert the views on exit | rehearsal.py, explore.py |
+
+Test changes in a temporary MCP folder with read-only access first. Use a separate database for sharing tests. Further parity work could include multi-series charts, cross-layer groups, richer media timelines and physical phone testing. The server remains local and opt-in.

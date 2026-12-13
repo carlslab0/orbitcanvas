@@ -97,13 +97,17 @@ def _file_ok(info):
 def _read(path):
     try:
         info = path.lstat()
+        # A concurrent atomic replace can detach the old inode while lstat
+        # is collecting it. Never treat a detached file as an ordinary deck.
+        if stat.S_ISREG(info.st_mode) and info.st_nlink == 0:
+            raise WorkspaceError("Revision conflict. The deck was replaced. Read it again.")
         if not _file_ok(info):
             raise WorkspaceError("Only ordinary files without links are supported.")
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         with os.fdopen(os.open(path, flags), 'rb') as stream:
             opened = os.fstat(stream.fileno())
             if not _file_ok(opened) or not os.path.samestat(info, opened):
-                raise WorkspaceError("The file changed while opening. Retry.")
+                raise WorkspaceError("Revision conflict. The file changed while opening. Read the deck again.")
             data = stream.read(MAX_BYTES + 1)
         if len(data) > MAX_BYTES:
             raise WorkspaceError("This deck exceeds 25 MiB.")

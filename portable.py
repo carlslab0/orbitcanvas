@@ -20,12 +20,12 @@ def build():
     # Keep modules isolated. The import map replaces relative file requests,
     # which browsers normally block for ES modules opened from disk.
     modules = {}
-    for name in ("app", "model", "story", "animation", "library", "sharing", "playback", "exports", "topics", "drawing", "media", "templates", "creative", "powerpoint", "workspace", "richtext", "charts", "collection"):
+    for name in ("app", "model", "story", "animation", "library", "sharing", "playback", "exports", "topics", "drawing", "media", "templates", "creative", "powerpoint", "workspace", "richtext", "charts", "collection", "stylesets"):
         source = read(name + ".js")
         source = re.sub(r"(from |import\()'\./([a-z]+)\.js'", r"\1'orbit/\2'", source)
         modules["orbit/" + name] = uri(source)
     html = read("index.html")
-    for name in ("styles", "library", "sharing", "polish", "topics", "templates", "creative", "drawing", "media", "workspace", "richtext", "charts", "collection"):
+    for name in ("styles", "library", "sharing", "polish", "topics", "templates", "creative", "drawing", "media", "workspace", "richtext", "charts", "collection", "stylesets"):
         html = html.replace(f'<link rel="stylesheet" href="./{name}.css">',
                             f'<style id="portable-{name}">' + read(name + ".css") + '</style>')
     vendors = ''.join('<script src="' + uri(read('assets/' + name + '.min.js')) + '"></script>'
@@ -40,6 +40,9 @@ def build():
     html = html.replace('</body>', '<template id="portable-help">' + uri(help_page, 'text/html') +
                         '</template></body>')
     html = html.replace('id="share-deck"', 'id="share-deck" hidden')
+    map_file = 'story_map.html' if (ROOT / 'story_map.html').is_file() else 'orbit_mcp/story_map.html'
+    map_data = base64.b64encode(read(map_file).encode()).decode()
+    html = html.replace('</body>', f'<template id="portable-map">{map_data}</template></body>')
     for name in ('media-pdf', 'media-pdf-worker'):
         source = base64.b64encode((ROOT / ('assets/' + name + '.js')).read_bytes()).decode()
         html = html.replace('</body>', f'<template id="{name}">{source}</template></body>')

@@ -267,6 +267,12 @@ def fallback_and_setup(page, temp):
     expect(page.locator('#workspace-copy')).to_be_disabled()
     page.fill('#workspace-path', r'C:\Local decks\Travel')
     expect(page.locator('#workspace-copy')).to_be_enabled()
+    page.select_option('#workspace-install', 'wheel')
+    expect(page.locator('#workspace-script')).to_be_hidden()
+    installed = json.loads(config.input_value())['mcpServers']['orbit']
+    assert installed['args'] == ['-P', '-m', 'orbit_mcp', '--workspace', r'C:\Local decks\Travel']
+    page.select_option('#workspace-install', 'source')
+    expect(page.locator('#workspace-script')).to_be_visible()
     for field, value in [('python', 'python'), ('script', './orbit_mcp_server.py'),
                          ('path', '.'), ('path', '~/decks'), ('path', r'C:decks'),
                          ('path', r'\decks'), ('path', r'\\server'), ('path', '/')]:

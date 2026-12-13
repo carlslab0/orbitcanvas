@@ -75,7 +75,7 @@ export function viewForStop(deck, stop) {
     }
     case 'region':
       return {
-        rect: target.rect, wide: true, maxScale: 6,
+        rect: target.rect, wide: true, maxScale: target.fit === true ? 72 : 6,
         frameIds: deck.frames.filter(candidate => canvasBoxes([candidate]).some(box => intersection(box, target.rect))).map(({ id }) => id),
       };
     case 'wide': {
