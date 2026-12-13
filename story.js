@@ -23,9 +23,18 @@ export function frameStop(deck, frameId) {
   return storySteps(deck).find(({ target }) => target.type === 'frame' && target.frameId === frameId);
 }
 
+// All camera fitting, marquee selection and alignment use the visible bounding box.
+export function visualBox(item) {
+  if (!item.rotation) return { x: item.x, y: item.y, w: item.w, h: item.h };
+  const theta = item.rotation * Math.PI / 180;
+  const c = Math.abs(Math.cos(theta)), s = Math.abs(Math.sin(theta));
+  const w = item.w * c + item.h * s, h = item.h * c + item.w * s;
+  return { x: item.x + (item.w - w) / 2, y: item.y + (item.h - h) / 2, w, h };
+}
+
 // The free layer uses world coordinates. Its transparent wrapper has no camera bounds.
 export function canvasBoxes(frames) {
-  return frames.flatMap(frame => frame.free ? frame.items : [frame]);
+  return frames.flatMap(frame => frame.free ? frame.items.map(visualBox) : [frame.rotation ? visualBox(frame) : frame]);
 }
 
 export function boundsForFrames(frames) {
@@ -60,7 +69,8 @@ export function viewForStop(deck, stop) {
       return frame ? { rect: frame, frameIds: [frame.id], wide: false, maxScale: 2.2 } : null;
     case 'object': {
       const item = frame?.items.find(({ id }) => id === target.itemId);
-      const rect = frame?.free ? item : item && intersection(frame, { ...item, x: frame.x + item.x, y: frame.y + item.y });
+      const box = item && visualBox(item);
+      const rect = frame?.free ? box : box && intersection(frame, { ...box, x: frame.x + box.x, y: frame.y + box.y });
       return rect ? { rect, frameIds: [frame.id], wide: false, maxScale: 6 } : null;
     }
     case 'region':

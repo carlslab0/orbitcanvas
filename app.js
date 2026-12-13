@@ -1,13 +1,20 @@
+import { setupTopics } from './topics.js';
+import { setupDrawing, bindDrawingInspector, drawingMarkup } from './drawing.js';
+import { setupMedia, mediaMarkup } from './media.js';
+import {
+  beginTransform, duplicateItems, groupMembers, groupSelection, guideMarkup,
+  selectionHandles, snapMove, snapTargets,
+} from './creative.js';
 import { setupLibrary } from './library.js';
 import { setupSharing } from './sharing.js';
-import { readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
+import { setupPlaybackTools, readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
 import {
-  ARROW_DIRECTIONS, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
+  ARROW_DIRECTIONS, FONT_FAMILIES, makeId, webLink, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
   loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
 } from './model.js';
 import {
   DEFAULT_MOVE, boundsForFrames, canvasBoxes, frameStop, motionCurve, pointOnCurve,
-  storyEntries, storySteps, viewForStop,
+  storyEntries, storySteps, viewForStop, visualBox,
 } from './story.js';
 import { EFFECT_LABELS, objectsInStop, timelineForStop, visibilityAt } from './animation.js';
 
@@ -22,7 +29,7 @@ const presentationViewport = byId('presentation-viewport');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const history = createHistory();
 const themes = ['violet', 'aqua', 'amber', 'coral', 'white'];
-const itemLabels = { text: 'Text', shape: 'Rectangle', circle: 'Circle', line: 'Line', arrow: 'Arrow', image: 'Image' };
+const itemLabels = { video: 'Video', audio: 'Audio', drawing: 'Drawing', text: 'Text', shape: 'Rectangle', circle: 'Circle', line: 'Line', arrow: 'Arrow', image: 'Image' };
 const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (char) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -40,7 +47,8 @@ let selectedFrameId = deck.frames[0]?.id;
 let selectedItemId;
 const selectedIds = new Set();
 const selection = () => selectedFrame()?.items.filter(item => selectedIds.has(item.id)) ?? [];
-let copiedStyle;
+let copiedStyle, clipboardItems;
+let snapping = true;
 
 let selectedStoryId;
 let selectedConnectionId;
@@ -166,6 +174,8 @@ function transferItems(source, destination, items) {
     if (item.type === 'text' && !item.fontSize) item.fontSize = Math.round(clamp(source.w * .042, 12, 36));
     destination.items.push(item);
   }
+  const partialGroups = new Set(source.items.filter(item => !items.includes(item)).map(item => item.groupId));
+  for (const item of items) if (partialGroups.has(item.groupId)) delete item.groupId;
   source.items = source.items.filter(item => !items.includes(item));
   for (const stop of storySteps(deck)) {
     if (stop.target.type === 'object' && items.some(item => item.id === stop.target.itemId)) {
@@ -200,7 +210,7 @@ function wrapSelection(source, items) {
 function finishPlacement(moving) {
   const source = selectedFrame();
   const items = moving.map(entry => entry.item);
-  const inside = frame => items.every(item => {
+  const inside = frame => items.map(visualBox).every(item => {
     const x = source.x + item.x - frame.x, y = source.y + item.y - frame.y;
     return x >= 0 && y >= 0 && x + item.w <= frame.w && y + item.h <= frame.h;
   });
@@ -220,14 +230,25 @@ function arrange(frame, items, action) {
   const horizontal = ['left', 'right', 'across', 'center'].includes(action);
   const axis = horizontal ? 'x' : 'y';
   const size = horizontal ? 'w' : 'h';
-  const start = Math.min(...items.map(item => item[axis]));
-  const end = Math.max(...items.map(item => item[axis] + item[size]));
+  const units = new Map();
+  for (const item of items) {
+    const key = item.groupId || item.id;
+    if (!units.has(key)) units.set(key, []);
+    units.get(key).push(item);
+  }
+  const boxes = Array.from(units.values(), members => ({ ...boundsForFrames(members), members }));
+  const start = Math.min(...boxes.map(box => box[axis]));
+  const end = Math.max(...boxes.map(box => box[axis] + box[size]));
+  const move = (box, to) => {
+    for (const item of box.members) item[axis] += Math.round(to - box[axis]);
+  };
   if (action === 'across' || action === 'down') {
-    const gap = (end - start - items.reduce((sum, item) => sum + item[size], 0)) / (items.length - 1);
+    if (boxes.length < 3) return;
+    const gap = (end - start - boxes.reduce((sum, box) => sum + box[size], 0)) / (boxes.length - 1);
     let cursor = start;
-    for (const item of items.sort((a, b) => a[axis] - b[axis])) {
-      item[axis] = Math.round(cursor);
-      cursor += item[size] + gap;
+    for (const box of boxes.sort((a, b) => a[axis] - b[axis])) {
+      move(box, cursor);
+      cursor += box[size] + gap;
     }
   } else if (action === 'front' || action === 'back') {
     const other = frame.items.filter(item => !items.includes(item));
@@ -238,12 +259,12 @@ function arrange(frame, items, action) {
       return room >= 16 ? 16 : -Math.min(16, Math.max(0, Math.min(...items.map(item => item[axis]))));
     };
     const dx = frame.free ? 20 : offset('x', 'w'), dy = frame.free ? 20 : offset('y', 'h');
-    const copies = items.map(item => newItem(item.type, { ...item, x: item.x + dx, y: item.y + dy }));
+    const copies = duplicateItems(items, dx, dy);
     frame.items.push(...copies);
     chooseItems(copies);
   } else {
     const fraction = ['center', 'middle'].includes(action) ? 0.5 : ['right', 'bottom'].includes(action) ? 1 : 0;
-    for (const item of items) item[axis] = Math.round(start + fraction * (end - start - item[size]));
+    for (const box of boxes) move(box, start + fraction * (end - start - box[size]));
   }
 }
 
@@ -257,10 +278,13 @@ function addArrangeControls(frame) {
     else actions.detach = 'Detach';
     actions.zoom = 'Zoom stop';
   }
-  if (editable.length > 1) Object.assign(actions, {
+  if (!locked && items.length > 1 && (!items[0].groupId || items.some(item => item.groupId !== items[0].groupId))) actions.group = 'Group';
+  if (!locked && items.some(item => item.groupId)) actions.ungroup = 'Ungroup';
+  const count = new Set(editable.map(item => item.groupId || item.id)).size;
+  if (count > 1) Object.assign(actions, {
     left: 'Left', center: 'Center', right: 'Right', top: 'Top', middle: 'Middle', bottom: 'Bottom',
   });
-  if (editable.length > 2) Object.assign(actions, { across: 'Space ↔', down: 'Space ↕' });
+  if (count > 2) Object.assign(actions, { across: 'Space ↔', down: 'Space ↕' });
   if (items.length > 1 && editable.length) actions.remove = 'Delete';
   const group = document.createElement('div');
   group.className = 'field-group';
@@ -273,6 +297,7 @@ function addArrangeControls(frame) {
     const action = event.target.dataset.arrange;
     if (!action) return;
     if (action === 'remove') return deleteSelection();
+    if (action === 'group' || action === 'ungroup') return mutate(() => groupSelection(frame, items, action === 'ungroup'));
     if (action === 'zoom') {
       if (editable.length === 1) return insertStop(newStop({ type: 'object', frameId: frame.id, itemId: editable[0].id }));
       const rect = boundsForFrames(editable);
@@ -290,6 +315,12 @@ function addArrangeControls(frame) {
   inspector.prepend(group);
 }
 
+function selectField(label, key, values, current) {
+  return `<label class="field-label"><span>${label}</span><select id="${key}">
+    ${values.map(value => `<option value="${escapeHtml(value)}"${value === current ? ' selected' : ''}>${value === 'system-ui' ? 'System' : escapeHtml(value)}</option>`).join('')}
+  </select></label>`;
+}
+
 function addStyleControls(frame, item) {
   const text = item.type === 'text';
   if (!text && item.type !== 'image') return;
@@ -298,38 +329,97 @@ function addStyleControls(frame, item) {
   const fields = text ? [
     ['fontSize', 'Size (px)', Math.round(clamp(frame.w * .042, 12, 36)), 6, 500],
     ['weight', 'Weight', 680, 100, 900], ['spacing', 'Letter gap (px)', 0, -5, 50],
+    ['lineHeight', 'Line height', 1.14, 0.7, 3],
   ] : [
     ['zoom', 'Zoom (%)', 100, 100, 600], ['cropX', 'Across (%)', 50, 0, 100], ['cropY', 'Down (%)', 50, 0, 100],
   ];
+  const toggles = text ? { italic: 'Italic', underline: 'Underline' } : { flipX: 'Flip across', flipY: 'Flip vertically' };
   group.innerHTML = '<h3>' + (text ? 'Typography' : 'Crop image') + '</h3>' +
+    (text ? selectField('Font', 'fontFamily', FONT_FAMILIES, item.fontFamily) : '') +
     '<div class="geometry-grid">' + fields.map(([key, label, initial, min]) =>
       field(label, key, item[key] ?? initial, { type: 'number', min })).join('') +
-    (text ? '<label class="field-label"><span>Alignment</span><select id="align">' +
-      ['left', 'center', 'right'].map(value => '<option' + (item.align === value ? ' selected' : '') + '>' + value + '</option>').join('') +
-      '</select></label>' : '') + '</div>' +
+    (text ? selectField('Alignment', 'align', ['left', 'center', 'right'], item.align) +
+      selectField('Vertical', 'valign', ['top', 'middle', 'bottom'], item.valign) : '') + '</div>' +
+    '<div class="arrange">' + Object.entries(toggles).map(([key, label]) =>
+      `<button class="secondary-button" id="${key}" aria-pressed="${!!item[key]}">${label}</button>`).join('') + '</div>' +
     (text ? '<div class="arrange"><button class="secondary-button" id="copy-style">Copy style</button><button class="secondary-button" id="paste-style">Paste style</button></div>'
       : '<button class="secondary-button" id="reset-crop">Reset crop</button>');
   inspector.firstElementChild.after(group);
   for (const [key, , initial, min, max] of fields) {
     byId(key).max = max;
-    bindField(key, item, key, value => value ? clamp(Math.round(Number(value)), min, max) : initial);
+    if (key === 'lineHeight') byId(key).step = .01;
+    bindField(key, item, key, value => value ? clamp(key === 'lineHeight' ? Number(value) : Math.round(Number(value)), min, max) : initial);
+  }
+  for (const key of Object.keys(toggles)) {
+    byId(key).onclick = () => {
+      mutate(() => { item[key] = !item[key]; }, false);
+      byId(key).setAttribute('aria-pressed', String(item[key]));
+    };
   }
   if (text) {
-    bindField('align', item, 'align');
+    for (const key of ['align', 'valign', 'fontFamily']) bindField(key, item, key);
     byId('paste-style').disabled = !copiedStyle;
     byId('copy-style').onclick = () => {
-      copiedStyle = Object.fromEntries(['fontSize', 'spacing', 'weight', 'align', 'color'].map(key => [key, item[key]]));
+      const keys = [...fields.map(([key]) => key), 'align', 'color', 'fontFamily', 'valign', 'italic', 'underline'];
+      copiedStyle = Object.fromEntries(keys.map(key => [key, item[key]]));
       byId('paste-style').disabled = false;
       notify('Style copied. Select another text box to paste.');
     };
     byId('paste-style').onclick = () => mutate(() => Object.assign(item, copiedStyle));
   } else {
     byId('reset-crop').onclick = () => mutate(() => {
-      delete item.zoom;
-      delete item.cropX;
-      delete item.cropY;
+      for (const key of ['zoom', 'cropX', 'cropY', 'flipX', 'flipY']) delete item[key];
     });
   }
+}
+
+function addLinkControls(item) {
+  if (['video', 'audio'].includes(item.type)) return;
+  const steps = storySteps(deck).filter(stop => viewForStop(deck, stop));
+  const group = document.createElement('div');
+  group.className = 'field-group';
+  group.innerHTML = `<h3>During presentation</h3>
+    <label class="field-label"><span>On click</span><select id="item-jump">
+      <option value="">No action</option><option value="@website">Open website ↗</option>
+      ${steps.map((stop, i) => `<option value="${escapeHtml(stop.id)}">${i+1} · ${escapeHtml(storyTitle(stop))}</option>`).join('')}
+    </select></label>
+    <label class="field-label" id="website-field"><span>Website address</span>
+      <input type="url" id="item-url" placeholder="https://…" maxlength="2048"></label>`;
+  inspector.lastElementChild.before(group);
+  const action = byId('item-jump'), url = byId('item-url');
+  if (item.jumpId && !steps.some(step => step.id === item.jumpId)) action.add(new Option('Missing stop · choose another', item.jumpId));
+  action.value = item.href ? '@website' : item.jumpId || '';
+  url.value = item.href || '';
+  byId('website-field').hidden = !item.href;
+  function setLink(jumpId, href) {
+    mutate(() => {
+      delete item.jumpId;
+      delete item.href;
+      if (jumpId) item.jumpId = jumpId;
+      if (href) item.href = href;
+    }, false);
+  }
+  action.onchange = () => {
+    const external = action.value === '@website';
+    byId('website-field').hidden = !external;
+    if (external) { url.focus(); url.select(); }
+    else { url.value = ''; setLink(action.value); }
+  };
+  url.onchange = () => {
+    const href = webLink(url.value.trim());
+    if (!href && url.value.trim()) {
+      notify('Enter a complete http:// or https:// address without credentials.');
+      url.value = item.href || '';
+      action.value = item.href ? '@website' : item.jumpId || '';
+      byId('website-field').hidden = !item.href;
+      return;
+    }
+    url.value = href;
+    if (!href) action.value = '';
+    byId('website-field').hidden = !href;
+    setLink(null, href);
+  };
+  url.onkeydown = event => { if (event.key === 'Enter') url.blur(); };
 }
 
 function layoutItems(layout) {
@@ -426,6 +516,20 @@ function storyTitle(node) {
     : node.target.type === 'wide' ? 'Zoom out' : targetLabels[node.target.type]);
 }
 
+function thumbnail(frame) {
+  if (frame.illustration || !frame.items.length) return '<span class="thumb-mark"></span>';
+  return frame.items.slice(-40).map(item => {
+    const text = item.type === 'text';
+    const ink = ['image', 'video', 'audio'].includes(item.type) ? '#9286cb' : item.color;
+    const width = text ? Math.min(item.w, item.text.length * (item.fontSize || 22) * .55) : item.w;
+    const height = text ? Math.min(item.h, (item.fontSize || 22) * .7) : item.h;
+    return `<i class="thumb-object" style="left:${100 * item.x / frame.w}%;top:${100 * item.y / frame.h}%;
+      width:${100 * width / frame.w}%;height:${100 * height / frame.h}%;background:${ink};
+      border-radius:${item.type === 'circle' ? '50%' : '1px'};opacity:${(item.opacity ?? 100) / 100};
+      transform:rotate(${item.rotation || 0}deg)"></i>`;
+  }).join('');
+}
+
 function renderStory() {
   const count = regularFrames().length;
   const entries = storyEntries(deck);
@@ -453,8 +557,8 @@ function renderStory() {
       return `<div ${common}>
         <button class="story-select"${current ? ' aria-current="step"' : ''}>
           <span class="story-number">${String(positions.get(node.id)).padStart(2, '0')}</span>
-          <span class="story-thumb ${frame ? `theme-${frame.theme}` : 'overview-thumb'}" aria-hidden="true">
-            ${frame ? '<span class="thumb-mark"></span>' : icon(missing ? 'close' : 'fit')}
+          <span data-art="${frame?.illustration ?? ''}" class="story-thumb ${frame?.items.length && !frame.illustration ? 'live-thumb' : ''} ${frame ? `theme-${frame.theme}` : 'overview-thumb'}" aria-hidden="true">
+            ${frame ? thumbnail(frame) : icon(missing ? 'close' : 'fit')}
           </span>
           <span class="story-text"><strong>${title}</strong><small>${label}</small></span>
         </button>
@@ -475,19 +579,33 @@ function artMarkup(illustration) {
 function itemMarkup(item, editing) {
   const selected = editing && selectedIds.has(item.id);
   const typography = item.type !== 'text' ? '' :
+    (item.fontFamily ? 'font-family:' + item.fontFamily + ';' : '') +
+    (item.italic ? 'font-style:italic;' : '') + (item.underline ? 'text-decoration:underline;' : '') +
+    (item.lineHeight ? 'line-height:' + item.lineHeight + ';' : '') +
+    (item.valign && item.valign !== 'top' ? 'align-content:' + (item.valign === 'middle' ? 'center;' : 'end;') : '') +
     (item.fontSize ? 'font-size:' + px(item.fontSize) + ';' : '') +
     (item.weight ? 'font-weight:' + item.weight + ';' : '') +
     'letter-spacing:' + px(item.spacing ?? 0) + ';text-align:' + (item.align ?? 'left');
   const focus = (item.cropX ?? 50) + '% ' + (item.cropY ?? 50) + '%';
   const crop = item.zoom || item.cropX != null || item.cropY != null
     ? 'object-fit:cover;object-position:' + focus + ';transform-origin:' + focus + ';transform:scale(' + ((item.zoom ?? 100) / 100) + ')' : '';
-  const color = item.type === 'text' ? 'color' : item.type === 'arrow' ? '--arrow-color' : 'background-color';
+  const color = item.type === 'text' ? 'color' : item.type === 'arrow' ? '--arrow-color' :
+    item.type === 'drawing' ? '--drawing-fill' : 'background-color';
+  const geometry = (item.rotation ? 'transform:rotate(' + item.rotation + 'deg);' : '') +
+    (item.opacity != null ? '--item-opacity:' + item.opacity / 100 + ';' : '');
+  const flip = item.flipX || item.flipY ? ';scale:' + (item.flipX ? -1 : 1) + ' ' + (item.flipY ? -1 : 1) : '';
+  const link = item.jumpId ? 'data-jump-id="' + escapeHtml(item.jumpId) + '"' :
+    item.href ? 'data-link="' + escapeHtml(item.href) + '"' : '';
+  const accessible = link && !editing ? 'role="link" tabindex="0" aria-label="' +
+    escapeHtml(item.text || (item.href ? 'Open website' : 'Jump to story stop')) + '"' : '';
   const content = item.type === 'image' && item.src
-    ? `<img style="${crop}" src="${escapeHtml(item.src)}" alt="${escapeHtml(item.text)}" draggable="false" referrerpolicy="no-referrer">`
+    ? `<img style="${crop}${flip}" src="${escapeHtml(item.src)}" alt="${escapeHtml(item.text)}" draggable="false" referrerpolicy="no-referrer">`
+    : item.type === 'drawing' ? drawingMarkup(item)
+    : item.type === 'audio' || item.type === 'video' ? mediaMarkup(item, editing)
     : item.type === 'text' ? escapeHtml(item.text) : '';
-  return `<div class="frame-item item-${item.type}${selected ? ' selected' : ''}" data-item-id="${item.id}"
+  return `<div class="frame-item item-${item.type}${selected ? ' selected' : ''}" data-item-id="${item.id}" ${item.groupId ? 'data-group-id="' + escapeHtml(item.groupId) + '"' : ''} ${link} ${accessible}
     ${item.type === 'arrow' ? `data-direction="${item.direction}"` : ''}
-    style="left:${px(item.x)};top:${px(item.y)};width:${px(item.w)};height:${px(item.h)};${color}:${item.color};${typography}">${content}</div>`;
+    style="left:${px(item.x)};top:${px(item.y)};width:${px(item.w)};height:${px(item.h)};${color}:${item.color};${geometry}${typography}">${content}</div>`;
 }
 
 function pathMarkup() {
@@ -584,12 +702,10 @@ function renderWorld(target, editing) {
         ${frame.items.map((item) => itemMarkup(item, editing)).join('')}
       </div>
       ${selected && !frame.free && !item && tool === 'select' ? '<span class="resize-handle" data-resize aria-hidden="true"></span>' : ''}
-      ${item && !item.locked && selectedIds.size === 1 ? `<span class="resize-handle item-resize" data-resize data-item-id="${item.id}"
-        style="left:${px(item.x + item.w)};top:${px(item.y + item.h)};--handle-scale:${1 / camera.scale}"
-        aria-hidden="true"></span>` : ''}
+      ${item && ['select', 'multi'].includes(tool) ? selectionHandles(selection(), camera.scale) : ''}
       ${!editing ? `<button class="frame-jump" aria-label="${position ? `Go to frame ${position}` : 'View frame'}: ${escapeHtml(frame.title || 'Untitled frame')}"></button>` : ''}
     </article>`;
-  }).join('') + handle;
+  }).join('') + handle + (editing ? guideMarkup(drag?.guides, camera.scale) : '');
 }
 
 function field(label, id, value, options = {}) {
@@ -916,7 +1032,7 @@ function renderInspector() {
     inspector.innerHTML = `<div class="field-group">
       <h3>${itemLabels[item.type]}</h3>
       ${item.type === 'text' ? field('Text', 'item-text', item.text, { multiline: true }) : ''}
-      ${item.type === 'image' ? field('Alt text', 'item-text', item.text) : field('Color', 'item-color', item.color, { type: 'color' })}
+      ${['video', 'audio'].includes(item.type) ? field('Media label', 'item-text', item.text) : item.type === 'image' ? field('Alt text', 'item-text', item.text) : field('Color', 'item-color', item.color, { type: 'color' })}
       ${shape ? `<label class="field-label" for="shape-kind"><span>Shape</span><select id="shape-kind">
         ${shapeTypes.map((type) => `<option value="${type}"${type === item.type ? ' selected' : ''}>${itemLabels[type]}</option>`).join('')}
       </select></label>` : ''}
@@ -924,7 +1040,10 @@ function renderInspector() {
         ${ARROW_DIRECTIONS.map((direction) => `<option${direction === item.direction ? ' selected' : ''}>${direction}</option>`).join('')}
       </select></label>` : ''}
     </div>
-    <div class="field-group"><h3>Position &amp; size</h3>${geometryFields(item, 1)}</div>
+    <div class="field-group"><h3>Position &amp; size</h3>${geometryFields(item, 1)}
+      <div class="geometry-grid">${field('Rotation (°)', 'item-rotation', item.rotation ?? 0, { type: 'number' })}
+        ${field('Opacity (%)', 'item-opacity', item.opacity ?? 100, { type: 'number', min: 0 })}</div>
+    </div>
     <div class="field-group action-grid">${actionButton('delete-element', 'trash', 'Delete element')}</div>`;
     if (byId('item-text')) bindField('item-text', item, 'text');
     if (byId('item-color')) bindField('item-color', item, 'color');
@@ -942,7 +1061,12 @@ function renderInspector() {
       };
     }
     bindGeometry(item, 1);
+    byId('item-opacity').max = 100;
+    bindField('item-opacity', item, 'opacity', raw => clamp(Math.round(Number(raw)), 0, 100));
+    bindField('item-rotation', item, 'rotation', raw => Math.round(Number(raw)) % 360);
     addStyleControls(frame, item);
+    addLinkControls(item);
+    if (item.type === 'drawing') bindDrawingInspector(item, inspector, mutate);
     addArrangeControls(frame);
     byId('delete-element').onclick = deleteSelection;
     return;
@@ -1047,7 +1171,7 @@ function fitView(target, rect, padding, maxScale) {
   const width = target.clientWidth;
   const height = target.clientHeight;
   const padX = Math.min(padding, width * 0.12);
-  const padY = Math.min(padding, height * 0.12);
+  const padY = target === viewport ? Math.min(Math.max(76, padding), height * 0.22) : Math.min(padding, height * 0.12);
   const scale = Math.min(maxScale, (width - 2 * padX) / (rect.w || 1), (height - 2 * padY) / (rect.h || 1));
   return {
     x: width / 2 - (rect.x + rect.w / 2) * scale,
@@ -1058,7 +1182,7 @@ function fitView(target, rect, padding, maxScale) {
 
 function updateCamera() {
   transform(world, camera);
-  world.querySelectorAll('.bend-handle, .item-resize').forEach((handle) => {
+  world.querySelectorAll('.bend-handle, .transform-controls').forEach((handle) => {
     handle.style.setProperty('--handle-scale', 1 / camera.scale);
   });
   byId('zoom-level').textContent = `${Math.round(camera.scale * 100)}%`;
@@ -1099,6 +1223,7 @@ function renderMinimap() {
 }
 
 function addFrame(layout) {
+  drawing.cancel();
   const template = ['compare', 'process'].includes(layout);
   setTool('select');
   const bounds = boundsForFrames(deck.frames);
@@ -1122,6 +1247,7 @@ function addFrame(layout) {
 }
 
 function addItem(type, properties = {}) {
+  drawing.cancel();
   setTool('select');
   if (!selectedFrame() || selectedFrame().free) return placeFree(type, properties);
   const frame = selectedFrame();
@@ -1158,7 +1284,7 @@ function duplicateFrame() {
   if (!frame) return;
   setTool('select');
   const clone = newFrame({ ...frame, x: frame.x + frame.w + 64, title: `${frame.title} copy` });
-  clone.items = frame.items.map((item) => newItem(item.type, item));
+  clone.items = duplicateItems(frame.items);
   mutate(() => {
     deck.frames.splice(deck.frames.indexOf(frame) + 1, 0, clone);
     const beside = storyEntry(frameStop(deck, frame.id)?.id);
@@ -1302,6 +1428,7 @@ function restoreStoryFocus(id) {
 }
 
 function setTool(value) {
+  if (value !== 'select') drawing.cancel();
   const previous = tool;
   const pathChanged = (tool === 'path') !== (value === 'path');
   const wasPicking = picking();
@@ -1312,6 +1439,7 @@ function setTool(value) {
     button.setAttribute('aria-pressed', name === tool);
   }
   viewport.classList.toggle('pan-mode', tool === 'pan' || spaceHeld);
+  viewport.classList.toggle('multi-mode', tool === 'multi');
   viewport.classList.toggle('path-mode', tool === 'path');
   viewport.classList.toggle('picking-mode', picking());
   viewport.classList.toggle('region-mode', tool === 'region');
@@ -1443,6 +1571,9 @@ function animateCamera(from, to, destination, settings, reverse) {
 }
 
 function movePresentation(index, { frame, immediate = false, resize = false, atEnd = false, cursor = 0 } = {}) {
+  if (!resize && (index !== presentationIndex || frame || temporaryFrame)) {
+    presentationWorld.querySelectorAll('audio,video').forEach(player => player.pause());
+  }
   presentedSize = [presentationViewport.clientWidth, presentationViewport.clientHeight];
   const previous = presentationIndex;
   const wasTemporary = Boolean(temporaryFrame);
@@ -1501,11 +1632,14 @@ function syncPresentationEffects(effect) {
   presentationWorld.querySelectorAll('.frame-item').forEach((element) => {
     const hidden = visibility.get(element.dataset.itemId) === false;
     element.classList.toggle('effect-hidden', hidden);
+    element.inert = hidden || (!presentation.classList.contains('is-overview') && !element.closest('.frame.is-current'));
+    if (element.inert) element.querySelectorAll('audio,video').forEach(player => player.pause());
     if (hidden) element.setAttribute('aria-hidden', 'true');
     else element.removeAttribute('aria-hidden');
   });
   if (animated) {
-    const endOpacity = visibility.get(effect.itemId) === false ? 0 : 1;
+    const endOpacity = visibility.get(effect.itemId) === false ? 0 :
+      Number(animated.style.getPropertyValue('--item-opacity') || '1');
     if (Math.abs(startOpacity - endOpacity) > 0.01) {
       runningEffect = animated.animate([{ opacity: startOpacity }, { opacity: endOpacity }], {
         duration: 300, easing: 'ease-in-out',
@@ -1625,9 +1759,9 @@ async function exportPresentation(format) {
     if (format === 'html') {
       let css = byId('portable-styles')?.textContent;
       if (!css) {
-        const response = await fetch('./styles.css');
-        if (!response.ok) throw Error('Could not load presentation styles.');
-        css = await response.text();
+        const sheet = [...document.styleSheets].find(entry => entry.href?.endsWith('/styles.css'));
+        if (!sheet) throw Error('Could not load presentation styles.');
+        css = [...sheet.cssRules].map(rule => rule.cssText).join('\n');
       }
       downloadFile(offlineFile(snapshot, css), title + '.html', 'text/html');
     } else {
@@ -1642,6 +1776,7 @@ async function exportPresentation(format) {
 for (const format of ['html', 'pdf', 'pptx']) byId('export-' + format).onclick = () => exportPresentation(format);
 
 function startPresentation(index = 0) {
+  drawing.cancel();
   presentationSteps = storySteps(deck).filter((stop) => viewForStop(deck, stop));
   if (!presentationSteps.length) return;
   renderWorld(presentationWorld, false);
@@ -1950,12 +2085,54 @@ viewport.addEventListener('drop', event => {
   const file = event.dataTransfer.files[0];
   if (file) importImage(file, worldPoint(event));
 });
+function editingField(event) {
+  return viewerOnly || drag || document.querySelector('dialog[open]') ||
+    event.target.closest('input,textarea,select,[contenteditable]');
+}
+
+// Keep binary assets local. Only a text fallback and an opaque token reach the system clipboard.
+const orbitClipboard = 'application/x-orbit-selection';
+for (const type of ['copy', 'cut']) {
+  document.addEventListener(type, event => {
+    if (editingField(event) || !selection().length || !event.clipboardData) return;
+    const items = selection().filter(item => type === 'copy' || !item.locked);
+    if (!items.length) return;
+    const token = makeId('clip');
+    clipboardItems = { token, items: structuredClone(items), frameId: selectedFrameId, count: 0 };
+    event.clipboardData.setData(orbitClipboard, token);
+    event.clipboardData.setData('text/plain', items.map(item => item.text || itemLabels[item.type]).join('\n'));
+    event.preventDefault();
+    if (type === 'cut') deleteSelection();
+    else notify('Copied · paste within this editor');
+  });
+}
 document.addEventListener('paste', event => {
-  if (viewerOnly || document.querySelector('dialog[open]') || event.target.closest('input,textarea,select')) return;
+  if (editingField(event) || !event.clipboardData) return;
   const file = event.clipboardData.files[0];
   if (file?.type.startsWith('image/')) {
     event.preventDefault();
     importImage(file);
+  } else if (clipboardItems && event.clipboardData.getData(orbitClipboard) === clipboardItems.token) {
+    event.preventDefault();
+    drawing.cancel();
+    setTool('select');
+    mutate(() => {
+      const frame = selectedFrame() || ensureCanvas();
+      const bounds = boundsForFrames(clipboardItems.items);
+      const same = frame.id === clipboardItems.frameId && !insertionPoint;
+      const offset = (clipboardItems.count++ + Number(same)) * 16;
+      const point = frame.free ? insertionPoint || {
+        x: (viewport.clientWidth / 2 - camera.x) / camera.scale,
+        y: (viewport.clientHeight / 2 - camera.y) / camera.scale,
+      } : { x: frame.w / 2, y: frame.h / 2 };
+      const dx = same ? offset : Math.round(point.x - bounds.x - bounds.w / 2 + offset);
+      const dy = same ? offset : Math.round(point.y - bounds.y - bounds.h / 2 + offset);
+      const copies = duplicateItems(clipboardItems.items, dx, dy);
+      frame.items.push(...copies);
+      insertionPoint = selectedStoryId = selectedConnectionId = undefined;
+      selectedFrameId = frame.id;
+      chooseItems(copies);
+    });
   }
 });
 function importImage(file, point) {
@@ -2059,6 +2236,107 @@ storyList.addEventListener('drop', (event) => {
 });
 storyList.addEventListener('dragend', () => { storyDrag = undefined; });
 
+function insertDrawing(properties) {
+  const item = newItem('drawing', properties);
+  mutate(() => {
+    const layer = ensureCanvas();
+    layer.items.push(item);
+    selectedFrameId = layer.id;
+    selectedConnectionId = selectedStoryId = undefined;
+    chooseItems([item]);
+  });
+}
+
+byId('import-pptx').onclick = () => {
+  openMenu(false);
+  byId('ppt-file').click();
+};
+byId('ppt-cancel').onclick = () => byId('ppt-import').close();
+byId('ppt-import').onclose = () => { byId('ppt-import').querySelector('form').onsubmit = null; };
+byId('ppt-file').onchange = async event => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const project = deck;
+  drawing.cancel();
+  try {
+    const { importPowerPoint } = await import('./powerpoint.js');
+    await importPowerPoint(file, project, pages => {
+      if (deck !== project) throw new Error('The deck changed. Please reopen your file.');
+      insertPages(pages);
+      const skipped = pages.reduce((total, page) => total + page.skipped, 0);
+      notify('Added ' + pages.length + ' slides' + (skipped ? ' · Skipped ' + skipped + ' unsupported objects' : ''));
+    });
+  } catch (error) { notify(error.message); }
+};
+
+function insertPages(pages) {
+  if (!pages.length) return;
+  setTool('select');
+  const bounds = boundsForFrames(deck.frames);
+  const x = deck.frames.length ? bounds.x + bounds.w + 100 : 0;
+  const cols = Math.ceil(Math.sqrt(pages.length));
+  const cellW = Math.max(...pages.map(page => page.w)) + 70;
+  const cellH = Math.max(...pages.map(page => page.h)) + 70;
+  const frames = pages.map((page, i) => {
+    const { w, h, src, title } = page;
+    const frame = newFrame({ title: '', w, h, x: x + i % cols * cellW, y: bounds.y + Math.floor(i / cols) * cellH });
+    if (page.items) frame.items = page.items;
+    else frame.items.push(newItem('image', { src, text: title, x: 0, y: 0, w, h }));
+    return frame;
+  });
+  mutate(() => {
+    deck.frames.push(...frames);
+    for (const [index, frame] of frames.entries()) {
+      deck.story.push(newStop({ type: 'frame', frameId: frame.id }, { title: pages[index].title, automatic: true }));
+    }
+    selectedStoryId = selectedItemId = selectedConnectionId = undefined;
+    selectedFrameId = frames[0].id;
+    inspectorTab = 'frame';
+  });
+  focusFrame(boundsForFrames(frames));
+}
+
+const drawing = setupDrawing({ viewport, worldPoint, getCamera: () => camera,
+  getScale: () => camera.scale, setTool, insert: insertDrawing, notify });
+byId('topics-tool').onclick = setupTopics({
+  getDeck: () => deck, getStopId: () => activeStop()?.id, notify,
+  insertTopic(build) {
+    drawing.cancel();
+    setTool('select');
+    let stop;
+    mutate(() => {
+      stop = build(deck);
+      selectedStoryId = stop.id;
+      selectedFrameId = stop.target.frameId;
+      selectedItemId = selectedConnectionId = undefined;
+      collapsedSections.clear();
+    });
+    const view = viewForStop(deck, stop);
+    if (view) focusFrame(view.rect, view.maxScale);
+  },
+});
+if (!remotePage) {
+  let openTemplates;
+  byId('templates').onclick = byId('new-template').onclick = async () => {
+    openMenu(false);
+    drawing.cancel();
+    try {
+      const { setupTemplates } = await import('./templates.js');
+      openTemplates ??= setupTemplates({ createProject: replaceDeck, notify, itemMarkup });
+      openTemplates();
+    } catch (error) {
+      notify('Could not open templates. ' + error.message);
+    }
+  };
+}
+byId('media-tool').onclick = setupMedia({ addItem, addPages: insertPages, notify, getDeck: () => deck });
+byId('snap-tool').onclick = () => {
+  snapping = !snapping;
+  byId('snap-tool').setAttribute('aria-pressed', String(snapping));
+  notify(snapping ? 'Alignment guides on · hold Alt to bypass' : 'Alignment guides off');
+};
+
 viewport.tabIndex = 0;
 viewport.addEventListener('wheel', (event) => {
   event.preventDefault();
@@ -2068,13 +2346,60 @@ viewport.addEventListener('wheel', (event) => {
   zoomTo(camera.scale * Math.exp(-delta * 0.0015), event.clientX - left, event.clientY - top);
 }, { passive: false });
 
+// Two fingers take over from a drag, keeping the canvas point under their midpoint fixed.
+const fingers = new Map();
+let pinch;
+function fingerSpan() {
+  const [a, b] = fingers.values();
+  const rect = viewport.getBoundingClientRect();
+  return { x: (a.clientX + b.clientX) / 2 - rect.left, y: (a.clientY + b.clientY) / 2 - rect.top,
+    distance: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) };
+}
+viewport.addEventListener('pointerdown', event => {
+  if (event.pointerType !== 'touch' || drawing.active() || !['select', 'pan', 'multi'].includes(tool) ||
+      event.target.closest('textarea,input,button')) return;
+  fingers.set(event.pointerId, event);
+  if (fingers.size < 2) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  viewport.setPointerCapture(event.pointerId);
+  if (fingers.size === 2) {
+    if (drag) finishDrag({ pointerId: drag.id, type: 'cancel' });
+    lastBlankTap = lastTextTap = undefined;
+    pinch = { ...fingerSpan(), camera: { ...camera } };
+  }
+}, true);
+viewport.addEventListener('pointermove', event => {
+  if (!fingers.has(event.pointerId)) return;
+  fingers.set(event.pointerId, event);
+  if (!pinch) return;
+  event.stopImmediatePropagation();
+  const span = fingerSpan();
+  camera = { ...pinch.camera, x: pinch.camera.x + span.x - pinch.x, y: pinch.camera.y + span.y - pinch.y };
+  zoomTo(pinch.camera.scale * span.distance / pinch.distance, span.x, span.y);
+}, true);
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  viewport.addEventListener(type, event => {
+    if (!fingers.delete(event.pointerId)) return;
+    if (fingers.size < 2) pinch = undefined;
+    else pinch = { ...fingerSpan(), camera: { ...camera } };
+  }, true);
+}
+
+// Touch editing already commits on pointerup. A synthetic click can hit a toolbar
+// that has moved under the finger when opening the mobile inspector.
+viewport.addEventListener('touchend', event => {
+  if (event.cancelable && !event.target.closest('input,textarea,button')) event.preventDefault();
+}, { passive: false });
 viewport.addEventListener('contextmenu', event => event.preventDefault());
 viewport.addEventListener('pointerdown', (event) => {
-  if (drag || ![0, 1, 2].includes(event.button)) return;
+  if (drag || event.defaultPrevented || ![0, 1, 2].includes(event.button)) return;
   event.preventDefault();
   const frameId = event.target.closest('.frame')?.dataset.frameId;
   const connectionId = event.target.closest('[data-connection-id]')?.dataset.connectionId;
-  const itemId = event.target.closest('[data-item-id]')?.dataset.itemId;
+  const controls = event.target.closest('.transform-controls');
+  const itemId = controls ? selectedItemId : event.target.closest('[data-item-id]')?.dataset.itemId;
+  const rotating = Boolean(event.target.closest('[data-rotate]'));
   const resize = Boolean(event.target.closest('[data-resize]'));
   const bending = Boolean(event.target.closest('[data-bend]'));
   const hand = tool === 'pan' || spaceHeld || event.button !== 0;
@@ -2098,13 +2423,26 @@ viewport.addEventListener('pointerdown', (event) => {
     choosePathFrame(frameId);
     return;
   }
-  const extend = !pan && !bending && !resize && itemId && frameId === selectedFrameId &&
+  if (!hand && !itemId && !bending && !resize && (tool === 'multi' || (event.shiftKey && tool === 'select'))) {
+    drag = {
+      id: event.pointerId, marquee: true, origin: worldPoint(event),
+      layer: deck.frames.find(f => f.id === frameId) || freeLayer(), append: event.shiftKey,
+    };
+    viewport.setPointerCapture(event.pointerId);
+    return;
+  }
+  const layer = deck.frames.find(f => f.id === frameId);
+  const extend = !pan && !bending && !controls && itemId && frameId === selectedFrameId &&
     (event.shiftKey || tool === 'multi');
+  const individual = itemId && !controls && (event.altKey || (lastTextTap?.id === itemId && event.timeStamp - lastTextTap.time < 400));
+  const targets = layer && itemId ? groupMembers(layer, itemId, individual) : [];
   const member = !pan && !bending && selectedIds.has(itemId);
-  if (extend && !member) {
-    selectedIds.add(itemId);
+  if (!pan && !bending && !controls && itemId && targets.length && (!member || individual && !extend)) {
+    const next = extend ? [...new Set([...selection(), ...targets])] : targets;
+    selectedFrameId = frameId;
+    selectedStoryId = selectedConnectionId = undefined;
+    chooseItems(next);
     selectedItemId = itemId;
-    selectedConnectionId = selectedStoryId = undefined;
     render();
   } else if (!member && !pan && !bending && (frameId !== selectedFrameId || itemId !== selectedItemId ||
       selectedStoryId || selectedConnectionId)) {
@@ -2116,13 +2454,25 @@ viewport.addEventListener('pointerdown', (event) => {
     .map(item => ({ item, x: item.x, y: item.y })) : [];
   drag = {
     blank: pan && !hand && tool === 'select' && !connectionId,
-    single: member && !extend && selectedIds.size > 1 ? itemId : undefined,
-    moving, toggle: extend && member ? itemId : undefined,
+    single: member && !extend && !controls && selectedIds.size > 1 && targets.length !== selectedIds.size ? targets : undefined,
+    moving, toggle: extend && member ? targets : undefined, rotating, itemId,
     blocked: !pan && !bending && selectedFrame()?.items.find(item => item.id === itemId)?.locked,
     id: event.pointerId, pan, resize, target, moved: false,
     startX: event.clientX, startY: event.clientY,
     x: target.x, y: target.y, w: target.w, h: target.h,
   };
+  if (!pan && !bending && !drag.blocked) {
+    const entries = moving.map(entry => entry.item);
+    if (controls) drag.transform = beginTransform(entries, worldPoint(event), layer);
+    else if (!resize && layer) {
+      drag.bounds = entries.length ? boundsForFrames(entries) : visualBox(layer);
+      if (entries.length) {
+        drag.bounds.x += layer.x;
+        drag.bounds.y += layer.y;
+      }
+      drag.targets = snapTargets(deck, layer, entries);
+    }
+  }
   if (bending && !pan) {
     const steps = storySteps(deck).filter((entry) => viewForStop(deck, entry));
     const previous = viewForStop(deck, steps[steps.indexOf(target) - 1]);
@@ -2135,6 +2485,17 @@ viewport.addEventListener('pointerdown', (event) => {
 
 viewport.addEventListener('pointermove', (event) => {
   if (event.pointerId !== drag?.id) return;
+  if (drag.marquee) {
+    const end = worldPoint(event);
+    const x = Math.min(drag.origin.x, end.x), y = Math.min(drag.origin.y, end.y);
+    const w = Math.abs(end.x - drag.origin.x), h = Math.abs(end.y - drag.origin.y);
+    drag.rect = { x, y, w, h };
+    const outline = world.querySelector('.marquee') || document.createElement('span');
+    outline.className = 'marquee';
+    outline.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-width:${1.5 / camera.scale}px`;
+    if (!outline.isConnected) world.append(outline);
+    return;
+  }
   if (drag.region) {
     const current = worldPoint(event);
     const x = Math.min(drag.origin.x, current.x);
@@ -2167,7 +2528,18 @@ viewport.addEventListener('pointermove', (event) => {
   }
   const item = selectedItem();
   const frame = selectedFrame();
-  if (drag.normal) {
+  let moveX = Math.round(dx / camera.scale), moveY = Math.round(dy / camera.scale);
+  drag.guides = [];
+  if (drag.targets && snapping && !event.altKey) {
+    const adjusted = snapMove(drag.bounds, drag.targets, moveX, moveY, camera.scale);
+    moveX = adjusted.dx;
+    moveY = adjusted.dy;
+    drag.guides = adjusted.guides;
+  }
+  if (drag.transform) {
+    if (drag.rotating) drag.transform.turn(worldPoint(event), event.shiftKey);
+    else drag.transform.resize(worldPoint(event), event.shiftKey);
+  } else if (drag.normal) {
     const displacement = (dx * drag.normal.x + dy * drag.normal.y) / camera.scale;
     drag.target.transition.bend = Math.round(clamp(drag.bend + displacement, -2000, 2000));
   } else if (drag.resize) {
@@ -2176,22 +2548,38 @@ viewport.addEventListener('pointermove', (event) => {
     drag.target.h = Math.round(clamp(drag.h + dy / camera.scale, item ? 1 : 48,
       item && !frame.free ? Math.max(1, frame.h - item.y) : 100000));
   } else if (drag.moving.length) {
-    const moveX = Math.round(dx / camera.scale), moveY = Math.round(dy / camera.scale);
     for (const entry of drag.moving) {
       entry.item.x = entry.x + moveX;
       entry.item.y = entry.y + moveY;
     }
   } else {
-    drag.target.x = Math.round(clamp(drag.x + dx / camera.scale, item ? 0 : -10000000,
-      item ? Math.max(0, frame.w - item.w) : 10000000));
-    drag.target.y = Math.round(clamp(drag.y + dy / camera.scale, item ? 0 : -10000000,
-      item ? Math.max(0, frame.h - item.h) : 10000000));
+    drag.target.x = clamp(drag.x + moveX, -10000000, 10000000);
+    drag.target.y = clamp(drag.y + moveY, -10000000, 10000000);
   }
   renderWorld(world, true);
 });
 
 function finishDrag(event) {
   if (event.pointerId !== drag?.id) return;
+  if (drag.marquee) {
+    const { layer, rect, append } = drag;
+    drag = undefined;
+    world.querySelector('.marquee')?.remove();
+    if (event.type !== 'pointerup' || !layer || !rect) return;
+    const items = new Set(append && selectedFrameId === layer.id ? selection() : []);
+    for (const item of layer.items) {
+      const { x, y, w, h } = visualBox(item);
+      if (layer.x + x >= rect.x && layer.y + y >= rect.y &&
+          layer.x + x + w <= rect.x + rect.w && layer.y + y + h <= rect.y + rect.h) {
+        groupMembers(layer, item.id).forEach(entry => items.add(entry));
+      }
+    }
+    selectedFrameId = layer.id;
+    selectedConnectionId = selectedStoryId = undefined;
+    chooseItems([...items]);
+    render();
+    return;
+  }
   if (drag.region) {
     if (regionDraft && event.type !== 'pointerup') regionDraft.rect = drag.previous;
     drag = undefined;
@@ -2209,23 +2597,23 @@ function finishDrag(event) {
     return;
   }
   lastBlankTap = undefined;
-  const text = event.type === 'pointerup' && !drag.moved && !drag.pan && !drag.resize && !drag.normal
-    ? selectedItem() : undefined;
+  const text = event.type === 'pointerup' && !drag.moved && !drag.pan && !drag.resize && !drag.rotating && !drag.normal
+    ? selectedFrame()?.items.find(item => item.id === drag.itemId) : undefined;
   if (drag.single && !drag.moved && event.type === 'pointerup') {
-    const id = drag.single;
+    chooseItems(drag.single);
     drag = undefined;
-    setSelection(selectedFrameId, id);
+    render();
     return;
   }
   if (drag.toggle && !drag.moved && event.type === 'pointerup') {
-    chooseItems(selection().filter(item => item.id !== drag.toggle));
+    chooseItems(selection().filter(item => !drag.toggle.includes(item)));
     drag = undefined;
     render();
     return;
   }
   if (!drag.pan && drag.moved) {
     if (event.type === 'pointerup') {
-      if (drag.moving.length && !drag.resize) finishPlacement(drag.moving);
+      if (drag.moving.length && !drag.transform) finishPlacement(drag.moving);
       history.record(drag.before);
       persist();
     } else deck = drag.before;
@@ -2260,7 +2648,8 @@ function editSelectedText() {
   const input = byId('item-text');
   if (!input) return;
   revealInspector();
-  input.focus();
+  if (matchMedia('(max-width: 760px)').matches) focusFrame(selectedFrame(), 1);
+  input.focus({ preventScroll: true });
   input.select();
 }
 
@@ -2278,6 +2667,8 @@ byId('open-help').onclick = (event) => {
 };
 byId('exit-presentation').onclick = () => presentation.close();
 presentation.addEventListener('close', () => {
+  presentationWorld.querySelectorAll('audio,video').forEach(player => player.pause());
+  presentationWorld.replaceChildren();
   clearInterval(elapsedTimer);
   audienceWindow?.close();
   localPort?.close();
@@ -2295,6 +2686,8 @@ reducedMotion.addEventListener('change', () => {
   cameraAnimation?.cancel();
   syncPresentationEffects();
 });
+setupPlaybackTools(presentation, () => navigatePresentation(1), () => navigatePresentation(-1),
+  () => byId('next-frame').disabled, () => movePresentation(0));
 byId('previous-frame').onclick = () => navigatePresentation(-1);
 byId('next-frame').onclick = () => navigatePresentation(1);
 byId('return-story').onclick = () => movePresentation(presentationIndex, { cursor: returnCursor });
@@ -2312,6 +2705,17 @@ byId('presentation-path').onclick = () => {
   syncAudience();
 };
 presentationViewport.addEventListener('click', (event) => {
+  if (event.target.closest('audio,video')) return;
+  const link = event.target.closest('[data-link],[data-jump-id]');
+  if (link?.dataset.link) {
+    const url = webLink(link.dataset.link);
+    if (url) window.open(url, '_blank', 'noopener,noreferrer');
+    return;
+  }
+  if (link?.dataset.jumpId) {
+    const target = presentationSteps.findIndex(step => step.id === link.dataset.jumpId);
+    if (target >= 0 && target !== presentationIndex) return movePresentation(target);
+  }
   const frameId = event.target.closest('.frame-jump:not(:disabled)')?.closest('.frame').dataset.frameId;
   if (!frameId) {
     navigatePresentation(1);
@@ -2327,8 +2731,10 @@ document.addEventListener('click', (event) => {
   if (!event.target.closest('.project-menu')) openMenu(false);
 });
 document.addEventListener('keydown', (event) => {
-  if (viewerOnly || document.querySelector('#library-dialog[open], #sharing-dialog[open]')) return;
+  if (viewerOnly || document.querySelector('dialog[open]:not(#presentation)')) return;
+  if (event.target.closest('audio,video')) return;
   if (presentation.open) {
+    if (event.key === 'Enter' && event.target.matches('[role="link"]')) return event.target.click();
     if (event.key === 'ArrowRight' || event.key === 'PageDown' ||
         (event.code === 'Space' && !event.target.closest('button'))) navigatePresentation(1);
     else if (event.key === 'ArrowLeft' || event.key === 'PageUp') navigatePresentation(-1);
@@ -2350,6 +2756,33 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.target.closest('input, textarea, select, [contenteditable]')) return;
   const key = event.key.toLowerCase();
+  const modifier = event.ctrlKey || event.metaKey;
+  if (modifier && key === 'g' && selectedItem()) {
+    event.preventDefault();
+    const items = selection();
+    if (items.every(item => !item.locked) && (items.length > 1 || event.shiftKey)) {
+      mutate(() => groupSelection(selectedFrame(), items, event.shiftKey));
+    }
+    return;
+  }
+  if (modifier && key === 'a' && selectedFrame()?.items.length) {
+    event.preventDefault();
+    selectedStoryId = selectedConnectionId = undefined;
+    chooseItems(selectedFrame().items);
+    render();
+    return;
+  }
+  if (!modifier && !event.altKey && selectedItem() && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
+    event.preventDefault();
+    const items = selection().filter(item => !item.locked);
+    const step = event.shiftKey ? 10 : 1;
+    const dx = (Number(key === 'arrowright') - Number(key === 'arrowleft')) * step;
+    const dy = (Number(key === 'arrowdown') - Number(key === 'arrowup')) * step;
+    if (items.length) mutate(() => {
+      for (const item of items) { item.x += dx; item.y += dy; }
+    });
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && key === 'z') {
     event.preventDefault();
     stepHistory(event.shiftKey ? 'redo' : 'undo');
@@ -2363,7 +2796,8 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const shortcuts = {
-    v: () => setTool('select'), h: () => setTool('pan'), f: addFrame,
+    d: () => drawing.open('draw'), s: () => drawing.open('shapes'),
+    v: () => { drawing.cancel(); setTool('select'); }, h: () => setTool('pan'), f: addFrame,
     t: () => addItem('text'), p: startPresentation, '0': fitCanvas, delete: deleteSelection,
     ' ': () => { spaceHeld = true; setTool(tool); },
   };
@@ -2402,7 +2836,7 @@ sharing = portable ? {} : setupSharing({
   replaceRemote: loadProject,
   notify,
   getStopId: () => activeStop()?.id,
-  canSync: () => !drag && !presentation.open && !byId('stop-dialog').open && tool === 'select' &&
+  canSync: () => !drag && !drawing.active() && !document.querySelector('dialog[open]:not(#sharing-dialog)') && tool === 'select' &&
     !document.activeElement?.matches('input, textarea, select, [contenteditable]'),
   showViewer(snapshot) {
     viewerOnly = true;
@@ -2414,7 +2848,7 @@ sharing = portable ? {} : setupSharing({
 byId('share-deck').onclick = () => { openMenu(false); sharing.open(); };
 byId('open-library').onclick = () => { openMenu(false); library.open(); };
 if (remotePage) {
-  for (const id of ['new-deck', 'open-library', 'open-sample', 'import-deck']) byId(id).hidden = true;
+  for (const id of ['templates', 'new-template', 'new-deck', 'open-library', 'open-sample', 'import-deck']) byId(id).hidden = true;
   byId('local-decks').hidden = false;
   byId('open-help').onclick = event => { event.currentTarget.target = '_blank'; };
 } else {

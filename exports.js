@@ -66,7 +66,7 @@ function slidePdf(images, width, height) {
   return new Blob(parts, { type: 'application/pdf' });
 }
 
-async function loadVendor(file) {
+export async function loadVendor(file) {
   await new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = new URL('./assets/' + file, import.meta.url);

@@ -43,3 +43,16 @@ The defining interaction is a presentation on an open, zoomable canvas. Authors 
 Shared editing, comments, viewer analytics, AI authoring, video integrations, presenter notes and timers, and office-format conversions are follow-on features. The initial workflow centers on authoring a spatial deck and presenting it with an animated camera.
 
 Sources accessed December 9, 2026. Findings are based on public product documentation and repository descriptions.
+
+## Creative Studio comparison · Orbit 0.8
+
+This follow-up uses the public documentation cited above, the December 10 workflow audit and hands-on Orbit tests. It does not claim a new signed-in Prezi trial.
+
+| Creative need | Orbit response | Remaining difference |
+| --- | --- | --- |
+| Explore ideas before committing to a sequence | Editable templates, a free pen, highlighter, shape gallery and pinch zoom | Templates are a small bundled collection. There is no generative drafting service. |
+| Show the relationships between ideas | Topic maps build linked cards, nested sections, map returns and optional overview steps automatically. Authors can link an arbitrary text box, picture or shape to a stop. | A map consists of ordinary objects. Renaming a card does not rewrite an independently customized stop title. |
+| Rearrange a design without starting over | Persistent groups, rotation, alignment guides, proportional resize, copy and paste, font choices and style transfer | Groups operate within one layer. Text style applies to a whole box. |
+| Present existing material locally | PDF page previews, basic editable OOXML slide import, local video and audio, autoplay, looping and swipe navigation | Embedded browser formats only. No slide master rendering, live charts or imported PowerPoint animations. PDF and PowerPoint exports remain static. |
+
+Prezi references for this comparison include [Present](https://prezi.com/product/), [features](https://prezi.com/features/) and [the product update history](https://support.prezi.com/hc/en-us/articles/360050232633-What-s-new-in-Prezi-Product-updates). Offline playback and file portability are explicit Orbit design priorities. The chosen limits and implementation details describe Orbit.

@@ -1,4 +1,4 @@
-import { viewForStop } from './story.js';
+import { viewForStop, visualBox } from './story.js';
 
 export const EFFECT_LABELS = Object.freeze({
   appear: 'Appear',
@@ -16,12 +16,13 @@ export function objectsInStop(deck, stop) {
         if (target.type === 'object') return item.id === target.itemId;
         if (target.type !== 'region') return true;
         const { rect } = target;
-        if (frame.free) return item.x < rect.x + rect.w && item.y < rect.y + rect.h &&
-          item.x + item.w > rect.x && item.y + item.h > rect.y;
-        const left = frame.x + Math.max(0, item.x);
-        const top = frame.y + Math.max(0, item.y);
-        const right = frame.x + Math.min(frame.w, item.x + item.w);
-        const bottom = frame.y + Math.min(frame.h, item.y + item.h);
+        const box = visualBox(item);
+        if (frame.free) return box.x < rect.x + rect.w && box.y < rect.y + rect.h &&
+          box.x + box.w > rect.x && box.y + box.h > rect.y;
+        const left = frame.x + Math.max(0, box.x);
+        const top = frame.y + Math.max(0, box.y);
+        const right = frame.x + Math.min(frame.w, box.x + box.w);
+        const bottom = frame.y + Math.min(frame.h, box.y + box.h);
         return Math.max(left, rect.x) < Math.min(right, rect.x + rect.w) &&
           Math.max(top, rect.y) < Math.min(bottom, rect.y + rect.h);
       }).map((item) => ({ frame, item }))

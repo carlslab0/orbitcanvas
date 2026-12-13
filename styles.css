@@ -1434,3 +1434,37 @@ main.presentation .frame-item { transition: opacity 300ms ease; }
   .app-toolbar .toolbar-group { gap: 1px; }
   .app-toolbar .toolbar-end { position: sticky; right: 0; background: #fdfdff; box-shadow: -4px 0 6px #fdfdff; }
 }
+
+/* These rules also travel with the audience window and exported presentations. */
+.frame-item { opacity: var(--item-opacity, 1); }
+.presentation .frame-item:is([data-jump-id], [data-link]):not(.effect-hidden),
+.presentation .frame-item:has(audio,video):not(.effect-hidden) { pointer-events: auto; }
+.presentation .frame-item:is([data-jump-id], [data-link]) { cursor: pointer; }
+.presentation .frame-item:is([data-jump-id], [data-link]):focus-visible { outline: 3px solid #60cfc8; }
+.presentation .frame-content:has([data-jump-id], [data-link], audio, video) { z-index: 4; pointer-events: none; }
+.presentation .frame-item:is([data-jump-id], [data-link]):hover { filter: brightness(1.09); }
+.presentation .frame-item:not(.effect-hidden) :is(audio,video) { pointer-events: auto; }
+
+/* Playback controls also travel with downloaded HTML. */
+.playback-tools {
+  display:flex; flex:none; align-items:center; gap:1px; border-radius:9px; color:#fff;
+  background:#1d1938ed; border:1px solid #ffffff25; padding:2px; margin-left:auto;
+}
+main.presentation > .playback-tools { position:absolute; z-index:2; right:14px; top:14px }
+.playback-tools :is(button,select) {
+  color:inherit; background:transparent; padding:0 4px; height:30px; border:none; font:600 12px system-ui;
+  cursor:pointer; border-radius:6px; min-width:30px;
+}
+.playback-tools button { display:grid; place-items:center }
+.playback-tools .repeat-toggle { font-size:18px }
+.playback-tools option { color:#231e44 }
+.playback-tools :is(button,select):hover { background:#ffffff22 }
+.playback-tools [aria-pressed=true] { background:#6753da; color:#fff }
+.presentation-header #presenter-toggle { margin-left:0; flex:none }
+.presentation-header #exit-presentation { flex:none }
+@media (max-width:550px) {
+  .presentation-header { inset:10px 8px auto; gap:4px }
+  .presentation-header .presentation-name { display:none }
+  .presentation-header .playback-tools { margin-left:0; margin-right:auto }
+  .presentation-controls { gap:3px; bottom:10px }
+}

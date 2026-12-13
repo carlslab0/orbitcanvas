@@ -526,7 +526,9 @@ def exercise_help(page, url):
     assert page.url.endswith("help.html#animate")
     expect(page.locator("#animate")).to_contain_text("Preview animations")
     sections = page.locator(".help-topics section")
-    expect(sections).to_have_count(9)
+    expect(sections).to_have_count(11)
+    expect(page.locator("#topics")).to_contain_text("Zoom out between subtopics")
+    expect(page.locator("#create")).to_contain_text("Insert PowerPoint slides")
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth") <= 391
     page.get_by_role("link", name="Back to editor").click()
@@ -687,7 +689,7 @@ def exercise_editor(page, url, directory):
     exported = directory / "deck.json"
     downloading.value.save_as(exported)
     data = json.loads(exported.read_text(encoding="utf-8"))
-    assert data["version"] == 6
+    assert data["version"] == 7
     assert data["title"] == "Smoke Test Deck"
     assert len(data["frames"]) == 5
     assert data["frames"][-1]["title"] == "Release notes"

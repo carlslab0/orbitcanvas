@@ -1,14 +1,18 @@
+import { normalizeDrawing } from './drawing.js';
 import { DEFAULT_MOVE } from './story.js';
 import { EFFECT_LABELS } from './animation.js';
 
-const DECK_VERSION = 6;
-export const STORAGE_KEY = 'orbit.deck.v6';
-const LEGACY_STORAGE_KEYS = ['orbit.deck.v5', 'orbit.deck.v4', 'orbit.deck.v3', 'orbit.deck.v2', 'orbit.deck.v1'];
+const DECK_VERSION = 7;
+export const STORAGE_KEY = 'orbit.deck.v7';
+const LEGACY_STORAGE_KEYS = ['orbit.deck.v6', 'orbit.deck.v5', 'orbit.deck.v4', 'orbit.deck.v3', 'orbit.deck.v2', 'orbit.deck.v1'];
 
 const THEMES = ['violet', 'aqua', 'amber', 'coral', 'white'];
 const ILLUSTRATIONS = ['orbit', 'globe', 'signal', 'spark'];
 const ITEM_DEFAULTS = {
   text: { w: 200, h: 48, text: 'Add your text', color: '#26233e' },
+  video: { w: 320, h: 180, text: '', color: '#22203e' },
+  audio: { w: 300, h: 80, text: '', color: '#22203e' },
+  drawing: { w: 120, h: 100, text: '', color: '#774ce0' },
   shape: { w: 120, h: 72, text: '', color: '#774ce0' },
   image: { w: 180, h: 120, text: '', color: '#d8d1ee' },
   circle: { w: 72, h: 72, text: '', color: '#774ce0' },
@@ -18,7 +22,18 @@ const ITEM_DEFAULTS = {
 
 export const ARROW_DIRECTIONS = ['right', 'down', 'left', 'up'];
 
-function makeId(prefix) {
+export const FONT_FAMILIES = ['system-ui', 'Georgia', 'Verdana', 'Arial', 'Courier New', 'Trebuchet MS', 'Times New Roman'];
+
+export function webLink(value) {
+  if (typeof value !== 'string' || value.length > 2048) return '';
+  try {
+    const url = new URL(value);
+    if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) return url.href;
+  } catch { /* An incomplete link remains unset. */ }
+  return '';
+}
+
+export function makeId(prefix) {
   const suffix = globalThis.crypto?.randomUUID?.() ??
     `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
   return `${prefix}-${suffix}`;
@@ -93,7 +108,33 @@ export function newItem(type, properties = {}) {
     text: stringOr(text, defaults.text),
     color: colorOr(color, defaults.color),
   };
+  if (type === 'drawing') Object.assign(item, normalizeDrawing(properties));
   if (properties.locked === true) item.locked = true;
+  if (Number.isFinite(properties.rotation)) item.rotation = Math.round(properties.rotation) % 360;
+  if (Number.isFinite(properties.opacity)) item.opacity = Math.max(0, Math.min(100, properties.opacity));
+  if (validId(properties.groupId)) item.groupId = properties.groupId;
+  if (validId(properties.jumpId)) item.jumpId = properties.jumpId;
+  else if (webLink(properties.href)) item.href = webLink(properties.href);
+  if (type === 'text') {
+    if (FONT_FAMILIES.includes(properties.fontFamily)) item.fontFamily = properties.fontFamily;
+    if (properties.italic === true) item.italic = true;
+    if (properties.underline === true) item.underline = true;
+    if (Number.isFinite(properties.lineHeight)) item.lineHeight = Math.max(0.7, Math.min(3, properties.lineHeight));
+    if (['top', 'middle', 'bottom'].includes(properties.valign)) item.valign = properties.valign;
+  }
+  if (type === 'image') {
+    if (properties.flipX === true) item.flipX = true;
+    if (properties.flipY === true) item.flipY = true;
+  }
+  if (type === 'audio' || type === 'video') {
+    const src = properties.src;
+    const valid = type === 'audio'
+      ? /^data:audio\/(mpeg|mp4|wav|webm|ogg|aac|flac);base64,[a-z0-9+/]+={0,2}$/i
+      : /^data:video\/(mp4|webm|ogg);base64,[a-z0-9+/]+={0,2}$/i;
+    if (typeof src === 'string' && valid.test(src)) item.src = src;
+    if (type === 'video' && typeof properties.poster === 'string' &&
+        /^data:image\/(jpeg|png|webp);base64,[a-z0-9+/]+={0,2}$/i.test(properties.poster)) item.poster = properties.poster;
+  }
   const ranges = type === 'text' ? { fontSize: [6, 500], spacing: [-5, 50], weight: [100, 900] }
     : type === 'image' ? { zoom: [100, 600], cropX: [0, 100], cropY: [0, 100] } : {};
   for (const [key, [min, max]] of Object.entries(ranges)) {
@@ -192,7 +233,7 @@ export function parseDeck(text) {
   if (!isRecord(document) || !Array.isArray(document.frames)) {
     throw new Error('The file does not contain an Orbit presentation.');
   }
-  if (document.version !== undefined && ![1, 2, 3, 4, 5, DECK_VERSION].includes(document.version)) {
+  if (document.version !== undefined && ![1, 2, 3, 4, 5, 6, DECK_VERSION].includes(document.version)) {
     throw new Error('This Orbit presentation uses an unsupported format version.');
   }
 

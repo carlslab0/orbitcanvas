@@ -1,0 +1,123 @@
+/* A compact palette takes the place of the story controls only while drawing. */
+.editor-area:has(#drawing-controls:not([hidden])) :is(.canvas-authoring, .workspace-meta, #blank-guide, .resize-handle, .transform-controls) {
+  display: none;
+}
+#viewport.drawing-active, #viewport.drawing-active * { cursor: crosshair; }
+#viewport.drawing-active .frame-item.selected, #viewport.drawing-active .frame.selected {
+  outline: none;
+}
+#viewport.drawing-active .frame-item.selected { box-shadow: none; }
+.drawing-preview {
+  position: absolute;
+  pointer-events: none;
+  z-index: 8;
+}
+#drawing-controls {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  width: min(390px, calc(100% - 24px));
+  max-height: min(70%, 330px);
+  overflow: auto;
+  padding: 6px;
+  border: 1px solid #dfe1ee;
+  border-radius: 12px;
+  color: #414560;
+  background: #fff;
+  box-shadow: 0 2px 6px #302e5110, 0 8px 22px #302e510a;
+  font-size: 12px;
+  user-select: none;
+}
+.drawing-row, .drawing-choices, .drawing-thickness {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.drawing-choices { gap: 2px; }
+#drawing-controls button {
+  min-height: 34px;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  color: #414560;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#drawing-controls button:is(:hover, :focus-visible) { background: #f3f2fc; }
+#drawing-controls button:is([aria-pressed=true], [aria-expanded=true]) {
+  color: #5036ca;
+  background: #eeeaff;
+}
+#drawing-controls #drawing-done { padding-inline: 12px; color: white; background: var(--accent, #5545ed); }
+#drawing-controls #drawing-done:hover { background: var(--accent-dark, #4332d5); }
+#drawing-controls .draw-symbol { display: block; width: 23px; height: 23px; }
+#drawing-controls #shape-choice .draw-symbol { width: 19px; height: 19px; }
+#drawing-controls #shape-choice .icon { width: 13px; }
+.drawing-color {
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  height: 34px;
+}
+.drawing-color input {
+  width: 27px;
+  height: 27px;
+  padding: 2px;
+  border-radius: 50%;
+  border: 1px solid #cdd1e0;
+  background: transparent;
+  cursor: pointer;
+}
+.drawing-color input::-webkit-color-swatch-wrapper { padding: 0; }
+.drawing-color input::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.drawing-color input::-moz-color-swatch { border: 0; border-radius: 50%; }
+.drawing-thickness { flex: 1; min-width: 0; gap: 3px; }
+.drawing-thickness input {
+  cursor: pointer;
+  height: 28px;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent, #5545ed);
+}
+.drawing-thickness output {
+  min-width: 32px;
+  color: #61667c;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}
+#shape-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+  border-top: 1px solid #edeef6;
+  margin-top: 6px;
+  padding-top: 6px;
+}
+#drawing-controls #shape-grid button { min-height: 40px; padding: 4px; }
+#drawing-controls #shape-grid button[aria-pressed=true] { box-shadow: inset 0 0 0 1px #cdc4ff; }
+.drawing-tip {
+  margin: 5px 0 2px;
+  color: #626881;
+  font-size: 11px;
+  text-align: center;
+}
+.drawing-fields .geometry-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+
+@media (max-width: 460px) {
+  #drawing-controls { top: 8px; width: calc(100% - 16px); }
+  #drawing-controls :is(#draw-pen, #draw-marker) span { display: none; }
+  #drawing-controls #shape-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #drawing-controls .drawing-row { gap: 2px; }
+  #drawing-controls #shape-choice { font-size: 11px; }
+  #drawing-controls #drawing-done { padding-inline: 8px; }
+  .drawing-tip { font-size: 10px; }
+}

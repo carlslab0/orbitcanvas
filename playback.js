@@ -24,8 +24,100 @@ export function paintView(stage, view, cursor, width, height, revealAll = false)
   const visible = new Map(initial);
   for (const effect of effects.slice(0, cursor)) visible.set(effect.itemId, effect.kind !== 'fade-out');
   for (const item of world.querySelectorAll('.frame-item')) {
-    item.classList.toggle('effect-hidden', !revealAll && visible.get(item.dataset.itemId) === false);
+    const hidden = !revealAll && visible.get(item.dataset.itemId) === false;
+    item.classList.toggle('effect-hidden', hidden);
+    item.inert = hidden || !item.closest('.frame.is-current');
+    if (item.inert) item.querySelectorAll('audio,video').forEach(player => player.pause());
   }
+}
+
+// Shared by Present, the standalone HTML reader and the hosted viewer.
+// Keep this function self-contained so readerScript can embed it.
+export function setupPlaybackTools(stage, next, back, ended, restart) {
+  const panel = document.createElement('div');
+  panel.className = 'playback-tools';
+  panel.innerHTML = `<button class="auto-toggle" title="Start autoplay" aria-label="Start autoplay" aria-pressed="false">▶</button>
+    <select aria-label="Autoplay interval" title="Time per step">
+      <option value="2">2s</option><option value="5" selected>5s</option><option value="10">10s</option>
+      <option value="15">15s</option><option value="30">30s</option><option value="60">60s</option>
+    </select>
+    <button class="repeat-toggle" aria-pressed="false" aria-label="Loop presentation" title="Loop presentation">↻</button>
+    <button class="screen-toggle" title="Full screen" aria-label="Full screen">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5"/></svg>
+    </button>`;
+  const header = stage.querySelector('.presentation-header');
+  if (header) header.querySelector('#presenter-toggle').before(panel);
+  else stage.append(panel);
+  const [toggle, speed, repeat, screen] = panel.children;
+  const canvas = stage.querySelector('.viewport');
+  let timer, start, ownsScreen = false;
+  function play(active) {
+    clearTimeout(timer);
+    timer = undefined;
+    toggle.textContent = active ? 'Ⅱ' : '▶';
+    toggle.title = active ? 'Pause autoplay' : 'Start autoplay';
+    toggle.setAttribute('aria-label', toggle.title);
+    toggle.setAttribute('aria-pressed', String(active));
+    if (active) timer = setTimeout(() => {
+      if (!stage.isConnected || (stage.matches('dialog') && !stage.open)) return play(false);
+      if (ended()) {
+        if (repeat.getAttribute('aria-pressed') !== 'true') return play(false);
+        restart();
+      } else next();
+      play(true);
+    }, Number(speed.value) * 1000);
+  }
+  function stop() { if (timer) play(false); }
+  toggle.onclick = () => {
+    if (timer) return stop();
+    if (ended()) restart();
+    play(true);
+  };
+  repeat.onclick = () => repeat.setAttribute('aria-pressed', String(repeat.getAttribute('aria-pressed') !== 'true'));
+  speed.onchange = () => { if (timer) play(true); };
+  screen.hidden = !document.fullscreenEnabled;
+  screen.onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else {
+        await document.documentElement.requestFullscreen();
+        ownsScreen = true;
+      }
+    } catch { screen.title = 'Full screen is unavailable in this window'; }
+  };
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) ownsScreen = false;
+    screen.title = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+    screen.setAttribute('aria-label', screen.title);
+  });
+  stage.addEventListener('close', () => {
+    stop();
+    if (ownsScreen && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  });
+  stage.addEventListener('click', event => {
+    if (canvas.contains(event.target) || event.target.closest('.presentation-controls')) stop();
+  }, true);
+  stage.addEventListener('keydown', event => {
+    if (event.target.closest('select')) return event.stopPropagation();
+    if (['ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'o', 'O'].includes(event.key) ||
+        (event.key === ' ' && !event.target.closest('button'))) stop();
+  });
+  canvas.addEventListener('play', stop, true);
+  canvas.addEventListener('touchstart', event => {
+    start = event.touches.length === 1 && !event.target.closest('audio,video') ? event.touches[0] : null;
+  }, { passive: true });
+  canvas.addEventListener('touchcancel', () => { start = null; });
+  canvas.addEventListener('touchend', event => {
+    if (!start) return;
+    const dx = event.changedTouches[0].clientX - start.clientX;
+    const dy = event.changedTouches[0].clientY - start.clientY;
+    start = null;
+    if (Math.abs(dx) < 48 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+    if (event.cancelable) event.preventDefault();
+    stop();
+    if (dx < 0) next();
+    else back();
+  }, { passive: false });
 }
 
 export function startReader(data, live = false, localSession) {
@@ -48,6 +140,7 @@ export function startReader(data, live = false, localSession) {
     paintView(stage, view, cursor, innerWidth, innerHeight);
     if (lastView !== view) {
       motion?.cancel();
+      world.querySelectorAll('audio,video').forEach(player => player.pause());
       if (lastView && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const reverse = lastIndex === index + 1;
         const settings = reverse ? lastView : view;
@@ -114,16 +207,36 @@ export function startReader(data, live = false, localSession) {
     }
     draw();
   }
+  setupPlaybackTools(stage, () => advance(1), () => advance(-1),
+    () => forward.disabled, () => { index = 0; cursor = 0; draw(); });
   previous.onclick = () => advance(-1);
   forward.onclick = () => advance(1);
   controls.lastElementChild.onclick = () => { index = -1; cursor = 0; draw(); };
   stage.querySelector('.viewport').onclick = event => {
+    if (event.target.closest('audio,video')) return;
+    const link = event.target.closest('[data-link],[data-jump-id]');
+    if (link?.dataset.link) {
+      const url = new URL(link.dataset.link);
+      if (['http:', 'https:'].includes(url.protocol)) window.open(url.href, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    if (link?.dataset.jumpId) {
+      const destination = data.steps.findIndex(step => step.id === link.dataset.jumpId);
+      if (destination >= 0 && destination !== index) {
+        index = destination;
+        cursor = 0;
+        draw();
+        return;
+      }
+    }
     const frameId = event.target.closest('.frame')?.dataset.frameId;
     const jump = index < 0 && frameId ? data.steps.findIndex(step => step.frameId === frameId) : -1;
     if (jump < 0) advance(1);
     else { index = jump; cursor = 0; draw(); }
   };
   window.onkeydown = event => {
+    if (event.target.closest('audio,video')) return;
+    if (event.key === 'Enter' && event.target.matches('[role="link"]')) return event.target.click();
     if (event.key === 'ArrowLeft' || event.key === 'PageUp') advance(-1);
     if (event.key === 'ArrowRight' || event.key === 'PageDown' || (event.key === ' ' && event.target === document.body)) advance(1);
     if (event.key.toLowerCase() === 'o') controls.lastElementChild.click();
@@ -167,7 +280,7 @@ export async function embedPictures(snapshot) {
 }
 
 export function readerScript() {
-  return [motionCurve, pointOnCurve, paintView, startReader].join('\n');
+  return [motionCurve, pointOnCurve, paintView, setupPlaybackTools, startReader].join('\n');
 }
 
 export function offlineFile(data, css) {
@@ -180,6 +293,10 @@ export function staticSlides(snapshot) {
   const stage = document.createElement('div');
   stage.className = 'presentation';
   stage.innerHTML = '<div class="world" style="transition:none">' + snapshot.html + '</div>';
+  stage.querySelectorAll('audio,video').forEach(player => {
+    if (player.tagName === 'AUDIO') player.parentElement.remove();
+    else player.remove();
+  });
   return snapshot.steps.map(view => {
     paintView(stage, view, 0, 1280, 720, true);
     return { html: stage.innerHTML, width: 1280, height: 720, className: stage.className };

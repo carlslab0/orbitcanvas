@@ -1,11 +1,14 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.7.0-final';
+const version = prefix + '0.8.0-final';
 const assets = [
   './', './index.html', './help.html', './audience.html', './app.js', './model.js',
   './story.js', './animation.js', './playback.js', './library.js', './sharing.js',
   './styles.css', './library.css', './sharing.css', './exports.js',
+  './powerpoint.js', './topics.js', './topics.css', './creative.js', './creative.css', './polish.css',
+  './templates.js', './templates.css', './media.js', './media.css', './drawing.js', './drawing.css',
+  './assets/media-pdf.js', './assets/media-pdf-worker.js',
   './assets/jszip.min.js', './assets/pptxgen.min.js',
 ].map(path => new URL(path, self.registration.scope).href);
 

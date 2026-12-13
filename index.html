@@ -10,10 +10,21 @@
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./library.css">
   <link rel="stylesheet" href="./sharing.css">
+  <link rel="stylesheet" href="./polish.css">
+  <link rel="stylesheet" href="./drawing.css">
+  <link rel="stylesheet" href="./media.css">
+  <link rel="stylesheet" href="./topics.css">
+  <link rel="stylesheet" href="./templates.css">
+  <link rel="stylesheet" href="./creative.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+    <symbol id="i-template" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="14" y="3" width="7" height="6" rx="1"/><rect x="3" y="16" width="8" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/></symbol>
+    <symbol id="i-draw" viewBox="0 0 24 24"><path d="m3 17 13-13a3 3 0 0 1 4 4L7 21l-5 1zM14 6l4 4M3 17l4 4"/></symbol>
+    <symbol id="i-media" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></symbol>
+    <symbol id="i-topic" viewBox="0 0 24 24"><circle cx="6" cy="12" r="4"/><circle cx="18" cy="5" r="3"/><circle cx="18" cy="19" r="3"/><path d="M10 12h2l3-6m-3 6 3 6"/></symbol>
+    <symbol id="i-snap" viewBox="0 0 24 24"><path d="M4 3v10a8 8 0 0 0 16 0V3h-5v10a3 3 0 0 1-6 0V3zM4 8h5m6 0h5"/></symbol>
     <symbol id="i-orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-40 12 12)"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
@@ -62,8 +73,10 @@
         <button id="share-deck"><svg class="icon"><use href="#i-route"/></svg>Share &amp; comments</button>
         <a id="local-decks" href="./" hidden>Back to local decks</a>
         <button id="new-deck"><svg class="icon"><use href="#i-plus"/></svg>New presentation</button>
+        <button id="new-template"><svg class="icon"><use href="#i-template"/></svg>Start from a template</button>
         <button id="open-sample"><svg class="icon"><use href="#i-orbit"/></svg>Open sample deck</button>
         <button id="import-deck"><svg class="icon"><use href="#i-upload"/></svg>Import .orbit.json</button>
+        <button id="import-pptx"><svg class="icon"><use href="#i-upload"/></svg>Insert PowerPoint slides</button>
         <button id="export-deck"><svg class="icon"><use href="#i-download"/></svg>Export .orbit.json</button>
         <button id="export-html"><svg class="icon"><use href="#i-play"/></svg>Offline presentation (.html)</button>
         <button id="export-pdf"><svg class="icon"><use href="#i-download"/></svg>Download PDF</button>
@@ -75,6 +88,7 @@
     </div>
     <div class="header-actions">
       <span class="save-status" id="save-status" role="status"><svg class="icon"><use href="#i-check"/></svg><span>Saved locally</span></span>
+      <button id="templates" class="templates-button" aria-label="Templates" title="Browse templates"><svg class="icon"><use href="#i-template"/></svg><span>Templates</span></button>
       <a id="open-help" class="help-link" href="./help.html" rel="noopener" aria-label="Help" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
       <button id="present" class="primary-button"><svg class="icon"><use href="#i-play"/></svg> Present</button>
     </div>
@@ -91,15 +105,20 @@
     <div class="toolbar-group">
       <button id="free-canvas" class="toolbar-button" aria-pressed="false" aria-label="Free canvas" title="Place objects anywhere"><svg class="icon"><use href="#i-orbit"/></svg><span>Free canvas</span></button>
       <button id="add-frame" class="toolbar-button" title="Add frame (F)"><svg class="icon"><use href="#i-frame"/></svg><span>Frame</span></button>
+      <button id="topics-tool" class="toolbar-button" title="Add topic or subtopic" aria-label="Topic"><svg class="icon"><use href="#i-topic"/></svg><span>Topic</span></button>
       <button id="add-text" class="toolbar-button" title="Add text (T)"><svg class="icon"><use href="#i-text"/></svg><span>Text</span></button>
       <button id="add-shape" class="toolbar-button" title="Add shape"><svg class="icon"><use href="#i-shape"/></svg><span>Shape</span></button>
+      <button id="shapes-tool" class="toolbar-button" title="More shapes" aria-label="More shapes"><svg class="icon"><use href="#i-chevron-down"/></svg></button>
       <button id="add-arrow" class="toolbar-button" aria-label="Add arrow" title="Add arrow"><svg class="icon"><use href="#i-arrow-right"/></svg><span>Arrow</span></button>
+      <button id="draw-tool" class="toolbar-button" title="Freehand drawing" aria-label="Draw"><svg class="icon"><use href="#i-draw"/></svg><span>Draw</span></button>
       <button id="add-image" class="toolbar-button" title="Add image"><svg class="icon"><use href="#i-image"/></svg><span>Image</span></button>
+      <button id="media-tool" class="toolbar-button" title="Insert video, audio or PDF" aria-label="Media"><svg class="icon"><use href="#i-media"/></svg><span>Media</span></button>
     </div>
     <div class="toolbar-divider"></div>
     <div class="toolbar-group">
       <button id="undo" class="toolbar-button tool-icon-only" aria-label="Undo" title="Undo"><svg class="icon"><use href="#i-undo"/></svg></button>
       <button id="redo" class="toolbar-button tool-icon-only" aria-label="Redo" title="Redo"><svg class="icon"><use href="#i-redo"/></svg></button>
+      <button id="snap-tool" class="toolbar-button" title="Snap to alignment guides (hold Alt to bypass)" aria-label="Snap to alignment guides (hold Alt to bypass)" aria-pressed="true"><svg class="icon"><use href="#i-snap"/></svg></button>
     </div>
     <div class="toolbar-group toolbar-end">
       <button id="toggle-story" class="toolbar-button tool-icon-only" aria-label="Toggle story panel" aria-controls="story-panel" title="Toggle story panel"><svg class="icon"><use href="#i-layout"/></svg></button>
@@ -158,7 +177,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.7.0</span>
+    <span class="build-version">v0.8.0</span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>
 
@@ -202,9 +221,26 @@
 
   <dialog id="shortcuts-dialog" class="utility-dialog" aria-labelledby="shortcuts-title">
     <div class="dialog-heading"><h2 id="shortcuts-title">Keyboard shortcuts</h2><form method="dialog"><button class="icon-button" aria-label="Close shortcuts"><svg class="icon"><use href="#i-close"/></svg></button></form></div>
-    <dl><div><dt>Select tool</dt><dd><kbd>V</kbd></dd></div><div><dt>Hand tool</dt><dd><kbd>H</kbd></dd></div><div><dt>Pan temporarily</dt><dd><kbd>Space</kbd> + drag</dd></div><div><dt>Fit canvas</dt><dd><kbd>0</kbd></dd></div><div><dt>Add a frame</dt><dd><kbd>F</kbd></dd></div><div><dt>Add text</dt><dd><kbd>T</kbd></dd></div><div><dt>Undo / redo</dt><dd><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Shift</kbd> + <kbd>Z</kbd></dd></div><div><dt>Delete selection</dt><dd><kbd>Delete</kbd></dd></div><div><dt>Present</dt><dd><kbd>P</kbd></dd></div><div><dt>Previous / next in presentation</dt><dd><kbd>←</kbd> / <kbd>→</kbd></dd></div><div><dt>Presentation overview</dt><dd><kbd>O</kbd></dd></div></dl>
+    <dl><div><dt>Select tool</dt><dd><kbd>V</kbd></dd></div><div><dt>Hand tool</dt><dd><kbd>H</kbd></dd></div><div><dt>Pan temporarily</dt><dd><kbd>Space</kbd> + drag</dd></div><div><dt>Fit canvas</dt><dd><kbd>0</kbd></dd></div><div><dt>Add a frame</dt><dd><kbd>F</kbd></dd></div><div><dt>Add text</dt><dd><kbd>T</kbd></dd></div><div><dt>Draw / shapes</dt><dd>D / S</dd></div>
+    <div><dt>Select all in layer</dt><dd>Ctrl + A</dd></div>
+    <div><dt>Group / ungroup</dt><dd>Ctrl + G / Ctrl + Shift + G</dd></div>
+    <div><dt>Copy, cut, paste</dt><dd>Ctrl + C, X, V</dd></div>
+    <div><dt>Duplicate</dt><dd>Ctrl + D</dd></div>
+    <div><dt>Move 1 / 10 pixels</dt><dd>Arrows / Shift + arrows</dd></div>
+    <div><dt>Undo / redo</dt><dd><kbd>Ctrl</kbd> + <kbd>Z</kbd> / Ctrl + Shift + Z</dd></div><div><dt>Delete selection</dt><dd><kbd>Delete</kbd></dd></div><div><dt>Present</dt><dd><kbd>P</kbd></dd></div><div><dt>Previous / next in presentation</dt><dd><kbd>←</kbd> / <kbd>→</kbd></dd></div><div><dt>Presentation overview</dt><dd><kbd>O</kbd></dd></div></dl>
   </dialog>
 
+  <dialog id="ppt-import" class="utility-dialog" aria-labelledby="ppt-title">
+    <div class="dialog-heading"><h2 id="ppt-title">Insert PowerPoint slides</h2>
+      <button class="icon-button" id="ppt-cancel" aria-label="Close">✕</button></div>
+    <form>
+      <p role="status"></p>
+      <label class="field-label">Slides in order<input id="ppt-range" placeholder="1, 3-5" required></label>
+      <p>Choose up to 24 slides. Each becomes a frame with editable text, simple shapes and embedded pictures. Formatting may change. For charts, groups or complex layouts, import a PDF instead.</p>
+      <button class="primary-button" id="ppt-add" type="submit">Insert slides</button>
+    </form>
+  </dialog>
+  <input id="ppt-file" type="file" accept=".pptx" hidden>
   <input id="import-file" type="file" accept=".json,application/json" hidden>
   <input id="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
   <div id="toast" class="toast" role="status" hidden></div>

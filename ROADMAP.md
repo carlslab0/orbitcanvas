@@ -111,3 +111,19 @@ Use `v0.6.0` from the complete Git bundle or the GitHub branch `update/library-s
 ### Canvas-first follow-up · v0.7.0
 
 Free objects share a transparent layer in deck version 6. Their positions use world coordinates. Frame tools ignore that layer. Object targets retain their IDs when changing parents. Local editing and all exports can run in a standalone browser file built by portable.py or in the cached web app. Run tests/free_canvas.py against both the HTTP URL and the built file URI. Hosted access remains optional.
+
+### Creative Studio · v0.8.0
+
+Resume on branch `update/creative-studio` or from the v0.8.0 tag in the Git bundle. Deck schema 7 reads v1–6. Export a backup before using an older editor.
+
+| Milestone | Implemented | Regression check |
+| --- | --- | --- |
+| Start quickly | Six previewable starter decks and nested topic maps with return links | tests/studio.py |
+| Edit freely | Groups, alignment guides, rotation, proportional resizing, drag selection, typography, clipboards and links | tests/studio.py and tests/smoke.py |
+| Sketch | Vector palette, pen, highlighter, touch input and individual stroke editing | tests/drawing.py |
+| Reuse files | Local clips, PDF page picker and editable PowerPoint subset | tests/media.py and tests/powerpoint.py |
+| Deliver | Pinch zoom, swipe navigation, timed playback, full screen, offline reader and portable editor | tests/studio.py, tests/free_canvas.py and tests/presenter.py |
+
+Run the commands in README.md after starting the development server. To validate a portable release, build with portable.py and run studio.py, drawing.py, media.py, powerpoint.py and free_canvas.py with the resulting absolute file URL in place of the HTTP URL. The hosted collaboration checks require a separate writable test database.
+
+Potential next work includes editable charts, richer mixed text formatting, cross-frame groups and precise import of master layouts. Larger embedded projects need storage and export size management before increasing the current file limits.
