@@ -1289,3 +1289,89 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
   #region-controls { gap: 4px; font-size: 10px; }
   #region-controls button { white-space: nowrap; }
 }
+
+.help-link {
+  display: inline-flex;
+  min-height: 31px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: #4a3c7b;
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.help-link:hover { background: #ede8ff; }
+.help-link .icon { width: 15px; height: 15px; }
+.presentation-counter { display: grid; justify-items: center; gap: 1px; min-width: 39px; }
+#presentation-effect-progress { color: #ddd1ff; font-size: 9px; white-space: nowrap; }
+.presentation .frame-item.effect-hidden { opacity: 0; pointer-events: none; }
+.effect-list { display: grid; gap: 7px; padding: 0; margin: 0; list-style: none; }
+.effect-list li { display: grid; gap: 4px; padding: 7px; border: 1px solid #e6e1f4; border-radius: 7px; background: #faf8fe; }
+.effect-actions { display: flex; justify-content: flex-end; gap: 3px; }
+.effect-actions button { min-width: 28px; min-height: 26px; }
+.effect-actions svg { width: 13px; height: 13px; }
+.starting-visibility { display: flex; align-items: start; gap: 7px; color: #4d4365; font-size: 11px; }
+.inspector-panel .starting-visibility input { flex: 0 0 auto; width: auto; margin: 2px 0 0; }
+.starting-visibility span { min-width: 0; overflow-wrap: anywhere; }
+
+.help-page { display: block; min-height: 100vh; height: auto; overflow: auto; background: #f7f5fe; color: #28213e; }
+.help-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 58px;
+  padding: 0 max(20px, calc((100% - 1040px) / 2));
+  border-bottom: 1px solid #e7e0f3;
+  background: #fff;
+}
+.help-shell {
+  width: min(1040px, calc(100% - 40px));
+  margin: 40px auto 70px;
+  display: grid;
+  grid-template-columns: 175px minmax(0, 1fr);
+  gap: 24px;
+}
+.help-intro {
+  grid-column: 1 / -1;
+  padding: clamp(20px, 5vw, 46px);
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 86% 5%, #7956cf 0, transparent 63%), #3e267d;
+  color: #fff;
+}
+.help-intro h1 { margin: 0 0 10px; font-size: clamp(29px, 5vw, 50px); letter-spacing: -.04em; }
+.help-intro p { max-width: 56ch; margin: 0; font-size: 15px; line-height: 1.55; color: #f2eaff; }
+.help-index { display: grid; gap: 3px; height: max-content; position: sticky; top: 16px; }
+.help-index a { color: #4c3679; text-decoration: none; padding: 7px 10px; border-radius: 6px; font-size: 13px; font-weight: 650; }
+.help-index a:hover, .help-index a:focus-visible { background: #ece5fa; }
+.help-topics { display: grid; gap: 14px; min-width: 0; }
+.help-card {
+  padding: clamp(16px, 3vw, 27px);
+  border: 1px solid #e8e1f3;
+  border-radius: 12px;
+  background: #fff;
+  scroll-margin-top: 16px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.help-card h2 { margin: 0 0 8px; font-size: 21px; line-height: 1.2; letter-spacing: -.02em; }
+.help-card p, .help-card ul, .help-card ol, .help-card dl { margin: 7px 0 0; }
+.help-card ul, .help-card ol { padding-left: 22px; }
+.help-card li + li, .help-card dl div + div { margin-top: 6px; }
+.help-card dt { font-weight: 650; }
+.help-card dd { margin: 0; }
+.help-accent { border-color: #cdbdf8; box-shadow: inset 3px 0 #7550da; }
+.help-shortcuts div { display: grid; grid-template-columns: minmax(105px, 43%) 1fr; gap: 8px; }
+@media (max-width: 680px) {
+  .help-shell { display: block; width: min(100% - 24px, 610px); margin-top: 16px; }
+  .help-index { position: static; display: flex; flex-wrap: wrap; margin: 12px 0; }
+  .help-index a { padding: 5px 7px; }
+}
+@media (max-width: 460px) {
+  .app-header .help-link { padding-inline: 5px; }
+  .app-header .help-link span { display: none; }
+  .inspector-tabs { gap: 3px; }
+}

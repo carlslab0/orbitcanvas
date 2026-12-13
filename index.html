@@ -42,6 +42,8 @@
     <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h.01m5 0h.01m5 0h.01M7 13h.01m5 0h.01m5 0h.01M9 16h6"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.1 1.9c-1 .7-1.6 1.2-1.6 2.6m0 3h.01"/></symbol>
+    <symbol id="i-skip" viewBox="0 0 24 24"><path d="m6 6 6 6-6 6m6-12 6 6-6 6"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></symbol>
@@ -64,6 +66,7 @@
     </div>
     <div class="header-actions">
       <span class="save-status" id="save-status" role="status"><svg class="icon"><use href="#i-check"/></svg><span>Saved locally</span></span>
+      <a id="open-help" class="help-link" href="./help.html" rel="noopener" aria-label="Help" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
       <button id="present" class="primary-button"><svg class="icon"><use href="#i-play"/></svg> Present</button>
     </div>
   </header>
@@ -142,20 +145,21 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.2.0-rc.1</span>
+    <span class="build-version">v0.3.0-rc.1</span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>
 
   <dialog id="presentation" class="presentation" aria-label="Presentation">
-    <div id="presentation-viewport" class="viewport"><div id="presentation-world" class="world"></div></div>
+    <div id="presentation-viewport" class="viewport" tabindex="0" aria-label="Presentation canvas"><div id="presentation-world" class="world"></div></div>
     <div class="presentation-header">
       <span class="presentation-name" id="presentation-name"></span>
       <button id="exit-presentation" class="presentation-button" aria-label="Exit presentation" title="Exit presentation (Esc)"><svg class="icon"><use href="#i-close"/></svg></button>
     </div>
     <div class="presentation-controls">
       <button id="previous-frame" class="presentation-button" aria-label="Previous frame" title="Previous frame (←)"><svg class="icon"><use href="#i-arrow-left"/></svg></button>
-      <span id="presentation-progress" aria-live="polite"></span>
+      <span class="presentation-counter" aria-live="polite"><span id="presentation-progress"></span><span id="presentation-effect-progress" hidden></span></span>
       <button id="next-frame" class="presentation-button" aria-label="Next frame" title="Next frame (→)"><svg class="icon"><use href="#i-arrow-right"/></svg></button>
+      <button id="skip-effects" class="presentation-button" aria-label="Skip remaining effects" title="Skip remaining effects" hidden><svg class="icon"><use href="#i-skip"/></svg></button>
       <button id="presentation-overview" class="presentation-button" aria-label="Presentation overview" title="Overview (O)"><svg class="icon"><use href="#i-map"/></svg></button>
       <button id="presentation-path" class="presentation-button" aria-label="Show story path" aria-pressed="true" title="Show or hide story path"><svg class="icon"><use href="#i-route"/></svg></button>
       <button id="return-story" class="presentation-button" aria-label="Return to story" title="Return to story" hidden><svg class="icon"><use href="#i-layers"/></svg></button>

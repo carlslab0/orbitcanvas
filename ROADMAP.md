@@ -8,8 +8,8 @@ Five updates, each with its own testable release and a pause for webview feedbac
 
 | Update | Milestone | First test tag | Accepted tag | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Independent story stops | `v0.2.0-rc.1` | `v0.2.0` | Candidate ready for webview feedback |
-| 2 | Object animations | `v0.3.0-rc.1` | `v0.3.0` | Planned |
+| 1 | Independent story stops | `v0.2.0-rc.1` | `v0.2.0` | Accepted for continuation |
+| 2 | Object animations and in-app Help | `v0.3.0-rc.1` | `v0.3.0` | Candidate ready for webview feedback |
 | 3 | Creative editing tools | `v0.4.0-rc.1` | `v0.4.0` | Planned |
 | 4 | Presenter tools and exports | `v0.5.0-rc.1` | `v0.5.0` | Planned |
 | 5 | Deck library and collaboration | `v0.6.0-rc.1` | `v0.6.0` | Planned |
@@ -67,8 +67,9 @@ Five updates, each with its own testable release and a pause for webview feedbac
 | Draft roadmap | Complete | Five scoped updates, version tags, data migrations, and test handoffs above |
 | Independent plan review | Complete | Story and editor architecture, presenter exports and collaboration, and release QA reviewed. Folded in migration recovery, deterministic replay, audience data filtering, Git history and tag verification, and test fixtures. |
 | Update 1 candidate | Ready for review | `v0.2.0-rc.1` · 17 Chromium checks passed · [Private Cloud webview](https://5ccdacaa5510819181588447ad00f65a--3000--preview.chatgpt.site/) |
-| Update 1 acceptance | Pending | Record feedback and the accepted release tag before Update 2 |
-| Update 2 candidate and acceptance | Pending | Same evidence and user test checkpoint |
+| Update 1 acceptance | Complete | User asked to continue. Local `v0.2.0` points to the exact tested candidate. The verified GitHub source remains on `update/independent-story-stops`. |
+| Update 2 candidate | Ready for review | `v0.3.0-rc.1` · 20 Chromium checks · [Private Cloud webview](https://5ccdacaa5510819181588447ad00f65a--3000--preview.chatgpt.site/) |
+| Update 2 acceptance | Pending | Record the user's animation and Help feedback, then tag the accepted release before Update 3. |
 | Update 3 candidate and acceptance | Pending | Same evidence and user test checkpoint |
 | Update 4 candidate and acceptance | Pending | Same evidence and user test checkpoint |
 | Update 5 candidate and acceptance | Pending | Same evidence and user test checkpoint |
@@ -78,4 +79,11 @@ Five updates, each with its own testable release and a pause for webview feedbac
 - Check out the candidate using the `v0.2.0-rc.1` tag or the verified `update/independent-story-stops` GitHub branch. Start it with `python3 serve.py --bind 0.0.0.0 --port 3000`.
 - Use `python3 tests/smoke.py http://localhost:3000/` with Playwright Chromium installed. The smoke suite includes a v1 deck fixture with anchored overviews, an arrow, and an embedded image. The v1 autosave remains at `orbit.deck.v1`. The current release uses `orbit.deck.v2`, and the project menu offers recovery for unreadable data.
 - In the webview, choose **Add stop → Canvas region**, draw a rectangle, and choose **Save region**. Add an **Object** stop after selecting or inserting a shape. Use **Duplicate stop** on the Stop tab to revisit a view. Create a **Section** and place a stop inside it, then use **Present** and step backward and forward.
-- The candidate awaits webview feedback. Record the outcome before tagging the accepted version and starting Update 2.
+- The user asked to continue. The local accepted tag is `v0.2.0`.
+
+### Update 2 resume notes
+
+- Check out `v0.3.0-rc.1` from its Git bundle or use the verified `update/object-animations` GitHub branch. Start it with `python3 serve.py --bind 0.0.0.0 --port 3000`.
+- Use `python3 tests/smoke.py http://localhost:3000/` with Playwright Chromium installed. Version 1 and 2 browser saves stay in their original keys. The candidate writes to `orbit.deck.v3`. Its portable JSON format is version 3.
+- Add a text box and arrow, select a stop, then choose **Animate**. Add effects and preview them. Use Next and Previous to move through effects, then use the map to jump back. Choose **Help** to find instructions and return to the editor.
+- The candidate awaits webview feedback. Git transport still lacks access for publishing tags. Automatic approval review also rejected moving the shared default branch. The candidate branch and local bundle preserve the tested code and checkpoints.

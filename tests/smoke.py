@@ -285,7 +285,7 @@ def exercise_storage_migration(browser, url):
         page.goto(url)
         story = page.locator("#story-list .story-text strong")
         expect(story).to_have_text(["Overview first", "Introduction", "Related frames", "Second related view", "Details", "End"])
-        state = page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v2'))")
+        state = page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v3'))")
         assert page.evaluate("localStorage.getItem('orbit.deck.v1')") == legacy
         assert state["story"][0]["id"] == "before"
         assert state["story"][4]["transition"]["duration"] == 620
@@ -299,14 +299,30 @@ def exercise_storage_migration(browser, url):
         second.locator("#deck-name").fill("Change from stale tab")
         second.locator("#deck-name").press("Tab")
         expect(second.locator("#save-status")).to_contain_text("Autosave paused")
-        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v2')).title") == "Saved in first tab"
+        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v3')).title") == "Saved in first tab"
+    v2 = json.dumps({
+        "version": 2, "title": "Version two deck",
+        "frames": [{"id": "intro", "title": "Introduction"}],
+        "story": [{"id": "section", "type": "section", "title": "Opening", "children": [
+            {"id": "opening", "type": "stop", "title": "First stop", "target": {"type": "frame", "frameId": "intro"}},
+        ]}],
+    })
     with browser.new_context() as context:
         page = context.new_page()
-        page.add_init_script("""localStorage.setItem('orbit.deck.v2', '{"version":99,"frames":[]}')""")
+        page.add_init_script(f"localStorage.setItem('orbit.deck.v2', {json.dumps(v2)})")
+        page.goto(url)
+        expect(page.locator("#deck-name")).to_have_value("Version two deck")
+        expect(page.locator("#story-list .story-text strong")).to_have_text(["First stop"])
+        assert page.evaluate("localStorage.getItem('orbit.deck.v2')") == v2
+        migrated = page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v3'))")
+        assert migrated["story"][0]["children"][0]["effects"] == []
+    with browser.new_context() as context:
+        page = context.new_page()
+        page.add_init_script("""localStorage.setItem('orbit.deck.v3', '{"version":99,"frames":[]}')""")
         page.goto(url)
         expect(page.locator("#save-status")).to_contain_text("Autosave paused")
         page.locator("#add-frame").click()
-        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v2')).version") == 99
+        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v3')).version") == 99
     with browser.new_context() as context:
         page = context.new_page()
         page.add_init_script("""Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };""")
@@ -314,8 +330,133 @@ def exercise_storage_migration(browser, url):
         expect(page.locator("#save-status")).to_contain_text("Local save unavailable")
         page.locator("#add-frame").click()
         expect(page.locator("#story-list .story-row")).to_have_count(5)
-        assert page.evaluate("localStorage.getItem('orbit.deck.v2')") is None
-    print("PASS Migrate version one without overwriting it, and protect newer, full or competing storage")
+        assert page.evaluate("localStorage.getItem('orbit.deck.v3')") is None
+    print("PASS Migrate version one and two decks without overwriting them, and protect newer, full or competing storage")
+
+
+def exercise_animations(page, url, directory):
+    page.goto(url)
+    page.locator("#add-arrow").click()
+    arrow_id = page.locator("#viewport .item-arrow").get_attribute("data-item-id")
+    page.locator("#add-text").click()
+    page.locator("#item-text").fill("Detail label")
+    page.locator("#item-text").press("Tab")
+    text_id = page.locator("#viewport .item-text").get_attribute("data-item-id")
+    page.locator("#animation-tab").click()
+
+    def add_effect(item_id, kind):
+        page.locator("#animation-object").select_option(item_id)
+        page.locator("#animation-kind").select_option(kind)
+        page.locator("#add-effect").click()
+
+    add_effect(arrow_id, "appear")
+    add_effect(text_id, "fade-in")
+    add_effect(text_id, "fade-out")
+    rows = page.locator(".effect-list li")
+    expect(rows).to_have_count(3)
+    reorder = page.get_by_role("button", name="Move effect 1 later")
+    reorder.click()
+    expect(rows.nth(1).locator("[data-effect-kind]")).to_have_value("appear")
+    page.get_by_role("button", name="Move effect 2 earlier").click()
+    extra_visible = page.locator(f'[data-start-visible="{arrow_id}"]')
+    extra_visible.check()
+    extra_visible.uncheck()
+
+    page.locator("#preview-animations").click()
+    stage = page.locator("#presentation-world")
+    arrow = stage.locator(f'[data-item-id="{arrow_id}"]')
+    text = stage.locator(f'[data-item-id="{text_id}"]')
+    progress = page.locator("#presentation-effect-progress")
+    step = page.locator("#presentation-progress")
+    expect(progress).to_have_text("Effects 0 / 3")
+    expect(arrow).to_have_attribute("aria-hidden", "true")
+    expect(text).to_have_attribute("aria-hidden", "true")
+
+    page.keyboard.press("Space")
+    expect(progress).to_have_text("Effects 1 / 3")
+    expect(arrow).not_to_have_attribute("aria-hidden", "true")
+    expect(step).to_have_text("1 / 4")
+    page.locator("#next-frame").click()
+    expect(progress).to_have_text("Effects 2 / 3")
+    assert text.evaluate("(e) => e.getAnimations().some(a => a.effect.getTiming().duration === 300)")
+    page.set_viewport_size({"width": 1210, "height": 780})
+    expect(progress).to_have_text("Effects 2 / 3")
+    expect(text).not_to_have_attribute("aria-hidden", "true")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowRight")
+    expect(step).to_have_text("2 / 4")
+    page.keyboard.press("ArrowLeft")
+    expect(progress).to_have_text("Effects 3 / 3")
+    expect(text).to_have_attribute("aria-hidden", "true")
+    page.keyboard.press("ArrowLeft")
+    expect(progress).to_have_text("Effects 2 / 3")
+    expect(text).not_to_have_attribute("aria-hidden", "true")
+
+    page.keyboard.press("o")
+    expect(progress).to_be_hidden()
+    page.get_by_role("button", name="Go to frame 1: Beyond the Horizon").click()
+    expect(progress).to_have_text("Effects 0 / 3")
+    page.emulate_media(reduced_motion="reduce")
+    page.keyboard.press("ArrowRight")
+    page.keyboard.press("ArrowRight")
+    expect(progress).to_have_text("Effects 2 / 3")
+    assert text.evaluate("(e) => e.getAnimations().length") == 0
+    page.locator("#skip-effects").click()
+    expect(step).to_have_text("2 / 4")
+    page.locator("#exit-presentation").click()
+    print("PASS Animate objects one at a time, rewind, jump, resize, skip, and respect reduced motion")
+
+    page.locator("#stop-details-tab").click()
+    page.locator("#duplicate-stop").click()
+    page.locator("#animation-tab").click()
+    page.get_by_role("button", name="Remove effect 3").click()
+    expect(rows).to_have_count(2)
+    open_file_menu(page)
+    with page.expect_download() as downloading:
+        page.locator("#export-deck").click()
+    exported = directory / "animated.orbit.json"
+    downloading.value.save_as(exported)
+    data = json.loads(exported.read_text())
+    first, repeat = data["story"][:2]
+    assert first["target"] == repeat["target"]
+    assert len(first["effects"]) == 3 and len(repeat["effects"]) == 2
+    assert {e["id"] for e in first["effects"]}.isdisjoint(e["id"] for e in repeat["effects"])
+    page.locator("#import-file").set_input_files(exported)
+    page.locator("#story-list .story-row").nth(1).locator(".story-select").click()
+    page.locator("#animation-tab").click()
+    expect(rows).to_have_count(2)
+    page.locator("#preview-animations").click()
+    expect(progress).to_have_text("Effects 0 / 2")
+    page.locator("#exit-presentation").click()
+
+    page.locator("#story-list .story-row").first.locator(".story-select").click()
+    page.locator("#elements-tab").click()
+    page.locator(f'[data-element-id="{arrow_id}"]').click()
+    page.locator("#delete-element").click()
+    page.locator("#animation-tab").click()
+    expect(rows.first).to_contain_text("Object unavailable at this stop")
+    page.locator("#preview-animations").click()
+    expect(progress).to_have_text("Effects 0 / 2")
+    page.locator("#exit-presentation").click()
+    print("PASS Preserve independent effects on repeated stops, round-trip them, and skip missing objects")
+
+
+def exercise_help(page, url):
+    page.goto(url)
+    page.locator("#deck-name").fill("Help test deck")
+    page.locator("#deck-name").press("Tab")
+    page.get_by_role("link", name="Help", exact=True).click()
+    expect(page.get_by_role("heading", name="Orbit Help")).to_be_visible()
+    page.get_by_role("navigation", name="On this page").get_by_role("link", name="Animate objects").click()
+    assert page.url.endswith("help.html#animate")
+    expect(page.locator("#animate")).to_contain_text("Preview animations")
+    sections = page.locator(".help-topics section")
+    expect(sections).to_have_count(7)
+    page.set_viewport_size({"width": 390, "height": 844})
+    assert page.evaluate("document.documentElement.scrollWidth") <= 391
+    page.get_by_role("link", name="Back to editor").click()
+    expect(page.locator("#deck-name")).to_have_value("Help test deck")
+    print("PASS Open responsive in-app Help, find animation instructions, and return to the saved deck")
 
 
 def exercise_camera(page):
@@ -370,7 +511,7 @@ def exercise_editor(page, url, directory):
     expect(story).to_have_count(4)
     expect(canvas_frames).to_have_count(4)
     expect(story.first).to_contain_text("Beyond the Horizon")
-    for asset in ("app.js", "model.js", "story.js", "styles.css"):
+    for asset in ("app.js", "model.js", "story.js", "animation.js", "styles.css"):
         assert any(
             path.endswith(f"/{asset}") and status == 200
             for path, status in responses.items()
@@ -465,7 +606,7 @@ def exercise_editor(page, url, directory):
     exported = directory / "deck.json"
     downloading.value.save_as(exported)
     data = json.loads(exported.read_text(encoding="utf-8"))
-    assert data["version"] == 2
+    assert data["version"] == 3
     assert data["title"] == "Smoke Test Deck"
     assert len(data["frames"]) == 5
     assert data["frames"][-1]["title"] == "Release notes"
@@ -550,6 +691,10 @@ def main():
         with browser.new_context(viewport={"width": 1440, "height": 900}) as context:
             exercise_independent_story(context.new_page(), args.url, Path(working_directory))
         exercise_storage_migration(browser, args.url)
+        with browser.new_context(viewport={"width": 1440, "height": 900}) as context:
+            exercise_animations(context.new_page(), args.url, Path(working_directory))
+        with browser.new_context(viewport={"width": 1440, "height": 900}) as context:
+            exercise_help(context.new_page(), args.url)
         check_small_viewport(browser, args.url, args.screenshot_dir)
         browser.close()
 

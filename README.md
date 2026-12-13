@@ -10,7 +10,7 @@ Run the development server from this directory. It requires Python 3 and uses on
 python3 serve.py
 ```
 
-Open [localhost:3000](http://localhost:3000/). To self-host on an existing static server, publish `index.html`, `styles.css`, `app.js`, `model.js`, and `story.js` together. There is no build step, database, or runtime dependency.
+Open [localhost:3000](http://localhost:3000/). To self-host on an existing static server, publish `index.html`, `help.html`, `styles.css`, `app.js`, `model.js`, `story.js`, and `animation.js` together. There is no build step, database, or runtime dependency.
 
 ## Edit and present
 
@@ -22,10 +22,12 @@ Open [localhost:3000](http://localhost:3000/). To self-host on an existing stati
 - Use **Path** to set playback order within a section. Tap frames or story stops and drag the diamond on an incoming line to bend the move. Adjust **Time (ms)** and choose **Preview move** in the inspector to watch it.
 - Choose **Zoom-out step** to select several frames for one wide view. Tap at least two frames and choose **Save step**. Change the step's title, position, or included frames in the inspector.
 - Use **Connect frames** to draw a relationship. Select the starting frame and then the destination. Select the line to label it or reverse its arrow. Use **Arrow** in the toolbar for an arrow shape inside a frame, with color, size, and direction in the inspector.
+- Open **Animate** for a story stop, choose an object, and add an **Appear**, **Fade in**, or **Fade out** effect. Set starting visibility and reorder effects. Choose **Preview animations** to try them. During playback, each Next press runs one effect before the camera advances, and Previous reverses one effect.
 - Choose **Present**. Use the arrow keys to advance and the map button to jump to any frame from the overview. Press **Esc** to return to the editor. Orbit respects the browser’s reduced-motion preference.
 - The map button shows all frames at any time. The path button shows or hides the dotted story path. Labeled frame connections are visible in the overview and in zoom-out steps that include both endpoints.
+- Choose **Help** in the top bar for a plain-language guide to the editor, story, animations, presentation controls, and file handling.
 
-Orbit autosaves one active deck in the browser. The project menu exports an `.orbit.json` file with the frame layout, story structure, connections, and content. Orbit opens version 1 decks and saves the migrated copy to the version 2 storage key, leaving the version 1 browser save intact. If a saved deck requires recovery, the project menu can download its raw data. When autosave pauses or browser storage fills, the current deck remains exportable.
+Orbit autosaves one active deck in the browser. The project menu exports an `.orbit.json` file with the frame layout, story structure, animations, connections, and content. Orbit opens version 1 and version 2 decks and saves the upgraded copy to its version 3 storage key. If a saved deck requires recovery, the project menu can download its raw data. When autosave pauses or browser storage fills, the current deck remains exportable.
 
 ## Verify
 

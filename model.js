@@ -1,7 +1,9 @@
 import { DEFAULT_MOVE } from './story.js';
+import { EFFECT_LABELS } from './animation.js';
 
-export const STORAGE_KEY = 'orbit.deck.v2';
-export const LEGACY_STORAGE_KEY = 'orbit.deck.v1';
+const DECK_VERSION = 3;
+export const STORAGE_KEY = 'orbit.deck.v3';
+const LEGACY_STORAGE_KEYS = ['orbit.deck.v2', 'orbit.deck.v1'];
 
 const THEMES = ['violet', 'aqua', 'amber', 'coral', 'white'];
 const ILLUSTRATIONS = ['orbit', 'globe', 'signal', 'spark'];
@@ -99,7 +101,7 @@ export function newItem(type, properties = {}) {
 }
 
 export function createBlankDeck() {
-  return { version: 2, title: 'Untitled presentation', frames: [], story: [], connections: [] };
+  return { version: DECK_VERSION, title: 'Untitled presentation', frames: [], story: [], connections: [] };
 }
 
 export function createSampleDeck() {
@@ -132,9 +134,15 @@ export function createSampleDeck() {
 }
 
 export function newStop(target, { title = '', transition, automatic = false } = {}) {
-  const stop = { type: 'stop', id: makeId('stop'), title, target, transition: normalizeMove(transition) };
+  const stop = {
+    type: 'stop', id: makeId('stop'), title, target, transition: normalizeMove(transition), effects: [], visibility: [],
+  };
   if (automatic) stop.automatic = true;
   return stop;
+}
+
+export function newEffect(itemId, kind) {
+  return { id: makeId('effect'), itemId, kind };
 }
 
 export function newSection(title = 'Untitled section') {
@@ -176,7 +184,7 @@ export function parseDeck(text) {
   if (!isRecord(document) || !Array.isArray(document.frames)) {
     throw new Error('The file does not contain an Orbit presentation.');
   }
-  if (document.version !== undefined && document.version !== 1 && document.version !== 2) {
+  if (document.version !== undefined && ![1, 2, DECK_VERSION].includes(document.version)) {
     throw new Error('This Orbit presentation uses an unsupported format version.');
   }
 
@@ -207,10 +215,10 @@ export function parseDeck(text) {
     connection.id = reserveId(source.id, connection.id, ids);
     connections.push(connection);
   }
-  const story = document.version === 2
+  const story = document.version >= 2
     ? normalizeStory(document.story, ids)
     : migrateStory(frames, document.frames, document.overviews, ids);
-  return { version: 2, title: stringOr(document.title, 'Untitled presentation'), frames, story, connections };
+  return { version: DECK_VERSION, title: stringOr(document.title, 'Untitled presentation'), frames, story, connections };
 }
 
 function migrateStory(frames, sources, overviews, ids) {
@@ -278,11 +286,31 @@ function normalizeStory(nodes, ids, depth = 0) {
     } else if (source.type === 'stop') {
       node = newStop(normalizeTarget(source.target), { ...source, title, automatic: source.automatic === true });
       node.id = reserveId(source.id, node.id, ids);
+      normalizeEffects(node, source, ids);
     } else {
       throw new Error('The story contains an unsupported entry.');
     }
     return node;
   });
+}
+
+function normalizeEffects(node, source, ids) {
+  const { effects = [], visibility = [] } = source;
+  if (!Array.isArray(effects) || !Array.isArray(visibility)) throw new Error('A story stop has an invalid animation list.');
+  node.effects = effects.map((effect) => {
+    if (!isRecord(effect) || !validId(effect.itemId) || typeof effect.kind !== 'string' ||
+        !Object.hasOwn(EFFECT_LABELS, effect.kind)) {
+      throw new Error('A story stop has an invalid object effect.');
+    }
+    const restored = newEffect(effect.itemId, effect.kind);
+    restored.id = reserveId(effect.id, restored.id, ids);
+    return restored;
+  });
+  const animatedItems = new Set(node.effects.map(({ itemId }) => itemId));
+  const starting = new Map(visibility
+    .filter((entry) => isRecord(entry) && animatedItems.has(entry.itemId) && typeof entry.visible === 'boolean')
+    .map(({ itemId, visible }) => [itemId, visible]));
+  node.visibility = [...starting].map(([itemId, visible]) => ({ itemId, visible }));
 }
 
 export function loadDeck(storage) {
@@ -291,7 +319,11 @@ export function loadDeck(storage) {
   try {
     storage ??= globalThis.localStorage;
     snapshot = storage.getItem(STORAGE_KEY);
-    raw = snapshot ?? storage.getItem(LEGACY_STORAGE_KEY);
+    raw = snapshot;
+    for (const key of LEGACY_STORAGE_KEYS) {
+      if (raw !== null) break;
+      raw = storage.getItem(key);
+    }
     return { deck: raw === null ? null : parseDeck(raw), snapshot, raw };
   } catch (error) {
     return { deck: null, snapshot, raw, error: error.message };

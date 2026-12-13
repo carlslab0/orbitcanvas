@@ -1,11 +1,12 @@
 import {
   ARROW_DIRECTIONS, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
-  loadDeck, newConnection, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
+  loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
 } from './model.js';
 import {
   DEFAULT_MOVE, boundsForFrames, frameStop, motionCurve, pointOnCurve,
   storyEntries, storySteps, viewForStop,
 } from './story.js';
+import { EFFECT_LABELS, objectsInStop, timelineForStop, visibilityAt } from './animation.js';
 
 const byId = (id) => document.getElementById(id);
 const viewport = byId('viewport');
@@ -15,6 +16,7 @@ const inspector = byId('inspector-content');
 const presentation = byId('presentation');
 const presentationWorld = byId('presentation-world');
 const presentationViewport = byId('presentation-viewport');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const history = createHistory();
 const themes = ['violet', 'aqua', 'amber', 'coral', 'white'];
 const itemLabels = { text: 'Text', shape: 'Rectangle', circle: 'Circle', line: 'Line', arrow: 'Arrow', image: 'Image' };
@@ -48,6 +50,12 @@ const collapsedSections = new Set();
 let toastTimer;
 let presentationIndex = -1;
 let presentationSteps = [];
+let presentationTimeline = timelineForStop(deck);
+let effectCursor = 0;
+let returnCursor = 0;
+let runningEffect;
+let animationObject;
+let animationKind = 'fade-in';
 let showContext = true;
 let inspectorTab = 'frame';
 let camera = { x: 0, y: 0, scale: 1 };
@@ -387,9 +395,20 @@ function renderStoryInspector(node) {
   const titleField = wide ? 'overview-title' : 'stop-title';
   const titleOptions = { type: 'text' };
   const attachedFrame = node.target?.type === 'frame' && deck.frames.find(({ id }) => id === node.target.frameId);
-  byId('inspector-tabs').innerHTML = attachedFrame
-    ? '<button class="inspector-tab" id="frame-tab">Frame</button><button class="inspector-tab selected" aria-current="true">Stop</button>' : '';
+  const animating = inspectorTab === 'animations';
+  byId('inspector-tabs').innerHTML = section ? '' : `
+    ${attachedFrame ? '<button class="inspector-tab" id="frame-tab">Frame</button>' : ''}
+    <button class="inspector-tab${animating ? '' : ' selected'}" id="stop-details-tab"${animating ? '' : ' aria-current="true"'}>Stop</button>
+    <button class="inspector-tab${animating ? ' selected' : ''}" id="animation-tab"${animating ? ' aria-current="true"' : ''}>Animate</button>`;
   if (attachedFrame) byId('frame-tab').onclick = () => setSelection(attachedFrame.id);
+  if (!section) {
+    byId('stop-details-tab').onclick = () => selectStory(node, true);
+    byId('animation-tab').onclick = () => openAnimations(node);
+  }
+  if (!section && animating) {
+    renderAnimationInspector(node);
+    return;
+  }
   inspector.innerHTML = `<div class="field-group">
     <h3>${section ? 'Section' : wide ? 'Zoom-out step' : 'Story stop'}</h3>
     ${field('Title', titleField, node.title, titleOptions)}
@@ -423,9 +442,117 @@ function renderStoryInspector(node) {
   byId('retarget-stop').onclick = () => openStopDialog(node);
   byId('preview-overview').onclick = () => startPresentation(
     storySteps(deck).filter((entry) => viewForStop(deck, entry)).indexOf(node));
-  byId('duplicate-stop').onclick = () => insertStop(newStop(structuredClone(node.target), {
-    title: `${storyTitle(node)} copy`, transition: node.transition,
-  }));
+  byId('duplicate-stop').onclick = () => {
+    const copy = newStop(structuredClone(node.target), {
+      title: `${storyTitle(node)} copy`, transition: node.transition,
+    });
+    copy.effects = node.effects.map(({ itemId, kind }) => newEffect(itemId, kind));
+    copy.visibility = structuredClone(node.visibility);
+    insertStop(copy);
+  };
+}
+
+function effectOptions(kind) {
+  return Object.entries(EFFECT_LABELS).map(([value, name]) =>
+    `<option value="${value}"${kind === value ? ' selected' : ''}>${name}</option>`).join('');
+}
+
+function openAnimations(stop, itemId) {
+  if (!stop) return;
+  animationObject = itemId ?? animationObject;
+  selectStory(stop, true, 'animations');
+}
+
+function renderAnimationInspector(stop) {
+  const objects = objectsInStop(deck, stop);
+  const labels = new Map(objects.map(({ frame, item }) => [
+    item.id, `${item.text.trim().slice(0, 60) || itemLabels[item.type]} · ${frame.title || 'Untitled frame'}`,
+  ]));
+  const { initial } = timelineForStop(deck, stop);
+  inspector.innerHTML = `<div class="field-group">
+    <h3>Animate this stop</h3>
+    <p class="inspector-hint">Each click plays the next effect before the camera moves on.</p>
+    <label class="field-label"><span>Object</span><select id="animation-object" ${objects.length ? '' : 'disabled'}>
+      ${objects.map(({ item }) => `<option value="${item.id}">${escapeHtml(labels.get(item.id))}</option>`).join('')}
+    </select></label>
+    ${objects.length ? '' : '<p class="inspector-hint">Add a text box, shape, or image in this view to animate it.</p>'}
+    <label class="field-label"><span>Effect</span><select id="animation-kind">${effectOptions(animationKind)}</select></label>
+    ${actionButton('add-effect', 'plus', 'Add effect', !objects.length)}
+  </div>
+  ${stop.effects.length ? `<div class="field-group"><h3>Playback order</h3>
+    <ol class="effect-list">${stop.effects.map((effect, index) => `<li data-effect-id="${effect.id}">
+      <label class="field-label"><span>${escapeHtml(labels.get(effect.itemId) ?? 'Object unavailable at this stop')}</span>
+        <select data-effect-kind>${effectOptions(effect.kind)}</select></label>
+      <div class="effect-actions">
+        <button class="icon-button" data-effect-command="earlier" aria-label="Move effect ${index + 1} earlier" ${index === 0 ? 'disabled' : ''}>${icon('arrow-up')}</button>
+        <button class="icon-button" data-effect-command="later" aria-label="Move effect ${index + 1} later" ${index === stop.effects.length - 1 ? 'disabled' : ''}>${icon('arrow-down')}</button>
+        <button class="icon-button" data-effect-command="remove" aria-label="Remove effect ${index + 1}">${icon('trash')}</button>
+      </div>
+    </li>`).join('')}</ol>
+    ${initial.size ? `<h3>Before the first click</h3>
+      ${[...initial].map(([itemId, visible]) => `<label class="starting-visibility">
+        <input type="checkbox" data-start-visible="${itemId}" ${visible ? 'checked' : ''}>
+        <span>Show ${escapeHtml(labels.get(itemId))} at start</span>
+      </label>`).join('')}` : ''}
+    ${actionButton('preview-animations', 'play', 'Preview animations', !initial.size)}
+  </div>` : ''}`;
+  const picker = byId('animation-object');
+  if (labels.has(animationObject)) picker.value = animationObject;
+  picker.onchange = () => { animationObject = picker.value; };
+  byId('animation-kind').onchange = (event) => { animationKind = event.target.value; };
+  byId('add-effect').onclick = () => {
+    const itemId = picker.value;
+    if (!labels.has(itemId)) return;
+    animationObject = itemId;
+    mutate(() => {
+      if (!stop.effects.some((effect) => effect.itemId === itemId)) {
+        stop.visibility.push({ itemId, visible: animationKind === 'fade-out' });
+      }
+      stop.effects.push(newEffect(itemId, animationKind));
+    });
+    byId('add-effect').focus();
+  };
+  inspector.querySelectorAll('[data-effect-id]').forEach((row) => {
+    const index = stop.effects.findIndex(({ id }) => id === row.dataset.effectId);
+    const effect = stop.effects[index];
+    bindEffectRow(stop, row, effect, index);
+  });
+  inspector.querySelectorAll('[data-start-visible]').forEach((box) => {
+    box.onchange = () => mutate(() => {
+      const itemId = box.dataset.startVisible;
+      const entry = stop.visibility.find((state) => state.itemId === itemId);
+      if (entry) entry.visible = box.checked;
+      else stop.visibility.push({ itemId, visible: box.checked });
+    }, false);
+  });
+  const preview = byId('preview-animations');
+  if (preview) preview.onclick = () => {
+    const index = storySteps(deck).filter((entry) => viewForStop(deck, entry)).indexOf(stop);
+    startPresentation(index);
+  };
+}
+
+function bindEffectRow(stop, row, effect, index) {
+  row.querySelector('[data-effect-kind]').onchange = (event) => {
+    mutate(() => { effect.kind = event.target.value; }, false);
+  };
+  row.querySelectorAll('[data-effect-command]').forEach((button) => {
+    button.onclick = () => {
+      const command = button.dataset.effectCommand;
+      mutate(() => {
+        stop.effects.splice(index, 1);
+        if (command === 'remove') {
+          if (!stop.effects.some(({ itemId }) => itemId === effect.itemId)) {
+            stop.visibility = stop.visibility.filter(({ itemId }) => itemId !== effect.itemId);
+          }
+        } else stop.effects.splice(index + (command === 'earlier' ? -1 : 1), 0, effect);
+      });
+      const updatedRow = inspector.querySelector(`[data-effect-id="${effect.id}"]`);
+      const next = updatedRow?.querySelector(`[data-effect-command="${command}"]:not(:disabled)`)
+        ?? updatedRow?.querySelector('[data-effect-kind]') ?? byId('add-effect');
+      next.focus();
+    };
+  });
 }
 
 function renderConnectionInspector(connection) {
@@ -461,13 +588,16 @@ function renderInspector() {
   byId('inspector-tabs').innerHTML = frame ? `
     <button class="inspector-tab${!item && inspectorTab === 'frame' ? ' selected' : ''}" id="frame-tab">Frame</button>
     <button class="inspector-tab${item || inspectorTab === 'elements' ? ' selected' : ''}" id="elements-tab">Elements</button>
-    ${stop ? '<button class="inspector-tab" id="stop-tab">Stop</button>' : ''}` : '';
+    ${stop ? '<button class="inspector-tab" id="stop-tab">Stop</button><button class="inspector-tab" id="animation-tab">Animate</button>' : ''}` : '';
   if (!frame) {
     inspector.innerHTML = '<div class="inspector-empty"><strong>No frame selected</strong><p>Select a frame to see its properties.</p></div>';
     return;
   }
   byId('frame-tab').onclick = () => { setSelection(frame.id); };
-  if (stop) byId('stop-tab').onclick = () => selectStory(stop, true);
+  if (stop) {
+    byId('stop-tab').onclick = () => selectStory(stop, true);
+    byId('animation-tab').onclick = () => openAnimations(stop, item?.id);
+  }
   byId('elements-tab').onclick = () => {
     inspectorTab = 'elements';
     selectedItemId = undefined;
@@ -807,7 +937,7 @@ function insertStop(stop, beside = selectedStoryId ?? activeStop()?.id) {
   revealInspector();
 }
 
-function selectStory(node, details = false) {
+function selectStory(node, details = false, tab = 'stop') {
   const frame = node.target?.type === 'frame' && deck.frames.find(({ id }) => id === node.target.frameId);
   if (!details && frame && frameStop(deck, frame.id) === node) {
     if (selectedStoryId || selectedItemId || selectedConnectionId || selectedFrameId !== frame.id || inspectorTab !== 'frame') {
@@ -820,6 +950,7 @@ function selectStory(node, details = false) {
     return;
   }
   selectedStoryId = node.id;
+  inspectorTab = tab;
   selectedItemId = undefined;
   selectedConnectionId = undefined;
   if (frame) selectedFrameId = frame.id;
@@ -976,10 +1107,11 @@ function animateCamera(from, to, destination, settings, reverse) {
   });
 }
 
-function movePresentation(index, { frame, immediate = false, resize = false } = {}) {
+function movePresentation(index, { frame, immediate = false, resize = false, atEnd = false, cursor = 0 } = {}) {
   presentedSize = [presentationViewport.clientWidth, presentationViewport.clientHeight];
   const previous = presentationIndex;
   const wasTemporary = Boolean(temporaryFrame);
+  if (frame && !wasTemporary) returnCursor = effectCursor;
   presentationIndex = clamp(index, -1, presentationSteps.length - 1);
   temporaryFrame = frame;
   const step = frame ? { target: { type: 'frame', frameId: frame.id } } : presentationSteps[presentationIndex];
@@ -992,7 +1124,7 @@ function movePresentation(index, { frame, immediate = false, resize = false } = 
   const reverse = !wasTemporary && !frame && previous === presentationIndex + 1;
   const settings = (reverse ? presentationSteps[previous]?.transition : step?.transition) ?? DEFAULT_MOVE;
   const animate = currentPresentationView && !immediate && !resize &&
-    (previous !== presentationIndex || wasTemporary || frame) && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (previous !== presentationIndex || wasTemporary || frame) && !reducedMotion.matches;
   presentationWorld.style.transition = 'none';
   if (animate) animateCamera(currentPresentationView, view, destination, settings, reverse);
   else {
@@ -1017,10 +1149,44 @@ function movePresentation(index, { frame, immediate = false, resize = false } = 
   byId('presentation-progress').textContent = frame ? 'Frame detail' :
     step ? `${presentationIndex + 1} / ${presentationSteps.length}` : 'Overview';
   byId('presentation-name').textContent = frame?.title || (step ? storyTitle(step) : deck.title);
-  byId('previous-frame').disabled = !frame && presentationIndex < 0;
-  byId('next-frame').disabled = !frame && presentationIndex >= presentationSteps.length - 1;
   byId('return-story').hidden = !frame;
   byId('presentation-overview').setAttribute('aria-pressed', String(!step));
+  presentationTimeline = timelineForStop(deck, step);
+  effectCursor = atEnd ? presentationTimeline.effects.length : Math.min(cursor, presentationTimeline.effects.length);
+  syncPresentationEffects();
+}
+
+function syncPresentationEffects(effect) {
+  const visibility = visibilityAt(presentationTimeline, effectCursor);
+  const animated = effect && effect.kind !== 'appear' && !reducedMotion.matches
+    ? presentationWorld.querySelector(`[data-item-id="${effect.itemId}"]`) : null;
+  const startOpacity = animated && Number(getComputedStyle(animated).opacity);
+  runningEffect?.cancel();
+  runningEffect = undefined;
+  presentationWorld.querySelectorAll('.frame-item').forEach((element) => {
+    const hidden = visibility.get(element.dataset.itemId) === false;
+    element.classList.toggle('effect-hidden', hidden);
+    if (hidden) element.setAttribute('aria-hidden', 'true');
+    else element.removeAttribute('aria-hidden');
+  });
+  if (animated) {
+    const endOpacity = visibility.get(effect.itemId) === false ? 0 : 1;
+    if (Math.abs(startOpacity - endOpacity) > 0.01) {
+      runningEffect = animated.animate([{ opacity: startOpacity }, { opacity: endOpacity }], {
+        duration: 300, easing: 'ease-in-out',
+      });
+    }
+  }
+  const count = presentationTimeline.effects.length;
+  const pending = effectCursor < count;
+  const progress = byId('presentation-effect-progress');
+  progress.hidden = !count;
+  progress.textContent = `Effects ${effectCursor} / ${count}`;
+  byId('skip-effects').hidden = !pending;
+  byId('previous-frame').disabled = !temporaryFrame && presentationIndex < 0;
+  byId('previous-frame').setAttribute('aria-label', effectCursor ? 'Previous effect' : 'Previous frame');
+  byId('next-frame').disabled = !temporaryFrame && !pending && presentationIndex >= presentationSteps.length - 1;
+  byId('next-frame').setAttribute('aria-label', pending ? 'Next effect' : 'Next frame');
 }
 
 function startPresentation(index = 0) {
@@ -1032,10 +1198,23 @@ function startPresentation(index = 0) {
   temporaryFrame = undefined;
   currentPresentationView = undefined;
   movePresentation(index, { immediate: true });
+  presentationViewport.focus({ preventScroll: true });
 }
 
 function navigatePresentation(delta) {
-  movePresentation(temporaryFrame ? presentationIndex : presentationIndex + delta);
+  if (temporaryFrame) {
+    movePresentation(presentationIndex, { cursor: returnCursor });
+    return;
+  }
+  if (delta > 0 && effectCursor < presentationTimeline.effects.length) {
+    const effect = presentationTimeline.effects[effectCursor++];
+    syncPresentationEffects(effect);
+  } else if (delta < 0 && effectCursor > 0) {
+    effectCursor--;
+    syncPresentationEffects();
+  } else if (delta > 0 ? presentationIndex < presentationSteps.length - 1 : presentationIndex >= 0) {
+    movePresentation(presentationIndex + delta, { atEnd: delta < 0 });
+  }
 }
 
 function openStopDialog(stop) {
@@ -1512,19 +1691,40 @@ function editSelectedText() {
 }
 
 byId('present').onclick = () => startPresentation();
+byId('open-help').onclick = (event) => {
+  event.currentTarget.target = byId('save-status').classList.contains('save-error') ? '_blank' : '_self';
+};
 byId('exit-presentation').onclick = () => presentation.close();
-presentation.addEventListener('close', () => cameraAnimation?.cancel());
+presentation.addEventListener('close', () => {
+  cameraAnimation?.cancel();
+  runningEffect?.cancel();
+});
+reducedMotion.addEventListener('change', () => {
+  if (!presentation.open || !reducedMotion.matches) return;
+  cameraAnimation?.cancel();
+  syncPresentationEffects();
+});
 byId('previous-frame').onclick = () => navigatePresentation(-1);
 byId('next-frame').onclick = () => navigatePresentation(1);
-byId('return-story').onclick = () => movePresentation(presentationIndex);
+byId('return-story').onclick = () => movePresentation(presentationIndex, { cursor: returnCursor });
+byId('skip-effects').onclick = () => {
+  if (presentationIndex < presentationSteps.length - 1) movePresentation(presentationIndex + 1);
+  else {
+    effectCursor = presentationTimeline.effects.length;
+    syncPresentationEffects();
+  }
+};
 byId('presentation-overview').onclick = () => movePresentation(-1);
 byId('presentation-path').onclick = () => {
   const hidden = presentation.classList.toggle('hide-story-path');
   byId('presentation-path').setAttribute('aria-pressed', String(!hidden));
 };
-presentationWorld.addEventListener('click', (event) => {
+presentationViewport.addEventListener('click', (event) => {
   const frameId = event.target.closest('.frame-jump:not(:disabled)')?.closest('.frame').dataset.frameId;
-  if (!frameId) return;
+  if (!frameId) {
+    navigatePresentation(1);
+    return;
+  }
   const index = presentationSteps.findIndex(({ target }) => target.type === 'frame' && target.frameId === frameId);
   if (index >= 0) movePresentation(index);
   else movePresentation(presentationIndex, { frame: deck.frames.find(({ id }) => id === frameId) });
@@ -1535,7 +1735,8 @@ document.addEventListener('click', (event) => {
 });
 document.addEventListener('keydown', (event) => {
   if (presentation.open) {
-    if (event.key === 'ArrowRight' || event.key === 'PageDown') navigatePresentation(1);
+    if (event.key === 'ArrowRight' || event.key === 'PageDown' ||
+        (event.code === 'Space' && !event.target.closest('button'))) navigatePresentation(1);
     else if (event.key === 'ArrowLeft' || event.key === 'PageUp') navigatePresentation(-1);
     else if (event.key.toLowerCase() === 'o') movePresentation(-1);
     else return;
@@ -1583,7 +1784,7 @@ new ResizeObserver(() => {
 new ResizeObserver(() => {
   if (presentation.open && (presentedSize[0] !== presentationViewport.clientWidth ||
       presentedSize[1] !== presentationViewport.clientHeight)) {
-    movePresentation(presentationIndex, { frame: temporaryFrame, resize: true });
+    movePresentation(presentationIndex, { frame: temporaryFrame, resize: true, cursor: effectCursor });
   }
 }).observe(presentationViewport);
 
