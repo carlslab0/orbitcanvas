@@ -2,7 +2,12 @@
 
 Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on a shared canvas, put them in story order, and present by moving the camera from frame to frame. The included **Beyond the Horizon** deck demonstrates the workflow.
 
-## Orbit 0.12 · Motion and presenting
+## Creative editing and presenting
+
+- Choose **Project menu → Canvas background** or select frames and choose **Background**. Start with a solid color or two-color gradient. Add an embedded photo, adjust its focal point and darken it for contrast.
+- Use **Layers** to name, arrange and lock objects. Ctrl-drag or Cmd-drag to make a copy. During a talk, press **G** to find any stop, including a particular reveal. The private presenter can also time each stop.
+- In **Export**, pick individual stops and reveal steps for the PDF or PowerPoint. Use editable PowerPoint for common shapes, text and photos. Complex artwork can be flattened. Save PNG images up to 4K.
+
 
 - Try **First flight** at [localhost:3000/?demo=first-flight](http://localhost:3000/?demo=first-flight) when running the editor. Choose **Templates → First flight → Use** to open an editable copy. Generate the same example with `node examples/flightpath.mjs > flightpath.orbit.json`.
 - Shift-click frame backgrounds or use **Multi**. Drag, align, distribute and duplicate several frames with their internal story and notes. Use **Add zoom-out stop** to visit the whole selection in one step.
@@ -54,7 +59,7 @@ Open [localhost:3000](http://localhost:3000/). The editor works without a build 
 
 ## Offline editing
 
-For a standalone editor, run `python3 portable.py Orbit.html` and open the resulting file in a current Chromium browser. It includes the editor, Help and all four export formats. Back up work as editable JSON. Browser storage for file URLs can depend on the browser and file path.
+For a standalone editor, run `python3 portable.py Orbit.html` and open the resulting file in a current Chromium browser. It includes the editor, Help and the export tools. Back up work as editable JSON. Browser storage for file URLs can depend on the browser and file path.
 
 On HTTPS or localhost, open the project menu and wait for **Ready offline** before disconnecting. The service worker caches the application shell, Help, presenter and export dependencies. Hosted copies, API responses and remote images are excluded. Increment the cache version in offline.js whenever publishing changed assets.
 
@@ -121,6 +126,8 @@ python3 tests/smoke.py http://localhost:3000/
 python3 tests/presenter.py http://localhost:3000/
 python3 tests/free_canvas.py http://localhost:3000/
 python3 tests/studio.py http://localhost:3000/
+python3 tests/backdrop.py http://localhost:3000/
+python3 tests/background_exports.py http://localhost:3000/ --engine chromium --rounds 3
 python3 tests/richtext.py http://localhost:3000/
 python3 tests/charts.py http://localhost:3000/
 python3 tests/workspace.py http://localhost:3000/

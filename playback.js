@@ -348,6 +348,8 @@ export function startReader(data, live = false, localSession) {
     data = snapshot;
     document.title = data.title;
     lastView = null;
+    world.parentElement.querySelector(':scope > .canvas-surface')?.remove();
+    if (data.surface) world.insertAdjacentHTML('beforebegin', data.surface);
     world.innerHTML = data.html;
   }
   function draw(animateCue = false) {
@@ -546,18 +548,25 @@ export function offlineFile(data, css) {
 export function staticSlides(snapshot, plan, hidePath = false) {
   const stage = document.createElement('div');
   stage.className = 'presentation';
-  stage.innerHTML = '<div class="world" style="transition:none">' + snapshot.html + '</div>';
+  stage.innerHTML = (snapshot.surface || '') + '<div class="world" style="transition:none">' + snapshot.html + '</div>';
   stage.querySelectorAll('audio,video').forEach(player => {
     if (player.tagName === 'AUDIO') player.parentElement.remove();
     else player.remove();
   });
   stage.classList.toggle('hide-story-path', hidePath);
   const pages = plan || snapshot.steps.map((_, index) => ({ index }));
-  return pages.map(({ index, cursor }) => {
-    const view = snapshot.steps[index];
-    paintView(stage, view, cursor ?? 0, 1280, 720, cursor == null);
-    const copy = cursor == null ? stage : stage.cloneNode(true);
-    if (copy !== stage) copy.querySelectorAll('.effect-hidden').forEach(element => element.remove());
-    return { html: copy.innerHTML, width: 1280, height: 720, className: stage.className };
-  });
+  // Serialize one page at a time. Materializing a long story up front would
+  // duplicate every embedded photo once per stop and once per reveal.
+  return {
+    length: pages.length,
+    *[Symbol.iterator]() {
+      for (const { index, cursor } of pages) {
+        const view = snapshot.steps[index];
+        paintView(stage, view, cursor ?? 0, 1280, 720, cursor == null);
+        const copy = cursor == null ? stage : stage.cloneNode(true);
+        if (copy !== stage) copy.querySelectorAll('.effect-hidden').forEach(element => element.remove());
+        yield { html: copy.innerHTML, width: 1280, height: 720, className: stage.className };
+      }
+    },
+  };
 }

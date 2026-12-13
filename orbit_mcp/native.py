@@ -71,7 +71,7 @@ def style_deck(deck: dict, style: Style, include_free_text: bool = False):
                 item["text"] = bool(obj.get("text"))
                 item["runs"] = [{"color": run.get("color")} for run in obj.get("runs", [])]
             items.append(item)
-        frames.append({"items": items, "theme": frame.get("theme", "white"),
+        frames.append({"items": items, "theme": frame.get("theme", "white"), "backdrop": bool(frame.get("backdrop")),
                        "free": bool(frame.get("free")), "locked": bool(frame.get("locked"))})
     styled = generate(style=style, frames=frames, includeFreeText=include_free_text)["frames"]
     updated = deepcopy(deck)

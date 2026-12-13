@@ -75,6 +75,7 @@ export function setupNavigator(stage, read, go, paint) {
       if (!node.getAttribute('src')?.startsWith('data:')) node.removeAttribute('src');
     });
     template.content.querySelectorAll('[id]').forEach(node => node.removeAttribute('id'));
+    if (data.surface) world.insertAdjacentHTML('beforebegin', data.surface);
     world.append(template.content);
     canvas.classList.toggle('hide-story-path', stage.classList.contains('hide-story-path'));
     const fit = () => { canvas.style.transform = 'scale(' + preview.clientWidth / 1280 + ')'; };

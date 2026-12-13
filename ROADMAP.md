@@ -191,3 +191,7 @@ Check `tests/layers.py` and `tests/gestures.py` for editor-only names, group loc
 ## Presentation navigation and timing · v0.15.0
 
 Check `tests/navigator.py` against the hosted editor and portable build, including the projector and HTML player. Use `tests/pace.py` for pause, resume, time limits and previous-run CSV. `tests/continuous_show.py` runs real-time playback with a second display, repeated reveals and a timing report.
+
+## Custom backgrounds · v0.16.0
+
+Check `tests/backdrop.py` for canvas and frame selection, undo, local photos and mobile layout. Use `tests/background_exports.py OrbitURL --engine webkit --rounds 3` for HD, Full HD and 4K PNG with pixel comparisons across PDF, both PowerPoint modes and HTML. The test needs Pillow and PyMuPDF. Check MCP operations with `tests/test_background.py`.

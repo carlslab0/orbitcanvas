@@ -84,6 +84,43 @@ def identifier(value):
     return isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", value)
 
 
+def embedded_photo(source):
+    return (isinstance(source, str) and len(source) <= 4_200_000 and
+            re.fullmatch(r"data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}", source) is not None)
+
+
+def project_background(source, target):
+    value = source.get("backdrop")
+    if value is None:
+        return
+    require(isinstance(value, dict))
+    kind = value.get("kind")
+    require(kind in ("solid", "gradient", "photo"))
+    ink = value.get("ink", "auto")
+    require(ink in ("auto", "light", "dark"))
+    clean = {"kind": kind, "ink": ink}
+
+    def number(key, default, high=100):
+        v = value.get(key, default)
+        require(type(v) is int and 0 <= v <= high)
+        clean[key] = v
+
+    if kind == "photo":
+        require(embedded_photo(value.get("src")), "Choose an embedded photo for the background.")
+        clean["src"] = value["src"]
+        number("x", 50)
+        number("y", 50)
+        number("shade", 35)
+    else:
+        for key in ["color", "color2"] if kind == "gradient" else ["color"]:
+            color = value.get(key)
+            require(isinstance(color, str) and re.fullmatch(r"#[a-fA-F0-9]{6}", color))
+            clean[key] = color
+        if kind == "gradient":
+            number("angle", 135, 360)
+    target["backdrop"] = clean
+
+
 def audience_deck(deck):
     """Validate structural invariants and produce a separate, note-free view."""
     require(isinstance(deck, dict) and deck.get("version") in (5, 6, 7, 8) and
@@ -139,10 +176,13 @@ def audience_deck(deck):
         return result
 
     public = pick(deck, "version title")
+    project_background(deck, public)
     public["frames"] = []
     for frame in entries(deck, "frames"):
         register(frame)
         out = pick(frame, "id title subtitle eyebrow theme illustration x y w h free")
+        if not out.get("free"):
+            project_background(frame, out)
         out["items"] = []
         for item in entries(frame, "items"):
             register(item)

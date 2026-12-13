@@ -334,6 +334,10 @@ input.deck-name:hover, button.deck-name:hover { border-color: var(--rule); }
 }
 
 .viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+.canvas-surface { position: absolute; inset: 0; pointer-events: none; }
+.editor-area > .viewport > .canvas-surface::after {
+  content: ''; position: absolute; inset: 0; background: radial-gradient(circle, #98a2c153 .8px, transparent .9px) 0 0/18px 18px;
+}
 .editor-area > .viewport {
   background-color: var(--canvas);
   background-image: radial-gradient(circle, #a5b1d380 .8px, transparent .9px);

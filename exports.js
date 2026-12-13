@@ -3,7 +3,7 @@
 async function slideCanvas({ html, width, height, className = '' }, css, scale = 1) {
   const stage = document.createElement('div');
   stage.className = 'presentation ' + className;
-  stage.style.cssText = 'position:relative;width:100%;height:100%';
+  stage.style.cssText = `position:relative;width:${width}px;height:${height}px;transform-origin:0 0;transform:scale(${scale})`;
   const style = document.createElement('style');
   style.textContent = css;
   const viewport = document.createElement('div');
@@ -15,16 +15,33 @@ async function slideCanvas({ html, width, height, className = '' }, css, scale =
   // Serialize HTML as XHTML so embedded images and inline SVG are valid XML.
   const content = new XMLSerializer().serializeToString(stage);
   // Keep the 1280 × 720 layout. Scale vectors and glyphs before rasterization.
-  const viewBox = scale === 1 ? '' : ` viewBox="0 0 ${width} ${height}"`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}"${viewBox}>
-    <foreignObject width="${width}" height="${height}">${content}</foreignObject></svg>`;
+  // Scaling inside the foreignObject keeps WebKit's viewport and transforms
+  // in the same coordinate system, including for large PNG exports.
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}">
+    <foreignObject width="100%" height="100%">${content}</foreignObject></svg>`;
   const image = new Image();
   image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   await image.decode();
   const canvas = document.createElement('canvas');
   canvas.width = width * scale;
   canvas.height = height * scale;
-  canvas.getContext('2d').drawImage(image, 0, 0);
+  const context = canvas.getContext('2d');
+  // WebKit can resolve the SVG decode before nested CSS background
+  // images are painted. Rasterize at the final size first. Switching sizes
+  // would start a fresh layout of the SVG and its embedded assets.
+  if (content.includes('data:image/')) {
+    context.drawImage(image, 0, 0);
+    context.getImageData(0, 0, 1, 1);
+    await new Promise(resolve => {
+      const fallback = setTimeout(resolve, 150);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        clearTimeout(fallback);
+        resolve();
+      }));
+    });
+    context.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  context.drawImage(image, 0, 0);
   return canvas;
 }
 
@@ -118,7 +135,8 @@ export async function exportSlides(format, slides, title, { scale = 1 } = {}) {
   if (!slides.length) throw new Error('Add a story stop before exporting.');
   let blob, suffix = '.' + format;
   if (format === 'png') {
-    blob = await slidePng(slides[0], scale);
+    const [slide] = slides;
+    blob = await slidePng(slide, scale);
   } else if (format === 'pptx-editable') {
     const { editableSlides } = await import('./editable.js');
     const css = slideStyles();
@@ -127,8 +145,13 @@ export async function exportSlides(format, slides, title, { scale = 1 } = {}) {
   } else {
     const css = slideStyles();
     const images = [];
-    for (const slide of slides) images.push(await snapshot(slide, css));
-    blob = format === 'pptx' ? await powerpoint(images) : slidePdf(images, slides[0].width, slides[0].height);
+    let width, height;
+    for (const slide of slides) {
+      width ??= slide.width;
+      height ??= slide.height;
+      images.push(await snapshot(slide, css));
+    }
+    blob = format === 'pptx' ? await powerpoint(images) : slidePdf(images, width, height);
   }
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);

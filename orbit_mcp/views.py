@@ -1,5 +1,5 @@
 """Small public projections. Never serialize a whole deck into a tool response."""
-from collab import audience_deck, pick as public_fields
+from collab import audience_deck, pick as public_fields, project_background
 from .operations import visible_bounds
 from .storage import Snapshot, WorkspaceError
 
@@ -37,11 +37,21 @@ def page(items, offset, limit):
             "entries": items[offset:offset + limit]}
 
 
+def _backdrop_info(source):
+    public = {}
+    project_background(source, public)
+    value = public["backdrop"]
+    value.pop("src", None)
+    return value
+
+
 def _frame_info(frame):
     info = pick(frame, "id free x y w h theme illustration")
     for key in ["title", "subtitle", "eyebrow"]:
         if key in frame:
             info[key] = _trim(frame[key], 500)
+    if frame.get("backdrop"):
+        info["backdrop"] = _backdrop_info(frame)
     info["objects"] = len(frame.get("items", []))
     return info
 
@@ -50,7 +60,10 @@ def inspect_deck(snapshot, offset=0, limit=20):
     frames = snapshot.deck['frames']
     frame_page = page(frames, offset, limit)
     frame_page["entries"] = [_frame_info(f) for f in frame_page["entries"]]
-    return {**summary(snapshot), "frame_page": frame_page}
+    info = {**summary(snapshot), "frame_page": frame_page}
+    if snapshot.deck.get("backdrop"):
+        info["backdrop"] = _backdrop_info(snapshot.deck)
+    return info
 
 
 def inspect_frame(snapshot, frame_id, offset=0, limit=20):

@@ -6,6 +6,7 @@ from copy import deepcopy
 from math import cos, radians, sin
 from typing import Annotated, Literal
 
+from collab import embedded_photo
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 
@@ -128,6 +129,63 @@ class UpdateItem(ItemFields):
     """Change one unlocked object. Replacing text resets inline formatting. Use edit_chart for chart data."""
 
     op: Literal["update_item"]
+
+
+Ink = Literal["auto", "dark", "light"]
+
+
+class Solid(Model):
+    kind: Literal["solid"]
+    color: Color
+    ink: Ink = "auto"
+
+
+class Gradient(Model):
+    kind: Literal["gradient"]
+    color: Color
+    color2: Color
+    angle: int = Field(default=135, ge=0, le=360)
+    ink: Ink = "auto"
+
+
+class Photo(Model):
+    """Use an existing, embedded image object from this deck."""
+
+    kind: Literal["photo"]
+    imageId: Id
+    x: int = Field(default=50, ge=0, le=100)
+    y: int = Field(default=50, ge=0, le=100)
+    shade: int = Field(default=35, ge=0, le=100)
+    ink: Ink = "auto"
+
+
+class SetBackground(Model):
+    """Set a frame background or omit frameId for the canvas. A null value removes the background."""
+
+    op: Literal["set_background"]
+    frameId: Id | None = None
+    value: Annotated[Solid | Gradient | Photo, Field(discriminator="kind")] | None
+    adaptText: bool = False
+
+
+def background_ink(value: dict) -> str:
+    """Choose ink by the same contrast rule used by backdropInk in model.js."""
+    light, dark = "#ffffff", "#16182e"
+    if value.get("ink") in ("light", "dark"):
+        return light if value["ink"] == "light" else dark
+    if value["kind"] == "photo":
+        return dark if value.get("shade", 35) < 25 else light
+
+    def channel(digits):
+        v = int(digits, 16) / 255
+        return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
+
+    def luminance(rgb):
+        r, g, b = [channel(rgb[i:i+2]) for i in (1, 3, 5)]
+        return .2126 * r + .7152 * g + .0722 * b
+
+    values = [luminance(value["color"]), luminance(value.get("color2", value["color"]))]
+    return light if 1.05 / (.05 + max(values)) > (.05 + min(values)) / .06 else dark
 
 
 class GroupItems(Model):
@@ -327,7 +385,7 @@ class AddEffect(Timing):
 
 Operation = Annotated[
     SetTitle | AddCanvas | AddFrame | UpdateFrame | AddItem | UpdateItem |
-    GroupItems | UngroupItems | TranslateItems | MoveLayer |
+    GroupItems | UngroupItems | TranslateItems | MoveLayer | SetBackground |
     SetMedia | LinkItem | AddConnection | AddSection | UpdateSection | AddStop |
     UpdateStop | MoveStory | ReorderStory | AddEffect | TimeEffect,
     Field(discriminator="op"),
@@ -554,7 +612,11 @@ class _Editor:
         w, h = _SIZES[op.type]
         color = "#774ce0"
         if op.type == "text":
-            color = "#ffffff" if frame.get("theme") == "violet" else "#26233e"
+            surface = self.deck if frame.get("free") else frame
+            if surface.get("backdrop"):
+                color = background_ink(surface["backdrop"])
+            else:
+                color = "#ffffff" if frame.get("theme") == "violet" else "#26233e"
         item = {"id": op.id, "type": op.type, "text": "", "w": w, "h": h, "color": color}
         if op.type == "arrow":
             item["direction"] = "right"
@@ -562,6 +624,29 @@ class _Editor:
         self.items[op.id] = frame, item
         frame["items"].append(item)
         self.edited_items.add(op.id)
+
+    def set_background(self, op: SetBackground) -> None:
+        surface = self.deck if op.frameId is None else self.regular_frame(op.frameId)
+        if op.value is None:
+            surface.pop("backdrop", None)
+            return
+        value = op.value.model_dump()
+        if isinstance(op.value, Photo):
+            _, image = _lookup(self.items, value.pop("imageId"), "object")
+            if image["type"] != "image" or not embedded_photo(image.get("src")):
+                raise ValueError("Choose an embedded JPEG, PNG or WebP under 4.2 MB of encoded data.")
+            value["src"] = image["src"]
+        for key in ("color", "color2"):
+            if key in value:
+                value[key] = value[key].lower()
+        surface["backdrop"] = value
+        if op.adaptText:
+            owner = surface if op.frameId else next((f for f in self.frames.values() if f.get("free")), {})
+            ink = background_ink(value)
+            for item in owner.get("items", []):
+                if (item["type"] == "text" and not item.get("locked") and not item.get("runs")
+                        and not str(item.get("groupId", "")).startswith("chart-")):
+                    item["color"] = ink
 
     def arrange_items(self, op: GroupItems | UngroupItems | TranslateItems | MoveLayer) -> None:
         ids = op.ids if isinstance(op, (GroupItems, TranslateItems)) else [op.id]
@@ -657,6 +742,8 @@ class _Editor:
             frame = self.regular_frame(op.id)
             frame.update(_changes(op))
             self.edited_frames.add(op.id)
+        elif isinstance(op, SetBackground):
+            self.set_background(op)
         elif isinstance(op, AddItem):
             self.add_item(op)
         elif isinstance(op, (UpdateItem, SetMedia)):

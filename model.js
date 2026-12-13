@@ -76,6 +76,59 @@ function imageSource(value) {
   return '';
 }
 
+const shadePercent = (amount, fallback) => Number.isFinite(amount) ? Math.min(100, Math.max(0, Math.round(amount))) : fallback;
+
+// Only locally embedded raster photos are allowed. Never copy a URL or raw
+// CSS value from a document into the canvas or a distribution file.
+export function normalizeBackdrop(value) {
+  if (!value || typeof value !== 'object') return;
+  const { kind } = value;
+  const ink = ['light', 'dark'].includes(value.ink) ? value.ink : 'auto';
+  if (kind === 'photo') {
+    const { src } = value;
+    if (typeof src !== 'string' || src.length > 4200000 ||
+        !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src)) return;
+    return { kind, ink, src, x: shadePercent(value.x, 50), y: shadePercent(value.y, 50),
+      shade: shadePercent(value.shade, 35) };
+  }
+  const color = colorOr(value.color);
+  if (!color) return;
+  if (kind === 'solid') return { kind, color, ink };
+  const color2 = colorOr(value.color2);
+  if (kind === 'gradient' && color2) return { kind, color, color2, ink,
+    angle: Number.isFinite(value.angle) ? Math.min(360, Math.max(0, Math.round(value.angle))) : 135 };
+}
+
+export function backdropInk(bg) {
+  if (bg.ink === 'light') return '#ffffff';
+  if (bg.ink === 'dark') return '#16182e';
+  if (bg.kind === 'photo') return bg.shade < 25 ? '#16182e' : '#ffffff';
+  // Pick the foreground with better worst-case contrast at the endpoints.
+  const values = [bg.color, bg.color2 || bg.color].map(hex => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+    return .2126 * r + .7152 * g + .0722 * b;
+  });
+  return 1.05 / (.05 + Math.max(...values)) > (.05 + Math.min(...values)) / .06 ? '#ffffff' : '#16182e';
+}
+
+export function backdropFill(bg) {
+  let fill = bg.color;
+  if (bg.kind === 'gradient') fill = 'linear-gradient(' + bg.angle + 'deg,' + bg.color + ',' + bg.color2 + ')';
+  if (bg.kind === 'photo') {
+    const tint = 'rgba(0,0,0,' + bg.shade / 100 + ')';
+    fill = 'linear-gradient(' + tint + ',' + tint + '), url(' + bg.src + ') ' + bg.x + '% ' + bg.y + '% / cover no-repeat #30324a';
+  }
+  return fill;
+}
+
+export function backdropStyle(value) {
+  const bg = normalizeBackdrop(value);
+  if (!bg) return '';
+  const ink = backdropInk(bg);
+  return 'background:' + backdropFill(bg) + ';--frame-ink:' + ink + ';--frame-muted:' + ink + ';color:' + ink + ';';
+}
+
 export function newFrame(properties = {}) {
   const { x, y, w, h, title, subtitle, theme, illustration, eyebrow } = properties;
   const frame = {
@@ -89,6 +142,8 @@ export function newFrame(properties = {}) {
     theme: THEMES.includes(theme) ? theme : 'white',
     items: [],
   };
+  const backdrop = normalizeBackdrop(properties.backdrop);
+  if (backdrop && !properties.free) frame.backdrop = backdrop;
   if (properties.free === true) Object.assign(frame, { free: true, x: 0, y: 0, w: 560, h: 320 });
   if (ILLUSTRATIONS.includes(illustration)) frame.illustration = illustration;
   if (typeof eyebrow === 'string') frame.eyebrow = eyebrow;
@@ -279,7 +334,10 @@ export function parseDeck(text) {
   const story = document.version >= 2
     ? normalizeStory(document.story, ids)
     : migrateStory(frames, document.frames, document.overviews, ids);
-  return { version: DECK_VERSION, title: stringOr(document.title, 'Untitled presentation'), frames, story, connections };
+  const result = { version: DECK_VERSION, title: stringOr(document.title, 'Untitled presentation'), frames, story, connections };
+  const backdrop = normalizeBackdrop(document.backdrop);
+  if (backdrop) result.backdrop = backdrop;
+  return result;
 }
 
 function migrateStory(frames, sources, overviews, ids) {

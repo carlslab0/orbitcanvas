@@ -198,13 +198,18 @@ async def exercise(folder, transport, render):
         layout = [dict(op='add_frame', id='canvas', x=0, y=0),
                   *[dict(op='add_item', type='shape', id=name, frameId='canvas', x=30*i, y=80)
                     for i, name in enumerate(['marker', 'base', 'dot'])],
+                  dict(op='set_background', value=dict(kind='solid',color='#052227')),
+                  dict(op='set_background', frameId='canvas', value=dict(kind='gradient',color='#165435',color2='#39d0cf')),
                   dict(op='group_items', ids=['marker','dot'], groupId='marks'),
                   dict(op='translate_items', ids=['dot'], dx=10, dy=14),
                   dict(op='move_layer', id='marker', position='above', aboveId='base')]
         await call('edit_deck', deck_id='layers', mode='commit', operations=layout, expected_revision=layers['revision'])
         data = json.loads((folder/'layers.orbit.json').read_text())
         assert [(o['id'],o['x']) for o in data['frames'][0]['items']] == [('base',30),('marker',10),('dot',70)]
-        print('PASS Group, translate and restack editable artwork')
+        info = await call('inspect_deck', deck_id='layers')
+        assert info['backdrop']['color'] == '#052227'
+        assert info['frame_page']['entries'][0]['backdrop']['color2'] == '#39d0cf'
+        print('PASS Custom backgrounds and grouped, translated and restacked editable artwork')
         if render:
             result = await client.call_tool('preview_stop', {'deck_id': 'trip', 'stop': 2})
             assert not result.isError, str(result.content)[:240]

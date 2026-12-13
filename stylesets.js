@@ -1,3 +1,5 @@
+import { backdropStyle } from './model.js';
+
 const styles = [
   { id: 'spectrum', name: 'Spectrum', font: 'system-ui', type: 'System sans', palette: ['violet', 'aqua', 'amber', 'coral', 'white'] },
   { id: 'tidepool', name: 'Tidepool', font: 'Trebuchet MS', type: 'Humanist sans', palette: ['aqua', 'white', 'aqua'] },
@@ -79,7 +81,7 @@ function frameStyle(frame, targetTheme, font) {
   const items = frame.items ?? [];
   const backings = [];
   const colors = new Map();
-  let theme = targetTheme;
+  let theme = frame.backdrop ? frame.theme : targetTheme;
   if (theme !== frame.theme) {
     for (const item of items) {
       if (item.type !== 'text') {
@@ -224,6 +226,7 @@ function populatePreview(dialog, style, plan, includeFreeText) {
     const sample = document.createElement('li');
     const theme = Object.hasOwn(backgrounds, frame.theme) ? frame.theme : 'white';
     sample.className = 'styleset-frame theme-' + theme;
+    if (frame.backdrop) sample.style.cssText = backdropStyle(frame.backdrop);
     const title = document.createElement('strong');
     title.textContent = frame.title || 'Untitled frame';
     sample.append(title);

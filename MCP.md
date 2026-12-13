@@ -14,7 +14,7 @@ The release kit contains the editor, a Python wheel, an example deck folder and 
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install orbitcanvas_mcp-0.15.0-py3-none-any.whl
+.venv/bin/python -m pip install orbitcanvas_mcp-0.16.0-py3-none-any.whl
 .venv/bin/orbit-mcp --workspace decks --check
 .venv/bin/orbit-mcp --workspace decks --print-config
 ```
@@ -23,7 +23,7 @@ python3 -m venv .venv
 
 ```powershell
 py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.15.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.16.0-py3-none-any.whl
 .venv\Scripts\orbit-mcp.exe --workspace decks --check
 .venv\Scripts\orbit-mcp.exe --workspace decks --print-config
 ```
@@ -157,6 +157,20 @@ Pass a `style` of `spectrum`, `tidepool`, `paper`, `daybreak` or `midnight` to `
 
 Give `reuse_frame` the destination `deck_id` and `expected_revision`, the origin `source_id` and `source_revision`, a regular `frame_id` in the source, and `mode` set to `validate` or `commit`. Optional `x` and `y` specify the upper-left corner. By default the frame goes to the right of existing content. Optional `title` names the stop. A successful commit returns the new `frame_id` and `stop_id`. IDs, groups and effects are remapped. Private notes, remote pictures and external or internal links stay out of the copy. Browser collections are separate from workspace files.
 
+## Set backgrounds
+
+Use `set_background` in an `edit_deck` batch. Omit `frameId` for the whole canvas. Replace the sample IDs with existing frame and embedded image IDs. Photos stay inside the file. Focus coordinates and shading are percentages.
+
+```json
+[
+  {"op":"set_background","value":{"kind":"solid","color":"#121221"}},
+  {"op":"set_background","frameId":"intro","value":{"kind":"gradient","color":"#094172","color2":"#107370","angle":45},"adaptText":true},
+  {"op":"set_background","frameId":"end","value":{"kind":"photo","imageId":"landscape","x":40,"y":50,"shade":20,"ink":"light"}}
+]
+```
+
+Set `value` to `null` to restore the theme. Optional `adaptText` recolors unlocked plain text. Removing the background keeps those text edits. Use undo in the editor or retain the previous file to undo both changes together.
+
 ## Group, move and restack objects
 
 Use `inspect_frame` to find object IDs, listed from back to front. In an `edit_deck` batch, the following example groups a caption with a picture, moves the pair and puts them above a background object.
@@ -262,7 +276,7 @@ npm install --prefix ../orbit-apps-test --ignore-scripts @modelcontextprotocol/e
 python tests/apps_bridge.py ../orbit-apps-test
 python -m pip install setuptools wheel
 python tools/build_mcp.py --out-dir dist
-python tests/wheel_install.py dist/orbitcanvas_mcp-0.15.0-py3-none-any.whl
+python tests/wheel_install.py dist/orbitcanvas_mcp-0.16.0-py3-none-any.whl
 ```
 
 The packaged-server smoke test installs into an isolated environment with access to the test interpreter's packages. It runs outside the checkout. The wheel includes the editor and its third-party license files. No user presentations are bundled in the wheel.

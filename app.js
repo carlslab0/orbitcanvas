@@ -1,3 +1,4 @@
+import { openBackdrop } from './backdrop.js';
 import { setupStyles, styleFontStack } from './stylesets.js';
 import { installLayers } from './layers.js';
 import { setupCollection } from './collection.js';
@@ -20,7 +21,7 @@ import { setupLibrary } from './library.js';
 import { setupSharing } from './sharing.js';
 import { paintEffects, paintView, setupPlaybackTools, readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
 import {
-  ARROW_DIRECTIONS, FONT_FAMILIES, makeId, webLink, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
+  ARROW_DIRECTIONS, FONT_FAMILIES, backdropFill, backdropStyle, backdropInk, normalizeBackdrop, makeId, webLink, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
   loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
 } from './model.js';
 import {
@@ -137,7 +138,10 @@ function placeFree(type, properties = {}, point = insertionPoint) {
   const factor = clamp(1 / scale, .25, 16);
   item.w = Math.round(item.w * factor);
   item.h = Math.round(item.h * factor);
-  if (type === 'text') item.fontSize = Math.round(24 * factor);
+  if (type === 'text') {
+    item.fontSize = Math.round(24 * factor);
+    if (deck.backdrop && !properties.color) item.color = backdropInk(deck.backdrop);
+  }
   item.x = Math.round(x + (offset - (point && type === 'text' ? 0 : item.w / factor / 2)) * factor);
   item.y = Math.round(y + offset * factor - item.h / 2);
   insertionPoint = undefined;
@@ -538,7 +542,7 @@ function storyTitle(node) {
 }
 
 function thumbnail(frame) {
-  if (frame.illustration || !frame.items.length) return '<span class="thumb-mark"></span>';
+  if ((frame.illustration && !frame.backdrop) || !frame.items.length) return '<span class="thumb-mark"></span>';
   return frame.items.slice(-40).map(item => {
     const text = item.type === 'text';
     const ink = ['image', 'video', 'audio'].includes(item.type) ? '#9286cb' : item.color;
@@ -559,6 +563,18 @@ function renderStory() {
   const active = selectedStoryId ?? (!selectedConnectionId ? activeStop()?.id : undefined);
   byId('story-count').textContent = steps.length;
   byId('status-frames').textContent = `${count} ${count === 1 ? 'frame' : 'frames'} on canvas`;
+  // One background per frame, even when its story stop is repeated.
+  const fills = new Map();
+  for (const key of Array.from(storyList.style)) {
+    if (key.startsWith('--thumbnail-')) storyList.style.removeProperty(key);
+  }
+  for (const frame of regularFrames()) {
+    const bg = normalizeBackdrop(frame.backdrop);
+    if (!bg) continue;
+    const name = '--thumbnail-' + fills.size;
+    storyList.style.setProperty(name, backdropFill(bg));
+    fills.set(frame, 'background:var(' + name + ')');
+  }
   storyList.innerHTML = entries.filter(({ ancestors }) => !ancestors.some((id) => collapsedSections.has(id)))
     .map(({ node, depth }) => {
       const current = node.id === active;
@@ -578,7 +594,7 @@ function renderStory() {
       return `<div ${common}>
         <button class="story-select"${current ? ' aria-current="step"' : ''}>
           <span class="story-number">${String(positions.get(node.id)).padStart(2, '0')}</span>
-          <span data-art="${frame?.illustration ?? ''}" class="story-thumb ${frame?.items.length && !frame.illustration ? 'live-thumb' : ''} ${frame ? `theme-${frame.theme}` : 'overview-thumb'}" aria-hidden="true">
+          <span style="${fills.get(frame) || ''}" data-art="${frame?.backdrop ? '' : frame?.illustration ?? ''}" class="story-thumb ${(frame?.backdrop || (frame?.items.length && !frame.illustration)) ? 'live-thumb' : ''} ${frame ? `theme-${frame.theme}` : 'overview-thumb'}" aria-hidden="true">
             ${frame ? thumbnail(frame) : icon(missing ? 'close' : 'fit')}
           </span>
           <span class="story-text"><strong>${title}</strong><small>${label}</small></span>
@@ -682,7 +698,64 @@ function renderConnections(scope, editing) {
   </svg>`;
 }
 
+function editBackdrop(scope) {
+  openMenu(false);
+  const frames = frameSet.size ? frameSelection() :
+    selectedFrame() && !selectedFrame().free ? [selectedFrame()] : [];
+  const sessionDeck = deck;
+  openBackdrop({
+    scope, deck, frames, icon, notify,
+    apply(target, value, adapt) {
+      if (sessionDeck !== deck) return notify('This project changed. Open the background editor again.');
+      const bg = normalizeBackdrop(value);
+      if (value && !bg) return notify('Choose an embedded photo or a valid background color.');
+      const targets = target === 'frames' ? frames : [deck];
+      if (!targets.length) return;
+      if (bg?.kind === 'photo') {
+        // Count shared strings once per use in the exported JSON, before
+        // allocating or committing a potentially huge multiple-frame edit.
+        const existing = new Blob([JSON.stringify(deck, null, 2)]).size;
+        const added = targets.reduce((n, item) => n + bg.src.length - (item.backdrop?.src?.length || 0) + 256, 0);
+        if (existing + added > 25 * 1024 * 1024) {
+          return notify('That photo would exceed the 25 MB project limit. Choose fewer frames or a smaller photo.');
+        }
+      }
+      mutate(() => {
+        for (const surface of targets) {
+          if (bg) surface.backdrop = { ...bg };
+          else delete surface.backdrop;
+          if (!adapt || !bg) continue;
+          const items = surface === deck ? freeLayer()?.items ?? [] : surface.items;
+          for (const item of items) {
+            if (item.type === 'text' && !item.locked && !item.runs?.length && !item.groupId?.startsWith('chart-')) {
+              item.color = backdropInk(bg);
+            }
+          }
+        }
+      });
+    },
+  });
+}
+byId('canvas-background').onclick = () => editBackdrop('canvas');
+
+function surfaceMarkup() {
+  const style = backdropStyle(deck.backdrop);
+  return style ? '<div aria-hidden="true" class="canvas-surface" style="' + style + '"></div>' : '';
+}
+
 function renderWorld(target, editing) {
+  if (target === world || target === presentationWorld) {
+    const surface = target.parentElement.querySelector(':scope > .canvas-surface');
+    if (surface?.orbitValue !== deck.backdrop) {
+      surface?.remove();
+      if (deck.backdrop) {
+        target.insertAdjacentHTML('beforebegin', surfaceMarkup());
+        if (target.previousElementSibling?.classList.contains('canvas-surface')) {
+          target.previousElementSibling.orbitValue = deck.backdrop;
+        }
+      }
+    }
+  }
   const route = `<svg class="route-lines" aria-hidden="true" width="1" height="1">${pathMarkup()}</svg>`;
   const stop = activeStop();
   const playable = storySteps(deck).filter((entry) => viewForStop(deck, entry));
@@ -712,12 +785,12 @@ function renderWorld(target, editing) {
     const overviewMember = selectedView && selectedView.frameIds.includes(frame.id);
     const position = positions.get(frame.id);
     const number = position ? String(position).padStart(2, '0') : '·';
-    return `<article class="frame ${frame.free ? 'free-layer ' : ''}theme-${frame.theme}${selected ? ' selected' : ''}${picked ? ' path-picked' : ''}${overviewMember ? ' overview-member' : ''}${frame.illustration ? ' illustrated' : ''}"
-      data-frame-id="${frame.id}" style="left:${px(frame.x)};top:${px(frame.y)};width:${px(frame.w)};height:${px(frame.h)}"
+    return `<article class="frame ${frame.free ? 'free-layer ' : ''}theme-${frame.theme}${selected ? ' selected' : ''}${picked ? ' path-picked' : ''}${overviewMember ? ' overview-member' : ''}${frame.illustration && !frame.backdrop ? ' illustrated' : ''}"
+      data-frame-id="${frame.id}" style="left:${px(frame.x)};top:${px(frame.y)};width:${px(frame.w)};height:${px(frame.h)};${backdropStyle(frame.backdrop)}"
       aria-label="${escapeHtml(frame.title || 'Untitled frame')}">
       ${editing && !frame.free ? `<span class="frame-index" aria-hidden="true">${number}</span>` : ''}
       <div class="frame-content${editing && drag?.moving?.length && selected ? ' moving-items' : ''}">
-        ${artMarkup(frame.illustration)}
+        ${artMarkup(!frame.backdrop && frame.illustration)}
         ${frame.eyebrow ? `<span class="frame-kicker">${escapeHtml(frame.eyebrow)}</span>` : ''}
         <h2 class="frame-title">${escapeHtml(frame.title)}</h2>
         ${frame.subtitle ? `<p class="frame-subtitle">${escapeHtml(frame.subtitle)}</p>` : ''}
@@ -1103,6 +1176,7 @@ function renderFrameSelection() {
     ${actionButton('frame-wide', 'plus', 'Add zoom-out stop')}
     ${actionButton('frame-copy-set', 'copy', 'Duplicate with story')}
     ${actionButton('frame-set-focus', 'fit', 'Fit selection')}
+    ${actionButton('frame-background', 'palette', 'Background')}
     <p class="inspector-hint">Drag the selected frames to move them together. Shift-click or use Multi to change the selection.</p>
     </div><div class="field-group"><h3>Align frames</h3><div class="arrange">${buttons(align)}</div></div>
     ${frames.length > 2 ? '<div class="field-group"><h3>Space evenly</h3><div class="arrange">' + buttons(space) + '</div></div>' : ''}
@@ -1110,6 +1184,7 @@ function renderFrameSelection() {
   inspector.querySelectorAll('[data-frame-arrange]').forEach(button => {
     button.onclick = () => mutate(() => arrangeFrames(frames, button.dataset.frameArrange));
   });
+  byId('frame-background').onclick = () => editBackdrop('frames');
   byId('frame-set-clear').onclick = () => setSelection();
   byId('frame-set-focus').onclick = () => focusFrame(frameBounds(frames));
   byId('frame-copy-set').onclick = duplicateFrameSet;
@@ -1225,9 +1300,11 @@ function renderInspector() {
       ${field('Subtitle', 'frame-subtitle', frame.subtitle, { multiline: true })}
     </div>
     <div class="field-group"><h3>Position &amp; size</h3>${geometryFields(frame, 48)}</div>
-    <div class="field-group"><h3>Appearance</h3><span class="field-caption">Frame color</span>
+    <div class="field-group"><h3>Appearance</h3>
+      ${actionButton('frame-background', 'palette', frame.backdrop ? 'Edit background' : 'Background')}
+      <span class="field-caption">Frame color</span>
       <div class="palette" aria-label="Frame color">${themes.map((theme) =>
-        `<button class="swatch theme-${theme}${theme === frame.theme ? ' selected' : ''}" title="${theme}" aria-label="${theme}" aria-pressed="${theme === frame.theme}" data-theme="${theme}"></button>`).join('')}</div>
+        `<button class="swatch theme-${theme}${!frame.backdrop && theme === frame.theme ? ' selected' : ''}" title="${theme}" aria-label="${theme}" aria-pressed="${!frame.backdrop && theme === frame.theme}" data-theme="${theme}"></button>`).join('')}</div>
     </div>
     ${storyOrderFields(stop, 'frame')}
     ${stop ? '' : `<div class="field-group">${actionButton('add-frame-stop', 'plus', 'Add frame stop')}</div>`}
@@ -1251,9 +1328,13 @@ function renderInspector() {
   bindField('frame-title', frame, 'title');
   bindField('frame-subtitle', frame, 'subtitle');
   bindGeometry(frame, 48);
+  byId('frame-background').onclick = () => editBackdrop('frames');
   inspector.querySelectorAll('[data-theme]').forEach((button) => {
     button.onclick = () => {
-      if (button.dataset.theme !== frame.theme) mutate(() => { frame.theme = button.dataset.theme; });
+      if (frame.backdrop || button.dataset.theme !== frame.theme) mutate(() => {
+        delete frame.backdrop;
+        frame.theme = button.dataset.theme;
+      });
     };
   });
   if (!remotePage) byId('save-to-collection').onclick = () => collection.save('frame');
@@ -1399,7 +1480,7 @@ function frameObstacles(frame) {
         h: rect.height / camera.scale, weight: 2 });
     }
   }
-  if (frame.illustration) obstacles.push({ x: frame.w * .60, y: frame.h * .13,
+  if (frame.illustration && !frame.backdrop) obstacles.push({ x: frame.w * .60, y: frame.h * .13,
     w: frame.w * .40, h: frame.h * .74, weight: .4 });
   return obstacles;
 }
@@ -1462,7 +1543,8 @@ function quickActions(x, y, target) {
       commands.push(['stop', 'route', 'Add story stop', () => insertStop(newStop({ type: 'frame', frameId: frame.id }))],
         ['duplicate', 'copy', 'Duplicate frame', duplicateFrame]);
     }
-    commands.push(['fit', 'fit', 'Fit canvas', fitCanvas, '0']);
+    commands.push(['background', 'palette', 'Background', () => editBackdrop(frame && !frame.free ? 'frames' : 'canvas')],
+      ['fit', 'fit', 'Fit canvas', fitCanvas, '0']);
   }
   commands.push(['layers', 'layers', 'Object layers', openLayers, 'L']);
   commandMenu({ x, y, title, commands, icon });
@@ -1476,7 +1558,8 @@ function addItem(type, properties = {}) {
   const offset = (frame.items.length % 6) * 24;
   const item = newItem(type, {
     x: Math.round(frame.w * 0.12) + offset, y: Math.round(frame.h * 0.55) + offset,
-    ...(type === 'text' && frame.theme === 'violet' ? { color: '#ffffff' } : {}),
+    ...(type === 'text' && frame.backdrop ? { color: backdropInk(frame.backdrop) }
+      : type === 'text' && frame.theme === 'violet' ? { color: '#ffffff' } : {}),
     ...properties,
   });
   item.w = Math.min(item.w, frame.w);
@@ -1899,7 +1982,7 @@ export function audienceSnapshot() {
   const details = regularFrames().filter(frame => !onPath.has(frame.id))
     .map(frame => publicView({ target: { type: 'frame', frameId: frame.id } }));
   return {
-    title: deck.title, html: container.innerHTML, overview: publicView(), steps, details,
+    title: deck.title, surface: surfaceMarkup(), html: container.innerHTML, overview: publicView(), steps, details,
   };
 }
 
@@ -3136,6 +3219,7 @@ presentation.addEventListener('close', () => {
   presenterTools.reset(false);
   syncMedia(presentationWorld, null);
   presentationWorld.replaceChildren();
+  presentationViewport.querySelector('.canvas-surface')?.remove();
   pace.end();
   clearInterval(audienceTimer);
   audienceWindow?.close();
