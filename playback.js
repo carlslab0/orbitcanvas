@@ -1,3 +1,5 @@
+import { motionCurve, pointOnCurve } from './story.js';
+
 // These functions are also embedded in the offline HTML file. Keep them self-contained.
 export function paintView(stage, view, cursor, width, height, revealAll = false) {
   const { rect, wide, frameIds, initial, effects } = view;
@@ -31,23 +33,46 @@ export function startReader(data, live = false) {
   const stage = document.querySelector('.presentation');
   const world = stage.querySelector('.world');
   let index = 0, cursor = 0, detail, lastSequence = -1;
-  let previous, forward, progress;
+  let previous, forward, progress, lastView, lastIndex, motion;
+  world.style.transition = 'none';
   function load(snapshot) {
     data = snapshot;
     document.title = data.title;
+    lastView = null;
     world.innerHTML = data.html;
   }
   function draw() {
     if (!data) return;
     const view = detail || data.steps[index] || data.overview;
+    const initial = new DOMMatrixReadOnly(getComputedStyle(world).transform);
     paintView(stage, view, cursor, innerWidth, innerHeight);
+    if (lastView !== view) {
+      motion?.cancel();
+      if (lastView && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const reverse = lastIndex === index + 1;
+        const settings = reverse ? lastView : view;
+        const origin = { x: (innerWidth / 2 - initial.e) / initial.a,
+          y: (innerHeight / 2 - initial.f) / initial.a, w: 0, h: 0 };
+        const curve = motionCurve(origin, view.rect, reverse ? -settings.bend : settings.bend);
+        const destination = new DOMMatrixReadOnly(world.style.transform);
+        const keys = Array.from({ length: 25 }, (_, i) => {
+          const point = pointOnCurve(curve, i / 24);
+          const scale = initial.a * (destination.a / initial.a) ** (i / 24);
+          const x = innerWidth / 2 - point.x * scale, y = innerHeight / 2 - point.y * scale;
+          return { transform: 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')' };
+        });
+        motion = world.animate(keys, { duration: settings.duration, easing: 'cubic-bezier(.27,.73,.26,1)' });
+      }
+    }
+    lastView = view;
+    lastIndex = index;
     if (!live) {
       previous.disabled = !cursor && index < 0;
       forward.disabled = index === data.steps.length - 1 && cursor >= view.effects.length;
       progress.textContent = index < 0 ? 'Overview' : (index + 1) + ' / ' + data.steps.length;
     }
   }
-  window.addEventListener('resize', draw);
+  window.addEventListener('resize', () => { motion?.cancel(); draw(); });
   if (live) {
     const session = location.hash.slice(1);
     window.addEventListener('message', event => {
@@ -95,6 +120,14 @@ export function startReader(data, live = false) {
     if (event.key.toLowerCase() === 'o') controls.lastElementChild.click();
   };
   draw();
+  return snapshot => {
+    const id = data.steps[index]?.id;
+    const updated = snapshot.steps.findIndex(step => step.id === id);
+    index = index < 0 ? -1 : updated >= 0 ? updated : Math.min(index, snapshot.steps.length - 1);
+    cursor = updated < 0 ? 0 : Math.min(cursor, snapshot.steps[updated].effects.length);
+    load(snapshot);
+    draw();
+  };
 }
 
 export async function embedPictures(snapshot) {
@@ -127,7 +160,7 @@ export async function embedPictures(snapshot) {
 export function offlineFile(data, css) {
   const json = JSON.stringify(data).replaceAll('<', '\\u003c');
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbit</title>
-  <style>${css}</style><body><script>${paintView}\n${startReader}\nstartReader(${json});</script></body></html>`;
+  <style>${css}</style><body><script>${motionCurve}\n${pointOnCurve}\n${paintView}\n${startReader}\nstartReader(${json});</script></body></html>`;
 }
 
 export function staticSlides(snapshot) {

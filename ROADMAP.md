@@ -1,6 +1,6 @@
 # Orbit implementation roadmap
 
-Five updates, each with its own testable release and a pause for webview feedback. This is the implementation plan. The deployed Orbit app and its deck files are the baseline.
+All five updates are complete. The initial plan below is retained for reference. Following the request to finish without further pauses, the last two releases moved through automated checks in one run.
 
 **Baseline** · `carlslab0/orbitcanvas` main at `9c726f4a9104e5c064209c706c9579130ac5acdd`. The workspace commit `2b13fda` has the same source tree. The baseline passed all 13 Chromium smoke checks. The research audit is saved as `ORBIT_PREZI_GAPS.md` in the Cloud workspace. [GitHub baseline](https://github.com/carlslab0/orbitcanvas/commit/9c726f4a9104e5c064209c706c9579130ac5acdd)
 
@@ -12,7 +12,7 @@ Five updates, each with its own testable release and a pause for webview feedbac
 | 2 | Object animations and in-app Help | `v0.3.0-rc.1` | `v0.3.0` | Accepted for continuation |
 | 3 | Creative editing tools | `v0.4.0-rc.1` | `v0.4.0` | Complete |
 | 4 | Presenter tools and exports | `v0.5.0-rc.1` | `v0.5.0` | Complete |
-| 5 | Deck library and collaboration | `v0.6.0-rc.1` | `v0.6.0` | Planned |
+| 5 | Deck library and collaboration | `v0.6.0-rc.1` | `v0.6.0` | Complete |
 
 1. Start each update from the last accepted release. For Update 1, use the GitHub history at the baseline plus any roadmap-only commits, after confirming the app source matches. The workspace root commit and GitHub commit have different ancestry. Fetch and branch from GitHub main once Git transport works, or publish using a commit with the verified remote parent through the connector. Check proposed tag names for collisions. Verify the GitHub tag-publishing path in parallel with local work and record the two ref states separately. Branch publication through the connector does not confirm tag access.
 2. Keep the current JSON import working. When a release changes the deck schema, validate the migrated copy before writing to a new versioned storage key. Preserve the existing key and original import. Distinguish missing, invalid, and newer-version data, and pause autosave until load or recovery succeeds. Keep a version 1 test deck with a named frame, anchored zoom-out, arrow, and uploaded image. Verify upgrade, rollback, and resume preserve each version's data. Run the existing smoke suite and update-specific checks against the actual Cloud serving entry point. Register new modules, assets, or routes with `serve.py` when needed.
@@ -70,9 +70,9 @@ Five updates, each with its own testable release and a pause for webview feedbac
 | Update 1 acceptance | Complete | User asked to continue. Local `v0.2.0` points to the exact tested candidate. The verified GitHub source remains on `update/independent-story-stops`. |
 | Update 2 candidate | Ready for review | `v0.3.0-rc.1` · 20 Chromium checks · [Private Cloud webview](https://5ccdacaa5510819181588447ad00f65a--3000--preview.chatgpt.site/) |
 | Update 2 acceptance | Complete | User requested continuation. Local v0.3.0 matches v0.3.0-rc.1 at 94e4e05. |
-| Update 3 candidate | Ready for review | v0.4.0-rc.1 on update/creative-editing. Acceptance pending. |
+| Update 3 release | Complete | v0.4.0 on update/creative-editing. |
 | Update 4 release | Complete | v0.5.0 · 23 editor checks and 4 presenter/export checks |
-| Update 5 candidate and acceptance | Pending | Same evidence and user test checkpoint |
+| Update 5 release | Complete | v0.6.0 · library, hosted sharing and comments |
 
 ### Update 1 resume notes
 
@@ -98,3 +98,11 @@ Five updates, each with its own testable release and a pause for webview feedbac
 ### Update 4 release
 
 The user requested completing all remaining updates without further pauses. Local v0.4.0 matches the tested creative editing build. Update 4 is tagged v0.5.0. Use the server and tests in README.md to resume. Browser saves now use orbit.deck.v5. Earlier keys remain intact. Private notes are kept out of the audience window, offline HTML and static slide exports.
+
+### Update 5 release
+
+Use `v0.6.0` from the complete Git bundle or the GitHub branch `update/library-sharing`. The previous release is on `update/presenter`. Release tags are local and included in the bundle. The default branch remains unchanged.
+
+- Start the private Cloud preview in /workspace/orbit with `python3 serve.py --bind 0.0.0.0 --port 3000 --db /workspace/orbit-private/decks.sqlite3`. Use a separate database on port 3002 for collaboration tests.
+- Run the commands in README.md. The fixtures cover legacy migration, independent user contexts, offline conflicts and revoking active sessions. Library version 1 stores version 5 decks. Export JSON backups before rolling back to any pre-library build.
+- In the [private webview](https://5ccdacaa5510819181588447ad00f65a--3000--preview.chatgpt.site/) open Deck library and duplicate a deck. Create a hosted copy of the duplicate, keep the owner link private, and test a viewer link from another authorized session. The private preview requires site access even when using a sharing link.

@@ -1,0 +1,46 @@
+#library-dialog { width: min(94vw, 680px); max-height: min(90dvh, 720px); }
+#library-dialog .dialog-heading { position: sticky; top: 0; background: white; z-index: 1; }
+#library-dialog button:not(.icon-button) {
+  padding: 7px 10px;
+  min-height: 34px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font-weight: 650;
+  font-size: 12px;
+}
+#library-dialog button:not(.icon-button):is(:hover, [aria-pressed=true], [data-action=open]) {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  border-color: transparent;
+}
+#library-dialog button.lib-primary:not(.icon-button) { background: var(--accent); color: white; }
+#library-dialog button.lib-primary:not(.icon-button):hover { background: var(--accent-dark); }
+.library-bar, .library-actions, .library-card form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.library-bar { margin: 14px 18px; }
+#library-new { margin-left: auto; }
+#library-list { display: grid; gap: 10px; padding: 0 18px; }
+.library-card {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+}
+.library-card[aria-current] { border-color: #b6aefb; background: var(--chrome); }
+.library-card h3 { margin: 0; overflow-wrap: anywhere; font-size: 14px; }
+.library-card small { color: var(--muted); font-size: 11px; }
+.library-actions { grid-area: 1 / 2 / 3; }
+.library-card form { grid-column: 1 / -1; }
+.library-card input { padding: 7px; flex: 1; min-width: 90px; border: 1px solid var(--rule); border-radius: 8px; }
+.library-note, .library-message, #library-recover { margin: 12px 18px; }
+.library-note, .library-message { color: var(--muted); font-size: 12px; }
+.library-message:empty { display: none; }
+@media (max-width: 610px) {
+  .library-card { grid-template-columns: minmax(0, 1fr); padding: 10px; }
+  .library-actions { grid-area: auto; margin-top: 6px; }
+  #library-dialog .library-actions button:not(.icon-button) { padding-inline: 8px; min-height: 38px; }
+}

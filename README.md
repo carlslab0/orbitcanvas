@@ -10,7 +10,25 @@ Run the development server from this directory. It requires Python 3 and uses on
 python3 serve.py
 ```
 
-Open [localhost:3000](http://localhost:3000/). To self-host on an existing static server, publish `index.html`, `help.html`, `styles.css`, `app.js`, `model.js`, `story.js`, `animation.js`, `audience.html`, `playback.js`, `exports.js` and the `assets` directory together. There is no build step, database, or runtime dependency.
+Open [localhost:3000](http://localhost:3000/). The editor works without a build step. Static hosting supports local editing and exports. Publish the HTML, CSS and JavaScript files at the project root together with the assets directory.
+
+## Save and collaborate
+
+The project menu opens **Deck library** for new projects, switching, renaming, duplication and trash recovery. Each browser stores decks and embedded images in IndexedDB. Orbit imports the previous browser save once, keeping the old localStorage keys intact. Two tabs editing the same local project can diverge. In the stale tab use **Deck library → Save as copy**. When IndexedDB is unavailable the editor falls back to one localStorage deck. Export portable JSON backups before clearing site data.
+
+To enable optional collaboration, choose a private database location outside the project. For example, run the following from the project directory.
+
+```sh
+mkdir -p ../orbit-private
+python3 serve.py --db ../orbit-private/decks.sqlite3
+```
+
+For a network deployment, use an HTTPS reverse proxy with site-level access controls, request limits, and backups for the SQLite file. Anyone who can reach the sharing service can create a hosted copy. Keep the database and its directory private. The bundled Python server is intended for development and trusted deployments.
+
+1. Choose **Share & comments → Create hosted copy**. This creates a separate project. Open the shared editor and bookmark the private owner link.
+2. In the shared editor choose **Share & comments** to issue a viewer or editor link. Anyone with that link and site access receives its role. Editors see notes and comments. The server removes these fields from viewer responses. Display names on comments are self-reported.
+3. Invitations remain valid until revoked. Sessions expire after 24 hours. The server authorizes each poll and write. Revoke a link to end future access. This cannot erase previously downloaded content.
+4. Keep the shared tab open until Synced appears. Edits retry after reconnection. A revision check and three-way merge combine separate changes. The first saved value wins simultaneous edits to a field. Deletions win over edits. Download the conflicting local draft from the sharing dialog before leaving. Undo history resets when another user's edits are applied.
 
 ## Edit and present
 
@@ -27,7 +45,7 @@ Open [localhost:3000](http://localhost:3000/). To self-host on an existing stati
 - The map button shows all frames at any time. The path button shows or hides the dotted story path. Labeled frame connections are visible in the overview and in zoom-out steps that include both endpoints.
 - Choose **Help** in the top bar for a plain-language guide to the editor, story, animations, presentation controls, and file handling.
 
-Orbit autosaves one active deck in the browser. The project menu exports an `.orbit.json` file with the frame layout, story structure, animations, connections, and content. Orbit opens versions 1 through 4 and saves an upgraded copy under orbit.deck.v5. If a saved deck requires recovery, the project menu can download its raw data. When autosave pauses or browser storage fills, the current deck remains exportable.
+The project menu exports an editable `.orbit.json` file with content, private notes, layouts, story stops, animations and connections. Orbit reads versions 1 through 5. JSON imports open as separate projects in the library.
 
 ## Deliver a presentation
 
@@ -40,6 +58,10 @@ With the server running, use the Chromium smoke suite. The suite requires Python
 ```sh
 python3 tests/smoke.py http://localhost:3000/
 python3 tests/presenter.py http://localhost:3000/
+python3 tests/library_e2e.py http://localhost:3000/
+python3 -m unittest discover -s tests -v
+# Run against a separate server with --db pointing to a test database
+python3 tests/sharing_e2e.py http://localhost:3002/
 ```
 
 Read [the product research brief](RESEARCH.md) for the Prezi workflows and open-source projects that informed Orbit’s design. See [LICENSE](LICENSE) for reuse terms.

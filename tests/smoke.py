@@ -261,6 +261,18 @@ def exercise_independent_story(page, url, directory):
     print("PASS Repair a missing object target without deleting its story stop")
 
 
+def saved_project(page):
+    return page.evaluate("""async () => {
+      const read = req => new Promise(resolve => { req.onsuccess = () => resolve(req.result); });
+      const db = await read(indexedDB.open('orbit.library'));
+      const tx = db.transaction(['settings', 'decks']);
+      const id = await read(tx.objectStore('settings').get('active'));
+      const data = await read(tx.objectStore('decks').get(id));
+      db.close();
+      return JSON.parse(data);
+    }""")
+
+
 def exercise_storage_migration(browser, url):
     png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
     legacy = json.dumps({
@@ -285,7 +297,7 @@ def exercise_storage_migration(browser, url):
         page.goto(url)
         story = page.locator("#story-list .story-text strong")
         expect(story).to_have_text(["Overview first", "Introduction", "Related frames", "Second related view", "Details", "End"])
-        state = page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v5'))")
+        state = saved_project(page)
         assert page.evaluate("localStorage.getItem('orbit.deck.v1')") == legacy
         assert state["story"][0]["id"] == "before"
         assert state["story"][4]["transition"]["duration"] == 620
@@ -294,12 +306,13 @@ def exercise_storage_migration(browser, url):
         expect(page.locator("#viewport .item-image img")).to_have_count(1)
         second = context.new_page()
         second.goto(url)
+        expect(second.locator("#deck-name")).to_have_value("Version one deck")
         page.locator("#deck-name").fill("Saved in first tab")
         page.locator("#deck-name").press("Tab")
         second.locator("#deck-name").fill("Change from stale tab")
         second.locator("#deck-name").press("Tab")
         expect(second.locator("#save-status")).to_contain_text("Autosave paused")
-        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v5')).title") == "Saved in first tab"
+        assert saved_project(page)["title"] == "Saved in first tab"
     v2 = json.dumps({
         "version": 2, "title": "Version two deck",
         "frames": [{"id": "intro", "title": "Introduction"}],
@@ -314,7 +327,7 @@ def exercise_storage_migration(browser, url):
         expect(page.locator("#deck-name")).to_have_value("Version two deck")
         expect(page.locator("#story-list .story-text strong")).to_have_text(["First stop"])
         assert page.evaluate("localStorage.getItem('orbit.deck.v2')") == v2
-        migrated = page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v5'))")
+        migrated = saved_project(page)
         assert migrated["story"][0]["children"][0]["effects"] == []
     with browser.new_context() as context:
         page = context.new_page()
@@ -325,7 +338,7 @@ def exercise_storage_migration(browser, url):
         assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v5')).version") == 99
     with browser.new_context() as context:
         page = context.new_page()
-        page.add_init_script("""Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };""")
+        page.add_init_script("""Object.defineProperty(window, 'indexedDB', {value:null}); Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };""")
         page.goto(url)
         expect(page.locator("#save-status")).to_contain_text("Local save unavailable")
         page.locator("#add-frame").click()
@@ -513,7 +526,7 @@ def exercise_help(page, url):
     assert page.url.endswith("help.html#animate")
     expect(page.locator("#animate")).to_contain_text("Preview animations")
     sections = page.locator(".help-topics section")
-    expect(sections).to_have_count(8)
+    expect(sections).to_have_count(9)
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth") <= 391
     page.get_by_role("link", name="Back to editor").click()

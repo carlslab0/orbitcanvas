@@ -1,0 +1,144 @@
+"""Run from the repo root with python3 -m unittest discover -s tests."""
+from concurrent.futures import ThreadPoolExecutor
+from email.message import Message
+from io import BytesIO
+import json
+from pathlib import Path
+import sqlite3
+import tempfile
+import unittest
+
+from collab import handle_api
+
+
+class Request:
+    def __init__(self, method, path, token, body, bearer=False):
+        self.command, self.path = method, "/api/" + path
+        self.headers = Message()
+        data = json.dumps(body).encode()
+        self.headers["Content-Type"] = "application/json"
+        self.headers["Content-Length"] = str(len(data))
+        if token:
+            if bearer:
+                self.headers["Authorization"] = "Bearer " + token
+            else:
+                self.headers["X-Orbit-Token"] = token
+        self.rfile, self.wfile = BytesIO(data), BytesIO()
+        self.response = Message()
+
+    def send_response(self, status):
+        self.status = status
+
+    def send_header(self, key, value):
+        self.response[key] = value
+
+    def end_headers(self):
+        pass
+
+
+class CollaborationTest(unittest.TestCase):
+    def call(self, method, path, token=None, body=None, status=200, **kwargs):
+        req = Request(method, path, token, body or {}, **kwargs)
+        handle_api(req, self.path)
+        result = json.loads(req.wfile.getvalue())
+        self.assertIn("no-store", req.response["Cache-Control"])
+        if status is None:
+            return req.status
+        self.assertEqual(status, req.status, result)
+        return result
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name) / "share.db"
+        self.deck = {
+            "version": 5, "title": "Shared 🌍", "secret": "PRIVATE",
+            "frames": [{"id": "f", "items": [
+                {"id": "img", "type": "image", "src": "data:image/png;base64,QQ==",
+                 "notes": "PRIVATE", "text": "My photo"}]}],
+            "connections": [], "story": [{"id": "a", "type": "section", "children": [
+                {"id": "s", "type": "stop", "notes": "PRIVATE", "effects": [
+                    {"id": "action", "kind": "appear", "itemId": "img", "notes": "PRIVATE"}],
+                 "target": {"type": "frame", "frameId": "f", "hidden": "PRIVATE"},
+                 "transition": {"notes": "PRIVATE", "bend": 17}},
+            ]}],
+        }
+        self.owner = self.call("POST", "decks", body={"deck": self.deck})["token"]
+        self.view = self.call("POST", "links", self.owner, {"role": "viewer"})
+        self.edit = self.call("POST", "links", self.owner, {"role": "editor"})
+
+    def test_private_projection_and_revocation(self):
+        self.call("GET", "deck", status=403)
+        viewer = self.call("POST", "session", self.view["token"], bearer=True)
+        self.assertNotIn("PRIVATE", json.dumps(viewer))
+        self.assertEqual("data:image/png;base64,QQ==", viewer["deck"]["frames"][0]["items"][0]["src"])
+        self.assertEqual(viewer["role"], "viewer")
+        self.assertEqual(viewer["links"], [])
+        self.assertNotIn("deck", self.call("GET", "deck?since=1", viewer["token"]))
+        for method, path in [("PUT", "deck"), ("POST", "comments"), ("DELETE", "deck"),
+                             ("POST", "links"), ("DELETE", "links/" + self.edit["id"])]:
+            self.call(method, path, viewer["token"], status=403)
+        owner_links = self.call("GET", "deck", self.owner)["links"]
+        self.assertEqual(len(owner_links), 2)
+        self.assertNotIn("token", json.dumps(owner_links))
+        self.call("DELETE", "links/" + self.view["id"], self.owner)
+        for key in [viewer["token"], self.view["token"]]:
+            self.call("GET", "deck?since=1", key, status=403)
+            self.call("POST", "session", key, status=403)
+        self.assertEqual(self.deck, self.call("GET", "deck", self.edit["token"])["deck"])
+
+    def test_expired_session(self):
+        token = self.call("POST", "session", self.owner)["token"]
+        db = sqlite3.connect(self.path)
+        with db:
+            db.execute("UPDATE sessions SET expires=0")
+        db.close()
+        self.call("GET", "deck", token, status=403)
+        self.call("GET", "deck", self.owner)
+
+    def test_atomic_revision_and_retry(self):
+        editor = self.call("POST", "session", self.edit["token"])["token"]
+        self.call("POST", "links", editor, {"role": "editor"}, status=403)
+        self.call("DELETE", "deck", editor, status=403)
+        writes = [{"revision": 1, "deck": self.deck | {"title": name}} for name in ("A", "B")]
+        with ThreadPoolExecutor(2) as pool:
+            result = list(pool.map(lambda data: self.call("PUT", "deck", editor, data, None), writes))
+        self.assertEqual([200, 409], sorted(result))
+        winner, loser = writes[result.index(200)], writes[result.index(409)]
+        current = self.call("PUT", "deck", self.owner, loser, 409)
+        self.assertEqual(current["deck"], winner["deck"])
+        self.assertEqual(current["revision"], 2)
+        self.assertEqual(2, self.call("PUT", "deck", editor, winner)["revision"])
+        self.assertEqual(2, self.call("GET", "deck?since=1", self.view["token"])["revision"])
+        self.call("DELETE", "links/" + self.edit["id"], self.owner)
+        self.call("PUT", "deck", editor, winner, status=403)
+
+    def test_comments_and_deck_isolation(self):
+        editor = self.edit["token"]
+        data = {"author": "Alex", "text": "Check the image", "stopId": "s", "requestId": "unique"}
+        self.call("POST", "comments", editor, data | {"stopId": "stale"}, 400)
+        for _ in range(2):
+            comments = self.call("POST", "comments", editor, data)["comments"]
+            self.assertEqual(len(comments), 1)
+        self.assertFalse(comments[0]["resolved"])
+        self.assertEqual([], self.call("GET", "deck", self.view["token"])["comments"])
+        path = "comments/" + comments[0]["id"]
+        other = self.call("POST", "decks", body={"deck": self.deck})["token"]
+        self.call("PUT", path, other, {"resolved": True}, 404)
+        self.call("DELETE", "links/" + self.edit["id"], other)
+        self.call("PUT", path, self.owner, {"resolved": True})
+        self.assertTrue(self.call("GET", "deck?since=1", editor)["comments"][0]["resolved"])
+        self.call("DELETE", "deck", self.owner)
+        for key in (self.owner, editor, self.view["token"]):
+            self.call("GET", "deck", key, status=403)
+        self.call("GET", "deck", other)
+
+    def test_reject_invalid_updates(self):
+        self.call("POST", "links", self.owner, {"role": "owner"}, 400)
+        for bad in [{"version": 6}, {"story": [None]}, {"frames": [{"id": "a"}]},
+                    {"title": float("inf")}, {"frames": [{}]}]:
+            self.call("PUT", "deck", self.edit["token"],
+                      {"revision": 1, "deck": self.deck | bad}, 400)
+        self.assertEqual(self.deck, self.call("GET", "deck", self.owner)["deck"])
+        self.path = None
+        self.call("GET", "status", status=404)

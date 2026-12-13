@@ -1,0 +1,315 @@
+"""Optional, same-origin Orbit sharing API. Secrets are sent in headers only.
+
+A link grants access to one deck. Session tokens inherit the parent link's
+permissions and expire after a day. Revocation deletes all dependent sessions.
+Only SHA-256 digests of the random 256-bit bearer secrets are persisted.
+"""
+
+from contextlib import closing
+import hashlib
+import json
+import re
+import secrets
+import sqlite3
+import time
+from urllib.parse import parse_qs, urlsplit
+
+MAX_BODY = 26 * 1024 * 1024
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS decks(
+    id INTEGER PRIMARY KEY, revision INTEGER NOT NULL,
+    document TEXT NOT NULL, audience TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS links(
+    id TEXT PRIMARY KEY, deck INTEGER REFERENCES decks ON DELETE CASCADE,
+    digest TEXT UNIQUE NOT NULL, role TEXT CHECK(role IN ('owner','editor','viewer'))
+);
+CREATE INDEX IF NOT EXISTS by_deck ON links(deck);
+CREATE TABLE IF NOT EXISTS sessions(
+    digest TEXT PRIMARY KEY, link TEXT REFERENCES links ON DELETE CASCADE,
+    expires INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS by_link ON sessions(link);
+CREATE INDEX IF NOT EXISTS by_expiry ON sessions(expires);
+CREATE TABLE IF NOT EXISTS comments(
+    id TEXT PRIMARY KEY, deck INTEGER REFERENCES decks ON DELETE CASCADE,
+    stop_id TEXT NOT NULL, author TEXT NOT NULL, message TEXT NOT NULL,
+    resolved INTEGER DEFAULT 0, request_id TEXT, UNIQUE(deck, request_id)
+);
+"""
+
+
+class APIError(Exception):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+
+
+def require(condition, message="Invalid presentation.", status=400):
+    if not condition:
+        raise APIError(status, message)
+
+
+def encode(value):
+    return json.dumps(value, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+
+
+def digest(secret):
+    return hashlib.sha256(secret.encode()).hexdigest()
+
+
+def read_body(handler):
+    require(handler.headers.get_content_type() == "application/json", "Send JSON.", 415)
+    length = int(handler.headers.get("Content-Length", "0"))
+    require(0 < length <= MAX_BODY, "Send up to 26 MB of JSON.", 413)
+    data = json.loads(handler.rfile.read(length).decode())
+    require(isinstance(data, dict), "Expected a JSON object.")
+    return data
+
+
+def pick(obj, keys):
+    """Allow only explicitly public scalar fields, including inside arrays."""
+    require(isinstance(obj, dict))
+    return {k: obj[k] for k in keys.split()
+            if k in obj and isinstance(obj[k], (str, int, float, bool))}
+
+
+def entries(obj, key):
+    values = obj.get(key, [])
+    require(isinstance(values, list) and all(isinstance(v, dict) for v in values))
+    return values
+
+
+def identifier(value):
+    return isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", value)
+
+
+def audience_deck(deck):
+    """Validate structural invariants and produce a separate, note-free view."""
+    require(isinstance(deck, dict) and deck.get("version") == 5 and
+            "frames" in deck and "story" in deck, "Expected an Orbit 5 deck.")
+    ids = set()
+
+    def register(obj):
+        key = obj.get("id")
+        require(identifier(key) and key not in ids, "Invalid or duplicate ID.")
+        ids.add(key)
+
+    def project(node, depth=0):
+        register(node)
+        result = pick(node, "id type title")
+        if node.get("type") == "section":
+            require(depth < 12 and "children" in node)
+            result["children"] = [project(c, depth + 1) for c in entries(node, "children")]
+            return result
+        require(node.get("type") == "stop")
+        target = node.get("target")
+        view = pick(target, "type frameId itemId")
+        kind = view.get("type")
+        require(kind in ("frame", "object", "region", "wide", "canvas"))
+        if kind in ("frame", "object"):
+            require(identifier(view.get("frameId")))
+        if kind == "object":
+            require(identifier(view.get("itemId")))
+        if kind == "region":
+            rect = pick(target.get("rect"), "x y w h")
+            require(all(type(rect.get(k)) in (int, float) for k in "xywh") and
+                    rect["w"] > 0 and rect["h"] > 0)
+            view["rect"] = rect
+        if kind == "wide":
+            frame_ids = target.get("frameIds")
+            require(isinstance(frame_ids, list) and all(map(identifier, frame_ids)))
+            view["frameIds"] = frame_ids
+        result["target"] = view
+        result["transition"] = pick(node.get("transition", {}), "bend duration")
+        result["effects"] = []
+        for effect in entries(node, "effects"):
+            register(effect)
+            require(identifier(effect.get("itemId")) and
+                    effect.get("kind") in ("appear", "fade-in", "fade-out"))
+            result["effects"].append(pick(effect, "id itemId kind"))
+        result["visibility"] = [pick(v, "itemId visible") for v in entries(node, "visibility")]
+        return result
+
+    public = pick(deck, "version title")
+    public["frames"] = []
+    for frame in entries(deck, "frames"):
+        register(frame)
+        out = pick(frame, "id title subtitle eyebrow theme illustration x y w h")
+        out["items"] = []
+        for item in entries(frame, "items"):
+            register(item)
+            kind = item.get("type")
+            require(kind in ("text", "image", "circle", "arrow", "line", "shape"))
+            fields = "id type x y w h color text direction align spacing fontSize weight"
+            if kind == "image":
+                fields += " src zoom cropX cropY"
+            out["items"].append(pick(item, fields))
+        public["frames"].append(out)
+    public["connections"] = []
+    for connection in entries(deck, "connections"):
+        register(connection)
+        public["connections"].append(pick(connection, "id from to label"))
+    public["story"] = [project(node) for node in entries(deck, "story")]
+    return public
+
+
+def new_link(db, deck_id, role):
+    token = secrets.token_urlsafe(32)
+    key = secrets.token_hex(12)
+    db.execute("INSERT INTO links VALUES (?,?,?,?)", (key, deck_id, digest(token), role))
+    return {"token": token, "role": role, "id": key}
+
+
+def authenticate(db, token):
+    require(token, "A sharing link is required.", 403)
+    hashed = digest(token)
+    link = db.execute("""
+        SELECT * FROM links WHERE digest=? OR id=(
+            SELECT link FROM sessions WHERE digest=? AND expires>?
+        )""", (hashed, hashed, int(time.time()))).fetchone()
+    require(link, "This sharing link is invalid, revoked or expired.", 403)
+    return link
+
+
+def comments(db, deck_id):
+    return [dict(row, resolved=bool(row["resolved"])) for row in db.execute("""
+        SELECT id, stop_id AS stopId, author, message AS text, resolved
+        FROM comments WHERE deck=? ORDER BY rowid""", (deck_id,))]
+
+
+def snapshot(db, link, since=None):
+    deck_id, role = link["deck"], link["role"]
+    revision = db.execute("SELECT revision FROM decks WHERE id=?", (deck_id,)).fetchone()[0]
+    state = {"role": role, "revision": revision, "links": [], "comments": []}
+    if since != str(revision):
+        column = "audience" if role == "viewer" else "document"
+        row = db.execute(f"SELECT {column} FROM decks WHERE id=?", (deck_id,)).fetchone()
+        state["deck"] = json.loads(row[0])
+    if role == "owner":
+        state["links"] = [dict(row) for row in db.execute(
+            "SELECT id, role FROM links WHERE deck=? AND role!='owner' ORDER BY rowid", (deck_id,))]
+    if role != "viewer":
+        state["comments"] = comments(db, deck_id)
+    return state
+
+
+def contains_stop(nodes, stop_id):
+    return any(contains_stop(node["children"], stop_id) if node["type"] == "section"
+               else node["id"] == stop_id for node in nodes)
+
+
+def process(db, method, url, token, body):
+    path = url.path
+    if method == "POST" and path == "/api/decks":
+        deck = body.get("deck")
+        public = audience_deck(deck)
+        deck_id = db.execute("INSERT INTO decks(revision, document, audience) VALUES (1,?,?)",
+                             (encode(deck), encode(public))).lastrowid
+        owner = new_link(db, deck_id, "owner")
+        return 200, {**snapshot(db, owner | {"deck": deck_id}), "token": owner["token"]}
+
+    link = authenticate(db, token)
+    deck_id, role = link["deck"], link["role"]
+    owner = role == "owner"
+    if method == "POST" and path == "/api/session":
+        # A session cannot extend its own lifetime.
+        require(link["digest"] == digest(token), "Use the original sharing link.", 403)
+        session = secrets.token_urlsafe(32)
+        now = int(time.time())
+        db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
+        db.execute("INSERT INTO sessions VALUES (?,?,?)", (digest(session), link["id"], now + 86400))
+        return 200, {**snapshot(db, link), "token": session}
+    if method == "GET" and path == "/api/deck":
+        since = parse_qs(url.query).get("since", [None])[0]
+        return 200, snapshot(db, link, since)
+
+    require(role != "viewer", "This is a view-only link.", 403)
+    if method == "PUT" and path == "/api/deck":
+        revision = body.get("revision")
+        require(type(revision) is int, "A revision number is required.")
+        deck = body.get("deck")
+        current = snapshot(db, link)
+        if current["deck"] == deck:
+            return 200, current
+        if revision != current["revision"]:
+            return 409, {**current, "error": "The shared deck changed."}
+        public = audience_deck(deck)
+        db.execute("UPDATE decks SET revision=revision+1, document=?, audience=? WHERE id=?",
+                   (encode(deck), encode(public), deck_id))
+        return 200, snapshot(db, link)
+
+    key = path.rsplit("/", 1)[-1]
+    if path == "/api/comments" and method == "POST":
+        stop_id, author, message = (body.get(k) for k in ("stopId", "author", "text"))
+        require(isinstance(author, str) and 0 < len(author.strip()) <= 80 and
+                isinstance(message, str) and 0 < len(message.strip()) <= 2000,
+                "Enter a name and a comment of up to 2,000 characters.")
+        request_id = body.get("requestId")
+        require(request_id is None or identifier(request_id), "Invalid comment request.")
+        row = db.execute("SELECT audience FROM decks WHERE id=?", (deck_id,)).fetchone()
+        require(identifier(stop_id) and contains_stop(json.loads(row[0])["story"], stop_id),
+                "Choose a story stop that still exists.")
+        db.execute("""INSERT INTO comments(id,deck,stop_id,author,message,request_id)
+                      VALUES (?,?,?,?,?,?) ON CONFLICT(deck,request_id) DO NOTHING""",
+                   (secrets.token_hex(12), deck_id, stop_id, author.strip(), message.strip(), request_id))
+        return 200, {"comments": comments(db, deck_id)}
+    if path == "/api/comments/" + key and method == "PUT":
+        resolved = body.get("resolved")
+        require(isinstance(resolved, bool), "Invalid comment state.")
+        changed = db.execute("UPDATE comments SET resolved=? WHERE deck=? AND id=?",
+                             (resolved, deck_id, key))
+        require(changed.rowcount, "Comment not found.", 404)
+        return 200, {"comments": comments(db, deck_id)}
+
+    require(owner, "Only the owner can manage sharing.", 403)
+    if path == "/api/links" and method == "POST":
+        grant = body.get("role")
+        require(grant in ("editor", "viewer"), "Choose editor or viewer.")
+        return 200, new_link(db, deck_id, grant)
+    if path == "/api/links/" + key and method == "DELETE":
+        db.execute("DELETE FROM links WHERE deck=? AND id=? AND role!='owner'", (deck_id, key))
+        return 200, {"ok": True}
+    if path == "/api/deck" and method == "DELETE":
+        db.execute("DELETE FROM decks WHERE id=?", (deck_id,))
+        return 200, {"ok": True}
+    raise APIError(404, "Unknown sharing request.")
+
+
+def handle_api(handler, db_path):
+    """Handle a GET, POST, PUT or DELETE from the Orbit HTTP handler."""
+    method = handler.command
+    url = urlsplit(handler.path)
+    try:
+        require(db_path, "Sharing is disabled.", 404)
+        require(handler.headers.get("Sec-Fetch-Site") != "cross-site", "Use the Orbit app.", 403)
+        if method == "GET" and url.path == "/api/status":
+            status, state = 200, {"enabled": True}
+        else:
+            body = read_body(handler) if method in ("POST", "PUT") else {}
+            token = handler.headers.get("X-Orbit-Token")
+            authorization = handler.headers.get("Authorization", "")
+            if not token and authorization.startswith("Bearer "):
+                token = authorization[7:]
+            with closing(sqlite3.connect(db_path, timeout=10)) as db:
+                db.row_factory = sqlite3.Row
+                db.execute("PRAGMA foreign_keys=ON")
+                db.executescript(SCHEMA)
+                # Serialize mutations before checking permission and revision.
+                # Polls read a consistent snapshot without taking a write lock.
+                with db:
+                    db.execute("BEGIN" if method == "GET" else "BEGIN IMMEDIATE")
+                    status, state = process(db, method, url, token, body)
+        payload = encode(state).encode()
+    except APIError as exc:
+        status, payload = exc.status, encode({"error": str(exc)}).encode()
+    except (ValueError, RecursionError, OverflowError):
+        status, payload = 400, b'{"error":"Invalid request data."}'
+    except sqlite3.Error:
+        status, payload = 503, b'{"error":"Sharing storage unavailable."}'
+    handler.send_response(status)
+    handler.send_header("Content-Type", "application/json; charset=utf-8")
+    handler.send_header("Cache-Control", "private, no-store")
+    handler.send_header("Content-Length", str(len(payload)))
+    handler.end_headers()
+    handler.wfile.write(payload)

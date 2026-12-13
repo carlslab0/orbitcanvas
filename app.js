@@ -1,4 +1,6 @@
-import { embedPictures, offlineFile, staticSlides } from './playback.js';
+import { setupLibrary } from './library.js';
+import { setupSharing } from './sharing.js';
+import { startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
 import {
   ARROW_DIRECTIONS, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
   loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
@@ -27,9 +29,12 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (char) =>
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const px = (value) => `${value}px`;
 
-let savedDeck = loadDeck();
+const remotePage = location.hash.startsWith('#share=');
+let viewerOnly = false, updateReader;
+let library, sharing, saveNumber = 0;
+let savedDeck = remotePage ? {} : loadDeck();
 let saveConflict = false;
-let deck = savedDeck.deck ?? createSampleDeck();
+let deck = remotePage ? createBlankDeck() : savedDeck.deck ?? createSampleDeck();
 let selectedFrameId = deck.frames[0]?.id;
 let selectedItemId;
 const selectedIds = new Set();
@@ -202,13 +207,30 @@ function layoutItems(layout) {
 
 function notify(message) {
   const toast = byId('toast');
+  if (!toast) return;
   toast.textContent = message;
   toast.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toast.hidden = true; }, 3500);
 }
 
+function saveStatus(message, failed = false) {
+  const status = byId('save-status');
+  status.classList.toggle('save-error', failed);
+  status.querySelector('span').textContent = message;
+  status.title = message;
+}
+
 function persist() {
+  if (remotePage) return sharing?.changed(deck);
+  if (library) {
+    const number = ++saveNumber;
+    saveStatus('Saving…');
+    library.save(deck).then(ok => {
+      if (ok && number === saveNumber) saveStatus('Saved locally');
+    });
+    return;
+  }
   const status = byId('save-status');
   const result = savedDeck.error || saveConflict ? {} : saveDeck(deck, savedDeck.snapshot);
   if (result.snapshot !== undefined) savedDeck.snapshot = result.snapshot;
@@ -1367,7 +1389,8 @@ function publicView(stop) {
   const { rect: { x, y, w, h }, frameIds, wide, maxScale } = viewForStop(deck, stop);
   const { initial, effects } = timelineForStop(deck, stop);
   return {
-    rect: { x, y, w, h }, frameIds, wide, maxScale, overview: !stop,
+    rect: { x, y, w, h }, frameIds, wide, maxScale, overview: !stop, id: stop?.id,
+    bend: stop?.transition?.bend ?? 0, duration: stop?.transition?.duration ?? 620,
     frameId: stop?.target.type === 'frame' ? stop.target.frameId : undefined,
     initial: [...initial], effects: effects.map(({ itemId, kind }) => ({ itemId, kind })),
   };
@@ -1444,7 +1467,7 @@ async function exportPresentation(format) {
     if (format === 'html') {
       const response = await fetch('./styles.css');
       if (!response.ok) throw Error('Could not load presentation styles.');
-      downloadJson(offlineFile(snapshot, await response.text()), title + '.html', 'text/html');
+      downloadFile(offlineFile(snapshot, await response.text()), title + '.html', 'text/html');
     } else {
       const { exportSlides } = await import('./exports.js');
       await exportSlides(format, staticSlides(snapshot), title);
@@ -1600,7 +1623,34 @@ function openMenu(open) {
   byId('file-toggle').setAttribute('aria-expanded', open);
 }
 
+function loadProject(nextDeck, initial = true) {
+  saveNumber++;
+  history.clear();
+  deck = nextDeck;
+  drag = undefined;
+  pathPicked = [];
+  if (initial || !selectedFrame()) {
+    collapsedSections.clear();
+    selectedStoryId = selectedConnectionId = selectedItemId = undefined;
+    selectedFrameId = deck.frames[0]?.id;
+    inspectorTab = 'frame';
+    setTool('select');
+  }
+  if (!selectedItem()) selectedItemId = undefined;
+  if (!selectedStory()) selectedStoryId = undefined;
+  if (!selectedConnection()) selectedConnectionId = undefined;
+  render();
+  if (initial) fitCanvas();
+  if (!remotePage) saveStatus('Saved locally');
+  openMenu(false);
+}
+
 function replaceDeck(nextDeck) {
+  if (remotePage) return;
+  if (library) {
+    openMenu(false);
+    return library.newProject(nextDeck);
+  }
   setTool('select');
   collapsedSections.clear();
   mutate(() => {
@@ -1615,7 +1665,7 @@ function replaceDeck(nextDeck) {
   openMenu(false);
 }
 
-function downloadJson(text, filename, type = 'application/json') {
+function downloadFile(text, filename, type = 'application/json') {
   const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -1628,11 +1678,11 @@ function downloadJson(text, filename, type = 'application/json') {
 
 function exportDeck() {
   const name = deck.title.trim().replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-+|-+$/g, '') || 'presentation';
-  downloadJson(JSON.stringify(deck, null, 2), `${name}.orbit.json`);
+  downloadFile(JSON.stringify(deck, null, 2), `${name}.orbit.json`);
 }
 
 byId('download-saved').onclick = () => {
-  if (savedDeck.raw !== null) downloadJson(savedDeck.raw, 'orbit-stored-recovery.orbit.json');
+  if (savedDeck.raw !== null) downloadFile(savedDeck.raw, 'orbit-stored-recovery.orbit.json');
 };
 byId('recover-saved').onclick = () => {
   if (saveConflict) {
@@ -1655,6 +1705,7 @@ byId('recover-saved').onclick = () => {
   }
 };
 window.addEventListener('storage', (event) => {
+  if (remotePage || library) return;
   if ((event.key === STORAGE_KEY || event.key === null) && event.newValue !== savedDeck.snapshot) {
     saveConflict = true;
     persist();
@@ -1697,7 +1748,7 @@ byId('import-file').onchange = async (event) => {
   if (!file) return;
   try {
     if (file.size > 25 * 1024 * 1024) throw new Error('Choose an Orbit file under 25 MB.');
-    replaceDeck(parseDeck(await file.text()));
+    if (await replaceDeck(parseDeck(await file.text())) === false) return;
     notify('Presentation imported');
   } catch (error) {
     notify(error.message);
@@ -2051,9 +2102,11 @@ presentationViewport.addEventListener('click', (event) => {
 });
 
 document.addEventListener('click', (event) => {
+  if (viewerOnly) return;
   if (!event.target.closest('.project-menu')) openMenu(false);
 });
 document.addEventListener('keydown', (event) => {
+  if (viewerOnly || document.querySelector('#library-dialog[open], #sharing-dialog[open]')) return;
   if (presentation.open) {
     if (event.key === 'ArrowRight' || event.key === 'PageDown' ||
         (event.code === 'Space' && !event.target.closest('button'))) navigatePresentation(1);
@@ -2093,6 +2146,7 @@ document.addEventListener('keydown', (event) => {
   }
 });
 function releaseSpace() {
+  if (viewerOnly) return;
   spaceHeld = false;
   setTool(tool);
 }
@@ -2102,6 +2156,7 @@ document.addEventListener('keyup', (event) => {
 window.addEventListener('blur', releaseSpace);
 
 new ResizeObserver(() => {
+  if (viewerOnly) return;
   setPanelState('story-panel', 'toggle-story');
   setPanelState('inspector-panel', 'toggle-inspector');
   if (showContext) fitCanvas();
@@ -2114,7 +2169,46 @@ new ResizeObserver(() => {
   }
 }).observe(presentationViewport);
 
-persist();
-render();
-fitCanvas();
+// A hosted tab never reads or writes local project data.
+sharing = setupSharing({
+  getDeck: () => deck,
+  replaceRemote: loadProject,
+  notify,
+  getStopId: () => activeStop()?.id,
+  canSync: () => !drag && !presentation.open && !byId('stop-dialog').open && tool === 'select' &&
+    !document.activeElement?.matches('input, textarea, select, [contenteditable]'),
+  showViewer(snapshot) {
+    viewerOnly = true;
+    deck = snapshot;
+    if (updateReader) updateReader(audienceSnapshot());
+    else updateReader = startReader(audienceSnapshot());
+  },
+});
+byId('share-deck').onclick = () => { openMenu(false); sharing.open(); };
+byId('open-library').onclick = () => { openMenu(false); library.open(); };
+if (remotePage) {
+  for (const id of ['new-deck', 'open-library', 'open-sample', 'import-deck']) byId(id).hidden = true;
+  byId('local-decks').hidden = false;
+  byId('open-help').onclick = event => { event.currentTarget.target = '_blank'; };
+} else {
+  if (!savedDeck.error) {
+    document.body.inert = true;
+    try {
+      library = await setupLibrary({
+        initialDeck: deck, replaceLocal: loadProject, notify,
+        onError(message) { saveStatus('Autosave paused · ' + message, true); notify(message); },
+      });
+      deck = library.current();
+      selectedFrameId = deck.frames[0]?.id;
+    } catch (error) {
+      notify('Library unavailable. Using single-deck storage. ' + error.message);
+    } finally {
+      document.body.inert = false;
+    }
+  }
+  byId('open-library').hidden = !library;
+  persist();
+  render();
+  fitCanvas();
+}
 if (savedDeck.error) notify('Autosave is paused. Open the project menu to download or back up the stored deck.');
