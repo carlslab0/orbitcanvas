@@ -9,8 +9,8 @@ Five updates, each with its own testable release and a pause for webview feedbac
 | Update | Milestone | First test tag | Accepted tag | Status |
 | --- | --- | --- | --- | --- |
 | 1 | Independent story stops | `v0.2.0-rc.1` | `v0.2.0` | Accepted for continuation |
-| 2 | Object animations and in-app Help | `v0.3.0-rc.1` | `v0.3.0` | Candidate ready for webview feedback |
-| 3 | Creative editing tools | `v0.4.0-rc.1` | `v0.4.0` | Planned |
+| 2 | Object animations and in-app Help | `v0.3.0-rc.1` | `v0.3.0` | Accepted for continuation |
+| 3 | Creative editing tools | `v0.4.0-rc.1` | `v0.4.0` | Candidate ready for webview feedback |
 | 4 | Presenter tools and exports | `v0.5.0-rc.1` | `v0.5.0` | Planned |
 | 5 | Deck library and collaboration | `v0.6.0-rc.1` | `v0.6.0` | Planned |
 
@@ -69,8 +69,8 @@ Five updates, each with its own testable release and a pause for webview feedbac
 | Update 1 candidate | Ready for review | `v0.2.0-rc.1` · 17 Chromium checks passed · [Private Cloud webview](https://5ccdacaa5510819181588447ad00f65a--3000--preview.chatgpt.site/) |
 | Update 1 acceptance | Complete | User asked to continue. Local `v0.2.0` points to the exact tested candidate. The verified GitHub source remains on `update/independent-story-stops`. |
 | Update 2 candidate | Ready for review | `v0.3.0-rc.1` · 20 Chromium checks · [Private Cloud webview](https://5ccdacaa5510819181588447ad00f65a--3000--preview.chatgpt.site/) |
-| Update 2 acceptance | Pending | Record the user's animation and Help feedback, then tag the accepted release before Update 3. |
-| Update 3 candidate and acceptance | Pending | Same evidence and user test checkpoint |
+| Update 2 acceptance | Complete | User requested continuation. Local v0.3.0 matches v0.3.0-rc.1 at 94e4e05. |
+| Update 3 candidate | Ready for review | v0.4.0-rc.1 on update/creative-editing. Acceptance pending. |
 | Update 4 candidate and acceptance | Pending | Same evidence and user test checkpoint |
 | Update 5 candidate and acceptance | Pending | Same evidence and user test checkpoint |
 
@@ -86,4 +86,11 @@ Five updates, each with its own testable release and a pause for webview feedbac
 - Check out `v0.3.0-rc.1` from its Git bundle or use the verified `update/object-animations` GitHub branch. Start it with `python3 serve.py --bind 0.0.0.0 --port 3000`.
 - Use `python3 tests/smoke.py http://localhost:3000/` with Playwright Chromium installed. Version 1 and 2 browser saves stay in their original keys. The candidate writes to `orbit.deck.v3`. Its portable JSON format is version 3.
 - Add a text box and arrow, select a stop, then choose **Animate**. Add effects and preview them. Use Next and Previous to move through effects, then use the map to jump back. Choose **Help** to find instructions and return to the editor.
-- The candidate awaits webview feedback. Git transport still lacks access for publishing tags. Automatic approval review also rejected moving the shared default branch. The candidate branch and local bundle preserve the tested code and checkpoints.
+- The candidate was accepted for continuation. Git transport still lacks access for publishing tags. Automatic approval review also rejected moving the shared default branch. The candidate branch and local bundle preserve the tested code and checkpoints.
+
+### Update 3 resume notes
+
+- Check out the local tag `v0.4.0-rc.1` from the bundle or use GitHub branch `update/creative-editing`. Run `python3 serve.py --bind 0.0.0.0 --port 3000` and `python3 tests/smoke.py http://localhost:3000/`. The [private webview](https://5ccdacaa5510819181588447ad00f65a--3000--preview.chatgpt.site/) uses that port.
+- The editor saves to `orbit.deck.v4` and leaves v1 through v3 in place. Export JSON before switching versions. The legacy fixture and animation round-trip tests are in tests/smoke.py.
+- Select a frame, choose Process, then use Multi to select the three labels. Drag, undo, align, duplicate and lock. Select a single label to copy its style. Try cropping an image and resetting it. Help covers each step.
+- After webview acceptance, tag the exact accepted build as v0.4.0 and start presenter tools. For revisions increment the candidate suffix.

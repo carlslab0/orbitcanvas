@@ -31,6 +31,10 @@ let saveConflict = false;
 let deck = savedDeck.deck ?? createSampleDeck();
 let selectedFrameId = deck.frames[0]?.id;
 let selectedItemId;
+const selectedIds = new Set();
+const selection = () => selectedFrame()?.items.filter(item => selectedIds.has(item.id)) ?? [];
+let copiedStyle;
+
 let selectedStoryId;
 let selectedConnectionId;
 let builder;
@@ -72,6 +76,128 @@ const targetLabels = { frame: 'Frame', object: 'Object', region: 'Canvas region'
 const selectedConnection = () => deck.connections.find(({ id }) => id === selectedConnectionId);
 const picking = () => tool === 'group' || tool === 'connect';
 
+
+function chooseItems(items) {
+  selectedIds.clear();
+  for (const item of items) selectedIds.add(item.id);
+  selectedItemId = items.at(-1)?.id;
+}
+
+function arrange(frame, items, action) {
+  const horizontal = ['left', 'right', 'across', 'center'].includes(action);
+  const axis = horizontal ? 'x' : 'y';
+  const size = horizontal ? 'w' : 'h';
+  const start = Math.min(...items.map(item => item[axis]));
+  const end = Math.max(...items.map(item => item[axis] + item[size]));
+  if (action === 'across' || action === 'down') {
+    const gap = (end - start - items.reduce((sum, item) => sum + item[size], 0)) / (items.length - 1);
+    let cursor = start;
+    for (const item of items.sort((a, b) => a[axis] - b[axis])) {
+      item[axis] = Math.round(cursor);
+      cursor += item[size] + gap;
+    }
+  } else if (action === 'front' || action === 'back') {
+    const other = frame.items.filter(item => !items.includes(item));
+    frame.items = action === 'front' ? [...other, ...items] : [...items, ...other];
+  } else if (action === 'duplicate') {
+    const offset = (axis, size) => {
+      const room = frame[size] - Math.max(...items.map(item => item[axis] + item[size]));
+      return room >= 16 ? 16 : -Math.min(16, Math.max(0, Math.min(...items.map(item => item[axis]))));
+    };
+    const dx = offset('x', 'w'), dy = offset('y', 'h');
+    const copies = items.map(item => newItem(item.type, { ...item, x: item.x + dx, y: item.y + dy }));
+    frame.items.push(...copies);
+    chooseItems(copies);
+  } else {
+    const fraction = ['center', 'middle'].includes(action) ? 0.5 : ['right', 'bottom'].includes(action) ? 1 : 0;
+    for (const item of items) item[axis] = Math.round(start + fraction * (end - start - item[size]));
+  }
+}
+
+function addArrangeControls(frame) {
+  const items = selection();
+  const editable = items.filter(item => !item.locked);
+  const locked = editable.length !== items.length;
+  const actions = { duplicate: 'Duplicate', lock: locked ? 'Unlock' : 'Lock', front: 'To front', back: 'To back' };
+  if (editable.length > 1) Object.assign(actions, {
+    left: 'Left', center: 'Center', right: 'Right', top: 'Top', middle: 'Middle', bottom: 'Bottom',
+  });
+  if (editable.length > 2) Object.assign(actions, { across: 'Space ↔', down: 'Space ↕' });
+  if (items.length > 1 && editable.length) actions.remove = 'Delete';
+  const group = document.createElement('div');
+  group.className = 'field-group';
+  group.innerHTML = '<h3>' + (items.length > 1 ? items.length + ' selected' : 'Arrange') + '</h3>' +
+    (locked ? '<p class="inspector-hint">Locked objects stay in place.</p>' : '') +
+    '<div class="arrange">' + Object.entries(actions).map(([key, label]) =>
+      '<button class="secondary-button" data-arrange="' + key + '"' +
+      (!editable.length && key !== 'lock' ? ' disabled' : '') + '>' + label + '</button>').join('') + '</div>';
+  group.onclick = event => {
+    const action = event.target.dataset.arrange;
+    if (!action) return;
+    if (action === 'remove') return deleteSelection();
+    mutate(() => {
+      if (action === 'lock') items.forEach(item => { item.locked = !locked; });
+      else arrange(frame, editable, action);
+    });
+  };
+  inspector.prepend(group);
+}
+
+function addStyleControls(frame, item) {
+  const text = item.type === 'text';
+  if (!text && item.type !== 'image') return;
+  const group = document.createElement('div');
+  group.className = 'field-group';
+  const fields = text ? [
+    ['fontSize', 'Size (px)', Math.round(clamp(frame.w * .042, 12, 36)), 6, 500],
+    ['weight', 'Weight', 680, 100, 900], ['spacing', 'Letter gap (px)', 0, -5, 50],
+  ] : [
+    ['zoom', 'Zoom (%)', 100, 100, 600], ['cropX', 'Across (%)', 50, 0, 100], ['cropY', 'Down (%)', 50, 0, 100],
+  ];
+  group.innerHTML = '<h3>' + (text ? 'Typography' : 'Crop image') + '</h3>' +
+    '<div class="geometry-grid">' + fields.map(([key, label, initial, min]) =>
+      field(label, key, item[key] ?? initial, { type: 'number', min })).join('') +
+    (text ? '<label class="field-label"><span>Alignment</span><select id="align">' +
+      ['left', 'center', 'right'].map(value => '<option' + (item.align === value ? ' selected' : '') + '>' + value + '</option>').join('') +
+      '</select></label>' : '') + '</div>' +
+    (text ? '<div class="arrange"><button class="secondary-button" id="copy-style">Copy style</button><button class="secondary-button" id="paste-style">Paste style</button></div>'
+      : '<button class="secondary-button" id="reset-crop">Reset crop</button>');
+  inspector.firstElementChild.after(group);
+  for (const [key, , initial, min, max] of fields) {
+    byId(key).max = max;
+    bindField(key, item, key, value => value ? clamp(Math.round(Number(value)), min, max) : initial);
+  }
+  if (text) {
+    bindField('align', item, 'align');
+    byId('paste-style').disabled = !copiedStyle;
+    byId('copy-style').onclick = () => {
+      copiedStyle = Object.fromEntries(['fontSize', 'spacing', 'weight', 'align', 'color'].map(key => [key, item[key]]));
+      byId('paste-style').disabled = false;
+      notify('Style copied. Select another text box to paste.');
+    };
+    byId('paste-style').onclick = () => mutate(() => Object.assign(item, copiedStyle));
+  } else {
+    byId('reset-crop').onclick = () => mutate(() => {
+      delete item.zoom;
+      delete item.cropX;
+      delete item.cropY;
+    });
+  }
+}
+
+function layoutItems(layout) {
+  const labels = layout === 'compare' ? ['Before', 'After'] : ['Discover', 'Build', 'Share'];
+  const stride = 510 / labels.length;
+  return labels.flatMap((text, i) => {
+    const x = 31 + stride * i;
+    const w = stride - 12;
+    return [
+      newItem('shape', { x, y: 145, w, h: 136, color: ['#e7dfff', '#c4f4e7', '#ffe4ba'][i] }),
+      newItem('text', { x, y: 169, w, h: 32, text: '0' + (i + 1), fontSize: 16, align: 'center', color: '#584292' }),
+      newItem('text', { x, y: 205, w, h: 56, text, fontSize: 23, align: 'center' }),
+    ];
+  });
+}
 
 function notify(message) {
   const toast = byId('toast');
@@ -121,6 +247,7 @@ function setSelection(frameId, itemId) {
   selectedStoryId = undefined;
   selectedConnectionId = undefined;
   selectedFrameId = frameId;
+  selectedIds.clear();
   selectedItemId = itemId;
   inspectorTab = 'frame';
   render();
@@ -182,14 +309,21 @@ function artMarkup(illustration) {
 }
 
 function itemMarkup(item, editing) {
-  const selected = editing && item.id === selectedItemId;
+  const selected = editing && selectedIds.has(item.id);
+  const typography = item.type !== 'text' ? '' :
+    (item.fontSize ? 'font-size:' + px(item.fontSize) + ';' : '') +
+    (item.weight ? 'font-weight:' + item.weight + ';' : '') +
+    'letter-spacing:' + px(item.spacing ?? 0) + ';text-align:' + (item.align ?? 'left');
+  const focus = (item.cropX ?? 50) + '% ' + (item.cropY ?? 50) + '%';
+  const crop = item.zoom || item.cropX != null || item.cropY != null
+    ? 'object-fit:cover;object-position:' + focus + ';transform-origin:' + focus + ';transform:scale(' + ((item.zoom ?? 100) / 100) + ')' : '';
   const color = item.type === 'text' ? 'color' : item.type === 'arrow' ? '--arrow-color' : 'background-color';
   const content = item.type === 'image' && item.src
-    ? `<img src="${escapeHtml(item.src)}" alt="${escapeHtml(item.text)}" draggable="false" referrerpolicy="no-referrer">`
+    ? `<img style="${crop}" src="${escapeHtml(item.src)}" alt="${escapeHtml(item.text)}" draggable="false" referrerpolicy="no-referrer">`
     : item.type === 'text' ? escapeHtml(item.text) : '';
   return `<div class="frame-item item-${item.type}${selected ? ' selected' : ''}" data-item-id="${item.id}"
     ${item.type === 'arrow' ? `data-direction="${item.direction}"` : ''}
-    style="left:${px(item.x)};top:${px(item.y)};width:${px(item.w)};height:${px(item.h)};${color}:${item.color}">${content}</div>`;
+    style="left:${px(item.x)};top:${px(item.y)};width:${px(item.w)};height:${px(item.h)};${color}:${item.color};${typography}">${content}</div>`;
 }
 
 function pathMarkup() {
@@ -286,7 +420,7 @@ function renderWorld(target, editing) {
         ${frame.items.map((item) => itemMarkup(item, editing)).join('')}
       </div>
       ${selected && !item && tool === 'select' ? '<span class="resize-handle" data-resize aria-hidden="true"></span>' : ''}
-      ${item ? `<span class="resize-handle item-resize" data-resize data-item-id="${item.id}"
+      ${item && !item.locked && selectedIds.size === 1 ? `<span class="resize-handle item-resize" data-resize data-item-id="${item.id}"
         style="left:${px(item.x + item.w)};top:${px(item.y + item.h)};--handle-scale:${1 / camera.scale}"
         aria-hidden="true"></span>` : ''}
       ${!editing ? `<button class="frame-jump" aria-label="${position ? `Go to frame ${position}` : 'View frame'}: ${escapeHtml(frame.title || 'Untitled frame')}"></button>` : ''}
@@ -604,6 +738,11 @@ function renderInspector() {
     render();
   };
   if (item) {
+    if (selectedIds.size > 1 || item.locked) {
+      inspector.replaceChildren();
+      addArrangeControls(frame);
+      return;
+    }
     const shapeTypes = ['shape', 'circle', 'line', 'arrow'];
     const shape = shapeTypes.includes(item.type);
     inspector.innerHTML = `<div class="field-group">
@@ -635,6 +774,8 @@ function renderInspector() {
       };
     }
     bindGeometry(item, 1);
+    addStyleControls(frame, item);
+    addArrangeControls(frame);
     byId('delete-element').onclick = deleteSelection;
     return;
   }
@@ -651,6 +792,10 @@ function renderInspector() {
   const connections = deck.connections.filter(({ from, to }) => from === frame.id || to === frame.id);
   inspector.innerHTML = `
     ${motionFields(stop)}
+    <div class="field-group"><h3>New frame from layout</h3><div class="arrange">
+      <button class="secondary-button" id="compare">Compare</button>
+      <button class="secondary-button" id="process">Process</button>
+    </div></div>
     <div class="field-group"><h3>Content</h3>
       ${field('Title', 'frame-title', frame.title)}
       ${field('Subtitle', 'frame-subtitle', frame.subtitle, { multiline: true })}
@@ -677,6 +822,7 @@ function renderInspector() {
     </div>`;
   bindMotionFields(stop);
   bindStoryOrder(stop, 'frame');
+  for (const layout of ['compare', 'process']) byId(layout).onclick = () => addFrame(layout);
   if (!stop) byId('add-frame-stop').onclick = () => insertStop(newStop({ type: 'frame', frameId: frame.id }));
   bindField('frame-title', frame, 'title');
   bindField('frame-subtitle', frame, 'subtitle');
@@ -694,6 +840,13 @@ function renderInspector() {
 }
 
 function render(inspect = true) {
+  if (!selectedItemId || !selectedIds.has(selectedItemId)) {
+    selectedIds.clear();
+    if (selectedItemId) selectedIds.add(selectedItemId);
+  }
+  for (const id of selectedIds) {
+    if (!selectedFrame()?.items.some(item => item.id === id)) selectedIds.delete(id);
+  }
   if (document.activeElement !== byId('deck-name')) byId('deck-name').value = deck.title;
   byId('undo').disabled = !history.canUndo;
   byId('redo').disabled = !history.canRedo;
@@ -775,14 +928,16 @@ function renderMinimap() {
     </span><span class="minimap-caption">${icon('map')} Overview</span>`;
 }
 
-function addFrame() {
+function addFrame(layout) {
+  const template = ['compare', 'process'].includes(layout);
   setTool('select');
   const bounds = boundsForFrames(deck.frames);
   const frame = newFrame({
-    title: `Frame ${deck.frames.length + 1}`,
+    title: template ? (layout === 'compare' ? 'Compare' : 'Our process') : `Frame ${deck.frames.length + 1}`,
     x: deck.frames.length ? bounds.x + bounds.w + 80 : -280,
     y: deck.frames.length ? bounds.y + 48 : -160,
   });
+  if (template) frame.items = layoutItems(layout);
   mutate(() => {
     deck.frames.push(frame);
     deck.story.push(newStop({ type: 'frame', frameId: frame.id }, { automatic: true }));
@@ -838,8 +993,15 @@ function duplicateFrame() {
     deck.frames.splice(deck.frames.indexOf(frame) + 1, 0, clone);
     const beside = storyEntry(frameStop(deck, frame.id)?.id);
     const next = newStop({ type: 'frame', frameId: clone.id }, { automatic: true });
-    if (beside) beside.siblings.splice(beside.index + 1, 0, next);
-    else deck.story.push(next);
+    if (beside) {
+      const ids = new Map(frame.items.map((item, index) => [item.id, clone.items[index].id]));
+      next.effects = beside.node.effects.filter(effect => ids.has(effect.itemId))
+        .map(effect => newEffect(ids.get(effect.itemId), effect.kind));
+      next.visibility = beside.node.visibility.filter(entry => ids.has(entry.itemId))
+        .map(entry => ({ ...entry, itemId: ids.get(entry.itemId) }));
+      next.transition = { ...beside.node.transition };
+      beside.siblings.splice(beside.index + 1, 0, next);
+    } else deck.story.push(next);
     selectedStoryId = undefined;
     selectedFrameId = clone.id;
   });
@@ -865,9 +1027,10 @@ function deleteSelection() {
   const frame = selectedFrame();
   if (!frame) return;
   const item = selectedItem();
+  if (item && selection().every(element => element.locked)) return;
   mutate(() => {
     if (item) {
-      frame.items = frame.items.filter(({ id }) => id !== item.id);
+      frame.items = frame.items.filter(element => element.locked || !selectedIds.has(element.id));
     } else {
       const index = deck.frames.indexOf(frame);
       deck.frames.splice(index, 1);
@@ -971,7 +1134,7 @@ function setTool(value) {
   const pathChanged = (tool === 'path') !== (value === 'path');
   const wasPicking = picking();
   tool = value;
-  for (const name of ['select', 'pan', 'path', 'group', 'connect']) {
+  for (const name of ['select', 'multi', 'pan', 'path', 'group', 'connect']) {
     const button = byId(`${name}-tool`);
     button.classList.toggle('selected', name === tool);
     button.setAttribute('aria-pressed', name === tool);
@@ -1474,6 +1637,10 @@ byId('minimap').onclick = fitCanvas;
 byId('zoom-in').onclick = () => zoomTo(camera.scale * 1.2);
 byId('zoom-out').onclick = () => zoomTo(camera.scale / 1.2);
 byId('zoom-level').onclick = () => zoomTo(1);
+byId('multi-tool').onclick = () => {
+  setTool(tool === 'multi' ? 'select' : 'multi');
+  if (tool === 'multi') notify('Tap objects in one frame to select them. Drag to move together.');
+};
 byId('select-tool').onclick = () => setTool('select');
 byId('pan-tool').onclick = () => setTool('pan');
 byId('path-tool').onclick = () => setTool(tool === 'path' ? 'select' : 'path');
@@ -1578,13 +1745,26 @@ viewport.addEventListener('pointerdown', (event) => {
     choosePathFrame(frameId);
     return;
   }
-  if (!pan && !bending && (frameId !== selectedFrameId || itemId !== selectedItemId ||
+  const extend = !pan && !bending && !resize && itemId && frameId === selectedFrameId &&
+    (event.shiftKey || tool === 'multi');
+  const member = !pan && !bending && selectedIds.has(itemId);
+  if (extend && !member) {
+    selectedIds.add(itemId);
+    selectedItemId = itemId;
+    selectedConnectionId = selectedStoryId = undefined;
+    render();
+  } else if (!member && !pan && !bending && (frameId !== selectedFrameId || itemId !== selectedItemId ||
       selectedStoryId || selectedConnectionId)) {
     setSelection(frameId, itemId);
   }
   const target = pan ? camera : bending ? activeStop() : selectedItem() ?? selectedFrame();
   if (!target) return;
+  const moving = !pan && !bending && itemId ? selection().filter(item => !item.locked)
+    .map(item => ({ item, x: item.x, y: item.y })) : [];
   drag = {
+    single: member && !extend && selectedIds.size > 1 ? itemId : undefined,
+    moving, toggle: extend && member ? itemId : undefined,
+    blocked: !pan && !bending && selectedFrame()?.items.find(item => item.id === itemId)?.locked,
     id: event.pointerId, pan, resize, target, moved: false,
     startX: event.clientX, startY: event.clientY,
     x: target.x, y: target.y, w: target.w, h: target.h,
@@ -1617,7 +1797,11 @@ viewport.addEventListener('pointermove', (event) => {
   const dx = event.clientX - drag.startX;
   const dy = event.clientY - drag.startY;
   if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
-  if (!drag.moved && !drag.pan) history.record(deck);
+  if (drag.blocked) {
+    drag.toggle = drag.single = undefined;
+    return;
+  }
+  if (!drag.moved && !drag.pan) drag.before = structuredClone(deck);
   drag.moved = true;
   if (drag.pan) {
     camera.x = drag.x + dx;
@@ -1636,6 +1820,15 @@ viewport.addEventListener('pointermove', (event) => {
       item ? Math.max(1, frame.w - item.x) : 100000));
     drag.target.h = Math.round(clamp(drag.h + dy / camera.scale, item ? 1 : 48,
       item ? Math.max(1, frame.h - item.y) : 100000));
+  } else if (drag.moving.length) {
+    const shift = (delta, axis, size) => clamp(Math.round(delta / camera.scale),
+      -Math.max(0, Math.min(...drag.moving.map(entry => entry[axis]))),
+      Math.max(0, Math.min(...drag.moving.map(entry => frame[size] - entry[axis] - entry.item[size]))));
+    const moveX = shift(dx, 'x', 'w'), moveY = shift(dy, 'y', 'h');
+    for (const entry of drag.moving) {
+      entry.item.x = entry.x + moveX;
+      entry.item.y = entry.y + moveY;
+    }
   } else {
     drag.target.x = Math.round(clamp(drag.x + dx / camera.scale, item ? 0 : -10000000,
       item ? Math.max(0, frame.w - item.w) : 10000000));
@@ -1655,8 +1848,23 @@ function finishDrag(event) {
   }
   const text = event.type === 'pointerup' && !drag.moved && !drag.pan && !drag.resize && !drag.normal
     ? selectedItem() : undefined;
+  if (drag.single && !drag.moved && event.type === 'pointerup') {
+    const id = drag.single;
+    drag = undefined;
+    setSelection(selectedFrameId, id);
+    return;
+  }
+  if (drag.toggle && !drag.moved && event.type === 'pointerup') {
+    chooseItems(selection().filter(item => item.id !== drag.toggle));
+    drag = undefined;
+    render();
+    return;
+  }
   if (!drag.pan && drag.moved) {
-    persist();
+    if (event.type === 'pointerup') {
+      history.record(drag.before);
+      persist();
+    } else deck = drag.before;
     render();
   }
   drag = undefined;
@@ -1744,7 +1952,13 @@ document.addEventListener('keydown', (event) => {
     return;
   }
   if (byId('shortcuts-dialog').open || byId('stop-dialog').open) return;
+  if (drag) {
+    if (event.key === 'Escape') finishDrag({ pointerId: drag.id, type: 'cancel' });
+    return;
+  }
   if (event.key === 'Escape') {
+    if (tool === 'multi') setTool('select');
+    if (selectedIds.size > 1) setSelection(selectedFrameId);
     openMenu(false);
     if (tool === 'path' || tool === 'region' || picking()) setTool('select');
   }

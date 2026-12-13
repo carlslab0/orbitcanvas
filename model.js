@@ -1,9 +1,9 @@
 import { DEFAULT_MOVE } from './story.js';
 import { EFFECT_LABELS } from './animation.js';
 
-const DECK_VERSION = 3;
-export const STORAGE_KEY = 'orbit.deck.v3';
-const LEGACY_STORAGE_KEYS = ['orbit.deck.v2', 'orbit.deck.v1'];
+const DECK_VERSION = 4;
+export const STORAGE_KEY = 'orbit.deck.v4';
+const LEGACY_STORAGE_KEYS = ['orbit.deck.v3', 'orbit.deck.v2', 'orbit.deck.v1'];
 
 const THEMES = ['violet', 'aqua', 'amber', 'coral', 'white'];
 const ILLUSTRATIONS = ['orbit', 'globe', 'signal', 'spark'];
@@ -92,6 +92,13 @@ export function newItem(type, properties = {}) {
     text: stringOr(text, defaults.text),
     color: colorOr(color, defaults.color),
   };
+  if (properties.locked === true) item.locked = true;
+  const ranges = type === 'text' ? { fontSize: [6, 500], spacing: [-5, 50], weight: [100, 900] }
+    : type === 'image' ? { zoom: [100, 600], cropX: [0, 100], cropY: [0, 100] } : {};
+  for (const [key, [min, max]] of Object.entries(ranges)) {
+    if (Number.isFinite(properties[key])) item[key] = Math.max(min, Math.min(max, properties[key]));
+  }
+  if (type === 'text' && ['left', 'center', 'right'].includes(properties.align)) item.align = properties.align;
   if (type === 'image') {
     const source = imageSource(properties.src);
     if (source) item.src = source;
@@ -184,7 +191,7 @@ export function parseDeck(text) {
   if (!isRecord(document) || !Array.isArray(document.frames)) {
     throw new Error('The file does not contain an Orbit presentation.');
   }
-  if (document.version !== undefined && ![1, 2, DECK_VERSION].includes(document.version)) {
+  if (document.version !== undefined && ![1, 2, 3, DECK_VERSION].includes(document.version)) {
     throw new Error('This Orbit presentation uses an unsupported format version.');
   }
 

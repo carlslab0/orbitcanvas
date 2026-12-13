@@ -1375,3 +1375,7 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
   .app-header .help-link span { display: none; }
   .inspector-tabs { gap: 3px; }
 }
+
+.arrange { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.arrange button { min-height: 32px; font-size: 12px; justify-content: center; }
+#viewport .frame-item.selected { outline: 3px solid #34c5bc; box-shadow: 0 0 0 2px white; }

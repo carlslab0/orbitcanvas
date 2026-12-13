@@ -27,7 +27,7 @@ Open [localhost:3000](http://localhost:3000/). To self-host on an existing stati
 - The map button shows all frames at any time. The path button shows or hides the dotted story path. Labeled frame connections are visible in the overview and in zoom-out steps that include both endpoints.
 - Choose **Help** in the top bar for a plain-language guide to the editor, story, animations, presentation controls, and file handling.
 
-Orbit autosaves one active deck in the browser. The project menu exports an `.orbit.json` file with the frame layout, story structure, animations, connections, and content. Orbit opens version 1 and version 2 decks and saves the upgraded copy to its version 3 storage key. If a saved deck requires recovery, the project menu can download its raw data. When autosave pauses or browser storage fills, the current deck remains exportable.
+Orbit autosaves one active deck in the browser. The project menu exports an `.orbit.json` file with the frame layout, story structure, animations, connections, and content. Orbit opens version 1, 2 and 3 decks and saves the upgraded copy to its version 4 storage key. If a saved deck requires recovery, the project menu can download its raw data. When autosave pauses or browser storage fills, the current deck remains exportable.
 
 ## Verify
 

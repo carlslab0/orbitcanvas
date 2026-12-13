@@ -285,7 +285,7 @@ def exercise_storage_migration(browser, url):
         page.goto(url)
         story = page.locator("#story-list .story-text strong")
         expect(story).to_have_text(["Overview first", "Introduction", "Related frames", "Second related view", "Details", "End"])
-        state = page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v3'))")
+        state = page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v4'))")
         assert page.evaluate("localStorage.getItem('orbit.deck.v1')") == legacy
         assert state["story"][0]["id"] == "before"
         assert state["story"][4]["transition"]["duration"] == 620
@@ -299,7 +299,7 @@ def exercise_storage_migration(browser, url):
         second.locator("#deck-name").fill("Change from stale tab")
         second.locator("#deck-name").press("Tab")
         expect(second.locator("#save-status")).to_contain_text("Autosave paused")
-        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v3')).title") == "Saved in first tab"
+        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v4')).title") == "Saved in first tab"
     v2 = json.dumps({
         "version": 2, "title": "Version two deck",
         "frames": [{"id": "intro", "title": "Introduction"}],
@@ -314,15 +314,15 @@ def exercise_storage_migration(browser, url):
         expect(page.locator("#deck-name")).to_have_value("Version two deck")
         expect(page.locator("#story-list .story-text strong")).to_have_text(["First stop"])
         assert page.evaluate("localStorage.getItem('orbit.deck.v2')") == v2
-        migrated = page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v3'))")
+        migrated = page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v4'))")
         assert migrated["story"][0]["children"][0]["effects"] == []
     with browser.new_context() as context:
         page = context.new_page()
-        page.add_init_script("""localStorage.setItem('orbit.deck.v3', '{"version":99,"frames":[]}')""")
+        page.add_init_script("""localStorage.setItem('orbit.deck.v4', '{"version":99,"frames":[]}')""")
         page.goto(url)
         expect(page.locator("#save-status")).to_contain_text("Autosave paused")
         page.locator("#add-frame").click()
-        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v3')).version") == 99
+        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v4')).version") == 99
     with browser.new_context() as context:
         page = context.new_page()
         page.add_init_script("""Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };""")
@@ -330,7 +330,7 @@ def exercise_storage_migration(browser, url):
         expect(page.locator("#save-status")).to_contain_text("Local save unavailable")
         page.locator("#add-frame").click()
         expect(page.locator("#story-list .story-row")).to_have_count(5)
-        assert page.evaluate("localStorage.getItem('orbit.deck.v3')") is None
+        assert page.evaluate("localStorage.getItem('orbit.deck.v4')") is None
     print("PASS Migrate version one and two decks without overwriting them, and protect newer, full or competing storage")
 
 
@@ -441,6 +441,68 @@ def exercise_animations(page, url, directory):
     print("PASS Preserve independent effects on repeated stops, round-trip them, and skip missing objects")
 
 
+def exercise_creative(page, url, touch=None):
+    page.set_default_timeout(4000)
+    page.goto(url)
+    page.locator("#process").click()
+    frame = page.locator("#viewport .frame.selected")
+    names = frame.locator(".item-text")
+    expect(names).to_have_count(6)
+    if touch:
+        page.locator("#multi-tool").tap()
+        for i in [1, 3, 5]:
+            names.nth(i).tap()
+    else:
+        names.nth(1).click()
+        for i in [3, 5]:
+            names.nth(i).click(modifiers=["Shift"])
+    selected = frame.locator(".frame-item.selected")
+    expect(selected).to_have_count(3)
+    coords = lambda: selected.evaluate_all("els => els.map(el => el.offsetTop)")
+    before = coords()
+    drag_center(page, names.nth(3), 0, -18, touch)
+    assert coords()[0] < before[0] and len(set(coords())) == 1
+    page.locator("#undo").click()
+    assert coords() == before
+    if touch:
+        print("PASS Select and move three objects together by touch, then undo")
+        return
+    action = lambda key: page.locator(f'[data-arrange="{key}"]').click()
+    box = names.nth(3).bounding_box()
+    page.mouse.move(box["x"] + 20, box["y"] + 10)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 20, box["y"] - 10)
+    assert coords() != before
+    page.keyboard.press("Escape")
+    page.mouse.up()
+    assert coords() == before
+    expect(page.locator("#redo")).to_be_enabled()
+    action("left")
+    assert len(set(selected.evaluate_all("els => els.map(el => el.offsetLeft)"))) == 1
+    page.locator("#undo").click()
+    action("across")
+    action("front")
+    expect(frame.locator(".frame-item").nth(6)).to_have_class("frame-item item-text selected")
+    action("duplicate")
+    expect(names).to_have_count(9)
+    page.locator("#undo").click()
+    expect(names).to_have_count(6)
+    names.last.click()
+    action("lock")
+    page.keyboard.press("Delete")
+    expect(names).to_have_count(6)
+    action("lock")
+    page.locator("#fontSize").fill("28")
+    page.locator("#fontSize").press("Tab")
+    page.locator("#copy-style").click()
+    names.nth(4).click()
+    page.locator("#paste-style").click()
+    expect(names.nth(4)).to_have_css("font-size", "28px")
+    page.reload()
+    expect(page.locator("#viewport .item-text").nth(-2)).to_have_css("font-size", "28px")
+    print("PASS Arrange, stack, duplicate, lock, and reuse styles in a process layout")
+
+
 def exercise_help(page, url):
     page.goto(url)
     page.locator("#deck-name").fill("Help test deck")
@@ -451,7 +513,7 @@ def exercise_help(page, url):
     assert page.url.endswith("help.html#animate")
     expect(page.locator("#animate")).to_contain_text("Preview animations")
     sections = page.locator(".help-topics section")
-    expect(sections).to_have_count(7)
+    expect(sections).to_have_count(8)
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth") <= 391
     page.get_by_role("link", name="Back to editor").click()
@@ -557,6 +619,12 @@ def exercise_editor(page, url, directory):
         "image => image.complete && image.naturalWidth > 0",
         arg=items.last.locator("img").element_handle(),
     )
+    page.locator("#zoom").fill("175")
+    page.locator("#zoom").press("Tab")
+    expect(items.last.locator("img")).to_have_css("transform", "matrix(1.75, 0, 0, 1.75, 0, 0)")
+    page.locator("#reset-crop").click()
+    expect(items.last.locator("img")).to_have_css("transform", "none")
+    print("PASS Crop and restore the original uploaded image")
     print("PASS Create and edit a frame, add text, shape and image, undo and redo")
 
     page.reload()
@@ -606,7 +674,7 @@ def exercise_editor(page, url, directory):
     exported = directory / "deck.json"
     downloading.value.save_as(exported)
     data = json.loads(exported.read_text(encoding="utf-8"))
-    assert data["version"] == 3
+    assert data["version"] == 4
     assert data["title"] == "Smoke Test Deck"
     assert len(data["frames"]) == 5
     assert data["frames"][-1]["title"] == "Release notes"
@@ -690,6 +758,10 @@ def main():
             exercise_zoom_step(context.new_page(), args.url)
         with browser.new_context(viewport={"width": 1440, "height": 900}) as context:
             exercise_independent_story(context.new_page(), args.url, Path(working_directory))
+        for touch in (False, True):
+            with browser.new_context(viewport={"width": 1440, "height": 900}, has_touch=touch) as context:
+                page = context.new_page()
+                exercise_creative(page, args.url, context.new_cdp_session(page) if touch else None)
         exercise_storage_migration(browser, args.url)
         with browser.new_context(viewport={"width": 1440, "height": 900}) as context:
             exercise_animations(context.new_page(), args.url, Path(working_directory))
