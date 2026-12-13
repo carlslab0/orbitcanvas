@@ -94,6 +94,8 @@ For a network deployment, use an HTTPS reverse proxy with site-level access cont
 - Use **Connect frames** to draw a relationship. Select the starting frame and then the destination. Select the line to label it or reverse its arrow. Use **Arrow** in the toolbar for an arrow shape inside a frame, with color, size, and direction in the inspector.
 - Open **Animate** for a story stop, choose an object, and add an **Appear**, **Fade in**, or **Fade out** effect. Set starting visibility and reorder effects. Choose **Preview animations** to try them. Next and Previous step through groups of effects before moving the camera.
 - Choose **Present**. Use the arrow keys to advance and the map button to jump to any frame from the overview. Press **Esc** to return to the editor. Orbit respects the browser’s reduced-motion preference.
+- Press **G** or tap the counter to preview destinations by title, section or number. Jump to a specific reveal and use **Return** in the finder to resume at the previous reveal. Type a number and press **Enter** to skip directly there.
+- Under **Presenter**, set a time budget, pause or restart the timer and open **Timing by stop**. Review the previous run with the same stop list or export a local CSV. The projector stays on your current view while you browse.
 - The map button shows all frames at any time. The path button shows or hides the dotted story path. Labeled frame connections are visible in the overview and in zoom-out steps that include both endpoints.
 - Choose **Help** in the top bar for a plain-language guide to the editor, story, animations, presentation controls, and file handling.
 

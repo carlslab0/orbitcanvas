@@ -1,3 +1,4 @@
+import { setupNavigator } from './navigator.js';
 import { setupStageFocus } from './focus.js';
 import { syncMedia } from './media.js';
 import { setupPresenterTools, paintPresenterTools, mapPresenterPoint } from './presenter.js';
@@ -212,11 +213,11 @@ export function setupExploration(stage, panel, pause, report) {
   });
   stage.addEventListener('close', () => reset(false));
   stage.querySelector('.presentation-controls').addEventListener('click', event => {
-    if (event.target.closest('button:not(#presentation-path)')) reset();
+    if (event.target.closest('button:not(#presentation-path,.stop-finder)')) reset();
   }, true);
   window.addEventListener('keydown', event => {
     if (!stage.isConnected || (stage.matches('dialog') && !stage.open) ||
-        event.altKey || event.metaKey || event.ctrlKey || event.target.closest?.('select,audio,video,input,textarea')) return;
+        event.altKey || event.metaKey || event.ctrlKey || event.target.closest?.('#stop-finder,select,audio,video,input,textarea')) return;
     const key = event.key.toLowerCase();
     if (key === 'e' && !event.repeat) toggle.click();
     else if (['=', '+', '-'].includes(key)) move(key === '-' ? 1 / 1.4 : 1.4);
@@ -251,10 +252,15 @@ export function setupPlaybackTools(stage, next, back, ended, restart, report) {
   const [toggle, speed, repeat, screen] = panel.children;
   const canvas = stage.querySelector('.viewport');
   let timer, start, ownsScreen = false;
+  function showPlayIcon(playing) {
+    toggle.innerHTML = '<svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15" fill="currentColor"><path d="' +
+      (playing ? 'M3 2h3.5v12H3zm6.5 0H13v12H9.5z' : 'M3 1.5 14 8 3 14.5Z') + '"/></svg>';
+  }
+  showPlayIcon(false);
   function play(active) {
     clearTimeout(timer);
     timer = undefined;
-    toggle.textContent = active ? 'Ⅱ' : '▶︎';
+    showPlayIcon(active);
     toggle.title = active ? 'Pause autoplay' : 'Start autoplay';
     toggle.setAttribute('aria-label', toggle.title);
     toggle.setAttribute('aria-pressed', String(active));
@@ -437,6 +443,14 @@ export function startReader(data, live = false, localSession) {
   }
   explore = setupPlaybackTools(stage, () => advance(1), () => advance(-1),
     () => forward.disabled, () => { if (!blank()) { index = 0; cursor = 0; draw(); } });
+  setupNavigator(stage, () => ({ data, index, cursor }), (number, reveal) => {
+    if (blank()) return;
+    explore.reset();
+    detail = undefined;
+    index = number;
+    cursor = Math.min(reveal, data.steps[index]?.effects.length || 0);
+    draw();
+  }, paintView);
   previous.onclick = () => advance(-1);
   forward.onclick = () => advance(1);
   controls.lastElementChild.onclick = () => { if (!blank()) { detail = undefined; index = -1; cursor = 0; draw(); } };
@@ -471,7 +485,7 @@ export function startReader(data, live = false, localSession) {
     } else advance(1);
   };
   window.onkeydown = event => {
-    if (event.target.closest('audio,video')) return;
+    if (event.target.closest('#stop-finder,audio,video,input,textarea,select')) return;
     if (event.key === 'Enter' && event.target.matches('[role="link"]')) return event.target.click();
     if (event.key === 'ArrowLeft' || event.key === 'PageUp') advance(-1);
     if (event.key === 'ArrowRight' || event.key === 'PageDown' || (event.key === ' ' && event.target === document.body)) advance(1);
@@ -518,7 +532,7 @@ export async function embedPictures(snapshot) {
 }
 
 export function readerScript() {
-  return [motionCurve, pointOnCurve, paintEffects, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, syncMedia, mapPresenterPoint, paintPresenterTools, setupPresenterTools, startReader].join('\n');
+  return [setupNavigator, motionCurve, pointOnCurve, paintEffects, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, syncMedia, mapPresenterPoint, paintPresenterTools, setupPresenterTools, startReader].join('\n');
 }
 
 export function offlineFile(data, css) {

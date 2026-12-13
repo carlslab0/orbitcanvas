@@ -6,6 +6,8 @@ import { setupCharts } from './charts.js';
 import { bindRichText, textMarkup } from './richtext.js';
 import { setupTopics } from './topics.js';
 import { setupDrawing, bindDrawingInspector, drawingMarkup } from './drawing.js';
+import { setupNavigator } from './navigator.js';
+import { setupPace } from './pace.js';
 import { setupPresenterTools } from './presenter.js';
 import { setupStageFocus } from './focus.js';
 import { selectedFrames, moveFrames, frameBounds, arrangeFrames, duplicateFrames } from './frameset.js';
@@ -16,7 +18,7 @@ import {
 } from './creative.js';
 import { setupLibrary } from './library.js';
 import { setupSharing } from './sharing.js';
-import { paintEffects, setupPlaybackTools, readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
+import { paintEffects, paintView, setupPlaybackTools, readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
 import {
   ARROW_DIRECTIONS, FONT_FAMILIES, makeId, webLink, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
   loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
@@ -1806,6 +1808,7 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
   const wasTemporary = Boolean(temporaryFrame);
   if (frame && !wasTemporary) returnCursor = effectCursor;
   presentationIndex = clamp(index, -1, presentationSteps.length - 1);
+  if (!resize && !frame) pace.visit(presentationIndex);
   temporaryFrame = frame;
   const step = frame ? { target: { type: 'frame', frameId: frame.id } } : presentationSteps[presentationIndex];
   const view = viewForStop(deck, step);
@@ -1866,7 +1869,7 @@ function syncPresentationEffects(cue) {
   byId('next-frame').setAttribute('aria-label', pending ? 'Next effect' : 'Next frame');
 }
 
-let audienceWindow, session, elapsedTimer, audienceURL, localPort;
+let audienceWindow, session, audienceTimer, audienceURL, localPort;
 let sequence = 0;
 
 // Project only rendered content, camera geometry and effects. Notes stay in the editor.
@@ -1887,7 +1890,11 @@ export function audienceSnapshot() {
   container.id = 'reader';
   renderWorld(container, false);
   container.querySelectorAll('.frame-jump').forEach(button => button.remove());
-  const steps = storySteps(deck).filter(stop => viewForStop(deck, stop)).map(publicView);
+  const entries = storyEntries(deck);
+  const names = new Map(entries.filter(({ node }) => node.type === 'section').map(({ node }) => [node.id, node.title]));
+  const steps = entries.filter(({ node }) => node.type === 'stop' && viewForStop(deck, node)).map(({ node, ancestors }) => ({
+    ...publicView(node), label: storyTitle(node), section: ancestors.map(id => names.get(id)).filter(Boolean).join(' / '),
+  }));
   const onPath = new Set(steps.map(step => step.frameId));
   const details = regularFrames().filter(frame => !onPath.has(frame.id))
     .map(frame => publicView({ target: { type: 'frame', frameId: frame.id } }));
@@ -1950,22 +1957,20 @@ byId('audience-open').onclick = () => {
 };
 
 function beginTimer() {
-  clearInterval(elapsedTimer);
-  const start = Date.now();
+  clearInterval(audienceTimer);
+  pace.begin(presentationSteps.map(storyTitle));
   function tick() {
-    const seconds = Math.floor((Date.now() - start) / 1000);
-    byId('elapsed').textContent = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
     if (audienceWindow?.closed) {
       audienceWindow = undefined;
       byId('audience-status').textContent = 'Audience window closed. Open it again to reconnect.';
     }
   }
   tick();
-  elapsedTimer = setInterval(tick, 1000);
+  audienceTimer = setInterval(tick, 1000);
 }
 
 function readerStyles() {
-  return ['styles', 'presenter'].map(name => {
+  return ['styles', 'presenter', 'navigator'].map(name => {
     const local = byId('portable-' + name);
     if (local) return local.textContent;
     const sheet = [...document.styleSheets].find(entry => entry.href?.endsWith('/' + name + '.css'));
@@ -3131,7 +3136,8 @@ presentation.addEventListener('close', () => {
   presenterTools.reset(false);
   syncMedia(presentationWorld, null);
   presentationWorld.replaceChildren();
-  clearInterval(elapsedTimer);
+  pace.end();
+  clearInterval(audienceTimer);
   audienceWindow?.close();
   localPort?.close();
   if (audienceURL) URL.revokeObjectURL(audienceURL);
@@ -3147,7 +3153,11 @@ reducedMotion.addEventListener('change', () => {
   cameraAnimation?.cancel();
   syncPresentationEffects();
 });
+const pace = setupPace({ panel: byId('presenter-panel'), elapsed: byId('elapsed') });
 setupStageFocus(presentation);
+setupNavigator(presentation, () => ({
+  data: audienceSnapshot(), index: presentationIndex, cursor: temporaryFrame ? returnCursor : effectCursor,
+}), (index, cursor) => movePresentation(index, { cursor }), paintView);
 const presenterTools = setupPresenterTools(presentation, state => {
   if (audienceWindow && !audienceWindow.closed) {
     sendAudience({ session, sequence: ++sequence, toolsOnly: true, presenter: state });
@@ -3270,7 +3280,7 @@ document.addEventListener('click', (event) => {
 });
 document.addEventListener('keydown', (event) => {
   if (viewerOnly || document.querySelector('dialog[open]:not(#presentation)')) return;
-  if (event.target.closest('audio,video')) return;
+  if (event.target.closest('audio,video,input,select,textarea,[contenteditable]') && presentation.open) return;
   if (presentation.open) {
     if (event.key === 'Enter' && event.target.matches('[role="link"]')) return event.target.click();
     if (event.key === 'ArrowRight' || event.key === 'PageDown' ||

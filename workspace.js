@@ -232,7 +232,7 @@ async function mountStoryMap(panel, deck, signal) {
     if (event.source !== frame.contentWindow || event.origin !== 'null' || request?.jsonrpc !== '2.0') return;
     if (request.method === 'ui/initialize' && !initialized) {
       initialized = true;
-      send({id:request.id, result:{protocolVersion:'2026-01-26',hostInfo:{name:'Orbit',version:'0.14.0'},
+      send({id:request.id, result:{protocolVersion:'2026-01-26',hostInfo:{name:'Orbit',version:'0.15.0'},
         hostCapabilities:{}, hostContext:{}}});
     } else if (initialized && request.method === 'ui/notifications/initialized') {
       message.textContent = '';
@@ -327,7 +327,7 @@ function createDialog() {
         </ol>
         <div id="workspace-package-help" hidden>
           <p>Install the included wheel in a Python 3.11+ environment. Create a folder for shared decks, then enter the interpreter and folder paths below.</p>
-          <code>python -m pip install orbitcanvas_mcp-0.14.0-py3-none-any.whl</code>
+          <code>python -m pip install orbitcanvas_mcp-0.15.0-py3-none-any.whl</code>
           <p>Merge the configuration into your client settings. Restart the client and choose the same folder in Deck files.</p>
         </div>
         <p>For charts, templates and styles, install Node.js 22.7 or newer on the client’s PATH.</p>

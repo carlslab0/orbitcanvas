@@ -1394,7 +1394,15 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
 #elapsed { color: #87eee0; font-variant-numeric: tabular-nums; }
 #presenter-panel h3 { margin: 18px 0 5px; font-size: 12px; color: #c3b9ff; }
 #private-notes { white-space: pre-wrap; }
-#audience-open { display: block; width: 100%; margin-top: 20px; padding: 10px; }
+#audience-open {
+  display: block; width: 100%; margin-top: 20px; padding: 12px; border: 0; border-radius: 9px;
+  background: #c1b6ff; color: #201940; font-weight: 680; font-size: 13px;
+}
+#audience-open:hover { background: #dacfff; }
+#audience-open:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+#presenter-panel { overscroll-behavior: contain; scrollbar-width: thin; }
+#private-notes { line-height: 1.5; font-size: 15px; }
+#next-cue { font-size: 14px; }
 #audience-status { display: block; margin-top: 8px; color: #d7d1ec; }
 main.presentation .frame-item { transition: none; }
 #local-decks { color: #5944c9; font-size: 13px; padding: 8px; }
@@ -1464,6 +1472,9 @@ main.presentation > .playback-tools { position:absolute; z-index:2; right:14px; 
 .presentation-header #exit-presentation { flex:none }
 @media (max-width:550px) {
   .presentation-header { inset:10px 8px auto; gap:4px }
+  .presentation .playback-tools :is(button,select) { padding-inline: 3px; min-width: 26px; }
+  .presentation-header #presenter-toggle { padding-inline: 7px; }
+  #presenter-panel { right: 50%; transform: translateX(50%); top: 57px; padding: 14px; max-height: calc(100% - 120px); }
   .presentation-header .presentation-name { display:none }
   .presentation-header .playback-tools { margin-left:0; margin-right:auto }
   .presentation-controls { gap:3px; bottom:10px }

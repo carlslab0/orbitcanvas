@@ -242,6 +242,7 @@ export function setupPresenterTools(stage, onChange) {
     if (!stage.isConnected || (stage.matches('dialog') && !stage.open)) return;
     const key = event.key.toLowerCase();
     const target = event.target;
+    if (target.closest?.('#stop-finder')) return;
     if (key === 'escape' && (!panel.hidden || state)) {
       if (!panel.hidden) setOpen(false, true);
       else reset();

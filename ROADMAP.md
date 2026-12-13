@@ -187,3 +187,7 @@ Preview and reorder a subset of stops, export separate reveal pages, choose a PN
 ## Layer editing · v0.14.0
 
 Check `tests/layers.py` and `tests/gestures.py` for editor-only names, group locks, keyboard and touch commands, Ctrl/Cmd-drag duplication and movement precision. Run `tests/mcp_e2e.py` for atomic layering commands. Groups remain within one frame or the free canvas. MCP can shift objects in multiple frames together by a specified offset.
+
+## Presentation navigation and timing · v0.15.0
+
+Check `tests/navigator.py` against the hosted editor and portable build, including the projector and HTML player. Use `tests/pace.py` for pause, resume, time limits and previous-run CSV. `tests/continuous_show.py` runs real-time playback with a second display, repeated reveals and a timing report.
