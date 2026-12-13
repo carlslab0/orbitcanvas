@@ -91,7 +91,7 @@ async function powerpoint(images) {
 
 export async function exportSlides(format, slides, title) {
   if (!slides.length) throw new Error('Add a story stop before exporting.');
-  const sheet = [...document.styleSheets].find(sheet => sheet.href?.endsWith('/styles.css'));
+  const sheet = document.getElementById('portable-styles')?.sheet ?? [...document.styleSheets].find(sheet => sheet.href?.endsWith('/styles.css'));
   if (!sheet) throw new Error('The presentation styles are missing.');
   const css = [...sheet.cssRules].map(rule => rule.cssText).join('\n');
   const images = [];

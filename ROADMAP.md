@@ -106,3 +106,8 @@ Use `v0.6.0` from the complete Git bundle or the GitHub branch `update/library-s
 - Start the private Cloud preview in /workspace/orbit with `python3 serve.py --bind 0.0.0.0 --port 3000 --db /workspace/orbit-private/decks.sqlite3`. Use a separate database on port 3002 for collaboration tests.
 - Run the commands in README.md. The fixtures cover legacy migration, independent user contexts, offline conflicts and revoking active sessions. Library version 1 stores version 5 decks. Export JSON backups before rolling back to any pre-library build.
 - In the [private webview](https://5ccdacaa5510819181588447ad00f65a--3000--preview.chatgpt.site/) open Deck library and duplicate a deck. Create a hosted copy of the duplicate, keep the owner link private, and test a viewer link from another authorized session. The private preview requires site access even when using a sharing link.
+
+
+### Canvas-first follow-up · v0.7.0
+
+Free objects share a transparent layer in deck version 6. Their positions use world coordinates. Frame tools ignore that layer. Object targets retain their IDs when changing parents. Local editing and all exports can run in a standalone browser file built by portable.py or in the cached web app. Run tests/free_canvas.py against both the HTTP URL and the built file URI. Hosted access remains optional.

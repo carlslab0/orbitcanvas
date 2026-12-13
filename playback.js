@@ -28,7 +28,7 @@ export function paintView(stage, view, cursor, width, height, revealAll = false)
   }
 }
 
-export function startReader(data, live = false) {
+export function startReader(data, live = false, localSession) {
   document.body.innerHTML = '<main class="presentation"><div class="viewport"><div class="world"></div></div></main>';
   const stage = document.querySelector('.presentation');
   const world = stage.querySelector('.world');
@@ -74,10 +74,10 @@ export function startReader(data, live = false) {
   }
   window.addEventListener('resize', () => { motion?.cancel(); draw(); });
   if (live) {
-    const session = location.hash.slice(1);
-    window.addEventListener('message', event => {
+    const session = localSession || location.hash.slice(1);
+    const receive = event => {
       const msg = event.data;
-      if (event.origin !== location.origin || event.source !== opener || msg?.session !== session ||
+      if (msg?.session !== session ||
           !Number.isInteger(msg.sequence) || msg.sequence <= lastSequence) return;
       lastSequence = msg.sequence;
       if (msg.snapshot) load(msg.snapshot);
@@ -86,8 +86,17 @@ export function startReader(data, live = false) {
       detail = msg.detail;
       stage.classList.toggle('hide-story-path', msg.hidePath);
       draw();
-    });
-    opener?.postMessage({ session, ready: true }, location.origin);
+    };
+    if (localSession) {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = receive;
+      opener?.postMessage({ session, ready: true }, '*', [channel.port2]);
+    } else {
+      window.addEventListener('message', event => {
+        if (event.origin === location.origin && event.source === opener) receive(event);
+      });
+      opener?.postMessage({ session, ready: true }, location.origin);
+    }
     return;
   }
   load(data);
@@ -157,10 +166,14 @@ export async function embedPictures(snapshot) {
   return true;
 }
 
+export function readerScript() {
+  return [motionCurve, pointOnCurve, paintView, startReader].join('\n');
+}
+
 export function offlineFile(data, css) {
   const json = JSON.stringify(data).replaceAll('<', '\\u003c');
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbit</title>
-  <style>${css}</style><body><script>${motionCurve}\n${pointOnCurve}\n${paintView}\n${startReader}\nstartReader(${json});</script></body></html>`;
+  <style>${css}</style><body><script>${readerScript()}\nstartReader(${json});</script></body></html>`;
 }
 
 export function staticSlides(snapshot) {

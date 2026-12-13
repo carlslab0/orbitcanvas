@@ -687,7 +687,7 @@ def exercise_editor(page, url, directory):
     exported = directory / "deck.json"
     downloading.value.save_as(exported)
     data = json.loads(exported.read_text(encoding="utf-8"))
-    assert data["version"] == 5
+    assert data["version"] == 6
     assert data["title"] == "Smoke Test Deck"
     assert len(data["frames"]) == 5
     assert data["frames"][-1]["title"] == "Release notes"

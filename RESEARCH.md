@@ -1,5 +1,18 @@
 # Product research
 
+## Canvas-first editing review · Orbit 0.7
+
+The open canvas changes the order in which you make decisions. Prezi documents arranging content first, drawing a frame around it later, and detaching content when you change your mind. Orbit 0.6 could move the camera to a region, but its insertion code created a frame for the first object. Its drag code constrained the entire selection to that container. Those two behaviors explain a specific source of friction. This review compares documentation with Orbit code and browser tests. It does not measure subjective ease of use or include a signed-in Prezi trial.
+
+| Creative task | Official evidence | Orbit 0.7 response |
+| --- | --- | --- |
+| Sketch before deciding on a sequence | [Prezi Present](https://prezi.com/product/) describes an open zoomable canvas, templates and inserting media. | Write in place, position objects by tapping blank space, paste or drop pictures and build a story later. |
+| Change the boundaries of an idea | [Product updates](https://support.prezi.com/hc/en-us/articles/360050232633-What-s-new-in-Prezi-Product-updates) describes manual frame drawing, adding frames around content and detaching that content. | Draw a camera view without moving anything. Frame selection attaches editable objects. A drag out of bounds releases them. |
+| Try a variation quickly | The same release history documents Ctrl/Cmd + D duplication and canvas panning with the right mouse button. | Duplicate the selected objects with the shortcut, pan by right-dragging and create a zoom stop from a selection. |
+| Take a presentation away from the editor | The product documentation discusses exporting a static frame sequence. | Keep an editable local deck and a single-file editor alongside offline playback HTML, PDF and static PowerPoint. |
+
+The most promising remaining creative gaps are persistent groups spanning multiple frames, smart layout and alignment suggestions, a larger starter gallery, and richer media such as video and multipage PDF insertion. Automatic placement should remain optional so authors can choose how much structure they want.
+
 ## Prezi Present
 
 The defining interaction is a presentation on an open, zoomable canvas. Authors lay out related ideas in one space. During playback, presenters can zoom from a broad view into details and navigate freely to the topic they need. That makes the spatial arrangement part of the presentation. [Prezi Present](https://prezi.com/product/) · [Prezi features](https://prezi.com/features/)

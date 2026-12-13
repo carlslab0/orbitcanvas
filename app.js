@@ -1,12 +1,12 @@
 import { setupLibrary } from './library.js';
 import { setupSharing } from './sharing.js';
-import { startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
+import { readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
 import {
   ARROW_DIRECTIONS, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
   loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
 } from './model.js';
 import {
-  DEFAULT_MOVE, boundsForFrames, frameStop, motionCurve, pointOnCurve,
+  DEFAULT_MOVE, boundsForFrames, canvasBoxes, frameStop, motionCurve, pointOnCurve,
   storyEntries, storySteps, viewForStop,
 } from './story.js';
 import { EFFECT_LABELS, objectsInStop, timelineForStop, visibilityAt } from './animation.js';
@@ -29,7 +29,8 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (char) =>
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const px = (value) => `${value}px`;
 
-const remotePage = location.hash.startsWith('#share=');
+const portable = !!byId('portable-styles');
+const remotePage = !portable && location.hash.startsWith('#share=');
 let viewerOnly = false, updateReader;
 let library, sharing, saveNumber = 0;
 let savedDeck = remotePage ? {} : loadDeck();
@@ -83,6 +84,132 @@ const selectedConnection = () => deck.connections.find(({ id }) => id === select
 const picking = () => tool === 'group' || tool === 'connect';
 
 
+const regularFrames = () => deck.frames.filter(frame => !frame.free);
+const freeLayer = () => deck.frames.find(frame => frame.free);
+let insertionPoint, lastBlankTap;
+
+function startFreeCanvas(point) {
+  setTool('select');
+  insertionPoint = point;
+  setSelection(freeLayer()?.id);
+}
+
+function ensureCanvas() {
+  let layer = freeLayer();
+  if (!layer) {
+    layer = newFrame({ title: 'Free canvas', free: true });
+    deck.frames.push(layer);
+  }
+  if (!frameStop(deck, layer.id)) {
+    deck.story.push(newStop({ type: 'canvas' }, { title: 'Overview', automatic: true }));
+  }
+  return layer;
+}
+
+function placeFree(type, properties = {}, point = insertionPoint) {
+  const scale = camera.scale;
+  const item = newItem(type, properties);
+  const x = point?.x ?? (viewport.clientWidth / 2 - camera.x) / scale;
+  const y = point?.y ?? (viewport.clientHeight / 2 - camera.y) / scale;
+  const offset = point ? 0 : ((freeLayer()?.items.length ?? 0) % 6) * 22;
+  const factor = clamp(1 / scale, .25, 16);
+  item.w = Math.round(item.w * factor);
+  item.h = Math.round(item.h * factor);
+  if (type === 'text') item.fontSize = Math.round(24 * factor);
+  item.x = Math.round(x + (offset - (point && type === 'text' ? 0 : item.w / factor / 2)) * factor);
+  item.y = Math.round(y + offset * factor - item.h / 2);
+  insertionPoint = undefined;
+  mutate(() => {
+    const layer = ensureCanvas();
+    layer.items.push(item);
+    selectedFrameId = layer.id;
+    selectedConnectionId = selectedStoryId = undefined;
+    chooseItems([item]);
+  });
+  if (type === 'text') editCanvasText(item);
+}
+
+function editCanvasText(item) {
+  const element = world.querySelector('[data-item-id="' + item.id + '"]');
+  if (!element || item.locked) return;
+  const input = document.createElement('textarea');
+  input.id = 'inline-text';
+  input.setAttribute('aria-label', 'Edit canvas text');
+  input.maxLength = 500;
+  input.value = item.text;
+  element.replaceChildren(input);
+  input.onpointerdown = event => event.stopPropagation();
+  input.onkeydown = event => {
+    event.stopPropagation();
+    if (event.key === 'Escape') input.value = item.text;
+    else if (event.key !== 'Enter' || event.shiftKey) return;
+    event.preventDefault();
+    input.blur();
+  };
+  input.onblur = () => {
+    if (item.text !== input.value) {
+      const height = input.scrollHeight;
+      mutate(() => {
+        item.text = input.value;
+        item.h = Math.max(item.h, height);
+      });
+    } else renderWorld(world, true);
+  };
+  input.focus({ preventScroll: true });
+  input.select();
+}
+
+function transferItems(source, destination, items) {
+  for (const item of items) {
+    item.x += source.x - destination.x;
+    item.y += source.y - destination.y;
+    if (item.type === 'text' && !item.fontSize) item.fontSize = Math.round(clamp(source.w * .042, 12, 36));
+    destination.items.push(item);
+  }
+  source.items = source.items.filter(item => !items.includes(item));
+  for (const stop of storySteps(deck)) {
+    if (stop.target.type === 'object' && items.some(item => item.id === stop.target.itemId)) {
+      stop.target.frameId = destination.id;
+    }
+  }
+  selectedFrameId = destination.id;
+  chooseItems(items);
+  if (source.free && !source.items.length) clearFreeLayer(source);
+}
+
+function clearFreeLayer(layer) {
+  deck.frames = deck.frames.filter(frame => frame !== layer);
+  if (selectedFrameId === layer.id) selectedFrameId = undefined;
+  if (!deck.frames.length) {
+    for (const { node, siblings, index } of storyEntries(deck).reverse()) {
+      if (node.automatic && node.target.type === 'canvas') siblings.splice(index, 1);
+    }
+  }
+}
+
+function wrapSelection(source, items) {
+  const box = boundsForFrames(items);
+  const frame = newFrame({ title: '', x: box.x - 32, y: box.y - 32, w: box.w + 64, h: box.h + 64 });
+  deck.frames.push(frame);
+  deck.story.push(newStop({ type: 'frame', frameId: frame.id }, {
+    title: items.find(item => item.text)?.text.slice(0, 60) || 'New frame', automatic: true,
+  }));
+  transferItems(source, frame, items);
+}
+
+function finishPlacement(moving) {
+  const source = selectedFrame();
+  const items = moving.map(entry => entry.item);
+  const inside = frame => items.every(item => {
+    const x = source.x + item.x - frame.x, y = source.y + item.y - frame.y;
+    return x >= 0 && y >= 0 && x + item.w <= frame.w && y + item.h <= frame.h;
+  });
+  if (!source.free && inside(source)) return;
+  const destination = regularFrames().reverse().find(inside);
+  if (destination) transferItems(source, destination, items);
+  else if (!source.free) transferItems(source, ensureCanvas(), items);
+}
+
 function chooseItems(items) {
   selectedIds.clear();
   for (const item of items) selectedIds.add(item.id);
@@ -110,7 +237,7 @@ function arrange(frame, items, action) {
       const room = frame[size] - Math.max(...items.map(item => item[axis] + item[size]));
       return room >= 16 ? 16 : -Math.min(16, Math.max(0, Math.min(...items.map(item => item[axis]))));
     };
-    const dx = offset('x', 'w'), dy = offset('y', 'h');
+    const dx = frame.free ? 20 : offset('x', 'w'), dy = frame.free ? 20 : offset('y', 'h');
     const copies = items.map(item => newItem(item.type, { ...item, x: item.x + dx, y: item.y + dy }));
     frame.items.push(...copies);
     chooseItems(copies);
@@ -125,6 +252,11 @@ function addArrangeControls(frame) {
   const editable = items.filter(item => !item.locked);
   const locked = editable.length !== items.length;
   const actions = { duplicate: 'Duplicate', lock: locked ? 'Unlock' : 'Lock', front: 'To front', back: 'To back' };
+  if (editable.length) {
+    if (frame.free) actions.wrap = 'Frame selection';
+    else actions.detach = 'Detach';
+    actions.zoom = 'Zoom stop';
+  }
   if (editable.length > 1) Object.assign(actions, {
     left: 'Left', center: 'Center', right: 'Right', top: 'Top', middle: 'Middle', bottom: 'Bottom',
   });
@@ -141,6 +273,15 @@ function addArrangeControls(frame) {
     const action = event.target.dataset.arrange;
     if (!action) return;
     if (action === 'remove') return deleteSelection();
+    if (action === 'zoom') {
+      if (editable.length === 1) return insertStop(newStop({ type: 'object', frameId: frame.id, itemId: editable[0].id }));
+      const rect = boundsForFrames(editable);
+      rect.x += frame.x;
+      rect.y += frame.y;
+      return insertStop(newStop({ type: 'region', rect }));
+    }
+    if (action === 'detach') return mutate(() => transferItems(frame, ensureCanvas(), editable));
+    if (action === 'wrap') return mutate(() => wrapSelection(frame, editable));
     mutate(() => {
       if (action === 'lock') items.forEach(item => { item.locked = !locked; });
       else arrange(frame, editable, action);
@@ -286,7 +427,7 @@ function storyTitle(node) {
 }
 
 function renderStory() {
-  const count = deck.frames.length;
+  const count = regularFrames().length;
   const entries = storyEntries(deck);
   const steps = entries.filter(({ node }) => node.type === 'stop');
   const positions = new Map(steps.map(({ node }, index) => [node.id, index + 1]));
@@ -319,7 +460,7 @@ function renderStory() {
         </button>
         ${icon('grip')}
       </div>`;
-    }).join('') || '<p class="story-empty">Add a frame or a stop to start your story.</p>';
+    }).join('') || '<p class="story-empty">Place an idea on the canvas or add a frame.</p>';
 }
 
 function artMarkup(illustration) {
@@ -431,18 +572,18 @@ function renderWorld(target, editing) {
     const overviewMember = selectedView && selectedView.frameIds.includes(frame.id);
     const position = positions.get(frame.id);
     const number = position ? String(position).padStart(2, '0') : '·';
-    return `<article class="frame theme-${frame.theme}${selected ? ' selected' : ''}${picked ? ' path-picked' : ''}${overviewMember ? ' overview-member' : ''}${frame.illustration ? ' illustrated' : ''}"
+    return `<article class="frame ${frame.free ? 'free-layer ' : ''}theme-${frame.theme}${selected ? ' selected' : ''}${picked ? ' path-picked' : ''}${overviewMember ? ' overview-member' : ''}${frame.illustration ? ' illustrated' : ''}"
       data-frame-id="${frame.id}" style="left:${px(frame.x)};top:${px(frame.y)};width:${px(frame.w)};height:${px(frame.h)}"
       aria-label="${escapeHtml(frame.title || 'Untitled frame')}">
-      ${editing ? `<span class="frame-index" aria-hidden="true">${number}</span>` : ''}
-      <div class="frame-content">
+      ${editing && !frame.free ? `<span class="frame-index" aria-hidden="true">${number}</span>` : ''}
+      <div class="frame-content${editing && drag?.moving?.length && selected ? ' moving-items' : ''}">
         ${artMarkup(frame.illustration)}
         ${frame.eyebrow ? `<span class="frame-kicker">${escapeHtml(frame.eyebrow)}</span>` : ''}
         <h2 class="frame-title">${escapeHtml(frame.title)}</h2>
         ${frame.subtitle ? `<p class="frame-subtitle">${escapeHtml(frame.subtitle)}</p>` : ''}
         ${frame.items.map((item) => itemMarkup(item, editing)).join('')}
       </div>
-      ${selected && !item && tool === 'select' ? '<span class="resize-handle" data-resize aria-hidden="true"></span>' : ''}
+      ${selected && !frame.free && !item && tool === 'select' ? '<span class="resize-handle" data-resize aria-hidden="true"></span>' : ''}
       ${item && !item.locked && selectedIds.size === 1 ? `<span class="resize-handle item-resize" data-resize data-item-id="${item.id}"
         style="left:${px(item.x + item.w)};top:${px(item.y + item.h)};--handle-scale:${1 / camera.scale}"
         aria-hidden="true"></span>` : ''}
@@ -747,11 +888,11 @@ function renderInspector() {
   const item = selectedItem();
   const stop = frame && frameStop(deck, frame.id);
   byId('inspector-tabs').innerHTML = frame ? `
-    <button class="inspector-tab${!item && inspectorTab === 'frame' ? ' selected' : ''}" id="frame-tab">Frame</button>
+    <button class="inspector-tab${!item && inspectorTab === 'frame' ? ' selected' : ''}" id="frame-tab">${frame.free ? 'Canvas' : 'Frame'}</button>
     <button class="inspector-tab${item || inspectorTab === 'elements' ? ' selected' : ''}" id="elements-tab">Elements</button>
     ${stop ? '<button class="inspector-tab" id="stop-tab">Stop</button><button class="inspector-tab" id="animation-tab">Animate</button>' : ''}` : '';
   if (!frame) {
-    inspector.innerHTML = '<div class="inspector-empty"><strong>No frame selected</strong><p>Select a frame to see its properties.</p></div>';
+    inspector.innerHTML = '<div class="inspector-empty"><strong>Free canvas</strong><p>Double-tap anywhere to write, or tap a spot and choose Text, Shape, Arrow or Image. Draw a view to add a camera stop.</p></div>';
     return;
   }
   byId('frame-tab').onclick = () => { setSelection(frame.id); };
@@ -806,8 +947,8 @@ function renderInspector() {
     byId('delete-element').onclick = deleteSelection;
     return;
   }
-  if (inspectorTab === 'elements') {
-    inspector.innerHTML = `<div class="field-group"><h3>Frame elements</h3>
+  if (inspectorTab === 'elements' || frame.free) {
+    inspector.innerHTML = `<div class="field-group"><h3>${frame.free ? 'Canvas objects' : 'Frame elements'}</h3>
       ${frame.items.map((element) => `<button class="secondary-button element-row" data-element-id="${element.id}">${escapeHtml(element.text || itemLabels[element.type])}</button>`).join('')
         || '<p class="inspector-hint">Use the toolbar to add text, shapes, or images.</p>'}
     </div>`;
@@ -879,8 +1020,10 @@ function render(inspect = true) {
   byId('redo').disabled = !history.canRedo;
   byId('present').disabled = !storySteps(deck).some((stop) => viewForStop(deck, stop));
   byId('path-tool').disabled = storySteps(deck).length < 2 && tool !== 'path';
-  byId('group-tool').disabled = deck.frames.length < 2;
-  byId('connect-tool').disabled = deck.frames.length < 2;
+  byId('blank-guide').hidden = deck.frames.length > 0 || tool !== 'select';
+  byId('free-canvas').setAttribute('aria-pressed', String(!selectedFrame() || !!selectedFrame().free));
+  byId('group-tool').disabled = regularFrames().length < 2;
+  byId('connect-tool').disabled = regularFrames().length < 2;
   const picked = builder?.frameIds.length ?? 0;
   byId('finish-builder').hidden = tool !== 'group';
   byId('finish-builder').disabled = picked < 2;
@@ -949,8 +1092,8 @@ function renderMinimap() {
   const mapX = (115 - bounds.w * scale) / 2;
   const mapY = (66 - bounds.h * scale) / 2;
   const mapRect = (x, y, w, h) => `left:${px((x - bounds.x) * scale + mapX)};top:${px((y - bounds.y) * scale + mapY)};width:${px(w * scale)};height:${px(h * scale)}`;
-  byId('minimap').innerHTML = `<span class="minimap-plot">${deck.frames.map((f) =>
-    `<span class="minimap-frame theme-${f.theme}" style="${mapRect(f.x, f.y, f.w, f.h)}"></span>`).join('')}
+  byId('minimap').innerHTML = `<span class="minimap-plot">${canvasBoxes(deck.frames).map((f) =>
+    `<span class="minimap-frame theme-${f.theme || 'violet'}" style="${mapRect(f.x, f.y, f.w, f.h)}"></span>`).join('')}
     <span class="minimap-camera" style="${mapRect(-camera.x / camera.scale, -camera.y / camera.scale, viewport.clientWidth / camera.scale, viewport.clientHeight / camera.scale)}"></span>
     </span><span class="minimap-caption">${icon('map')} Overview</span>`;
 }
@@ -960,7 +1103,7 @@ function addFrame(layout) {
   setTool('select');
   const bounds = boundsForFrames(deck.frames);
   const frame = newFrame({
-    title: template ? (layout === 'compare' ? 'Compare' : 'Our process') : `Frame ${deck.frames.length + 1}`,
+    title: template ? (layout === 'compare' ? 'Compare' : 'Our process') : `Frame ${regularFrames().length + 1}`,
     x: deck.frames.length ? bounds.x + bounds.w + 80 : -280,
     y: deck.frames.length ? bounds.y + 48 : -160,
   });
@@ -979,8 +1122,8 @@ function addFrame(layout) {
 }
 
 function addItem(type, properties = {}) {
-  if (!selectedFrame()) addFrame();
   setTool('select');
+  if (!selectedFrame() || selectedFrame().free) return placeFree(type, properties);
   const frame = selectedFrame();
   const offset = (frame.items.length % 6) * 24;
   const item = newItem(type, {
@@ -1055,10 +1198,11 @@ function deleteSelection() {
   const frame = selectedFrame();
   if (!frame) return;
   const item = selectedItem();
-  if (item && selection().every(element => element.locked)) return;
+  if ((!item && frame.free) || (item && selection().every(element => element.locked))) return;
   mutate(() => {
     if (item) {
       frame.items = frame.items.filter(element => element.locked || !selectedIds.has(element.id));
+      if (frame.free && !frame.items.length) clearFreeLayer(frame);
     } else {
       const index = deck.frames.indexOf(frame);
       deck.frames.splice(index, 1);
@@ -1187,7 +1331,7 @@ function setTool(value) {
 }
 
 function beginBuilder(mode, stop, fromDialog = false) {
-  if (deck.frames.length < 2) return;
+  if (regularFrames().length < 2) return;
   const anchor = selectedStoryId ?? activeStop()?.id;
   setTool(mode);
   builder = {
@@ -1381,7 +1525,7 @@ function syncPresentationEffects(effect) {
   byId('next-frame').setAttribute('aria-label', pending ? 'Next effect' : 'Next frame');
 }
 
-let audienceWindow, session, elapsedTimer;
+let audienceWindow, session, elapsedTimer, audienceURL, localPort;
 let sequence = 0;
 
 // Project only rendered content, camera geometry and effects. Notes stay in the editor.
@@ -1413,17 +1557,25 @@ function syncAudience(initial = false) {
   const next = presentationSteps[presentationIndex + 1];
   byId('next-cue').textContent = next ? storyTitle(next) : 'End of story';
   if (!audienceWindow || audienceWindow.closed) return;
-  audienceWindow.postMessage({
+  const message = {
     session, sequence: ++sequence, index: presentationIndex, cursor: effectCursor,
     hidePath: presentation.classList.contains('hide-story-path'),
     detail: temporaryFrame && publicView({ target: { type: 'frame', frameId: temporaryFrame.id } }),
     snapshot: initial ? audienceSnapshot() : undefined,
-  }, location.origin);
+  };
+  if (portable) localPort?.postMessage(message);
+  else audienceWindow.postMessage(message, location.origin);
 }
 
 window.addEventListener('message', event => {
-  if (event.origin === location.origin && event.source === audienceWindow && session &&
-      event.data?.session === session && event.data.ready) syncAudience(true);
+  if ((event.origin === location.origin || (portable && event.origin === 'null')) && event.source === audienceWindow && session &&
+      event.data?.session === session && event.data.ready) {
+    if (portable) {
+      localPort?.close();
+      localPort = event.ports[0];
+    }
+    syncAudience(true);
+  }
 });
 
 byId('presenter-toggle').onclick = () => {
@@ -1435,7 +1587,13 @@ byId('presenter-toggle').onclick = () => {
 byId('audience-open').onclick = () => {
   if (audienceWindow && !audienceWindow.closed) return audienceWindow.focus();
   session = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
-  audienceWindow = window.open('./audience.html#' + session, '_blank', 'popup,width=1200,height=760');
+  if (portable) {
+    if (audienceURL) URL.revokeObjectURL(audienceURL);
+    const page = `<!doctype html><meta charset="utf-8"><style>${byId('portable-styles').textContent}</style>
+      <body><script>${readerScript()}\nstartReader(null, true, ${JSON.stringify(session)});</script></body>`;
+    audienceURL = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
+    audienceWindow = window.open(audienceURL, '_blank', 'popup,width=1200,height=760');
+  } else audienceWindow = window.open('./audience.html#' + session, '_blank', 'popup,width=1200,height=760');
   byId('audience-status').textContent = audienceWindow
     ? 'Move the audience window to your second screen.'
     : 'Pop-up blocked. Allow pop-ups or close this panel to present here.';
@@ -1465,9 +1623,13 @@ async function exportPresentation(format) {
     notify('Preparing ' + format.toUpperCase() + '…');
     if (!await embedPictures(snapshot)) return notify('Export cancelled.');
     if (format === 'html') {
-      const response = await fetch('./styles.css');
-      if (!response.ok) throw Error('Could not load presentation styles.');
-      downloadFile(offlineFile(snapshot, await response.text()), title + '.html', 'text/html');
+      let css = byId('portable-styles')?.textContent;
+      if (!css) {
+        const response = await fetch('./styles.css');
+        if (!response.ok) throw Error('Could not load presentation styles.');
+        css = await response.text();
+      }
+      downloadFile(offlineFile(snapshot, css), title + '.html', 'text/html');
     } else {
       const { exportSlides } = await import('./exports.js');
       await exportSlides(format, staticSlides(snapshot), title);
@@ -1514,7 +1676,7 @@ function openStopDialog(stop) {
   if (!stop) types.push(['section', 'Section']);
   byId('stop-dialog-title').textContent = stop ? 'Change stop target' : 'Add story stop';
   byId('stop-type').replaceChildren(...types.map(([value, name]) => new Option(name, value)));
-  byId('stop-type').value = stop?.target.type ?? (selectedItem() ? 'object' : deck.frames.length ? 'frame' : 'canvas');
+  byId('stop-type').value = stop?.target.type ?? (selectedItem() ? 'object' : selectedFrame()?.free || !regularFrames().length ? 'canvas' : 'frame');
   updateStopDialog();
   byId('stop-dialog').showModal();
 }
@@ -1523,7 +1685,7 @@ function updateStopDialog() {
   const type = byId('stop-type').value;
   const select = byId('stop-target');
   let options = [];
-  if (type === 'frame') options = deck.frames.map((frame) => [frame.id, frame.title || 'Untitled frame']);
+  if (type === 'frame') options = regularFrames().map((frame) => [frame.id, frame.title || 'Untitled frame']);
   if (type === 'object') options = deck.frames.flatMap((frame) =>
     frame.items.map((item) => [`${frame.id}:${item.id}`,
       `${frame.title || 'Untitled frame'} · ${item.text.trim().slice(0, 60) || itemLabels[item.type]}`]));
@@ -1537,11 +1699,11 @@ function updateStopDialog() {
   const preferred = type === 'frame' ? frameId : `${frameId}:${itemId}`;
   if (options.some(([value]) => value === preferred)) select.value = preferred;
   const hint = needsTarget && !options.length ? 'Place an eligible frame or object on the canvas first.'
-    : type === 'wide' && deck.frames.length < 2 ? 'Add two frames to create a zoom-out step.'
+    : type === 'wide' && regularFrames().length < 2 ? 'Add two frames to create a zoom-out step.'
     : type === 'section' ? 'Organize stops inside this section using their Section setting.' : '';
   byId('stop-dialog-hint').textContent = hint;
   byId('stop-dialog-hint').hidden = !hint;
-  byId('confirm-stop').disabled = (needsTarget && !options.length) || (type === 'wide' && deck.frames.length < 2);
+  byId('confirm-stop').disabled = (needsTarget && !options.length) || (type === 'wide' && regularFrames().length < 2);
   byId('confirm-stop').textContent = type === 'region' ? 'Draw region' : type === 'wide'
     ? 'Choose frames' : type === 'section' ? 'Add section' : editingStop ? 'Save target' : 'Add stop';
 }
@@ -1575,6 +1737,17 @@ function worldPoint(event) {
   };
 }
 
+byId('free-canvas').onclick = () => {
+  startFreeCanvas();
+  notify('Double-tap to write or tap a spot and choose a tool.');
+};
+byId('draw-view').onclick = () => {
+  if (tool === 'region') return setTool('select');
+  const anchor = selectedStoryId ?? activeStop()?.id;
+  setTool('region');
+  regionDraft = { anchor, rect: null };
+  render();
+};
 byId('add-stop').onclick = () => openStopDialog();
 byId('stop-type').onchange = updateStopDialog;
 byId('cancel-stop').onclick = () => byId('stop-dialog').close();
@@ -1624,6 +1797,7 @@ function openMenu(open) {
 }
 
 function loadProject(nextDeck, initial = true) {
+  insertionPoint = lastBlankTap = undefined;
   saveNumber++;
   history.clear();
   deck = nextDeck;
@@ -1764,9 +1938,28 @@ byId('add-arrow').onclick = () => {
   revealInspector();
 };
 byId('add-image').onclick = () => byId('image-file').click();
-byId('image-file').onchange = (event) => {
-  const [file] = event.target.files;
+byId('image-file').onchange = event => {
+  importImage(event.target.files[0]);
   event.target.value = '';
+};
+viewport.addEventListener('dragover', event => {
+  if (event.dataTransfer.types.includes('Files')) event.preventDefault();
+});
+viewport.addEventListener('drop', event => {
+  event.preventDefault();
+  const file = event.dataTransfer.files[0];
+  if (file) importImage(file, worldPoint(event));
+});
+document.addEventListener('paste', event => {
+  if (viewerOnly || document.querySelector('dialog[open]') || event.target.closest('input,textarea,select')) return;
+  const file = event.clipboardData.files[0];
+  if (file?.type.startsWith('image/')) {
+    event.preventDefault();
+    importImage(file);
+  }
+});
+function importImage(file, point) {
+  const project = deck;
   if (!file) return;
   if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 2 * 1024 * 1024) {
     notify('Choose a PNG, JPEG, WebP, or GIF image under 2 MB.');
@@ -1777,6 +1970,8 @@ byId('image-file').onchange = (event) => {
     const image = new Image();
     image.onload = () => {
       const scale = Math.min(1, 260 / image.width, 180 / image.height);
+      if (project !== deck) return;
+      if (point) startFreeCanvas(point);
       addItem('image', { src: reader.result, w: image.width * scale, h: image.height * scale });
     };
     image.onerror = () => notify('The image could not be opened.');
@@ -1784,7 +1979,7 @@ byId('image-file').onchange = (event) => {
   };
   reader.onerror = () => notify('The image could not be read.');
   reader.readAsDataURL(file);
-};
+}
 
 byId('undo').onclick = () => stepHistory('undo');
 byId('redo').onclick = () => stepHistory('redo');
@@ -1873,15 +2068,16 @@ viewport.addEventListener('wheel', (event) => {
   zoomTo(camera.scale * Math.exp(-delta * 0.0015), event.clientX - left, event.clientY - top);
 }, { passive: false });
 
+viewport.addEventListener('contextmenu', event => event.preventDefault());
 viewport.addEventListener('pointerdown', (event) => {
-  if (drag || (event.button !== 0 && event.button !== 1)) return;
+  if (drag || ![0, 1, 2].includes(event.button)) return;
   event.preventDefault();
   const frameId = event.target.closest('.frame')?.dataset.frameId;
   const connectionId = event.target.closest('[data-connection-id]')?.dataset.connectionId;
   const itemId = event.target.closest('[data-item-id]')?.dataset.itemId;
   const resize = Boolean(event.target.closest('[data-resize]'));
   const bending = Boolean(event.target.closest('[data-bend]'));
-  const hand = tool === 'pan' || spaceHeld || event.button === 1;
+  const hand = tool === 'pan' || spaceHeld || event.button !== 0;
   const pan = hand || (!frameId && !bending);
   viewport.focus({ preventScroll: true });
   if (!hand && tool === 'region' && regionDraft) {
@@ -1890,6 +2086,7 @@ viewport.addEventListener('pointerdown', (event) => {
     return;
   }
   if (!hand && picking() && frameId) {
+    if (frameId === freeLayer()?.id) return;
     chooseBuilderFrame(frameId);
     return;
   }
@@ -1918,6 +2115,7 @@ viewport.addEventListener('pointerdown', (event) => {
   const moving = !pan && !bending && itemId ? selection().filter(item => !item.locked)
     .map(item => ({ item, x: item.x, y: item.y })) : [];
   drag = {
+    blank: pan && !hand && tool === 'select' && !connectionId,
     single: member && !extend && selectedIds.size > 1 ? itemId : undefined,
     moving, toggle: extend && member ? itemId : undefined,
     blocked: !pan && !bending && selectedFrame()?.items.find(item => item.id === itemId)?.locked,
@@ -1960,6 +2158,7 @@ viewport.addEventListener('pointermove', (event) => {
   if (!drag.moved && !drag.pan) drag.before = structuredClone(deck);
   drag.moved = true;
   if (drag.pan) {
+    insertionPoint = undefined;
     camera.x = drag.x + dx;
     camera.y = drag.y + dy;
     showContext = false;
@@ -1973,14 +2172,11 @@ viewport.addEventListener('pointermove', (event) => {
     drag.target.transition.bend = Math.round(clamp(drag.bend + displacement, -2000, 2000));
   } else if (drag.resize) {
     drag.target.w = Math.round(clamp(drag.w + dx / camera.scale, item ? 1 : 48,
-      item ? Math.max(1, frame.w - item.x) : 100000));
+      item && !frame.free ? Math.max(1, frame.w - item.x) : 100000));
     drag.target.h = Math.round(clamp(drag.h + dy / camera.scale, item ? 1 : 48,
-      item ? Math.max(1, frame.h - item.y) : 100000));
+      item && !frame.free ? Math.max(1, frame.h - item.y) : 100000));
   } else if (drag.moving.length) {
-    const shift = (delta, axis, size) => clamp(Math.round(delta / camera.scale),
-      -Math.max(0, Math.min(...drag.moving.map(entry => entry[axis]))),
-      Math.max(0, Math.min(...drag.moving.map(entry => frame[size] - entry[axis] - entry.item[size]))));
-    const moveX = shift(dx, 'x', 'w'), moveY = shift(dy, 'y', 'h');
+    const moveX = Math.round(dx / camera.scale), moveY = Math.round(dy / camera.scale);
     for (const entry of drag.moving) {
       entry.item.x = entry.x + moveX;
       entry.item.y = entry.y + moveY;
@@ -2002,6 +2198,17 @@ function finishDrag(event) {
     render();
     return;
   }
+  if (drag.blank && !drag.moved && event.type === 'pointerup') {
+    drag = undefined;
+    const point = worldPoint(event);
+    const twice = lastBlankTap && event.timeStamp - lastBlankTap.time < 420 &&
+      Math.hypot(event.clientX - lastBlankTap.x, event.clientY - lastBlankTap.y) < 22;
+    startFreeCanvas(point);
+    lastBlankTap = twice ? undefined : { time: event.timeStamp, x: event.clientX, y: event.clientY };
+    if (twice) placeFree('text', {}, point);
+    return;
+  }
+  lastBlankTap = undefined;
   const text = event.type === 'pointerup' && !drag.moved && !drag.pan && !drag.resize && !drag.normal
     ? selectedItem() : undefined;
   if (drag.single && !drag.moved && event.type === 'pointerup') {
@@ -2018,9 +2225,11 @@ function finishDrag(event) {
   }
   if (!drag.pan && drag.moved) {
     if (event.type === 'pointerup') {
+      if (drag.moving.length && !drag.resize) finishPlacement(drag.moving);
       history.record(drag.before);
       persist();
     } else deck = drag.before;
+    drag = undefined;
     render();
   }
   drag = undefined;
@@ -2047,6 +2256,7 @@ function revealInspector() {
 }
 
 function editSelectedText() {
+  if (selectedFrame()?.free && selectedItem()) return editCanvasText(selectedItem());
   const input = byId('item-text');
   if (!input) return;
   revealInspector();
@@ -2056,12 +2266,23 @@ function editSelectedText() {
 
 byId('present').onclick = () => startPresentation();
 byId('open-help').onclick = (event) => {
+  if (portable) {
+    event.preventDefault();
+    const data = atob(byId('portable-help').content.textContent.split(',')[1]);
+    const url = URL.createObjectURL(new Blob([Uint8Array.from(data, c => c.charCodeAt(0))], { type: 'text/html' }));
+    window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return;
+  }
   event.currentTarget.target = byId('save-status').classList.contains('save-error') ? '_blank' : '_self';
 };
 byId('exit-presentation').onclick = () => presentation.close();
 presentation.addEventListener('close', () => {
   clearInterval(elapsedTimer);
   audienceWindow?.close();
+  localPort?.close();
+  if (audienceURL) URL.revokeObjectURL(audienceURL);
+  audienceURL = localPort = undefined;
   audienceWindow = session = undefined;
   byId('audience-status').textContent = '';
   byId('presenter-panel').hidden = true;
@@ -2134,6 +2355,12 @@ document.addEventListener('keydown', (event) => {
     stepHistory(event.shiftKey ? 'redo' : 'undo');
     return;
   }
+  if ((event.ctrlKey || event.metaKey) && key === 'd' && selectedItem()) {
+    event.preventDefault();
+    const items = selection().filter(item => !item.locked);
+    if (items.length) mutate(() => arrange(selectedFrame(), items, 'duplicate'));
+    return;
+  }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const shortcuts = {
     v: () => setTool('select'), h: () => setTool('pan'), f: addFrame,
@@ -2170,7 +2397,7 @@ new ResizeObserver(() => {
 }).observe(presentationViewport);
 
 // A hosted tab never reads or writes local project data.
-sharing = setupSharing({
+sharing = portable ? {} : setupSharing({
   getDeck: () => deck,
   replaceRemote: loadProject,
   notify,
@@ -2212,3 +2439,29 @@ if (remotePage) {
   fitCanvas();
 }
 if (savedDeck.error) notify('Autosave is paused. Open the project menu to download or back up the stored deck.');
+
+async function prepareOfflineTools() {
+  const status = byId('offline-state');
+  if (portable) {
+    status.textContent = 'Offline editor · save a JSON backup before moving this file';
+    return;
+  }
+  if (!status || remotePage) {
+    if (status) status.hidden = true;
+    return;
+  }
+  try {
+    if (!navigator.serviceWorker) throw Error();
+    const registration = await navigator.serviceWorker.register('./offline.js', { updateViaCache: 'none' });
+    const worker = registration.installing;
+    if (worker) worker.addEventListener('statechange', () => {
+      if (worker.state === 'redundant' && !registration.active) status.textContent = 'Offline setup failed · reload online to retry';
+    });
+    await navigator.serviceWorker.ready;
+    status.textContent = '✓ Ready offline · editor & exports';
+    status.classList.add('ready');
+  } catch {
+    status.textContent = 'Offline cache unavailable · use HTTPS or localhost';
+  }
+}
+prepareOfflineTools();

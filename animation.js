@@ -16,6 +16,8 @@ export function objectsInStop(deck, stop) {
         if (target.type === 'object') return item.id === target.itemId;
         if (target.type !== 'region') return true;
         const { rect } = target;
+        if (frame.free) return item.x < rect.x + rect.w && item.y < rect.y + rect.h &&
+          item.x + item.w > rect.x && item.y + item.h > rect.y;
         const left = frame.x + Math.max(0, item.x);
         const top = frame.y + Math.max(0, item.y);
         const right = frame.x + Math.min(frame.w, item.x + item.w);

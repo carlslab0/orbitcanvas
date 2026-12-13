@@ -17,10 +17,19 @@ export function storySteps(deck) {
 }
 
 export function frameStop(deck, frameId) {
+  if (deck.frames.some(frame => frame.id === frameId && frame.free)) {
+    return storySteps(deck).find(stop => stop.target.type === 'canvas');
+  }
   return storySteps(deck).find(({ target }) => target.type === 'frame' && target.frameId === frameId);
 }
 
+// The free layer uses world coordinates. Its transparent wrapper has no camera bounds.
+export function canvasBoxes(frames) {
+  return frames.flatMap(frame => frame.free ? frame.items : [frame]);
+}
+
 export function boundsForFrames(frames) {
+  frames = canvasBoxes(frames);
   if (!frames.length) return { x: 0, y: 0, w: 0, h: 0 };
   let left = Infinity;
   let top = Infinity;
@@ -51,13 +60,13 @@ export function viewForStop(deck, stop) {
       return frame ? { rect: frame, frameIds: [frame.id], wide: false, maxScale: 2.2 } : null;
     case 'object': {
       const item = frame?.items.find(({ id }) => id === target.itemId);
-      const rect = item && intersection(frame, { ...item, x: frame.x + item.x, y: frame.y + item.y });
+      const rect = frame?.free ? item : item && intersection(frame, { ...item, x: frame.x + item.x, y: frame.y + item.y });
       return rect ? { rect, frameIds: [frame.id], wide: false, maxScale: 6 } : null;
     }
     case 'region':
       return {
         rect: target.rect, wide: true, maxScale: 6,
-        frameIds: deck.frames.filter((candidate) => intersection(candidate, target.rect)).map(({ id }) => id),
+        frameIds: deck.frames.filter(candidate => canvasBoxes([candidate]).some(box => intersection(box, target.rect))).map(({ id }) => id),
       };
     case 'wide': {
       const frames = deck.frames.filter(({ id }) => target.frameIds.includes(id));

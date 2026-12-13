@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 APP_ROOT = Path(__file__).resolve().parent
 APP_FILES = {"/", "/index.html", "/help.html", "/app.js", "/model.js", "/story.js", "/animation.js", "/styles.css", "/playback.js", "/audience.html", "/exports.js",
-             "/library.js", "/library.css", "/sharing.js", "/sharing.css"}
+             "/library.js", "/library.css", "/sharing.js", "/sharing.css", "/offline.js"}
 
 
 class OrbitHandler(SimpleHTTPRequestHandler):

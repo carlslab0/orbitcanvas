@@ -1,9 +1,9 @@
 import { DEFAULT_MOVE } from './story.js';
 import { EFFECT_LABELS } from './animation.js';
 
-const DECK_VERSION = 5;
-export const STORAGE_KEY = 'orbit.deck.v5';
-const LEGACY_STORAGE_KEYS = ['orbit.deck.v4', 'orbit.deck.v3', 'orbit.deck.v2', 'orbit.deck.v1'];
+const DECK_VERSION = 6;
+export const STORAGE_KEY = 'orbit.deck.v6';
+const LEGACY_STORAGE_KEYS = ['orbit.deck.v5', 'orbit.deck.v4', 'orbit.deck.v3', 'orbit.deck.v2', 'orbit.deck.v1'];
 
 const THEMES = ['violet', 'aqua', 'amber', 'coral', 'white'];
 const ILLUSTRATIONS = ['orbit', 'globe', 'signal', 'spark'];
@@ -73,6 +73,7 @@ export function newFrame(properties = {}) {
     theme: THEMES.includes(theme) ? theme : 'white',
     items: [],
   };
+  if (properties.free === true) Object.assign(frame, { free: true, x: 0, y: 0, w: 560, h: 320 });
   if (ILLUSTRATIONS.includes(illustration)) frame.illustration = illustration;
   if (typeof eyebrow === 'string') frame.eyebrow = eyebrow;
   return frame;
@@ -191,7 +192,7 @@ export function parseDeck(text) {
   if (!isRecord(document) || !Array.isArray(document.frames)) {
     throw new Error('The file does not contain an Orbit presentation.');
   }
-  if (document.version !== undefined && ![1, 2, 3, 4, DECK_VERSION].includes(document.version)) {
+  if (document.version !== undefined && ![1, 2, 3, 4, 5, DECK_VERSION].includes(document.version)) {
     throw new Error('This Orbit presentation uses an unsupported format version.');
   }
 

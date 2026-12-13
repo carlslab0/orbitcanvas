@@ -12,6 +12,16 @@ python3 serve.py
 
 Open [localhost:3000](http://localhost:3000/). The editor works without a build step. Static hosting supports local editing and exports. Publish the HTML, CSS and JavaScript files at the project root together with the assets directory.
 
+## Offline editing
+
+For a standalone editor, run `python3 portable.py Orbit.html` and open the resulting file in a current Chromium browser. It includes the editor, Help and all four export formats. Back up work as editable JSON. Browser storage for file URLs can depend on the browser and file path.
+
+On HTTPS or localhost, open the project menu and wait for **Ready offline** before disconnecting. The service worker caches the application shell, Help, presenter and export dependencies. Hosted copies, API responses and remote images are excluded. Increment the cache version in offline.js whenever publishing changed assets.
+
+## Start with the canvas
+
+Double-click empty space and type. Tap a spot before choosing Shape or Arrow. Drag an object across the edge of a frame to detach it. Drop it entirely inside a frame to attach it. Shift-click several free objects and choose **Frame selection** to wrap them. Choose **Zoom stop** to track one object, or **Draw view** to save any area of the composition as a stop. See [the editor comparison](RESEARCH.md) for the design rationale.
+
 ## Save and collaborate
 
 The project menu opens **Deck library** for new projects, switching, renaming, duplication and trash recovery. Each browser stores decks and embedded images in IndexedDB. Orbit imports the previous browser save once, keeping the old localStorage keys intact. Two tabs editing the same local project can diverge. In the stale tab use **Deck library → Save as copy**. When IndexedDB is unavailable the editor falls back to one localStorage deck. Export portable JSON backups before clearing site data.
@@ -45,7 +55,7 @@ For a network deployment, use an HTTPS reverse proxy with site-level access cont
 - The map button shows all frames at any time. The path button shows or hides the dotted story path. Labeled frame connections are visible in the overview and in zoom-out steps that include both endpoints.
 - Choose **Help** in the top bar for a plain-language guide to the editor, story, animations, presentation controls, and file handling.
 
-The project menu exports an editable `.orbit.json` file with content, private notes, layouts, story stops, animations and connections. Orbit reads versions 1 through 5. JSON imports open as separate projects in the library.
+The project menu exports an editable `.orbit.json` file with content, private notes, layouts, story stops, animations and connections. Orbit reads versions 1 through 6. JSON imports open as separate projects in the library.
 
 ## Deliver a presentation
 
@@ -58,6 +68,7 @@ With the server running, use the Chromium smoke suite. The suite requires Python
 ```sh
 python3 tests/smoke.py http://localhost:3000/
 python3 tests/presenter.py http://localhost:3000/
+python3 tests/free_canvas.py http://localhost:3000/
 python3 tests/library_e2e.py http://localhost:3000/
 python3 -m unittest discover -s tests -v
 # Run against a separate server with --db pointing to a test database

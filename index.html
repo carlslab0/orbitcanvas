@@ -68,6 +68,7 @@
         <button id="export-html"><svg class="icon"><use href="#i-play"/></svg>Offline presentation (.html)</button>
         <button id="export-pdf"><svg class="icon"><use href="#i-download"/></svg>Download PDF</button>
         <button id="export-pptx"><svg class="icon"><use href="#i-download"/></svg>PowerPoint (.pptx)</button>
+        <span id="offline-state" role="status">Preparing offline tools…</span>
         <button id="download-saved" hidden><svg class="icon"><use href="#i-download"/></svg>Download stored deck for recovery</button>
         <button id="recover-saved" hidden><svg class="icon"><use href="#i-copy"/></svg>Back up stored deck and save this copy</button>
       </div>
@@ -88,6 +89,7 @@
     </div>
     <div class="toolbar-divider"></div>
     <div class="toolbar-group">
+      <button id="free-canvas" class="toolbar-button" aria-pressed="false" aria-label="Free canvas" title="Place objects anywhere"><svg class="icon"><use href="#i-orbit"/></svg><span>Free canvas</span></button>
       <button id="add-frame" class="toolbar-button" title="Add frame (F)"><svg class="icon"><use href="#i-frame"/></svg><span>Frame</span></button>
       <button id="add-text" class="toolbar-button" title="Add text (T)"><svg class="icon"><use href="#i-text"/></svg><span>Text</span></button>
       <button id="add-shape" class="toolbar-button" title="Add shape"><svg class="icon"><use href="#i-shape"/></svg><span>Shape</span></button>
@@ -114,9 +116,11 @@
 
     <section class="editor-area" aria-label="Canvas editor">
       <div class="workspace-meta"><svg class="icon"><use href="#i-layout"/></svg><span>Workspace</span><svg class="icon workspace-chevron"><use href="#i-chevron-right"/></svg><span class="canvas-label">Canvas</span></div>
-      <div id="viewport" class="viewport"><div id="world" class="world"></div></div>
+      <div id="viewport" class="viewport"><div id="world" class="world"></div>
+        <div id="blank-guide" hidden><strong>Start anywhere</strong>Double-tap to write, drop an image or choose a shape.<br>Draw a view when you’re ready to tell the story.</div></div>
       <div class="canvas-authoring" aria-label="Canvas authoring">
         <button id="add-stop" class="secondary-button" aria-label="Add story stop" title="Add story stop"><svg class="icon"><use href="#i-plus"/></svg><span>Add stop</span></button>
+        <button id="draw-view" class="secondary-button" aria-label="Draw a view" title="Draw a camera view"><svg class="icon"><use href="#i-frame"/></svg><span>Draw view</span></button>
         <button id="group-tool" class="secondary-button" aria-label="Add zoom-out step" aria-pressed="false" title="Add zoom-out step"><svg class="icon"><use href="#i-fit"/></svg><span>Zoom-out step</span></button>
         <button id="connect-tool" class="secondary-button" aria-label="Connect frames" aria-pressed="false" title="Connect frames"><svg class="icon"><use href="#i-arrow-right"/></svg><span>Connect frames</span></button>
       </div>
@@ -154,7 +158,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.3.0-rc.1</span>
+    <span class="build-version">v0.7.0</span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>
 

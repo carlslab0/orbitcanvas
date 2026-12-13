@@ -86,8 +86,8 @@ def identifier(value):
 
 def audience_deck(deck):
     """Validate structural invariants and produce a separate, note-free view."""
-    require(isinstance(deck, dict) and deck.get("version") == 5 and
-            "frames" in deck and "story" in deck, "Expected an Orbit 5 deck.")
+    require(isinstance(deck, dict) and deck.get("version") in (5, 6) and
+            "frames" in deck and "story" in deck, "Expected an Orbit 5 or 6 deck.")
     ids = set()
 
     def register(obj):
@@ -135,7 +135,7 @@ def audience_deck(deck):
     public["frames"] = []
     for frame in entries(deck, "frames"):
         register(frame)
-        out = pick(frame, "id title subtitle eyebrow theme illustration x y w h")
+        out = pick(frame, "id title subtitle eyebrow theme illustration x y w h free")
         out["items"] = []
         for item in entries(frame, "items"):
             register(item)
