@@ -230,7 +230,8 @@ export function startReader(data, live = false, localSession) {
       }
     }
     const frameId = event.target.closest('.frame')?.dataset.frameId;
-    const jump = index < 0 && frameId ? data.steps.findIndex(step => step.frameId === frameId) : -1;
+    const wide = data.steps[index]?.wide && data.steps[index].frameIds.includes(frameId);
+    const jump = (index < 0 || wide) && frameId ? data.steps.findIndex(step => step.frameId === frameId) : -1;
     if (jump < 0) advance(1);
     else { index = jump; cursor = 0; draw(); }
   };

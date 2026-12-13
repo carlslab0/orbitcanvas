@@ -127,3 +127,17 @@ Resume on branch `update/creative-studio` or from the v0.8.0 tag in the Git bund
 Run the commands in README.md after starting the development server. To validate a portable release, build with portable.py and run studio.py, drawing.py, media.py, powerpoint.py and free_canvas.py with the resulting absolute file URL in place of the HTTP URL. The hosted collaboration checks require a separate writable test database.
 
 Potential next work includes editable charts, richer mixed text formatting, cross-frame groups and precise import of master layouts. Larger embedded projects need storage and export size management before increasing the current file limits.
+
+### MCP workspace · v0.9.0
+
+Branch `update/mcp-workspace` adds file-based MCP authoring in place of a built-in generation service. Python and Node are optional for browser users. See [the server guide](MCP.md) for access modes and test commands.
+
+| Milestone | Delivered | Check |
+| --- | --- | --- |
+| Local file permissions | Explicit folder, read-only default, revision checks and atomic edits | test_workspace_storage.py, mcp_soak.py |
+| MCP interoperability | Official SDK stdio and authenticated loopback Streamable HTTP, resources, typed changes and audit | mcp_e2e.py, mcp_client.mjs |
+| Creation and export | Linked outline layouts, templates, native chart data, offline rendered stop previews and file exports | test_outline.py, test_mcp_charts.py, render_mcp.py |
+| Browser exchange | Workspace review, optional folder monitoring, note-free copies and client configurations | workspace.py |
+| Creative editing | Inline formatting, editable charts, CSV/TSV and grouped PowerPoint import | richtext.py, charts.py, powerpoint.py |
+
+Schema 8 stores formatting runs with UTF-16 offsets. Browser imports retain versions 1–7. The server reads versions 7 and 8. Keep JSON backups when switching versions.

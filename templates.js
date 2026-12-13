@@ -338,6 +338,13 @@ const designs = [
   { recipe: retro, category: 'Workshop', description: 'Lead a discussion and reveal the votes on each idea.' },
 ];
 
+// Shared by the gallery and the optional MCP server. Return a fresh editable deck.
+export function starterDeck(name) {
+  const design = designs.find(entry => entry.category.toLowerCase().replaceAll(' ', '-') === name);
+  if (!design) throw new Error('Unknown template.');
+  return design.recipe();
+}
+
 function icon(name) {
   return `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 }

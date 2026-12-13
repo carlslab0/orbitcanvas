@@ -7,7 +7,9 @@ export function duplicateItems(items, dx = 0, dy = 0) {
   return items.map(item => {
     const copy = newItem(item.type, { ...item, x: item.x + dx, y: item.y + dy });
     if (item.groupId) {
-      if (!groups.has(item.groupId)) groups.set(item.groupId, makeId('group'));
+      const chart = item.groupId.startsWith('chart-');
+      if (chart && item.id.startsWith('plot-')) copy.id = makeId(item.id.split('-').slice(0, 2).join('-'));
+      if (!groups.has(item.groupId)) groups.set(item.groupId, makeId(chart ? 'chart' : 'group'));
       copy.groupId = groups.get(item.groupId);
     }
     return copy;

@@ -1,10 +1,11 @@
+import { normalizeRuns } from './richtext.js';
 import { normalizeDrawing } from './drawing.js';
 import { DEFAULT_MOVE } from './story.js';
 import { EFFECT_LABELS } from './animation.js';
 
-const DECK_VERSION = 7;
-export const STORAGE_KEY = 'orbit.deck.v7';
-const LEGACY_STORAGE_KEYS = ['orbit.deck.v6', 'orbit.deck.v5', 'orbit.deck.v4', 'orbit.deck.v3', 'orbit.deck.v2', 'orbit.deck.v1'];
+const DECK_VERSION = 8;
+export const STORAGE_KEY = 'orbit.deck.v8';
+const LEGACY_STORAGE_KEYS = ['orbit.deck.v7', 'orbit.deck.v6', 'orbit.deck.v5', 'orbit.deck.v4', 'orbit.deck.v3', 'orbit.deck.v2', 'orbit.deck.v1'];
 
 const THEMES = ['violet', 'aqua', 'amber', 'coral', 'white'];
 const ILLUSTRATIONS = ['orbit', 'globe', 'signal', 'spark'];
@@ -116,6 +117,8 @@ export function newItem(type, properties = {}) {
   if (validId(properties.jumpId)) item.jumpId = properties.jumpId;
   else if (webLink(properties.href)) item.href = webLink(properties.href);
   if (type === 'text') {
+    const runs = normalizeRuns(item.text, properties.runs);
+    if (runs.length) item.runs = runs;
     if (FONT_FAMILIES.includes(properties.fontFamily)) item.fontFamily = properties.fontFamily;
     if (properties.italic === true) item.italic = true;
     if (properties.underline === true) item.underline = true;
@@ -233,7 +236,7 @@ export function parseDeck(text) {
   if (!isRecord(document) || !Array.isArray(document.frames)) {
     throw new Error('The file does not contain an Orbit presentation.');
   }
-  if (document.version !== undefined && ![1, 2, 3, 4, 5, 6, DECK_VERSION].includes(document.version)) {
+  if (document.version !== undefined && ![1, 2, 3, 4, 5, 6, 7, DECK_VERSION].includes(document.version)) {
     throw new Error('This Orbit presentation uses an unsupported format version.');
   }
 

@@ -86,8 +86,8 @@ def identifier(value):
 
 def audience_deck(deck):
     """Validate structural invariants and produce a separate, note-free view."""
-    require(isinstance(deck, dict) and deck.get("version") in (5, 6, 7) and
-            "frames" in deck and "story" in deck, "Expected an Orbit 5, 6 or 7 deck.")
+    require(isinstance(deck, dict) and deck.get("version") in (5, 6, 7, 8) and
+            "frames" in deck and "story" in deck, "Expected an Orbit deck from version 5 through 8.")
     ids = set()
 
     def register(obj):
@@ -149,7 +149,11 @@ def audience_deck(deck):
                 fields += " src poster"
             if kind == "drawing":
                 fields += " variant ink strokeWidth strokeColor"
-            out["items"].append(pick(item, fields))
+            visible = pick(item, fields)
+            if kind == "text" and "runs" in item:
+                visible["runs"] = [pick(run, "start end bold italic underline color")
+                                   for run in entries(item, "runs")]
+            out["items"].append(visible)
         public["frames"].append(out)
     public["connections"] = []
     for connection in entries(deck, "connections"):

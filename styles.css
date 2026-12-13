@@ -1468,3 +1468,6 @@ main.presentation > .playback-tools { position:absolute; z-index:2; right:14px; 
   .presentation-header .playback-tools { margin-left:0; margin-right:auto }
   .presentation-controls { gap:3px; bottom:10px }
 }
+.presentation .presentation-header .presentation-name:not(:empty) {
+  padding: 6px 10px; background: #1d1938db; border-radius: 7px; color: #fff;
+}

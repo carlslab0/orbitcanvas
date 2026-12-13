@@ -1,11 +1,12 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.8.0-final';
+const version = prefix + '0.9.0-release';
 const assets = [
   './', './index.html', './help.html', './audience.html', './app.js', './model.js',
   './story.js', './animation.js', './playback.js', './library.js', './sharing.js',
   './styles.css', './library.css', './sharing.css', './exports.js',
+  './workspace.js', './workspace.css', './charts.js', './charts.css', './richtext.js', './richtext.css',
   './powerpoint.js', './topics.js', './topics.css', './creative.js', './creative.css', './polish.css',
   './templates.js', './templates.css', './media.js', './media.css', './drawing.js', './drawing.css',
   './assets/media-pdf.js', './assets/media-pdf-worker.js',

@@ -11,6 +11,7 @@ APP_ROOT = Path(__file__).resolve().parent
 APP_FILES = {"/", "/index.html", "/help.html", "/app.js", "/model.js", "/story.js", "/animation.js", "/styles.css", "/playback.js", "/audience.html", "/exports.js",
              "/library.js", "/library.css", "/sharing.js", "/sharing.css", "/offline.js",
              "/polish.css", "/drawing.css", "/media.css", "/topics.css", "/templates.css", "/creative.css",
+             "/workspace.js", "/workspace.css", "/charts.js", "/charts.css", "/richtext.js", "/richtext.css",
              "/powerpoint.js", "/drawing.js", "/media.js", "/topics.js", "/templates.js", "/creative.js"}
 
 

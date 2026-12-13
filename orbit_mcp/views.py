@@ -1,0 +1,122 @@
+"""Small public projections. Never serialize a whole deck into a tool response."""
+from collab import audience_deck, pick as public_fields
+from .operations import visible_bounds
+from .storage import Snapshot, WorkspaceError
+
+
+def pick(obj, keys):
+    return {k: v[:160] if isinstance(v, str) else v for k, v in public_fields(obj, keys).items()}
+
+
+def walk(nodes, parent=None):
+    for index, node in enumerate(nodes):
+        yield node, parent, index
+        if node['type'] == 'section':
+            yield from walk(node['children'], node['id'])
+
+
+def _trim(value, limit=160):
+    return value[:limit] if isinstance(value, str) else ''
+
+
+def summary(snapshot: Snapshot):
+    deck = snapshot.deck
+    return {
+        "deck_id": snapshot.name, "revision": snapshot.revision,
+        "title": _trim(deck["title"]), "version": deck["version"],
+        "frames": len(deck["frames"]),
+        "objects": sum(len(frame.get("items", [])) for frame in deck["frames"]),
+        "stops": sum(n['type'] == 'stop' for n, _, _ in walk(deck["story"])),
+        "connections": len(deck.get("connections", [])),
+    }
+
+
+def page(items, offset, limit):
+    total = len(items)
+    return {"total": total, "offset": offset, "next_offset": offset + limit if offset + limit < total else None,
+            "entries": items[offset:offset + limit]}
+
+
+def _frame_info(frame):
+    info = pick(frame, "id free x y w h theme illustration")
+    for key in ["title", "subtitle", "eyebrow"]:
+        if key in frame:
+            info[key] = _trim(frame[key], 500)
+    info["objects"] = len(frame.get("items", []))
+    return info
+
+
+def inspect_deck(snapshot, offset=0, limit=20):
+    frames = snapshot.deck['frames']
+    frame_page = page(frames, offset, limit)
+    frame_page["entries"] = [_frame_info(f) for f in frame_page["entries"]]
+    return {**summary(snapshot), "frame_page": frame_page}
+
+
+def inspect_frame(snapshot, frame_id, offset=0, limit=20):
+    frame = next((f for f in snapshot.deck["frames"] if f["id"] == frame_id), None)
+    if not frame:
+        raise WorkspaceError("Unknown frame ID. Use inspect_deck to see frame IDs.")
+    objects = page(frame.get("items", []), offset, limit)
+    output = []
+    for item in objects["entries"]:
+        out = pick(item, "id type x y w h color direction align spacing fontSize weight rotation "
+                         "opacity jumpId fontFamily italic underline lineHeight valign groupId locked "
+                         "zoom cropX cropY flipX flipY variant strokeWidth strokeColor")
+        if "text" in item:
+            out["text"] = _trim(item["text"], 2000)
+            if isinstance(item['text'], str) and len(item['text']) > len(out['text']):
+                out["text_truncated"] = True
+        if item.get("href"):
+            out["external_link"] = True
+        if item["type"] == "text" and item.get("runs"):
+            out["runs"] = [pick(run, "start end bold italic underline color") for run in item['runs'][:32]]
+            if len(item['runs']) > 32:
+                out["runs_truncated"] = True
+        output.append(out)
+    objects['entries'] = output
+    return {"deck_id": snapshot.name, "revision": snapshot.revision,
+            "frame": _frame_info(frame), "objects": objects}
+
+
+def inspect_story(snapshot, offset=0, limit=20):
+    projection = audience_deck(snapshot.deck)
+    frames = {f["id"]: f for f in projection["frames"]}
+    objects = {(f["id"], o["id"]): o for f in frames.values() for o in f["items"]}
+    playable = 0
+    nodes = []
+    for node, parent, index in walk(projection['story']):
+        info = {**pick(node, "id type"), "title": _trim(node.get("title")),
+                "parentId": parent, "index": index}
+        if node["type"] == 'stop':
+            target = node["target"]
+            kind = target["type"]
+            valid = True
+            if kind in ("frame", "object"):
+                frame = frames.get(target["frameId"])
+                valid = frame is not None
+                if kind == "object":
+                    item = objects.get((target["frameId"], target["itemId"]))
+                    valid = item is not None
+                    if valid:
+                        left, top, right, bottom = visible_bounds(frame, item)
+                        valid = right > left and bottom > top
+            elif kind == "wide":
+                valid = len(set(target['frameIds']).intersection(frames)) >= 2
+            if valid:
+                playable += 1
+            info["playable_index"] = playable if valid else None
+            info["target"] = target
+            if len(info['target'].get('frameIds', [])) > 100:
+                info['target']['frameIds'] = info['target']['frameIds'][:100]
+                info['frameIds_truncated'] = True
+            info["transition"] = pick(node["transition"], "duration bend")
+            info["effects"] = node["effects"][:32]
+            info["visibility"] = [pick(v, "itemId visible") for v in node["visibility"][:32]]
+            if max(len(node['effects']), len(node['visibility'])) > 32:
+                info['effects_truncated'] = True
+        nodes.append(info)
+    links = page(projection["connections"], offset, limit)
+    links['entries'] = [pick(link, "id from to label") for link in links['entries']]
+    return {"deck_id": snapshot.name, "revision": snapshot.revision,
+            "playable_stops": playable, "story": page(nodes, offset, limit), "connections": links}

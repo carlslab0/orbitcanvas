@@ -2,12 +2,21 @@
 
 Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on a shared canvas, put them in story order, and present by moving the camera from frame to frame. The included **Beyond the Horizon** deck demonstrates the workflow.
 
-## Creative Studio · 0.8.0
+## Orbit 0.9 · MCP workspace
+
+Open **Project menu → MCP workspace** to exchange files with a local Model Context Protocol client. The optional [Orbit MCP server](MCP.md) inspects and audits decks, turns supplied outlines into linked presentations, edits objects and camera stops, and can render previews and exports. The server has no model or generation API, runs separately from the web editor and starts read-only.
+
+- Use the **Chart** tool to insert editable bar, line and donut charts from spreadsheet data. Select the group to edit its data and design.
+- Highlight a phrase in the Inspector or inline text editor and apply bold, italic, underline or a distinct color.
+- PowerPoint import handles grouped objects, simple master and layout content, theme colors and mixed text styles.
+- Orbit reads project versions 1–8. The MCP server works with versions 7 and 8. Open older files in the browser and export a fresh copy.
+
+## Creative Studio
 
 - Preview six editable templates, sketch directly on the canvas or create a branching **Topic** map. Each topic includes a map stop, cards with links and a return path.
 - Group, rotate, resize, snap, nudge and align objects within a layer. Alt-click selects a single group member. Change typography, opacity and image orientation. Link objects to a stop or a web page.
 - Use **Media** for browser-playable video or audio up to 10 MB per clip and PDFs up to 25 MB. Up to 24 PDF pages become images per import. PDF.js and its worker are bundled under the Apache 2.0 license in assets/media-LICENSE.txt.
-- Use **Project menu → Insert PowerPoint slides** for up to 24 slides at a time from a .pptx file up to 25 MB. Plain text, simple solid shapes and local raster images are supported. Master layouts, grouped artwork, charts, transitions and original rich formatting are outside this importer. For visual fidelity, use a PDF.
+- Use **Project menu → Insert PowerPoint slides** for up to 24 slides at a time from a .pptx file up to 25 MB. Editable text, solid shapes, grouped artwork and embedded pictures are supported. Nested groups are flattened. Charts, gradients, animations, font metrics and complex master layouts may differ or be missing. For visual fidelity, use a PDF.
 - On phones, pinch to zoom and swipe to present. The player and downloaded HTML support timed steps, looping and full screen where available. Autoplay pauses on manual navigation or embedded playback.
 
 ## Run locally
@@ -63,7 +72,7 @@ For a network deployment, use an HTTPS reverse proxy with site-level access cont
 - The map button shows all frames at any time. The path button shows or hides the dotted story path. Labeled frame connections are visible in the overview and in zoom-out steps that include both endpoints.
 - Choose **Help** in the top bar for a plain-language guide to the editor, story, animations, presentation controls, and file handling.
 
-The project menu exports an editable `.orbit.json` file with content, private notes, layouts, story stops, animations and connections. Orbit reads versions 1 through 7. JSON imports open as separate projects in the library.
+The project menu exports an editable `.orbit.json` file with content, private notes, layouts, story stops, animations and connections. JSON imports open as separate projects in the library.
 
 ## Deliver a presentation
 
@@ -78,6 +87,9 @@ python3 tests/smoke.py http://localhost:3000/
 python3 tests/presenter.py http://localhost:3000/
 python3 tests/free_canvas.py http://localhost:3000/
 python3 tests/studio.py http://localhost:3000/
+python3 tests/richtext.py http://localhost:3000/
+python3 tests/charts.py http://localhost:3000/
+python3 tests/workspace.py http://localhost:3000/
 python3 tests/drawing.py http://localhost:3000/
 python3 tests/media.py http://localhost:3000/
 python3 tests/powerpoint.py http://localhost:3000/

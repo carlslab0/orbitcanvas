@@ -1,0 +1,604 @@
+import { parseDeck } from './model.js';
+import { storySteps } from './story.js';
+
+// Browser and MCP server exchange files offline. Keep the folder handle in this
+// tab only and load a copy of each file into the editor.
+const limit = 25 * 1024 * 1024;
+const extension = '.orbit.json';
+const validName = name => /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(name) &&
+  !/^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(name);
+const canPick = typeof window.showDirectoryPicker === 'function' && window.isSecureContext;
+const stamp = file => file.lastModified + '-' + file.size;
+
+function nameFor(title) {
+  const base = title.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '-').slice(0, 64).replace(/^-|-$/g, '') || 'presentation';
+  return validName(base) ? base : base + '-deck';
+}
+
+function copyOf(deck, withNotes) {
+  const blob = new Blob([JSON.stringify(deck, (key, value) =>
+    key === 'notes' && !withNotes ? '' : value)], { type: 'application/json' });
+  if (blob.size > limit) throw new Error('This deck exceeds 25 MB. Remove some embedded media before saving.');
+  return blob;
+}
+
+async function createFile(directory, name, data) {
+  if (directory.requestPermission && await directory.requestPermission({ mode: 'readwrite' }) !== 'granted') {
+    throw new Error('Write access is off. Download the copy and move it into your folder.');
+  }
+  // getFileHandle({ create: true }) also returns existing files. Probe first
+  // and recheck under the writer lock before writing any bytes.
+  const exists = new Error('That name is taken. Choose a new name to keep both copies.');
+  try {
+    await directory.getFileHandle(name);
+    throw exists;
+  } catch (error) {
+    if (error.name !== 'NotFoundError') throw error;
+  }
+  const handle = await directory.getFileHandle(name, { create: true });
+  const writer = await handle.createWritable({ mode: 'exclusive' });
+  try {
+    if ((await handle.getFile()).size) throw exists;
+    await writer.write(data);
+    await writer.close();
+    return handle.getFile();
+  } catch (error) {
+    await writer.abort().catch(() => {});
+    throw error;
+  }
+}
+
+// Retain only a small text sample from files this person explicitly saved,
+// opened or reviewed. No source JSON, media or presenter notes are retained.
+function summarize(deck) {
+  const labels = new Map();
+  const snippet = value => String(value || '').trim().replace(/\s+/g, ' ').slice(0, 100);
+  const add = (key, value) => {
+    if (value && labels.size < 100) labels.set(key, snippet(value));
+  };
+  let objects = 0, frames = 0;
+  for (const frame of deck.frames) {
+    if (!frame.free) {
+      frames++;
+      add(frame.id, frame.title);
+      add(frame.id + ':subtitle', frame.subtitle);
+    }
+    objects += frame.items.length;
+    for (const item of frame.items) if (item.type === 'text') add(item.id, item.text);
+  }
+  return { title: snippet(deck.title), frames, objects, stops: storySteps(deck).length, labels };
+}
+
+function reviewContent(summary, prior) {
+  const title = document.createElement('strong');
+  const counts = document.createElement('p');
+  const details = document.createElement('ul');
+  title.textContent = summary.title || 'Untitled presentation';
+  const unit = (count, label) => count + ' ' + label + (count === 1 ? '' : 's');
+  counts.textContent = [unit(summary.frames, 'frame'), unit(summary.objects, 'object'),
+    unit(summary.stops, 'stop')].join(' · ');
+  function line(text) {
+    if (details.children.length >= 3) return;
+    const li = document.createElement('li');
+    li.textContent = text;
+    details.append(li);
+  }
+  if (prior) {
+    if (summary.title !== prior.title) line('Renamed from “' + prior.title + '”');
+    for (const [id, value] of summary.labels) {
+      const earlier = prior.labels.get(id);
+      if (!earlier) line('Added “' + value + '”');
+      else if (earlier !== value) line('“' + earlier + '” → “' + value + '”');
+    }
+    for (const [id, value] of prior.labels) {
+      if (!summary.labels.has(id)) line('Removed “' + value + '”');
+    }
+    if (!details.childElementCount) line('No changes in the sampled text. Open a copy to compare layouts.');
+  } else {
+    for (const value of summary.labels.values()) line(value);
+  }
+  return [title, counts, details];
+}
+
+async function readDeck(file) {
+  if (file.size > limit) throw new Error('Choose an Orbit file under 25 MB.');
+  return parseDeck(await file.text());
+}
+
+// Opening a copy normally renders every image at once. Give the user a
+// choice before passing a file with external sources to the editor.
+async function confirmImages(deck) {
+  const links = deck.frames.flatMap(frame => frame.items)
+    .filter(item => item.type === 'image' && /^https?:/i.test(item.src));
+  if (!links.length) return true;
+  const prompt = document.createElement('dialog');
+  prompt.id = 'workspace-images';
+  prompt.className = 'utility-dialog';
+  prompt.setAttribute('aria-labelledby', 'workspace-images-title');
+  prompt.innerHTML = `
+    <form method="dialog">
+      <h2 id="workspace-images-title">This deck uses online images</h2>
+      <p>Loading these images contacts external sites. Open an offline copy to keep their places without fetching them.</p>
+      <div>
+        <button value="cancel">Cancel</button>
+        <button value="load">Load linked images</button>
+        <button class="ws-main" value="skip" autofocus>Open offline copy</button>
+      </div>
+    </form>`;
+  document.body.append(prompt);
+  await new Promise(resolve => {
+    prompt.onclose = resolve;
+    prompt.showModal();
+  });
+  prompt.remove();
+  if (prompt.returnValue === 'skip') for (const image of links) delete image.src;
+  return ['skip', 'load'].includes(prompt.returnValue);
+}
+
+function createDialog() {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'utility-dialog';
+  dialog.id = 'workspace-dialog';
+  dialog.setAttribute('aria-labelledby', 'workspace-title');
+  dialog.innerHTML = `
+    <div class="dialog-heading">
+      <h2 id="workspace-title"><svg class="icon" aria-hidden="true"><use href="#i-route"/></svg>MCP workspace</h2>
+      <button id="workspace-close" class="icon-button" aria-label="Close workspace"><svg class="icon"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="ws-nav">
+      <button id="workspace-files" aria-pressed="true" aria-controls="workspace-file-panel">Deck files</button>
+      <button id="workspace-setup" aria-pressed="false" aria-controls="workspace-setup-panel">Client setup</button>
+    </div>
+    <div class="ws-content">
+      <section id="workspace-file-panel">
+        <p>Exchange editable decks with a local MCP server. Only save files you want to make available to connected clients.</p>
+        <div class="ws-folder">
+          <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 19V5a1 1 0 0 1 1-1h5l2 3h8a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/><path d="M3 10h18"/>
+          </svg>
+          <div class="ws-folder-info">
+            <strong id="workspace-folder"></strong>
+            <p id="workspace-folder-hint"></p>
+          </div>
+          <div class="ws-group">
+            <button type="button" id="workspace-pick" class="ws-main">Choose folder</button>
+            <button type="button" id="workspace-disconnect">Disconnect</button>
+          </div>
+        </div>
+        <label id="workspace-watch-line" class="ws-check" hidden>
+          <input type="checkbox" id="workspace-watch">Watch for changes while editing in this tab
+        </label>
+        <form id="workspace-new" novalidate>
+          <h3>Save a new copy</h3>
+          <div class="ws-name-line">
+            <label class="ws-name"><span class="sr-only">New deck filename</span>
+              <input id="workspace-name" maxlength="64" required autocomplete="off" spellcheck="false">
+              <span>.orbit.json</span>
+            </label>
+            <button type="submit" class="ws-main" id="workspace-save">Save to folder</button>
+            <button type="button" id="workspace-download">Download copy</button>
+          </div>
+          <label class="ws-check"><input type="checkbox" id="workspace-notes">Include private presenter notes</label>
+        </form>
+        <section class="ws-decks">
+          <div class="ws-row">
+            <h3 id="workspace-decks-title">Open a copy</h3>
+            <div class="ws-group">
+              <button id="workspace-refresh">Refresh</button>
+              <button id="workspace-browse">Choose file</button>
+              <input id="workspace-import" type="file" accept=".json,application/json" hidden>
+            </div>
+          </div>
+          <p>Open files as editable copies. Changes stay in your browser until you save another copy.</p>
+          <p id="workspace-warning" hidden>Only one project can be stored here. Download a backup before opening another deck.</p>
+          <p id="workspace-skipped" hidden></p>
+          <div id="workspace-list"></div>
+        </section>
+      </section>
+      <section id="workspace-setup-panel" hidden>
+        <h3>Connect a local MCP client</h3>
+        <p>Your client runs the server over stdio. Orbit exchanges files with it locally.</p>
+        <ol>
+          <li>In the Orbit source folder, use Python 3.11 or newer to run <code>python -m pip install -r requirements-mcp.txt</code></li>
+          <li>Make a dedicated folder for shared decks. Enter the full paths below using the same Python environment.</li>
+          <li>Merge this configuration into your client settings. Restart the client and choose the same folder in Deck files.</li>
+        </ol>
+        <div class="ws-config-fields">
+          <label>Client format<select id="workspace-format">
+            <option value="json">Claude Desktop and other mcpServers clients · JSON</option>
+            <option value="vscode">VS Code · .vscode/mcp.json</option>
+            <option value="codex">Codex · config.toml</option>
+          </select></label>
+          <label>Python executable<input id="workspace-python" value="/absolute/path/to/python" spellcheck="false" autocomplete="off"></label>
+          <label>Server script<input id="workspace-script" value="/absolute/path/to/orbit/orbit_mcp_server.py" spellcheck="false" autocomplete="off"></label>
+          <label>Deck folder<input id="workspace-path" value="/absolute/path/to/decks" spellcheck="false" autocomplete="off"></label>
+        </div>
+        <label class="ws-check"><input type="checkbox" id="workspace-write">Allow the MCP client to create and edit deck files</label>
+        <label class="ws-check"><input type="checkbox" id="workspace-render">Enable slide previews and, with write access, exports</label>
+        <p id="workspace-render-hint" hidden>Rendering also needs Playwright and Chromium. Run
+          <code>python -m pip install playwright<br>python -m playwright install chromium</code>
+        </p>
+        <div class="ws-row">
+          <h3>Client configuration</h3>
+          <button id="workspace-copy"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span id="workspace-copy-label">Copy JSON</span></button>
+        </div>
+        <textarea id="workspace-config" readonly aria-label="Client configuration JSON" spellcheck="false"></textarea>
+        <p id="workspace-path-hint"></p>
+        <p>Read-only by default. Settings take effect when installed in your client. Disconnecting this tab leaves the server running.</p>
+      </section>
+    </div>
+    <p id="workspace-status" role="status" aria-live="polite"></p>`;
+  document.body.append(dialog);
+  return dialog;
+}
+
+export function setupWorkspace({ getDeck, replaceDeck, notify, openMenu }) {
+  const dialog = createDialog();
+  const el = key => dialog.querySelector('#workspace-' + key);
+  const filename = el('name');
+  const list = el('list');
+  let directory, busy = false, scanId = 0;
+  let previous = new Map(), baseline = false;
+
+  // Background checks use metadata only. Defer the next check until the last
+  // has finished and pause while editing is hidden or a presentation is open.
+  const watch = el('watch');
+  const projectMenu = document.getElementById('file-toggle');
+  const workspace = document.getElementById('mcp-workspace');
+  const presentation = document.getElementById('presentation');
+  const menuTitle = projectMenu.title;
+  const badge = document.createElement('span');
+  badge.id = 'workspace-badge';
+  badge.hidden = true;
+  badge.setAttribute('aria-hidden', 'true');
+  const counter = badge.cloneNode();
+  counter.id = 'workspace-counter';
+  projectMenu.append(badge);
+  workspace.append(counter);
+  const live = document.createElement('span');
+  live.className = 'sr-only';
+  live.setAttribute('role', 'status');
+  projectMenu.after(live);
+  let timer;
+
+  function updateBadge() {
+    const count = watch.checked ? [...previous.values()].filter(item => item.change).length : 0;
+    badge.hidden = counter.hidden = !count;
+    badge.textContent = count > 99 ? '99+' : String(count);
+    counter.textContent = count + (count === 1 ? ' update' : ' updates');
+    const label = count ? counter.textContent + ' in MCP workspace' : '';
+    projectMenu.title = count ? menuTitle + ' · ' + label : menuTitle;
+    if (live.textContent !== label) live.textContent = label;
+  }
+
+  function watching() {
+    return directory && watch.checked && !document.hidden && !presentation?.open && !dialog.open;
+  }
+  function schedule() {
+    clearTimeout(timer);
+    if (!watching()) return;
+    timer = setTimeout(async () => {
+      if (!watching()) return;
+      if (!busy) await refresh(true);
+      schedule();
+    }, 5000);
+  }
+  watch.onchange = () => {
+    if (!directory) watch.checked = false;
+    updateBadge();
+    status(watch.checked ? 'Watching while you edit in this tab. Choose Review to inspect a file.' : 'Watching stopped.');
+    schedule();
+  };
+  document.addEventListener('visibilitychange', schedule);
+  presentation?.addEventListener('close', schedule);
+
+
+
+  function status(text = '', error = false) {
+    el('status').textContent = text;
+    el('status').classList.toggle('ws-error', error);
+  }
+  function report(error) {
+    if (error.name === 'AbortError') return;
+    if (error.name === 'TypeMismatchError') {
+      status('There is a folder with that name. Choose a different filename.', true);
+      return;
+    }
+    if (['SecurityError', 'NotAllowedError'].includes(error.name)) {
+      status('Folder access is unavailable. Try Choose file and Download copy instead.', true);
+    } else if (error.name === 'NotFoundError') {
+      status('This file or folder moved. Refresh or choose the folder again.', true);
+    } else status(error.message || 'The operation failed. Try again.', true);
+  }
+  async function run(task) {
+    if (busy) return;
+    busy = true;
+    dialog.setAttribute('aria-busy', 'true');
+    status();
+    try { await task(); } catch (error) { report(error); }
+    finally {
+      busy = false;
+      dialog.removeAttribute('aria-busy');
+    }
+  }
+
+  function folderInfo() {
+    el('warning').hidden = !document.getElementById('open-library')?.hidden;
+    el('folder').textContent = directory?.name ?? (canPick ? 'No folder selected' : 'File exchange');
+    el('folder-hint').textContent = directory
+      ? 'Access lasts for this tab. Refresh to see file changes.'
+      : canPick ? 'Choose the folder used by the Orbit MCP server.'
+        : 'Folder access is unavailable here. Download a copy to the server folder or open a file from it.';
+    el('pick').hidden = !canPick;
+    el('pick').textContent = directory ? 'Switch' : 'Choose folder';
+    el('pick').classList.toggle('ws-main', !directory);
+    for (const id of ['disconnect', 'refresh', 'save', 'watch-line']) el(id).hidden = !directory;
+    el('download').classList.toggle('ws-main', !directory);
+    el('decks-title').textContent = directory ? 'Decks in folder' : 'Open a copy';
+  }
+
+  function acknowledge(file, summary) {
+    previous.set(file.name, { stamp: stamp(file), summary });
+    updateBadge();
+  }
+
+  async function openCopy(file, fromFolder) {
+    const deck = await readDeck(file);
+    if (!await confirmImages(deck)) return;
+    if (await replaceDeck(deck) === false) {
+      status('Could not open a new project. Check your browser storage and save any unsaved changes.', true);
+      return;
+    }
+    if (fromFolder) acknowledge(file, summarize(deck));
+    dialog.close();
+    notify('Opened a copy of ' + file.name);
+  }
+
+  function fileRow({ entry, file, change, summary }) {
+    const row = document.createElement('article');
+    const info = document.createElement('div');
+    const name = document.createElement('strong');
+    const details = document.createElement('small');
+    name.textContent = file.name;
+    details.textContent = new Date(file.lastModified).toLocaleString(undefined,
+      { dateStyle: 'medium', timeStyle: 'short' }) + ' · ' + Math.ceil(file.size / 1024).toLocaleString() + ' KB';
+    info.append(name, details);
+    if (change) {
+      const marker = document.createElement('span');
+      marker.className = change === 'new' ? 'ws-new' : 'ws-changed';
+      marker.textContent = change === 'new' ? 'New file' : 'File changed';
+      info.append(marker);
+    }
+    const actions = document.createElement('div');
+    actions.className = 'ws-group';
+    const open = document.createElement('button');
+    open.textContent = change === 'changed' ? 'Reload as copy' : 'Open copy';
+    open.setAttribute('aria-label', open.textContent + ' of ' + file.name);
+    const review = document.createElement('button');
+    const panel = document.createElement('div');
+    panel.className = 'ws-review';
+    panel.hidden = true;
+    review.setAttribute('aria-expanded', 'false');
+    review.textContent = 'Review';
+    review.setAttribute('aria-label', 'Review ' + file.name);
+    async function latest() {
+      const fresh = await entry.getFile();
+      if (stamp(fresh) !== stamp(file)) {
+        await refresh();
+        throw new Error('This file changed again. Review the latest version before opening.');
+      }
+      return fresh;
+    }
+    open.onclick = () => run(async () => openCopy(await latest(), true));
+    review.onclick = () => run(async () => {
+      if (panel.hidden) {
+        const fresh = await latest();
+        const sample = summarize(await readDeck(fresh));
+        panel.replaceChildren(...reviewContent(sample, summary));
+        if (change) {
+          const mark = document.createElement('button');
+          mark.textContent = 'Mark reviewed';
+          mark.onclick = () => run(async () => {
+            acknowledge(await latest(), sample);
+            row.replaceWith(fileRow({ entry, file, summary: sample }));
+            status('Marked ' + file.name + ' as reviewed. Your project is unchanged.');
+          });
+          panel.append(mark);
+        }
+      }
+      panel.hidden = !panel.hidden;
+      review.setAttribute('aria-expanded', String(!panel.hidden));
+      review.textContent = panel.hidden ? 'Review' : 'Hide';
+      review.setAttribute('aria-label', (panel.hidden ? 'Review ' : 'Hide review of ') + file.name);
+      if (!panel.hidden) panel.scrollIntoView({ block: 'nearest' });
+    });
+    actions.append(review, open);
+    row.append(info, actions, panel);
+    return row;
+  }
+
+  async function refresh(background = false) {
+    const current = directory;
+    const id = ++scanId;
+    if (!current) return;
+    const files = [];
+    let skipped = 0;
+    list.setAttribute('aria-busy', 'true');
+    const active = () => id === scanId && (!background || watching());
+    try {
+      if (background && current.queryPermission && await current.queryPermission({ mode: 'read' }) !== 'granted') {
+        throw new DOMException('Read permission expired', 'NotAllowedError');
+      }
+      for await (const entry of current.values()) {
+        if (!active()) return;
+        if (entry.kind !== 'file' || !entry.name.toLowerCase().endsWith(extension)) continue;
+        if (!entry.name.endsWith(extension) || !validName(entry.name.slice(0, -extension.length))) {
+          skipped++;
+          continue;
+        }
+        try {
+          const file = await entry.getFile();
+          const prior = previous.get(file.name);
+          const change = prior ? prior.change || (prior.stamp !== stamp(file) ? 'changed' : '')
+            : baseline ? 'new' : '';
+          files.push({ entry, file, change, summary: prior?.summary });
+        } catch (error) {
+          if (error.name !== 'NotFoundError') throw error;
+        }
+      }
+      if (!active()) return;
+      baseline = true;
+      previous = new Map(files.map(({ file, change, summary }) =>
+        [file.name, { stamp: stamp(file), change, summary }]));
+      updateBadge();
+      if (background) return;
+      el('skipped').hidden = !skipped;
+      el('skipped').textContent = skipped + (skipped === 1 ? ' unsupported filename.' : ' unsupported filenames.') +
+        ' Use Choose file to open one, then save a copy. Start with a letter or digit and use up to 64 letters, digits, hyphens or underscores before .orbit.json.';
+      files.sort((a, b) => Number(!!b.change) - Number(!!a.change) ||
+        b.file.lastModified - a.file.lastModified || a.file.name.localeCompare(b.file.name));
+      list.replaceChildren(...files.map(fileRow));
+      if (!files.length) list.textContent = 'No matching .orbit.json files yet. Save a copy or create a deck in your MCP client.';
+    } catch (error) {
+      if (active()) {
+        list.replaceChildren();
+        if (background) {
+          watch.checked = false;
+          updateBadge();
+          notify('Workspace checks stopped. Choose your folder again in MCP workspace.');
+        } else report(error);
+      }
+    } finally { if (id === scanId) list.removeAttribute('aria-busy'); }
+  }
+
+  function chooseFolder(handle) {
+    directory = handle;
+    watch.checked = false;
+    el('skipped').hidden = true;
+    clearTimeout(timer);
+    baseline = false;
+    previous.clear();
+    updateBadge();
+    list.replaceChildren();
+    list.removeAttribute('aria-busy');
+    el('notes').checked = false;
+    folderInfo();
+    refresh();
+  }
+  el('pick').onclick = () => run(async () => {
+    chooseFolder(await window.showDirectoryPicker({ id: 'orbit-workspace', mode: 'read' }));
+  });
+  el('disconnect').onclick = () => {
+    if (busy) return;
+    chooseFolder(undefined);
+    status('Folder disconnected from this tab.');
+  };
+  el('refresh').onclick = () => { status(); refresh(); };
+  el('browse').onclick = () => el('import').click();
+  el('import').onchange = event => {
+    const [file] = event.target.files;
+    event.target.value = '';
+    if (file) run(() => openCopy(file, false));
+  };
+
+  function save(toFolder) {
+    run(async () => {
+      const base = filename.value.trim();
+      if (!validName(base)) {
+        filename.focus();
+        throw new Error('Use 1–64 letters or digits, with hyphens or underscores after the first character. Avoid device names like CON.');
+      }
+      const name = base + extension;
+      const data = copyOf(getDeck(), el('notes').checked);
+      if (toFolder) {
+        const sample = summarize(getDeck());
+        const saved = await createFile(directory, name, data);
+        acknowledge(saved, sample);
+        status('Saved ' + name + ' to ' + directory.name + '.');
+        refresh();
+      } else {
+        const link = document.createElement('a');
+        link.download = name;
+        link.href = URL.createObjectURL(data);
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        status('Place ' + name + ' in the server folder to use it with your MCP client.');
+      }
+      el('notes').checked = false;
+    });
+  }
+  el('new').onsubmit = event => { event.preventDefault(); save(Boolean(directory)); };
+  el('download').onclick = () => save(false);
+
+  function config() {
+    const path = id => el(id).value.trim();
+    const args = [path('script'), '--workspace', path('path')];
+    if (el('write').checked) args.push('--allow-write');
+    if (el('render').checked) args.push('--allow-render');
+    el('render-hint').hidden = !el('render').checked;
+    const command = path('python');
+    const format = el('format').value;
+    // JSON string escaping is also valid for TOML basic strings, including
+    // Windows paths. DEL, allowed verbatim in JSON, must be escaped in TOML.
+    const quote = value => JSON.stringify(value).replaceAll('\x7f', '\\u007f');
+    const client = format === 'vscode'
+      ? { servers: { orbit: { type: 'stdio', command, args } } }
+      : { mcpServers: { orbit: { command, args } } };
+    const type = format === 'codex' ? 'TOML' : 'JSON';
+    el('config').value = format === 'codex'
+      ? '[mcp_servers.orbit]\ncommand = ' + quote(command) + '\nargs = ' + quote(args)
+      : JSON.stringify(client, null, 2);
+    el('copy-label').textContent = 'Copy ' + type;
+    el('config').setAttribute('aria-label', 'Client configuration ' + type);
+    const paths = [command, path('script'), path('path')];
+    const missing = paths.some(value => !value);
+    const example = paths.some(value => value.startsWith('/absolute/path/'));
+    const matches = !directory || path('path').split(/[\\/]/).filter(Boolean).at(-1) === directory.name;
+    el('path-hint').textContent = missing || example ? 'To enable copying, replace all three sample paths with full paths on your computer.'
+      : !matches ? 'Check the deck folder path. You chose “' + directory.name + '” in Deck files.' : '';
+    el('copy').disabled = missing || example;
+  }
+  el('setup-panel').oninput = () => { status(); config(); };
+  el('copy').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(el('config').value);
+      status('Copied configuration.');
+    } catch {
+      el('config').focus();
+      el('config').select();
+      status('Use your browser’s Copy command to copy the selected configuration.');
+    }
+  };
+
+  function select(setup) {
+    if (busy) return;
+    status();
+    el('file-panel').hidden = setup;
+    el('setup-panel').hidden = !setup;
+    el('files').setAttribute('aria-pressed', String(!setup));
+    el('setup').setAttribute('aria-pressed', String(setup));
+    dialog.querySelector('.ws-content').scrollTop = 0;
+    if (setup) config();
+    else refresh();
+  }
+  el('files').onclick = () => select(false);
+  el('setup').onclick = () => select(true);
+  el('close').onclick = () => { if (!busy) dialog.close(); };
+  dialog.oncancel = event => { if (busy) event.preventDefault(); };
+  dialog.onclose = () => {
+    scanId++;
+    projectMenu.focus({ preventScroll: true });
+    list.replaceChildren();
+    schedule();
+  };
+  workspace.onclick = () => {
+    clearTimeout(timer);
+    openMenu(false);
+    filename.value = nameFor(getDeck().title);
+    el('notes').checked = false;
+    folderInfo();
+    select(false);
+    dialog.showModal();
+  };
+}

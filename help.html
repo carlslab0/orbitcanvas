@@ -29,6 +29,7 @@
       <a href="#animate">Animate objects</a>
       <a href="#presenting">Present</a>
       <a href="#files">Save and use files</a>
+      <a href="#workspace">MCP workspace</a>
       <a href="#sharing">Share and collaborate</a>
       <a href="#shortcuts">Shortcuts</a>
     </nav>
@@ -63,8 +64,9 @@
           <div><dt>Sketch an idea</dt><dd>Choose <strong>Draw</strong> and pick a pen or highlighter, color and thickness. Drag to draw. Hold Shift for a straight line. Choose Done, then drag or resize each stroke like any other object.</dd></div>
           <div><dt>Choose a shape</dt><dd>Open the small arrow beside Shape. Pick a symbol, then tap to place it or drag to set its size. Hold Shift for equal sides. Change the outline and fill in the Inspector.</dd></div>
           <div><dt>Play a clip</dt><dd>Choose <strong>Media</strong> and select a video or audio file up to 10 MB. Preview it and insert it. Use its controls in Present or offline HTML. Moving to a different stop pauses the clip. Playback depends on your browser’s file support.</dd></div>
+          <div><dt>Create a chart</dt><dd>Select <strong>Chart</strong>. Choose bar, line or donut and enter 2–10 label and value pairs. You can paste two spreadsheet columns or open a CSV or TSV. Insert it, then select the group and choose <strong>Edit chart</strong> in the Inspector to change its values. Keep the parts grouped to preserve chart editing.</dd></div>
           <div><dt>Add a PDF</dt><dd>Open <strong>Media</strong> and select a PDF up to 25 MB. Choose up to 24 pages, for example 3, 1, 5-7. Each becomes a picture in a new frame. Add labels and arrows on top.</dd></div>
-          <div><dt>Bring in PowerPoint slides</dt><dd>Open the project menu and choose <strong>Insert PowerPoint slides</strong>. Pick an unlocked .pptx file up to 25 MB. Choose up to 24 slides in the order you want. Edit text, solid shapes and embedded pictures. Fonts and positions may change. Use PDF for charts, groups and complex designs. Undo removes the whole import.</dd></div>
+          <div><dt>Bring in PowerPoint slides</dt><dd>Open the project menu and choose <strong>Insert PowerPoint slides</strong>. Pick an unlocked .pptx file up to 25 MB. Choose up to 24 slides in the order you want. Edit text, solid shapes, groups and embedded pictures. Some text styles and theme colors carry over. Nested groups become a single editable group. Fonts and positions may change. Use PDF for charts and complex designs. Undo removes the whole import.</dd></div>
         </dl>
       </section>
       <section id="topics" class="help-card">
@@ -87,6 +89,7 @@
           <div><dt>Use guides</dt><dd>Drag near an edge or center to snap to it. Hold Alt for free movement or switch off the magnet in the toolbar.</dd></div>
           <div><dt>Line things up</dt><dd>Open the Inspector. Choose an edge or center to align the selection. With three or more objects, use <strong>Space ↔</strong> or <strong>Space ↕</strong> for equal gaps. Undo reverses the whole change.</dd></div>
           <div><dt>Stack, lock or copy</dt><dd>Use <strong>To front</strong> or <strong>To back</strong> to change what overlaps. Lock keeps an object in place. Find covered objects in the Elements tab to unlock them. Duplicate or Ctrl/Cmd + D copies the selected objects. Their story stops stay with the originals.</dd></div>
+          <div><dt>Emphasize a few words</dt><dd>Select text in the Inspector or in a free-canvas text box. Choose bold, italic, underline or a color. Ctrl or ⌘ with B, I or U also works. On the canvas, press Enter to see the finished styles or Escape to cancel.</dd></div>
           <div><dt>Match text</dt><dd>Select a text box to change its font, size, weight, letter spacing, line height, alignment and color. Use Italic or Underline on the whole box. Choose <strong>Copy style</strong>, select another text box and choose <strong>Paste style</strong>.</dd></div>
           <div><dt>Crop a picture</dt><dd>Select an image and raise Zoom above 100. Adjust Across and Down from 0 to 100 to choose the part you see. Flip it horizontally or vertically. Reset crop restores the original orientation and view.</dd></div>
         </dl>
@@ -135,10 +138,21 @@
           <div><dt>Autosave is paused</dt><dd>If two tabs changed the same deck, choose <strong>Deck library → Save as copy</strong> to keep the second edit. Otherwise export a copy before reloading or switching decks. If saved data needs recovery, the project menu can download the stored file.</dd></div>
         </dl>
       </section>
+      <section id="workspace" class="help-card">
+        <h2>MCP workspace</h2>
+        <p>Use a local app that supports the Model Context Protocol to check, edit or export decks. Your browser projects stay private until you choose a file to exchange.</p>
+        <ol>
+          <li>Open the menu beside the project title and choose <strong>MCP workspace → Client setup</strong>. On your computer, use the Orbit source package to install the optional Python server. Pick a dedicated folder for deck files.</li>
+          <li>Choose the format for your client, enter the three absolute paths and copy the settings. Keep read-only access for inspection. Enable writing for edits. Rendering needs Playwright and Chromium.</li>
+          <li>In <strong>Deck files</strong>, choose the same folder and save a new copy. Leave private notes unchecked. Without folder access, download a copy and put it in that folder.</li>
+          <li>Try <strong>list_decks</strong> and <strong>audit_deck</strong> from your MCP client. For a new story, supply an outline to <strong>create_from_outline</strong>. Validate the changes before committing them.</li>
+          <li>Refresh or enable <strong>Watch for changes</strong>. Review the updated file and open it as a new project. On mobile, use <strong>Choose file</strong> to import the latest copy.</li>
+        </ol>
+        <p>The editor never automatically overwrites an open project. Disconnecting the folder stops browser monitoring. Stop the MCP server separately in your client. Anyone using that server can read public slide content in the selected folder.</p>
+      </section>
       <section id="sharing" class="help-card">
         <h2>Share and collaborate</h2>
         <ol>
-          <li>For a head start, choose <strong>Templates</strong> in the top bar. Preview the camera path with the arrows and choose <strong>Use this template</strong>. You can edit the objects and stops.</li>
           <li>Open the menu next to the deck name and choose <strong>Share &amp; comments → Create hosted copy</strong>. Your original stays on this device. Sharing needs an Orbit server with sharing enabled.</li>
           <li>Choose <strong>Open shared editor</strong>. Bookmark that private owner link. Use it to change the shared copy and manage invitations.</li>
           <li>In the shared editor open <strong>Share &amp; comments</strong> again. Copy a <strong>Viewer link</strong> for playback or an <strong>Editor link</strong> for co-editing. Anyone with the link and access to the site can use it. Editors can read notes and comments.</li>

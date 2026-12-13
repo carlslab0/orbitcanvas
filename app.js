@@ -1,3 +1,6 @@
+import { setupWorkspace } from './workspace.js';
+import { setupCharts } from './charts.js';
+import { bindRichText, textMarkup } from './richtext.js';
 import { setupTopics } from './topics.js';
 import { setupDrawing, bindDrawingInspector, drawingMarkup } from './drawing.js';
 import { setupMedia, mediaMarkup } from './media.js';
@@ -146,23 +149,7 @@ function editCanvasText(item) {
   input.maxLength = 500;
   input.value = item.text;
   element.replaceChildren(input);
-  input.onpointerdown = event => event.stopPropagation();
-  input.onkeydown = event => {
-    event.stopPropagation();
-    if (event.key === 'Escape') input.value = item.text;
-    else if (event.key !== 'Enter' || event.shiftKey) return;
-    event.preventDefault();
-    input.blur();
-  };
-  input.onblur = () => {
-    if (item.text !== input.value) {
-      const height = input.scrollHeight;
-      mutate(() => {
-        item.text = input.value;
-        item.h = Math.max(item.h, height);
-      });
-    } else renderWorld(world, true);
-  };
+  bindRichText({ item, input, mutate, notify, inline: true, onCancel: () => renderWorld(world, true) });
   input.focus({ preventScroll: true });
   input.select();
 }
@@ -312,6 +299,16 @@ function addArrangeControls(frame) {
       else arrange(frame, editable, action);
     });
   };
+  const groupId = items[0]?.groupId;
+  if (groupId?.startsWith('chart-') && items.every(i => i.groupId === groupId) &&
+      !frame.items.some(i => i.groupId === groupId && i.locked)) {
+    const edit = document.createElement('button');
+    edit.id = 'edit-chart';
+    edit.className = 'primary-button';
+    edit.textContent = 'Edit chart';
+    edit.onclick = () => charts.open(frame, groupId);
+    group.prepend(edit);
+  }
   inspector.prepend(group);
 }
 
@@ -602,7 +599,7 @@ function itemMarkup(item, editing) {
     ? `<img style="${crop}${flip}" src="${escapeHtml(item.src)}" alt="${escapeHtml(item.text)}" draggable="false" referrerpolicy="no-referrer">`
     : item.type === 'drawing' ? drawingMarkup(item)
     : item.type === 'audio' || item.type === 'video' ? mediaMarkup(item, editing)
-    : item.type === 'text' ? escapeHtml(item.text) : '';
+    : item.type === 'text' ? textMarkup(item) : '';
   return `<div class="frame-item item-${item.type}${selected ? ' selected' : ''}" data-item-id="${item.id}" ${item.groupId ? 'data-group-id="' + escapeHtml(item.groupId) + '"' : ''} ${link} ${accessible}
     ${item.type === 'arrow' ? `data-direction="${item.direction}"` : ''}
     style="left:${px(item.x)};top:${px(item.y)};width:${px(item.w)};height:${px(item.h)};${color}:${item.color};${geometry}${typography}">${content}</div>`;
@@ -1045,7 +1042,8 @@ function renderInspector() {
         ${field('Opacity (%)', 'item-opacity', item.opacity ?? 100, { type: 'number', min: 0 })}</div>
     </div>
     <div class="field-group action-grid">${actionButton('delete-element', 'trash', 'Delete element')}</div>`;
-    if (byId('item-text')) bindField('item-text', item, 'text');
+    if (item.type === 'text') bindRichText({ item, input: byId('item-text'), mutate, notify });
+    else if (byId('item-text')) bindField('item-text', item, 'text');
     if (byId('item-color')) bindField('item-color', item, 'color');
     if (item.type === 'arrow') bindField('arrow-direction', item, 'direction');
     if (shape) {
@@ -1674,7 +1672,7 @@ function publicView(stop) {
   };
 }
 
-function audienceSnapshot() {
+export function audienceSnapshot() {
   const container = document.createElement('div');
   container.id = 'reader';
   renderWorld(container, false);
@@ -2299,6 +2297,34 @@ function insertPages(pages) {
 
 const drawing = setupDrawing({ viewport, worldPoint, getCamera: () => camera,
   getScale: () => camera.scale, setTool, insert: insertDrawing, notify });
+const charts = setupCharts({
+  getDeck: () => deck, notify, itemMarkup,
+  insertChart(items, title) {
+    drawing.cancel();
+    insertPages([{ items, title, w: 800, h: 450 }]);
+    chooseItems(items);
+    render();
+  },
+  updateChart(frame, groupId, items) {
+    const first = frame.items.findIndex(item => item.groupId === groupId);
+    if (!deck.frames.includes(frame) || first === -1) return notify('Chart changed. Please select it again.');
+    mutate(() => {
+      const titleOf = objects => objects.find(item => item.groupId === groupId && item.id.startsWith('plot-title-'))?.text;
+      const previousTitle = titleOf(frame.items);
+      const nextTitle = titleOf(items);
+      for (const stop of storySteps(deck)) {
+        if (stop.automatic && stop.target.type === 'frame' && stop.target.frameId === frame.id &&
+            nextTitle && stop.title === previousTitle) stop.title = nextTitle;
+      }
+      frame.items = frame.items.filter(item => item.groupId !== groupId);
+      frame.items.splice(first, 0, ...items);
+      selectedFrameId = frame.id;
+      selectedStoryId = selectedConnectionId = undefined;
+      chooseItems(items);
+    });
+  },
+});
+byId('chart-tool').onclick = () => { drawing.cancel(); charts.open(); };
 byId('topics-tool').onclick = setupTopics({
   getDeck: () => deck, getStopId: () => activeStop()?.id, notify,
   insertTopic(build) {
@@ -2644,6 +2670,8 @@ function revealInspector() {
 }
 
 function editSelectedText() {
+  const groupId = selectedItem()?.groupId;
+  if (groupId?.startsWith('chart-')) return charts.open(selectedFrame(), groupId);
   if (selectedFrame()?.free && selectedItem()) return editCanvasText(selectedItem());
   const input = byId('item-text');
   if (!input) return;
@@ -2848,10 +2876,11 @@ sharing = portable ? {} : setupSharing({
 byId('share-deck').onclick = () => { openMenu(false); sharing.open(); };
 byId('open-library').onclick = () => { openMenu(false); library.open(); };
 if (remotePage) {
-  for (const id of ['templates', 'new-template', 'new-deck', 'open-library', 'open-sample', 'import-deck']) byId(id).hidden = true;
+  for (const id of ['templates', 'new-template', 'new-deck', 'open-library', 'open-sample', 'import-deck', 'mcp-workspace']) byId(id).hidden = true;
   byId('local-decks').hidden = false;
   byId('open-help').onclick = event => { event.currentTarget.target = '_blank'; };
 } else {
+  setupWorkspace({ getDeck: () => deck, replaceDeck, notify, openMenu });
   if (!savedDeck.error) {
     document.body.inert = true;
     try {

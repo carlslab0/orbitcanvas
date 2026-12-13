@@ -135,7 +135,7 @@ class CollaborationTest(unittest.TestCase):
 
     def test_reject_invalid_updates(self):
         self.call("POST", "links", self.owner, {"role": "owner"}, 400)
-        for bad in [{"version": 8}, {"story": [None]}, {"frames": [{"id": "a"}]},
+        for bad in [{"version": 9}, {"story": [None]}, {"frames": [{"id": "a"}]},
                     {"title": float("inf")}, {"frames": [{}]}]:
             self.call("PUT", "deck", self.edit["token"],
                       {"revision": 1, "deck": self.deck | bad}, 400)

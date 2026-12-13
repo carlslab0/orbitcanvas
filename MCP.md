@@ -1,0 +1,161 @@
+# Orbit MCP server
+
+Connect an MCP client to a dedicated folder of editable Orbit presentations. This optional Python process can inspect a story, lay out supplied content, edit a deck and render it locally. It uses no model, cloud generation service or API key. The regular editor, standalone HTML editor and file exports work independently.
+
+## Five-minute setup
+
+1. Download the source ZIP, extract it, and open a terminal in the folder containing `orbit_mcp_server.py`. Use Python 3.11 or newer. An Internet connection is needed to install packages unless you have them cached.
+2. Create a virtual environment and an empty deck folder. These examples use a sibling folder so files stay outside the source checkout and the web root.
+
+**macOS or Linux**
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-mcp.txt
+mkdir -p ../orbit-decks
+.venv/bin/python orbit_mcp_server.py --workspace ../orbit-decks --print-config
+```
+
+**Windows PowerShell**
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-mcp.txt
+New-Item -ItemType Directory -Force ..\orbit-decks
+.\.venv\Scripts\python.exe orbit_mcp_server.py --workspace ..\orbit-decks --print-config
+```
+
+3. Merge the printed JSON entry into your MCP client's settings, then restart the client. This starts a read-only server over stdio on demand. To allow edits, run the last command again with `--allow-write` and update your settings. To get VS Code JSON or Codex TOML instead, choose **Project menu → MCP workspace → Client setup** in Orbit. Use absolute paths on the computer running the client. Select the Python executable inside the virtual environment.
+4. Open **MCP workspace → Deck files**. Choose the same folder and save a new copy. Private presenter notes are omitted by default. Some browsers, phone browsers and embedded previews do not support folder access. Use **Download copy**, move the downloaded file to the folder and use **Choose file** to bring it back.
+5. Call `list_decks` and `audit_deck` from the client. To see edits in Orbit, refresh the workspace and choose **Review** or open the updated file as a new project. Optional **Watch for changes** checks names, modification times and file sizes while the tab is visible and editing. It pauses during presentation. An edit preserving both timestamp and size may go undetected. Open the file manually if necessary.
+
+The MCP server cannot see browser storage, the current selection, collaboration links, the sharing database or unsaved changes. Opening a workspace file creates an independent project. Changes in the editor stay in that project until you explicitly save another copy. Disconnecting the folder stops browser monitoring. Stop the separate server in your MCP client.
+
+## Try it without any assistant
+
+The included [walkthrough](examples/tour.py) is a real MCP client. It launches the server, validates and writes a linked presentation, formats a phrase, bends a camera move and audits the result. Run this from the source directory with the environment's Python. It creates a unique subfolder each time.
+
+```sh
+.venv/bin/python examples/tour.py ../orbit-decks
+```
+
+Open the printed .orbit.json file in Orbit. To use it with the server, move it directly into the configured deck folder or point the server at the printed subfolder. The server never recurses into directories.
+
+## Optional capabilities
+
+- **Templates and charts** use the editor's own layout code. Install Node.js 22.7+ on the client's PATH and restart the MCP client. No npm dependencies are needed for these tools. Without Node, inspection, regular edits and structured outlines still work.
+- **Previews and exports** require `--allow-render` and Chromium. Install in the same environment. Some Linux systems also need the operating-system libraries listed in the [Playwright installation guide](https://playwright.dev/python/docs/intro).
+
+```sh
+.venv/bin/python -m pip install playwright
+.venv/bin/python -m playwright install chromium
+.venv/bin/python examples/tour.py ../orbit-decks --render
+.venv/bin/python orbit_mcp_server.py --workspace ../orbit-decks --allow-render --allow-write --print-config
+```
+
+The renderer loads an isolated portable editor with network requests blocked. It accepts embedded images and browser-supported clips. Replace online images with local files before rendering. HTML retains animation, links and playback. PDF and PPTX contain one image per playable stop. PNG shows one stop with every object revealed. Audio and video are static outside HTML. Render up to 160 frames, 2,000 objects, 500 story entries and 500 connections. Static slide exports are limited to 100 slides. Large or slow renders may reach a memory or time limit. Use a smaller deck or the editor's own export.
+
+## Tools
+
+| Tool | Purpose | Access |
+| --- | --- | --- |
+| `list_decks` | Page through eligible filenames | Read |
+| `inspect_deck` | Read a revision, counts and frame IDs | Read |
+| `inspect_frame` | Inspect object IDs, text, position, style and internal links | Read |
+| `inspect_story` | See nested sections, camera targets, playable indexes, effects and connections | Read |
+| `audit_deck` | Find missing targets, clipped content and accessibility issues | Read |
+| `inspect_chart` | Read an editable chart's data and colors | Read + Node |
+| `create_deck` | Create an empty editable presentation | Write |
+| `create_from_outline` | Arrange supplied titles, text and optional subtopics into a linked deck | Write |
+| `create_from_template` | Start with mind-map, portfolio, roadmap, lesson, report or workshop | Write + Node |
+| `copy_deck` | Make a new working copy without speaker notes | Write |
+| `edit_deck` | Apply an ordered batch of 1–100 validated changes | Write |
+| `edit_chart` | Add a chart or replace an existing chart group using its group_id | Write + Node |
+| `preview_stop` | Return an image of a 1-based playable stop | Render |
+| `export_deck` | Save a new HTML, PDF, PPTX or PNG file | Render + write |
+
+Each client sees only the enabled tools. For paged results use the returned `next_offset` until null. A null `playable_index` means the stop has no valid view. Resources include `orbit://workspace/index`, `orbit://workspace/guide`, `orbit://workspace/operations`, `orbit://decks/{deck_id}`, and that deck's `/story` and `/frames/{frame_id}` paths. The operations resource contains the current JSON Schema.
+
+## A camera path in two calls
+
+Send these arguments to `create_deck` first.
+
+```json
+{"deck_id":"journey","title":"A different route"}
+```
+
+Use the revision from that result in the following `edit_deck` call. Keep the revision unchanged while checking. To save, change `mode` to `commit` and repeat. If another editor saved first, inspect the latest revision and reconcile your changes.
+
+```json
+{
+  "deck_id": "journey",
+  "expected_revision": "replace-with-the-64-character-revision",
+  "mode": "validate",
+  "operations": [
+    {"op":"add_frame","id":"a","x":0,"y":0,"title":"Where we started","theme":"violet"},
+    {"op":"add_frame","id":"b","x":720,"y":110,"title":"Where we went","theme":"aqua"},
+    {"op":"add_connection","id":"road","from":"a","to":"b","label":"Next"},
+    {"op":"add_stop","id":"start","target":{"type":"frame","frameId":"a"}},
+    {"op":"add_stop","id":"map","target":{"type":"wide","frameIds":["a","b"]},"transition":{"duration":1000,"bend":100}},
+    {"op":"add_stop","id":"end","target":{"type":"frame","frameId":"b"}}
+  ]
+}
+```
+
+Use unique IDs made of letters, digits, underscores or hyphens. Create each target before referring to it. Frame positions use world pixels. Item positions are relative to the parent frame or use world coordinates on the free layer. Use `add_section` and a parentId to nest stops. Story indexes are zero-based. Text run offsets count UTF-16 code units, as in the browser.
+
+For `create_from_outline`, use the following arguments, then commit if satisfied. Each of the 1–8 supplied topics can include up to four subtopics. Layout choices are `orbit` and `journey`. Themes are `dusk`, `paper` and `lagoon`.
+
+```json
+{
+  "deck_id": "field-trip",
+  "mode": "validate",
+  "outline": {
+    "title": "Follow a river",
+    "layout": "journey",
+    "theme": "lagoon",
+    "topics": [
+      {"title":"Headwaters","body":"Trace the stream downhill.","subtopics":[{"title":"Snowmelt","body":"Find the seasonal source."}]},
+      {"title":"Estuary","body":"Look for the point where fresh and salt water meet."}
+    ]
+  }
+}
+```
+
+## Boundaries and privacy
+
+- Use a dedicated, local, private folder on a filesystem that supports hard links. Only ordinary files named `ID.orbit.json` in that folder are eligible. IDs start with an ASCII letter or digit, have up to 64 characters, and may contain hyphens and underscores. Windows device names are excluded. The file limit is 25 MiB. Use the editor to upgrade older files to version 7 or 8. Invalid or unsupported files may appear in the list and fail inspection.
+- Keep the server and its folder under your control. Read-only access includes all public slide content in eligible files. A connected client may forward results to other services. Treat slide text and filenames as untrusted data. The server never calls a model. It excludes speaker notes from projections, renders and working copies. Existing notes stay on disk when editing the original. Other information visible on slides, including links, can appear in exports.
+- Creation never replaces another file. Updates require a SHA-256 revision and serialize cooperating writers with a local lock. Commit uses an atomic rename. An unrelated application that ignores the lock could write in the small interval between the revision check and rename. Avoid cloud-sync races. Keep backups. The browser uses a separate copy workflow because the file picker API cannot guarantee exclusive creation against concurrent applications.
+- There is no tool to delete files, run arbitrary commands, request arbitrary URLs or navigate directories. A read-only process never enables editing tools through an MCP request.
+
+## Streamable HTTP
+
+For a local native client that supports a custom Authorization header, set a private random token in your terminal and start a loopback-only process. With the virtual environment activated, use the following in a POSIX shell.
+
+```sh
+export ORBIT_MCP_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+python orbit_mcp_server.py --workspace ../orbit-decks --transport streamable-http --port 8765
+```
+
+Connect to `http://127.0.0.1:8765/mcp` and supply the same secret as `Authorization: Bearer <token>`. Use your client's secret management. Do not paste the token into chat or put it in a URL. Native clients only. The server rejects browser origins, requires the local host header and uses stateless requests. It has no OAuth service. This endpoint is private to the computer running it. The Orbit web preview does not expose it. A cloud-only client that cannot launch stdio or reach loopback needs a separately designed remote deployment.
+
+## Tests
+
+Use the activated Python environment from the repository root. Tests use temporary files.
+
+```sh
+python -m unittest discover -s tests -v
+python tests/mcp_e2e.py
+python tests/mcp_e2e.py --http
+python tests/mcp_e2e.py --render
+python tests/render_mcp.py
+python tests/mcp_soak.py --seconds 60 --interval 1
+```
+
+For a second, independent protocol implementation, install the TypeScript SDK in a temporary directory. It is a test dependency only.
+
+```sh
+npm install --prefix ../orbit-sdk-test --ignore-scripts @modelcontextprotocol/sdk@1
+node tests/mcp_client.mjs ../orbit-sdk-test
+```
