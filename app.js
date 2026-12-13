@@ -1,3 +1,4 @@
+import { embedPictures, offlineFile, staticSlides } from './playback.js';
 import {
   ARROW_DIRECTIONS, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
   loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
@@ -557,7 +558,9 @@ function renderStoryInspector(node) {
       : actionButton('add-child-stop', 'plus', 'Add stop inside')}
     </div>
     ${node.target?.type === 'region' ? `<div class="field-group"><h3>Region bounds</h3>${geometryFields(node.target.rect, 1)}</div>` : ''}
-    ${!section ? motionFields(node) : ''}
+    ${!section ? `<div class="field-group"><label class="field-label"><span>Presenter notes · private</span>
+      <textarea id="stop-notes" maxlength="10000" rows="4" placeholder="What do you want to say?">${escapeHtml(node.notes)}</textarea>
+    </label></div>${motionFields(node)}` : ''}
     ${storyOrderFields(node, 'stop')}
     <div class="field-group action-grid">
       ${!section ? actionButton('duplicate-stop', 'copy', 'Duplicate stop') : ''}
@@ -570,6 +573,7 @@ function renderStoryInspector(node) {
     byId('add-child-stop').onclick = () => openStopDialog();
     return;
   }
+  bindField('stop-notes', node, 'notes');
   bindMotionFields(node);
   if (node.target.type === 'region') bindGeometry(node.target.rect, 1);
   if (wide) byId('edit-overview').onclick = () => beginBuilder('group', node);
@@ -580,6 +584,7 @@ function renderStoryInspector(node) {
     const copy = newStop(structuredClone(node.target), {
       title: `${storyTitle(node)} copy`, transition: node.transition,
     });
+    copy.notes = node.notes;
     copy.effects = node.effects.map(({ itemId, kind }) => newEffect(itemId, kind));
     copy.visibility = structuredClone(node.visibility);
     insertStop(copy);
@@ -995,6 +1000,7 @@ function duplicateFrame() {
     const next = newStop({ type: 'frame', frameId: clone.id }, { automatic: true });
     if (beside) {
       const ids = new Map(frame.items.map((item, index) => [item.id, clone.items[index].id]));
+      next.notes = beside.node.notes;
       next.effects = beside.node.effects.filter(effect => ids.has(effect.itemId))
         .map(effect => newEffect(ids.get(effect.itemId), effect.kind));
       next.visibility = beside.node.visibility.filter(entry => ids.has(entry.itemId))
@@ -1349,14 +1355,113 @@ function syncPresentationEffects(effect) {
   byId('previous-frame').disabled = !temporaryFrame && presentationIndex < 0;
   byId('previous-frame').setAttribute('aria-label', effectCursor ? 'Previous effect' : 'Previous frame');
   byId('next-frame').disabled = !temporaryFrame && !pending && presentationIndex >= presentationSteps.length - 1;
+  syncAudience();
   byId('next-frame').setAttribute('aria-label', pending ? 'Next effect' : 'Next frame');
 }
+
+let audienceWindow, session, elapsedTimer;
+let sequence = 0;
+
+// Project only rendered content, camera geometry and effects. Notes stay in the editor.
+function publicView(stop) {
+  const { rect: { x, y, w, h }, frameIds, wide, maxScale } = viewForStop(deck, stop);
+  const { initial, effects } = timelineForStop(deck, stop);
+  return {
+    rect: { x, y, w, h }, frameIds, wide, maxScale, overview: !stop,
+    frameId: stop?.target.type === 'frame' ? stop.target.frameId : undefined,
+    initial: [...initial], effects: effects.map(({ itemId, kind }) => ({ itemId, kind })),
+  };
+}
+
+function audienceSnapshot() {
+  const container = document.createElement('div');
+  container.id = 'reader';
+  renderWorld(container, false);
+  container.querySelectorAll('.frame-jump').forEach(button => button.remove());
+  return {
+    title: deck.title, html: container.innerHTML, overview: publicView(),
+    steps: storySteps(deck).filter(stop => viewForStop(deck, stop)).map(publicView),
+  };
+}
+
+function syncAudience(initial = false) {
+  const current = presentationSteps[presentationIndex];
+  byId('private-notes').textContent = temporaryFrame ? 'Frame detail' : current?.notes || 'No notes for this stop.';
+  const next = presentationSteps[presentationIndex + 1];
+  byId('next-cue').textContent = next ? storyTitle(next) : 'End of story';
+  if (!audienceWindow || audienceWindow.closed) return;
+  audienceWindow.postMessage({
+    session, sequence: ++sequence, index: presentationIndex, cursor: effectCursor,
+    hidePath: presentation.classList.contains('hide-story-path'),
+    detail: temporaryFrame && publicView({ target: { type: 'frame', frameId: temporaryFrame.id } }),
+    snapshot: initial ? audienceSnapshot() : undefined,
+  }, location.origin);
+}
+
+window.addEventListener('message', event => {
+  if (event.origin === location.origin && event.source === audienceWindow && session &&
+      event.data?.session === session && event.data.ready) syncAudience(true);
+});
+
+byId('presenter-toggle').onclick = () => {
+  const panel = byId('presenter-panel');
+  panel.hidden = !panel.hidden;
+  byId('presenter-toggle').setAttribute('aria-expanded', String(!panel.hidden));
+};
+
+byId('audience-open').onclick = () => {
+  if (audienceWindow && !audienceWindow.closed) return audienceWindow.focus();
+  session = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+  audienceWindow = window.open('./audience.html#' + session, '_blank', 'popup,width=1200,height=760');
+  byId('audience-status').textContent = audienceWindow
+    ? 'Move the audience window to your second screen.'
+    : 'Pop-up blocked. Allow pop-ups or close this panel to present here.';
+};
+
+function beginTimer() {
+  clearInterval(elapsedTimer);
+  const start = Date.now();
+  function tick() {
+    const seconds = Math.floor((Date.now() - start) / 1000);
+    byId('elapsed').textContent = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
+    if (audienceWindow?.closed) {
+      audienceWindow = undefined;
+      byId('audience-status').textContent = 'Audience window closed. Open it again to reconnect.';
+    }
+  }
+  tick();
+  elapsedTimer = setInterval(tick, 1000);
+}
+
+async function exportPresentation(format) {
+  openMenu(false);
+  const snapshot = audienceSnapshot();
+  if (!snapshot.steps.length) return notify('Add a playable stop before exporting.');
+  const title = snapshot.title.replace(/[^\p{L}\p{N}-]+/gu, '-').slice(0, 100) || 'Orbit';
+  try {
+    notify('Preparing ' + format.toUpperCase() + '…');
+    if (!await embedPictures(snapshot)) return notify('Export cancelled.');
+    if (format === 'html') {
+      const response = await fetch('./styles.css');
+      if (!response.ok) throw Error('Could not load presentation styles.');
+      downloadJson(offlineFile(snapshot, await response.text()), title + '.html', 'text/html');
+    } else {
+      const { exportSlides } = await import('./exports.js');
+      await exportSlides(format, staticSlides(snapshot), title);
+    }
+    notify('Export ready');
+  } catch (error) {
+    notify('Export failed. ' + error.message);
+  }
+}
+for (const format of ['html', 'pdf', 'pptx']) byId('export-' + format).onclick = () => exportPresentation(format);
 
 function startPresentation(index = 0) {
   presentationSteps = storySteps(deck).filter((stop) => viewForStop(deck, stop));
   if (!presentationSteps.length) return;
   renderWorld(presentationWorld, false);
   presentation.showModal();
+  beginTimer();
   presentationIndex = -1;
   temporaryFrame = undefined;
   currentPresentationView = undefined;
@@ -1510,8 +1615,8 @@ function replaceDeck(nextDeck) {
   openMenu(false);
 }
 
-function downloadJson(text, filename) {
-  const blob = new Blob([text], { type: 'application/json' });
+function downloadJson(text, filename, type = 'application/json') {
+  const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -1904,6 +2009,12 @@ byId('open-help').onclick = (event) => {
 };
 byId('exit-presentation').onclick = () => presentation.close();
 presentation.addEventListener('close', () => {
+  clearInterval(elapsedTimer);
+  audienceWindow?.close();
+  audienceWindow = session = undefined;
+  byId('audience-status').textContent = '';
+  byId('presenter-panel').hidden = true;
+  byId('presenter-toggle').setAttribute('aria-expanded', 'false');
   cameraAnimation?.cancel();
   runningEffect?.cancel();
 });
@@ -1926,6 +2037,7 @@ byId('presentation-overview').onclick = () => movePresentation(-1);
 byId('presentation-path').onclick = () => {
   const hidden = presentation.classList.toggle('hide-story-path');
   byId('presentation-path').setAttribute('aria-pressed', String(!hidden));
+  syncAudience();
 };
 presentationViewport.addEventListener('click', (event) => {
   const frameId = event.target.closest('.frame-jump:not(:disabled)')?.closest('.frame').dataset.frameId;

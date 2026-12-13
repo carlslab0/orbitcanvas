@@ -1,9 +1,9 @@
 import { DEFAULT_MOVE } from './story.js';
 import { EFFECT_LABELS } from './animation.js';
 
-const DECK_VERSION = 4;
-export const STORAGE_KEY = 'orbit.deck.v4';
-const LEGACY_STORAGE_KEYS = ['orbit.deck.v3', 'orbit.deck.v2', 'orbit.deck.v1'];
+const DECK_VERSION = 5;
+export const STORAGE_KEY = 'orbit.deck.v5';
+const LEGACY_STORAGE_KEYS = ['orbit.deck.v4', 'orbit.deck.v3', 'orbit.deck.v2', 'orbit.deck.v1'];
 
 const THEMES = ['violet', 'aqua', 'amber', 'coral', 'white'];
 const ILLUSTRATIONS = ['orbit', 'globe', 'signal', 'spark'];
@@ -140,9 +140,9 @@ export function createSampleDeck() {
   };
 }
 
-export function newStop(target, { title = '', transition, automatic = false } = {}) {
+export function newStop(target, { title = '', notes = '', transition, automatic = false } = {}) {
   const stop = {
-    type: 'stop', id: makeId('stop'), title, target, transition: normalizeMove(transition), effects: [], visibility: [],
+    type: 'stop', id: makeId('stop'), title, target, notes: stringOr(notes).slice(0, 10000), transition: normalizeMove(transition), effects: [], visibility: [],
   };
   if (automatic) stop.automatic = true;
   return stop;
@@ -191,7 +191,7 @@ export function parseDeck(text) {
   if (!isRecord(document) || !Array.isArray(document.frames)) {
     throw new Error('The file does not contain an Orbit presentation.');
   }
-  if (document.version !== undefined && ![1, 2, 3, DECK_VERSION].includes(document.version)) {
+  if (document.version !== undefined && ![1, 2, 3, 4, DECK_VERSION].includes(document.version)) {
     throw new Error('This Orbit presentation uses an unsupported format version.');
   }
 

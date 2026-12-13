@@ -60,6 +60,9 @@
         <button id="open-sample"><svg class="icon"><use href="#i-orbit"/></svg>Open sample deck</button>
         <button id="import-deck"><svg class="icon"><use href="#i-upload"/></svg>Import .orbit.json</button>
         <button id="export-deck"><svg class="icon"><use href="#i-download"/></svg>Export .orbit.json</button>
+        <button id="export-html"><svg class="icon"><use href="#i-play"/></svg>Offline presentation (.html)</button>
+        <button id="export-pdf"><svg class="icon"><use href="#i-download"/></svg>Download PDF</button>
+        <button id="export-pptx"><svg class="icon"><use href="#i-download"/></svg>PowerPoint (.pptx)</button>
         <button id="download-saved" hidden><svg class="icon"><use href="#i-download"/></svg>Download stored deck for recovery</button>
         <button id="recover-saved" hidden><svg class="icon"><use href="#i-copy"/></svg>Back up stored deck and save this copy</button>
       </div>
@@ -154,8 +157,16 @@
     <div id="presentation-viewport" class="viewport" tabindex="0" aria-label="Presentation canvas"><div id="presentation-world" class="world"></div></div>
     <div class="presentation-header">
       <span class="presentation-name" id="presentation-name"></span>
+      <button class="presentation-button" id="presenter-toggle" aria-controls="presenter-panel" aria-expanded="false">Presenter</button>
       <button id="exit-presentation" class="presentation-button" aria-label="Exit presentation" title="Exit presentation (Esc)"><svg class="icon"><use href="#i-close"/></svg></button>
     </div>
+    <aside id="presenter-panel" hidden>
+      <div class="speaker-heading">Presenter view <time id="elapsed">00:00</time></div>
+      <h3>Private notes</h3><div id="private-notes"></div>
+      <h3>Up next</h3><strong id="next-cue"></strong>
+      <button id="audience-open" class="primary-button">Open audience window</button>
+      <small id="audience-status" role="status"></small>
+    </aside>
     <div class="presentation-controls">
       <button id="previous-frame" class="presentation-button" aria-label="Previous frame" title="Previous frame (←)"><svg class="icon"><use href="#i-arrow-left"/></svg></button>
       <span class="presentation-counter" aria-live="polite"><span id="presentation-progress"></span><span id="presentation-effect-progress" hidden></span></span>

@@ -10,7 +10,7 @@ Run the development server from this directory. It requires Python 3 and uses on
 python3 serve.py
 ```
 
-Open [localhost:3000](http://localhost:3000/). To self-host on an existing static server, publish `index.html`, `help.html`, `styles.css`, `app.js`, `model.js`, `story.js`, and `animation.js` together. There is no build step, database, or runtime dependency.
+Open [localhost:3000](http://localhost:3000/). To self-host on an existing static server, publish `index.html`, `help.html`, `styles.css`, `app.js`, `model.js`, `story.js`, `animation.js`, `audience.html`, `playback.js`, `exports.js` and the `assets` directory together. There is no build step, database, or runtime dependency.
 
 ## Edit and present
 
@@ -27,7 +27,11 @@ Open [localhost:3000](http://localhost:3000/). To self-host on an existing stati
 - The map button shows all frames at any time. The path button shows or hides the dotted story path. Labeled frame connections are visible in the overview and in zoom-out steps that include both endpoints.
 - Choose **Help** in the top bar for a plain-language guide to the editor, story, animations, presentation controls, and file handling.
 
-Orbit autosaves one active deck in the browser. The project menu exports an `.orbit.json` file with the frame layout, story structure, animations, connections, and content. Orbit opens version 1, 2 and 3 decks and saves the upgraded copy to its version 4 storage key. If a saved deck requires recovery, the project menu can download its raw data. When autosave pauses or browser storage fills, the current deck remains exportable.
+Orbit autosaves one active deck in the browser. The project menu exports an `.orbit.json` file with the frame layout, story structure, animations, connections, and content. Orbit opens versions 1 through 4 and saves an upgraded copy under orbit.deck.v5. If a saved deck requires recovery, the project menu can download its raw data. When autosave pauses or browser storage fills, the current deck remains exportable.
+
+## Deliver a presentation
+
+Write notes in the Stop tab. Open Present and select Presenter to see the timer, notes, next cue and separate audience window. Only share the audience window. Use the project menu for offline HTML playback, PDF or PowerPoint. PDF and PPTX contain one image per playable stop showing all objects. Text in these two exports is static. Notes stay in the editable JSON. Third-party export licenses are in assets/EXPORT-LICENSES.txt.
 
 ## Verify
 
@@ -35,6 +39,7 @@ With the server running, use the Chromium smoke suite. The suite requires Python
 
 ```sh
 python3 tests/smoke.py http://localhost:3000/
+python3 tests/presenter.py http://localhost:3000/
 ```
 
 Read [the product research brief](RESEARCH.md) for the Prezi workflows and open-source projects that informed Orbit’s design. See [LICENSE](LICENSE) for reuse terms.

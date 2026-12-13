@@ -10,8 +10,8 @@ Five updates, each with its own testable release and a pause for webview feedbac
 | --- | --- | --- | --- | --- |
 | 1 | Independent story stops | `v0.2.0-rc.1` | `v0.2.0` | Accepted for continuation |
 | 2 | Object animations and in-app Help | `v0.3.0-rc.1` | `v0.3.0` | Accepted for continuation |
-| 3 | Creative editing tools | `v0.4.0-rc.1` | `v0.4.0` | Candidate ready for webview feedback |
-| 4 | Presenter tools and exports | `v0.5.0-rc.1` | `v0.5.0` | Planned |
+| 3 | Creative editing tools | `v0.4.0-rc.1` | `v0.4.0` | Complete |
+| 4 | Presenter tools and exports | `v0.5.0-rc.1` | `v0.5.0` | Complete |
 | 5 | Deck library and collaboration | `v0.6.0-rc.1` | `v0.6.0` | Planned |
 
 1. Start each update from the last accepted release. For Update 1, use the GitHub history at the baseline plus any roadmap-only commits, after confirming the app source matches. The workspace root commit and GitHub commit have different ancestry. Fetch and branch from GitHub main once Git transport works, or publish using a commit with the verified remote parent through the connector. Check proposed tag names for collisions. Verify the GitHub tag-publishing path in parallel with local work and record the two ref states separately. Branch publication through the connector does not confirm tag access.
@@ -71,7 +71,7 @@ Five updates, each with its own testable release and a pause for webview feedbac
 | Update 2 candidate | Ready for review | `v0.3.0-rc.1` · 20 Chromium checks · [Private Cloud webview](https://5ccdacaa5510819181588447ad00f65a--3000--preview.chatgpt.site/) |
 | Update 2 acceptance | Complete | User requested continuation. Local v0.3.0 matches v0.3.0-rc.1 at 94e4e05. |
 | Update 3 candidate | Ready for review | v0.4.0-rc.1 on update/creative-editing. Acceptance pending. |
-| Update 4 candidate and acceptance | Pending | Same evidence and user test checkpoint |
+| Update 4 release | Complete | v0.5.0 · 23 editor checks and 4 presenter/export checks |
 | Update 5 candidate and acceptance | Pending | Same evidence and user test checkpoint |
 
 ### Update 1 resume notes
@@ -94,3 +94,7 @@ Five updates, each with its own testable release and a pause for webview feedbac
 - The editor saves to `orbit.deck.v4` and leaves v1 through v3 in place. Export JSON before switching versions. The legacy fixture and animation round-trip tests are in tests/smoke.py.
 - Select a frame, choose Process, then use Multi to select the three labels. Drag, undo, align, duplicate and lock. Select a single label to copy its style. Try cropping an image and resetting it. Help covers each step.
 - After webview acceptance, tag the exact accepted build as v0.4.0 and start presenter tools. For revisions increment the candidate suffix.
+
+### Update 4 release
+
+The user requested completing all remaining updates without further pauses. Local v0.4.0 matches the tested creative editing build. Update 4 is tagged v0.5.0. Use the server and tests in README.md to resume. Browser saves now use orbit.deck.v5. Earlier keys remain intact. Private notes are kept out of the audience window, offline HTML and static slide exports.

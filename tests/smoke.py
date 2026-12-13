@@ -285,7 +285,7 @@ def exercise_storage_migration(browser, url):
         page.goto(url)
         story = page.locator("#story-list .story-text strong")
         expect(story).to_have_text(["Overview first", "Introduction", "Related frames", "Second related view", "Details", "End"])
-        state = page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v4'))")
+        state = page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v5'))")
         assert page.evaluate("localStorage.getItem('orbit.deck.v1')") == legacy
         assert state["story"][0]["id"] == "before"
         assert state["story"][4]["transition"]["duration"] == 620
@@ -299,7 +299,7 @@ def exercise_storage_migration(browser, url):
         second.locator("#deck-name").fill("Change from stale tab")
         second.locator("#deck-name").press("Tab")
         expect(second.locator("#save-status")).to_contain_text("Autosave paused")
-        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v4')).title") == "Saved in first tab"
+        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v5')).title") == "Saved in first tab"
     v2 = json.dumps({
         "version": 2, "title": "Version two deck",
         "frames": [{"id": "intro", "title": "Introduction"}],
@@ -314,15 +314,15 @@ def exercise_storage_migration(browser, url):
         expect(page.locator("#deck-name")).to_have_value("Version two deck")
         expect(page.locator("#story-list .story-text strong")).to_have_text(["First stop"])
         assert page.evaluate("localStorage.getItem('orbit.deck.v2')") == v2
-        migrated = page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v4'))")
+        migrated = page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v5'))")
         assert migrated["story"][0]["children"][0]["effects"] == []
     with browser.new_context() as context:
         page = context.new_page()
-        page.add_init_script("""localStorage.setItem('orbit.deck.v4', '{"version":99,"frames":[]}')""")
+        page.add_init_script("""localStorage.setItem('orbit.deck.v5', '{"version":99,"frames":[]}')""")
         page.goto(url)
         expect(page.locator("#save-status")).to_contain_text("Autosave paused")
         page.locator("#add-frame").click()
-        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v4')).version") == 99
+        assert page.evaluate("JSON.parse(localStorage.getItem('orbit.deck.v5')).version") == 99
     with browser.new_context() as context:
         page = context.new_page()
         page.add_init_script("""Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };""")
@@ -330,7 +330,7 @@ def exercise_storage_migration(browser, url):
         expect(page.locator("#save-status")).to_contain_text("Local save unavailable")
         page.locator("#add-frame").click()
         expect(page.locator("#story-list .story-row")).to_have_count(5)
-        assert page.evaluate("localStorage.getItem('orbit.deck.v4')") is None
+        assert page.evaluate("localStorage.getItem('orbit.deck.v5')") is None
     print("PASS Migrate version one and two decks without overwriting them, and protect newer, full or competing storage")
 
 
@@ -674,7 +674,7 @@ def exercise_editor(page, url, directory):
     exported = directory / "deck.json"
     downloading.value.save_as(exported)
     data = json.loads(exported.read_text(encoding="utf-8"))
-    assert data["version"] == 4
+    assert data["version"] == 5
     assert data["title"] == "Smoke Test Deck"
     assert len(data["frames"]) == 5
     assert data["frames"][-1]["title"] == "Release notes"
