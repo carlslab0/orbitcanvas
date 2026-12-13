@@ -9,6 +9,7 @@ try:
     from orbit_mcp import native
     from orbit_mcp.charts import ChartSpec, build_chart, chart_available, read_chart
     from orbit_mcp.operations import apply_operations
+    from orbit_mcp.reuse import insert_layout
     from orbit_mcp.storage import encode
 except ModuleNotFoundError as error:
     if error.name != "pydantic":
@@ -50,6 +51,19 @@ class ChartInputTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Node.js"):
                 build_chart(BLANK, ChartSpec(**SPEC))
 
+    def test_comparisons_require_complete_named_series(self):
+        names = ["East", "West"]
+        row = dict(label="Q1", value=[12, 4])
+        multi = {**SPEC, "series": names, "rows": [row, {"label": "Q2", "value": [-8, 1]}]}
+        for fields in [dict(type="donut"), dict(series=None), dict(series=["North"]),
+                       dict(series=["East", "east"]), dict(series=["North", "X" * 17]),
+                       dict(series=["A", "B", "C", "D"]), dict(rows=ROWS),
+                       dict(rows=[row, {"label": "Q2", "value": [7, 8, 9]}]),
+                       dict(rows=[row, {"label": "Q2", "value": [None, 4]}]),
+                       dict(rows=[row, {"label": "Q2", "value": [7.00001, 4]}])]:
+            with self.subTest(fields=fields), self.assertRaises(ValueError):
+                ChartSpec.model_validate({**multi, **fields})
+
 
 @unittest.skipUnless(chart_available(), "Node.js 22.7+ required for native charts.")
 class ChartTests(unittest.TestCase):
@@ -61,13 +75,39 @@ class ChartTests(unittest.TestCase):
                 deck = build_chart(deck, spec)
                 group = role(deck, "card")["groupId"]
                 self.assertEqual(read_chart(deck, group), dict(group_id=group,
-                                 frame_id=deck["frames"][-1]["id"], spec=spec.model_dump()))
+                                 frame_id=deck["frames"][-1]["id"], spec=spec.model_dump(exclude_none=True)))
                 self.assertEqual(deck["story"][-1]["target"]["frameId"], deck["frames"][-1]["id"])
                 self.assertEqual(deck, parse_with_browser_model(deck))
                 encode(deck)
         self.assertEqual([frame["x"] for frame in deck["frames"]], [0, 900, 1800])
         self.assertEqual(role(deck, "ring")["type"], "image")
         self.assertEqual(BLANK["frames"], [])
+
+    def test_grouped_bar_and_line_edits_keep_first_series_targets(self):
+        rows = [dict(label=f"Site {i}", value=[i * 3, 5 - i, i / 10]) for i in range(10)]
+        for kind in ("bar", "line"):
+            spec = ChartSpec(type=kind, title="Visits", rows=rows, series=["East", "West", "Central"])
+            deck = build_chart(BLANK, spec)
+            group = role(deck, "card")["groupId"]
+            original = role(deck, "value1")["id"]
+            self.assertEqual(deck, parse_with_browser_model(deck))
+            self.assertEqual(read_chart(deck, group)["spec"], spec.model_dump())
+            self.assertEqual(role(deck, "value29")["text"], "0.9")
+            self.assertEqual(role(deck, "series2")["text"], "Central")
+            for j in range(3):
+                self.assertEqual(role(deck, "key" + str(j))["color"], role(deck, "mark" + str(j * 10 + 1))["color"])
+            changed = ChartSpec(type="line", title="Revised", series=["Old", "New"],
+                                rows=[dict(label="A", value=[1, 2]), dict(label="B", value=[4, 3])])
+            edited = build_chart(deck, changed, group)
+            self.assertEqual(read_chart(edited, group)["spec"], changed.model_dump())
+            self.assertEqual(role(edited, "value1")["id"], original)
+            self.assertEqual(len(edited["story"]), 1)
+            legacy = build_chart(edited, ChartSpec(**SPEC), group)
+            self.assertNotIn("series", read_chart(legacy, group)["spec"])
+            self.assertEqual(role(legacy, "value1")["id"], original)
+            expanded = build_chart(legacy, spec, group)
+            self.assertEqual(role(expanded, "value1")["id"], original)
+            self.assertEqual(expanded, parse_with_browser_model(expanded))
 
     def test_edit_preserves_objects_runs_and_story(self):
         deck = build_chart(BLANK, ChartSpec(**SPEC))
@@ -99,6 +139,19 @@ class ChartTests(unittest.TestCase):
         self.assertEqual(role(updated, "label0")["jumpId"], stop["id"])
         self.assertEqual(updated["frames"][0]["items"][-1], deck["frames"][0]["items"][-1])
         self.assertEqual(updated, parse_with_browser_model(updated))
+
+    def test_reused_comparison_is_independently_editable(self):
+        spec = ChartSpec(type="line", title="Plan", series=["East", "West", "Central"],
+                         rows=[dict(label="Q1", value=[4, 3, 10]), dict(label="Q2", value=[8, -2, 9])])
+        deck = build_chart(BLANK, spec)
+        original_group = role(deck, "card")["groupId"]
+        copied = insert_layout(deck, deck, deck["frames"][0]["id"])
+        group = role(copied, "card")["groupId"]
+        self.assertNotEqual(group, original_group)
+        self.assertEqual(read_chart(copied, group)["spec"], spec.model_dump())
+        changed = build_chart(copied, ChartSpec(**SPEC), group)
+        self.assertEqual(read_chart(changed, original_group)["spec"], spec.model_dump())
+        self.assertEqual(read_chart(changed, group)["spec"]["rows"], ROWS)
 
     def test_guard_locks_unknown_groups_and_references(self):
         deck = build_chart(BLANK, ChartSpec(**{**SPEC, "type": "donut"}))

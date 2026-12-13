@@ -63,6 +63,9 @@ def inspect_frame(snapshot, frame_id, offset=0, limit=20):
         out = pick(item, "id type x y w h color direction align spacing fontSize weight rotation "
                          "opacity jumpId fontFamily italic underline lineHeight valign groupId locked "
                          "zoom cropX cropY flipX flipY variant strokeWidth strokeColor")
+        if item["type"] in ("audio", "video"):
+            for flag in ("playOnEntry", "loop", "muted"):
+                out[flag] = item.get(flag) is True
         if "text" in item:
             out["text"] = _trim(item["text"], 2000)
             if isinstance(item['text'], str) and len(item['text']) > len(out['text']):

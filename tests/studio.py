@@ -36,9 +36,9 @@ def download(page, fmt):
 
 
 def templates(page):
-    for i in range(6):
+    for i in range(7):
         page.click('#templates')
-        expect(page.locator('[data-preview-template]')).to_have_count(6)
+        expect(page.locator('[data-preview-template]')).to_have_count(7)
         page.click(f'[data-preview-template="{i}"]')
         page.click('#template-next')
         expect(page.locator('#template-position')).to_contain_text('2 / ')
@@ -48,7 +48,7 @@ def templates(page):
         expect(page.locator('#present')).to_be_enabled()
     page.reload()
     expect(page.locator('#deck-name')).to_have_value(name)
-    print('PASS Preview and create all six templates offline and reopen the saved project')
+    print('PASS Preview and create all seven templates offline and reopen the saved project')
 
 
 def topics(page):

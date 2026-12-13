@@ -1,3 +1,4 @@
+import { firstFlight } from './flightpath.js';
 import { createBlankDeck, makeId, newConnection, newEffect, newFrame, newItem, newSection, newStop } from './model.js';
 import { motionCurve, pointOnCurve, storySteps, viewForStop } from './story.js';
 
@@ -336,6 +337,7 @@ const designs = [
   { recipe: moon, category: 'Lesson', description: 'Explore a close-up and quiz the audience with four reveals.' },
   { recipe: harvest, category: 'Report', description: 'Zoom from a headline number into the bars of a chart.' },
   { recipe: retro, category: 'Workshop', description: 'Lead a discussion and reveal the votes on each idea.' },
+  { recipe: firstFlight, category: 'First flight', description: 'Follow a night patrol in this fictional island story. Use Present to reveal the lights and compare the two roads.' },
 ];
 
 // Shared by the gallery and the optional MCP server. Return a fresh editable deck.

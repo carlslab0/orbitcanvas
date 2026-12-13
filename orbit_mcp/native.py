@@ -9,11 +9,11 @@ import subprocess
 from typing import Literal
 
 Style = Literal["spectrum", "tidepool", "paper", "daybreak", "midnight"]
-Template = Literal["mind-map", "portfolio", "roadmap", "lesson", "report", "workshop"]
+Template = Literal["mind-map", "portfolio", "roadmap", "lesson", "report", "workshop", "first-flight"]
 
 
 _ROOT = Path(__file__).resolve().parents[1]
-_MODULES = ("orbit_mcp/native.mjs", "charts.js", "templates.js", "model.js", "story.js",
+_MODULES = ("orbit_mcp/native.mjs", "charts.js", "flightpath.js", "templates.js", "model.js", "story.js",
             "richtext.js", "drawing.js", "animation.js", "stylesets.js")
 
 

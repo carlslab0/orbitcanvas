@@ -129,7 +129,12 @@ def audience_deck(deck):
             register(effect)
             require(identifier(effect.get("itemId")) and
                     effect.get("kind") in ("appear", "fade-in", "fade-out"))
-            result["effects"].append(pick(effect, "id itemId kind"))
+            require(effect.get("motion", "fade") in ("fade", "rise", "pop", "wipe")
+                    and effect.get("start", "click") in ("click", "with", "after"))
+            for key, low in (("duration", 50), ("delay", 0)):
+                if key in effect:
+                    require(type(effect[key]) is int and low <= effect[key] <= 5000)
+            result["effects"].append(pick(effect, "id itemId kind motion start duration delay"))
         result["visibility"] = [pick(v, "itemId visible") for v in entries(node, "visibility")]
         return result
 
@@ -152,6 +157,10 @@ def audience_deck(deck):
             if kind == "drawing":
                 fields += " variant ink strokeWidth strokeColor"
             visible = pick(item, fields)
+            if kind in ("audio", "video"):
+                for option in ("loop", "muted", "playOnEntry"):
+                    if item.get(option) is True:
+                        visible[option] = True
             if kind == "text" and "runs" in item:
                 visible["runs"] = [pick(run, "start end bold italic underline color")
                                    for run in entries(item, "runs")]

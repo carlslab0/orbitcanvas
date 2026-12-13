@@ -14,7 +14,7 @@ The release kit contains the editor, a Python wheel, an example deck folder and 
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install orbitcanvas_mcp-0.11.0-py3-none-any.whl
+.venv/bin/python -m pip install orbitcanvas_mcp-0.12.0-py3-none-any.whl
 .venv/bin/orbit-mcp --workspace decks --check
 .venv/bin/orbit-mcp --workspace decks --print-config
 ```
@@ -23,7 +23,7 @@ python3 -m venv .venv
 
 ```powershell
 py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.11.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.12.0-py3-none-any.whl
 .venv\Scripts\orbit-mcp.exe --workspace decks --check
 .venv\Scripts\orbit-mcp.exe --workspace decks --print-config
 ```
@@ -93,6 +93,28 @@ Open the printed .orbit.json file in Orbit. To use it with the server, move it d
 
 The renderer loads an isolated portable editor with network requests blocked. It accepts embedded images and browser-supported clips. Replace online images with local files before rendering. HTML retains animation, links and playback. PDF and PPTX contain one image per playable stop. PNG shows one stop with every object revealed. Audio and video are static outside HTML. Render up to 160 frames, 2,000 objects, 500 story entries and 500 connections. Static slide exports are limited to 100 slides. Large or slow renders may reach a memory or time limit. Use a smaller deck or the editor's own export.
 
+## Timing, media and chart data
+
+`edit_deck` supports these changes in the same revision-checked batch. Replace the sample IDs with values from `inspect_story` and `inspect_frame`. Only the first two operations create new IDs.
+
+```json
+[
+  {"op":"add_effect","id":"heading-in","stopId":"intro","itemId":"heading","kind":"fade-in","motion":"rise","duration":450},
+  {"op":"add_effect","id":"icon-in","stopId":"intro","itemId":"icon","kind":"fade-in","start":"with","motion":"pop","delay":150},
+  {"op":"time_effect","id":"icon-in","stopId":"intro","delay":200},
+  {"op":"set_media","id":"voice","playOnEntry":true,"loop":false,"muted":false}
+]
+```
+
+Effect starts are `click`, `with` or `after`. The latter two join the preceding click, either together or after its current sequence. Each object gets at most one effect per click. Motions are `fade`, `rise`, `wipe` or `pop`. Delay is 0–5000 ms, duration 50–5000 ms. Appear is instantaneous after its delay. Media settings apply to existing audio and video. Omitted flags stay unchanged. The inspector reports flags without exposing media bytes.
+
+For `edit_chart`, pass a `spec` such as the following. Multi-series bar and line charts take 2–3 distinct series names and 2–10 rows. Each row has a number for every series in order. Single-series and donut charts use a scalar `value` and omit `series`.
+
+```json
+{"type":"bar","title":"Visits","color":"#5144dd","series":["North","South"],
+ "rows":[{"label":"Q1","value":[12,15]},{"label":"Q2","value":[19,14]}]}
+```
+
 ## Tools
 
 | Tool | Purpose | Access |
@@ -107,7 +129,7 @@ The renderer loads an isolated portable editor with network requests blocked. It
 | `inspect_chart` | Read an editable chart's data and colors | Read + Node |
 | `create_deck` | Create an empty editable presentation | Write |
 | `create_from_outline` | Arrange supplied titles, text and optional subtopics into a linked deck | Write |
-| `create_from_template` | Start with mind-map, portfolio, roadmap, lesson, report or workshop | Write + Node |
+| `create_from_template` | Start with mind-map, portfolio, roadmap, lesson, report, workshop or first-flight | Write + Node |
 | `copy_deck` | Make a new working copy without speaker notes | Write |
 | `edit_deck` | Apply an ordered batch of 1–100 validated changes | Write |
 | `reuse_frame` | Copy an editable frame and its first whole-frame animation into another deck or the same deck | Write |
@@ -226,7 +248,7 @@ npm install --prefix ../orbit-apps-test --ignore-scripts @modelcontextprotocol/e
 python tests/apps_bridge.py ../orbit-apps-test
 python -m pip install setuptools wheel
 python tools/build_mcp.py --out-dir dist
-python tests/wheel_install.py dist/orbitcanvas_mcp-0.11.0-py3-none-any.whl
+python tests/wheel_install.py dist/orbitcanvas_mcp-0.12.0-py3-none-any.whl
 ```
 
 The packaged-server smoke test installs into an isolated environment with access to the test interpreter's packages. It runs outside the checkout. The wheel includes the editor and its third-party license files. No user presentations are bundled in the wheel.

@@ -20,40 +20,100 @@ function numeric(raw) {
   return Number(value);
 }
 
-function validateRows(rows) {
+function validateSeries(names) {
+  if (names == null) return;
+  if (!Array.isArray(names) || names.length < 2 || names.length > 3) {
+    throw new Error('Compare 2 or 3 series.');
+  }
+  const clean = names.map(name => typeof name === 'string' ? name.trim() : '');
+  if (clean.some(name => !name || name.length > 16)) throw new Error('Use series names of 1 to 16 characters.');
+  if (new Set(clean.map(name => name.toLowerCase())).size !== clean.length) {
+    throw new Error('Give each series a different name.');
+  }
+  return clean;
+}
+
+function validateRows(rows, series) {
   if (!Array.isArray(rows) || rows.length < 2 || rows.length > maxRows) {
     throw new Error('Use 2 to ' + maxRows + ' rows of data.');
   }
   return rows.map((row, i) => {
     const label = String(row?.label ?? '').trim();
     if (!label || label.length > 24) throw new Error('Give row ' + (i + 1) + ' a label of up to 24 characters.');
-    const value = numeric(row.value);
-    if (value === null) throw new Error('Enter a number on row ' + (i + 1) + ' with up to 9 digits and 4 decimal places.');
-    return { label, value };
+    const values = series ? row.value : [row.value];
+    if (!Array.isArray(values) || values.length !== (series?.length ?? 1) || values.some(Array.isArray)) {
+      throw new Error('Enter one value per series on row ' + (i + 1) + '.');
+    }
+    const numbers = values.map(numeric);
+    const bad = numbers.indexOf(null);
+    if (bad !== -1) {
+      const field = series ? ' for ' + series[bad] : '';
+      throw new Error('Enter a number on row ' + (i + 1) + field + ' with up to 9 digits and 4 decimal places.');
+    }
+    return { label, value: series ? numbers : numbers[0] };
   });
 }
 
+// Read one spreadsheet record, respecting quoted separators and doubled quotes.
+// The editor uses single-line labels. Reject incomplete or multiline fields.
+function tableLine(line, separator, number) {
+  const cells = [];
+  let field = '', quoted = false, closed = false;
+  const error = () => new Error('Check the quotation marks on line ' + number + '.');
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quoted) {
+      if (c !== '"') field += c;
+      else if (line[i + 1] === '"') { field += '"'; i++; }
+      else { quoted = false; closed = true; }
+    } else if (c === separator) {
+      cells.push(field.trim());
+      field = '';
+      closed = false;
+    } else if (c === '"') {
+      if (closed || field.trim()) throw error();
+      quoted = true;
+    } else {
+      if (closed && c.trim()) throw error();
+      field += c;
+    }
+  }
+  if (quoted) throw error();
+  cells.push(field.trim());
+  return cells;
+}
+
 // Clipboard tables, comma-separated CSV and semicolon CSV with decimal commas.
-// Quoted cells may include separators and doubled quotes. Never evaluate formulas.
-export function parseChartData(source) {
-  if (typeof source !== 'string' || source.length > 10000) throw new Error('Paste a smaller table with two columns.');
+// A header supplies the legend. Without one, name series in column order.
+export function parseChartTable(source) {
+  if (typeof source !== 'string' || source.length > 10000) throw new Error('Paste a smaller table with 2 to 4 columns.');
   const lines = source.replace(/^\uFEFF/, '').split(/\r\n?|\n/).filter(line => line.trim());
-  const rows = lines.map((line, i) => {
-    const parts = line.trim().match(/^(?:"((?:[^"]|"")*)" *|([^",;\t]*))([,;\t])(?: *"((?:[^"]|"")*)"|([^"]*))$/);
-    if (!parts || (parts[5]?.includes(parts[3]))) throw new Error('Use just a label and a value on line ' + (i + 1) + '.');
-    return { label: (parts[1] ?? parts[2]).replaceAll('""', '"').trim(), value: (parts[4] ?? parts[5]).trim() };
-  });
-  const first = rows[0];
-  if (first && /^[a-z]/i.test(first.value) &&
-      (/^(value|number|amount|total|count|quantity|sales|visitors)$/i.test(first.value) ||
-       /^(label|name|category|day|month|year|period)$/i.test(first.label))) rows.shift();
-  return validateRows(rows);
+  const first = (lines[0] ?? '').replace(/"(?:[^"]|"")*"/g, '');
+  const separator = ['\t', ';', ','].find(c => first.includes(c));
+  if (!separator) throw new Error('Separate labels and values with commas, semicolons or tabs.');
+  const table = lines.map((line, i) => tableLine(line, separator, i + 1));
+  const [label, ...head] = table[0];
+  const count = head.length;
+  if (count < 1 || count > 3) throw new Error('Use one label column and up to 3 value columns.');
+  if (table.some(row => row.length !== count + 1)) throw new Error('Use the same number of columns on each line.');
+  const known = /^(label|name|category|day|month|year|period|week|quarter|date|product|region)?$/i.test(label);
+  const named = head.every(value => /^[\p{L}_]/u.test(value));
+  const heading = (named && (count > 1 || known || /^(value|number|amount|total|count|quantity|sales|visitors)$/i.test(head[0]))) ||
+    (count > 1 && known && head.every(value => /^\d{4}$/.test(value)));
+  if (heading) table.shift();
+  const series = count > 1 ? validateSeries(heading ? head : head.map((_, i) => 'Series ' + (i + 1))) : undefined;
+  const rows = validateRows(table.map(([label, ...values]) => ({ label, value: series ? values : values[0] })), series);
+  return series ? { series, rows } : { rows };
+}
+
+export function parseChartData(source) {
+  return parseChartTable(source).rows;
 }
 
 function partsByRole(items) {
   const map = new Map();
   for (const item of items) {
-    const key = /^plot-(card|accent|title|ring|total|caption|axis|guide[0-4]|(?:label|value|mark|segment)\d)-/.exec(item.id)?.[1];
+    const key = /^plot-(card|accent|title|ring|total|caption|axis|rule|zero|(?:guide|tick)[0-4]|(?:series|key)[0-2]|label\d|(?:value|mark|segment)[12]?\d)-/.exec(item.id)?.[1];
     if (!key || map.has(key) || !item.groupId?.startsWith('chart-') || item.groupId !== items[0].groupId) {
       throw new Error('This chart has been regrouped. Insert a new chart to start again.');
     }
@@ -66,15 +126,24 @@ export function chartSpec(items) {
   const parts = partsByRole(items);
   const type = Object.keys(kinds).find(key => parts.get('card')?.text === kinds[key] + ' chart');
   if (!type || !parts.has('title') || !parts.has('accent')) throw new Error('This group is missing a chart part.');
-  const rows = [];
+  const spec = { type, title: parts.get('title').text, color: parts.get('accent').color, rows: [] };
+  const names = [0, 1, 2].map(i => parts.get('series' + i)?.text);
+  const count = names[2] != null || parts.has('value20') ? 3 :
+    names[0] != null || names[1] != null || parts.has('value10') ? 2 : 1;
+  if (count > 1) {
+    spec.series = names.slice(0, count);
+    if (spec.series.includes(undefined)) throw new Error('Undo the removed chart legend before editing the data.');
+  }
   for (let i = 0; i < maxRows; i++) {
-    const label = parts.get('label' + i), value = parts.get('value' + i);
-    if (label || value || parts.has('mark' + i)) {
-      if (i !== rows.length || !label || !value) throw new Error('Undo the removed chart row before editing the data.');
-      rows.push({ label: label.text, value: numeric(value.text) ?? value.text });
+    const label = parts.get('label' + i);
+    const values = Array.from({ length: count }, (_, j) => parts.get('value' + (j * maxRows + i)));
+    if (label || values.some(Boolean) || parts.has('mark' + i)) {
+      if (i !== spec.rows.length || !label || values.includes(undefined)) throw new Error('Undo the removed chart row before editing the data.');
+      const numbers = values.map(item => numeric(item.text) ?? item.text);
+      spec.rows.push({ label: label.text, value: count > 1 ? numbers : numbers[0] });
     }
   }
-  return { type, title: parts.get('title').text, color: parts.get('accent').color, rows };
+  return spec;
 }
 
 // The donut uses one embedded vector picture, with native editable legend markers,
@@ -129,6 +198,71 @@ function fitToCard(items, previous) {
   }
 }
 
+function comparisonColors(accent) {
+  const distance = swatch => Math.hypot(...[1, 3, 5].map(i =>
+    parseInt(accent.slice(i, i + 2), 16) - parseInt(swatch.slice(i, i + 2), 16)));
+  const choices = ['#129781', '#e6792b', '#5743cf'];
+  return [accent, ...choices.sort((a, b) => distance(b) - distance(a))];
+}
+
+function lineSegments(add, values, yAt, center, offset, color) {
+  for (let i = 1; i < values.length; i++) {
+    const a = yAt(values[i - 1]), b = yAt(values[i]);
+    add('segment' + (offset + i), 'drawing', center(i - 1) - 2, Math.min(a, b) - 2,
+      center(i) - center(i - 1) + 4, Math.abs(a - b) + 4, color,
+      { variant: 'pen', strokeWidth: 4, ink: a <= b ? '0,0 100,100' : '0,100 100,0' });
+  }
+}
+
+// A compact data table doubles as a legend. Values stay readable when lines
+// cross or two bars have the same height. Its columns align to category centers.
+function comparisonPlot({ add, text, rows, series, type, color }) {
+  const palette = comparisonColors(color);
+  const values = rows.flatMap(row => row.value);
+  const bottom = Math.min(...values, 0), top = Math.max(...values, 0) || (bottom ? 0 : 1);
+  const left = 150, width = 615, start = 100, end = 288 + (3 - series.length) * 29;
+  const stride = width / rows.length;
+  const center = i => left + (i + .5) * stride;
+  const yAt = value => end - (value - bottom) / (top - bottom) * (end - start);
+  const axis = yAt(0);
+  for (let i = 0; i <= 4; i++) {
+    const value = top - (top - bottom) * i / 4;
+    const y = yAt(value);
+    if (Math.abs(axis - y) < 20) continue;
+    add('guide' + i, 'line', left, y, width, 1, '#e8e8f4');
+    text('tick' + i, Number(value.toFixed(6)), 34, y - 10, left - 48, 20, 14, 500, 'right', muted);
+  }
+  add('axis', 'line', left, axis - 1, width, 2, '#c7c6db');
+  text('zero', 0, 34, axis - 10, left - 48, 20, 14, 600, 'right', muted);
+
+  rows.forEach(({ label }, i) => {
+    text('label' + i, label, center(i) - stride / 2 + 2, end + 5, stride - 4, 38, 16, 650, 'center', muted, 1.8);
+  });
+  add('rule', 'line', 35, end + 46, 730, 1.5, '#e8e8f4');
+  const gap = Math.min(5, stride * .045);
+  const barW = Math.min(74, (stride * .76 - gap * (series.length - 1)) / series.length);
+  series.forEach((name, j) => {
+    const shade = palette[j];
+    const y = end + 51 + 29 * j;
+    add('key' + j, 'circle', 35, y + 7, 12, 12, shade);
+    text('series' + j, name, 56, y, left - 60, 26, 16, 650);
+    // Reserve ten slots per series. The first retains legacy single-series IDs.
+    const offset = j * maxRows;
+    if (type === 'line') lineSegments(add, rows.map(row => row.value[j]), yAt, center, offset, shade);
+    rows.forEach(({ value }, i) => {
+      const x = center(i), markY = yAt(value[j]);
+      if (type === 'bar') {
+        const barX = x + (j - (series.length - 1) / 2) * (barW + gap) - barW / 2;
+        add('mark' + (offset + i), 'shape', barX, Math.min(markY, axis), barW,
+          Math.max(1, Math.abs(axis - markY)), value[j] === 0 ? '#c7c6db' : shade);
+      } else {
+        add('mark' + (offset + i), 'circle', x - 6, markY - 6, 12, 12, shade);
+      }
+      text('value' + (offset + i), value[j], x - stride / 2 + 2, y, stride - 4, 26, 17, 600, 'center');
+    });
+  });
+}
+
 // DOM-free chart generation for the editor and local scripting tools.
 export function chartItems(spec, previousItems = []) {
   const { type, color } = spec;
@@ -136,7 +270,9 @@ export function chartItems(spec, previousItems = []) {
   if (!title || title.length > 48) throw new Error('Choose a chart title of up to 48 characters.');
   if (!Object.hasOwn(kinds, type)) throw new Error('Choose a chart type.');
   if (typeof color !== 'string' || !/^#[a-f0-9]{6}$/i.test(color)) throw new Error('Choose a chart color.');
-  const rows = validateRows(spec.rows);
+  const series = validateSeries(spec.series);
+  if (series && type === 'donut') throw new Error('Donuts use one series. Choose Bar or Line to compare series.');
+  const rows = validateRows(spec.rows, series);
   const previous = partsByRole(previousItems);
   const groupId = previous.get('card')?.groupId || makeId('chart');
   const items = [];
@@ -159,7 +295,9 @@ export function chartItems(spec, previousItems = []) {
 
   const values = rows.map(row => row.value);
   const count = rows.length;
-  if (type === 'donut') {
+  if (series) {
+    comparisonPlot({ add, text, rows, series, type, color });
+  } else if (type === 'donut') {
     const total = values.reduce((sum, value) => sum + value, 0);
     if (!total || values.some(value => value < 0)) throw new Error('Use a positive total and no negative values for a donut.');
     const palette = donutColors(color);
@@ -185,13 +323,7 @@ export function chartItems(spec, previousItems = []) {
       if (Math.abs(axis - y) > 5) add('guide' + i, 'line', 35, y, 730, 1.5, '#ebeaf4');
     }
     add('axis', 'line', 35, axis - 1, 730, 2, '#c7c6db');
-    if (type === 'line') {
-      for (let i = 1; i < count; i++) {
-        const a = yAt(values[i - 1]), b = yAt(values[i]);
-        add('segment' + i, 'drawing', center(i - 1) - 2, Math.min(a, b) - 2, stride + 4, Math.abs(a - b) + 4,
-          color, { variant: 'pen', strokeWidth: 4, ink: a <= b ? '0,0 100,100' : '0,100 100,0' });
-      }
-    }
+    if (type === 'line') lineSegments(add, values, yAt, center, 0, color);
     rows.forEach(({ label, value }, i) => {
       const x = center(i), y = yAt(value);
       if (type === 'bar') {
@@ -261,15 +393,18 @@ export function setupCharts({ getDeck, notify, itemMarkup, insertChart, updateCh
             <button type="button" id="chart-paste" aria-controls="chart-paste-panel" aria-expanded="false">Paste table</button>
           </div>
           <div id="chart-paste-panel" hidden>
-            <label for="chart-table">Paste two columns from a spreadsheet or CSV.</label>
-            <textarea id="chart-table" rows="7" placeholder="Label,Value&#10;Mon,48&#10;Tue,27&#10;Wed,63" maxlength="10000" spellcheck="false"></textarea>
+            <label for="chart-table">Paste labels and 1–3 value columns. Add a header row to name each series.</label>
+            <textarea id="chart-table" rows="7" placeholder="Day,East,West&#10;Mon,48,30&#10;Tue,27,42&#10;Wed,63,51" maxlength="10000" spellcheck="false"></textarea>
             <button type="button" id="chart-apply">Use table</button>
           </div>
           <div id="chart-grid">
-            <div class="chart-row chart-columns"><span>Label</span><span>Value</span></div>
+            <div id="chart-columns" class="chart-row chart-columns"></div>
             <div id="chart-rows"></div>
-            <button type="button" id="chart-add">+ Add row</button>
-            <span id="chart-count"></span>
+            <div class="chart-additions">
+              <button type="button" id="chart-add">+ Add row</button>
+              <button type="button" id="chart-series-add">+ Add series</button>
+              <span id="chart-count"></span>
+            </div>
           </div>
         </div>
       </div>
@@ -283,6 +418,7 @@ export function setupCharts({ getDeck, notify, itemMarkup, insertChart, updateCh
   document.body.append(dialog);
   const el = key => dialog.querySelector('#chart-' + key);
   const rows = el('rows');
+  const columns = el('columns');
   const title = el('title');
   const color = el('color');
   const submit = el('submit');
@@ -295,10 +431,14 @@ export function setupCharts({ getDeck, notify, itemMarkup, insertChart, updateCh
   }
   new ResizeObserver(resizePreview).observe(screen);
 
+  function readSeries() {
+    return [...columns.querySelectorAll('input')].map(input => input.value);
+  }
+
   function readRows() {
     return [...rows.children].map(row => {
-      const [label, value] = row.querySelectorAll('input');
-      return { label: label.value, value: value.value };
+      const [label, ...values] = row.querySelectorAll('input');
+      return { label: label.value, value: values.length === 1 ? values[0].value : values.map(field => field.value) };
     });
   }
 
@@ -309,9 +449,13 @@ export function setupCharts({ getDeck, notify, itemMarkup, insertChart, updateCh
     for (const button of dialog.querySelectorAll('[data-chart-color]')) {
       button.setAttribute('aria-pressed', String(color.value === button.dataset.chartColor));
     }
+    const palette = comparisonColors(color.value);
+    [...columns.querySelectorAll('.chart-series > span')].forEach((dot, i) => dot.style.backgroundColor = palette[i]);
     submit.disabled = true;
     try {
       const spec = { title: title.value, color: color.value, type, rows: readRows() };
+      const names = readSeries();
+      if (names.length) spec.series = names;
       const items = chartItems(spec);
       el('preview').innerHTML = items.map(item => itemMarkup(item, false)).join('');
       screen.setAttribute('aria-label', kinds[type] + ' chart preview, ' + spec.title);
@@ -330,26 +474,33 @@ export function setupCharts({ getDeck, notify, itemMarkup, insertChart, updateCh
   function syncRows() {
     const n = rows.children.length;
     [...rows.children].forEach((row, i) => {
-      const [label, value, remove] = row.children;
+      const [label, ...values] = row.querySelectorAll('input');
+      const remove = row.lastElementChild;
       label.setAttribute('aria-label', 'Label ' + (i + 1));
-      value.setAttribute('aria-label', 'Value ' + (i + 1));
+      values.forEach((value, j) => {
+        value.setAttribute('aria-label', values.length === 1 ? 'Value ' + (i + 1) :
+          'Series ' + (j + 1) + ', row ' + (i + 1));
+      });
       remove.setAttribute('aria-label', 'Remove row ' + (i + 1));
       remove.disabled = n === 2;
     });
     el('count').textContent = n + ' / ' + maxRows;
     el('add').disabled = n === maxRows;
+    el('series-add').disabled = readSeries().length === 3;
     preview();
   }
 
-  function addRow(row = { label: '', value: '' }) {
+  function addRow(row) {
     const entry = document.createElement('div');
     entry.className = 'chart-row';
-    entry.innerHTML = '<input maxlength="24" autocomplete="off" placeholder="Label"><input inputmode="decimal" maxlength="18" autocomplete="off" placeholder="0">' +
+    const values = row ? [row.value].flat() : Array(readSeries().length || 1).fill('');
+    entry.innerHTML = '<input maxlength="24" autocomplete="off" placeholder="Label">' +
+      '<input inputmode="decimal" maxlength="18" autocomplete="off" placeholder="0">'.repeat(values.length) +
       '<button type="button" title="Remove row"><svg class="icon"><use href="#i-close"/></svg></button>';
-    const [label, value, remove] = entry.children;
-    label.value = row.label;
-    value.value = row.value;
-    remove.onclick = () => {
+    const [label, ...inputs] = entry.querySelectorAll('input');
+    label.value = row?.label ?? '';
+    inputs.forEach((field, j) => { field.value = values[j]; });
+    entry.lastElementChild.onclick = () => {
       const next = entry.nextElementSibling || entry.previousElementSibling;
       entry.remove();
       syncRows();
@@ -360,9 +511,46 @@ export function setupCharts({ getDeck, notify, itemMarkup, insertChart, updateCh
   }
 
   function setRows(data) {
+    const series = data.series || [];
+    el('grid').dataset.series = series.length || 1;
+    columns.innerHTML = '<span>Label</span>' + (series.length ? '' : '<span>Value</span>');
+    series.forEach((name, j) => {
+      const column = document.createElement('div');
+      column.className = 'chart-series';
+      column.innerHTML = '<span aria-hidden="true"></span>' +
+        '<button type="button" title="Remove series" aria-label="Remove series ' + (j + 1) + '">' +
+        '<svg class="icon"><use href="#i-close"/></svg></button>' +
+        '<input maxlength="16" autocomplete="off" aria-label="Series ' + (j + 1) + ' name">';
+      column.querySelector('input').value = name;
+      column.querySelector('button').onclick = () => changeSeries(j);
+      columns.append(column);
+    });
     rows.replaceChildren();
-    for (const row of data) addRow(row);
+    for (const row of data.rows) addRow(row);
     syncRows();
+  }
+
+  function changeSeries(removeIndex) {
+    const names = readSeries();
+    const adding = removeIndex == null;
+    if (adding) {
+      if (!names.length) names.push('Series 1');
+      const taken = new Set(names.map(name => name.trim().toLowerCase()));
+      let next = names.length + 1;
+      while (taken.has('series ' + next)) next++;
+      names.push('Series ' + next);
+      if (type === 'donut') type = 'bar';
+    } else names.splice(removeIndex, 1);
+    const data = readRows().map(({ label, value }) => {
+      const values = [value].flat();
+      if (adding) values.push(0);
+      else values.splice(removeIndex, 1);
+      return { label, value: names.length === 1 ? values[0] : values };
+    });
+    setRows({ rows: data, series: names.length > 1 ? names : undefined });
+    const field = adding ? columns.lastElementChild.querySelector('input') : el('series-add');
+    field.focus();
+    if (adding) field.select();
   }
 
   function showPaste(show, data) {
@@ -381,7 +569,9 @@ export function setupCharts({ getDeck, notify, itemMarkup, insertChart, updateCh
 
   function paste(source) {
     try {
-      showPaste(false, parseChartData(source));
+      const table = parseChartTable(source);
+      if (table.series && type === 'donut') type = 'bar';
+      showPaste(false, table);
       rows.firstElementChild.firstElementChild.focus();
     } catch (error) {
       if (el('paste-panel').hidden) {
@@ -410,13 +600,14 @@ export function setupCharts({ getDeck, notify, itemMarkup, insertChart, updateCh
       }
     }
   };
-  rows.addEventListener('paste', event => {
+  el('grid').addEventListener('paste', event => {
     const source = event.clipboardData?.getData('text/plain') || '';
     if (!/[\n\r\t]/.test(source.trim())) return;
     event.preventDefault();
     paste(source);
   });
-  rows.oninput = title.oninput = color.oninput = preview;
+  el('grid').oninput = title.oninput = color.oninput = preview;
+  el('series-add').onclick = () => changeSeries();
   el('add').onclick = () => {
     const field = addRow();
     syncRows();
@@ -433,6 +624,7 @@ export function setupCharts({ getDeck, notify, itemMarkup, insertChart, updateCh
     if (dialog.open) return;
     project = editing = originalItems = undefined;
     el('preview').replaceChildren();
+    columns.replaceChildren();
     rows.replaceChildren();
     el('table').value = title.value = '';
   };
@@ -465,7 +657,7 @@ export function setupCharts({ getDeck, notify, itemMarkup, insertChart, updateCh
       el('heading').textContent = editing ? 'Edit chart' : 'Insert chart';
       submit.textContent = editing ? 'Update chart' : 'Insert chart';
       el('tip').textContent = editing ? 'Updating redraws the group in place.' : 'Adds a new frame and story stop.';
-      showPaste(false, spec.rows);
+      showPaste(false, spec);
       dialog.showModal();
       resizePreview();
       if (matchMedia('(min-width: 760px)').matches) {

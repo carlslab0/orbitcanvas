@@ -72,6 +72,22 @@ function describe(error) {
   return error.message || 'Storage unavailable. Export your deck to keep your changes.';
 }
 
+const star = '<svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m12 2.7 2.9 5.94 6.56.96-4.74 4.62 1.12 6.54L12 17.68l-5.84 3.08 1.12-6.54L2.54 9.6l6.56-.96z"/></svg>';
+const folderIcon = '<svg aria-hidden="true" class="icon"><use href="#i-folder"/></svg>';
+const byTitle = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+const displayDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const deckName = row => row.title || 'Untitled presentation';
+const normalized = text => text.trim().normalize().toLocaleLowerCase();
+const folderValue = name => name ? 'folder:' + name : '';
+const folderName = value => value.startsWith('folder:') ? value.slice('folder:'.length) : '';
+const sorts = {
+  recent: (a, b) => b.modified - a.modified || b.id - a.id,
+  oldest: (a, b) => a.modified - b.modified || a.id - b.id,
+  title: (a, b) => byTitle.compare(deckName(a), deckName(b)),
+  reverse: (a, b) => byTitle.compare(deckName(b), deckName(a)),
+  frames: (a, b) => b.count - a.count || b.modified - a.modified,
+};
+
 function libraryDialog() {
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog';
@@ -79,18 +95,33 @@ function libraryDialog() {
   dialog.setAttribute('aria-labelledby', 'library-title');
   dialog.innerHTML = `
     <div class="dialog-heading">
-      <h2 id="library-title">Your library</h2>
+      <h2 id="library-title">${folderIcon}Your library</h2>
+      <button id="library-new" class="lib-primary">+ New deck</button>
       <button class="icon-button" aria-label="Close library"><svg class="icon"><use href="#i-close"/></svg></button>
     </div>
-    <div class="library-bar">
-      <button id="library-decks" aria-pressed="true">Decks</button>
-      <button id="library-trash" aria-pressed="false">Trash</button>
-      <button id="library-new" class="lib-primary">+ New deck</button>
+    <div class="library-filters">
+      <label class="library-search-field">
+        <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>
+        <input id="library-search" type="search" aria-label="Search deck titles" placeholder="Search deck titles" autocomplete="off" enterkeyhint="search"
+          title="Search deck titles. Press Enter to open the first matching deck.">
+      </label>
+      <select id="library-folder" aria-label="Filter by folder"><option value="all">All folders</option></select>
+      <select id="library-sort" aria-label="Sort decks">
+        <option value="recent">Last edited</option><option value="oldest">Oldest first</option>
+        <option value="title">Title A–Z</option><option value="reverse">Title Z–A</option>
+        <option value="frames">Most frames</option>
+      </select>
+    </div>
+    <div class="library-bar" role="group" aria-label="Library views">
+      <button id="library-decks" data-view="decks" aria-pressed="true">Decks</button>
+      <button id="library-favorites" data-view="favorites" aria-pressed="false">${star}Favorites</button>
+      <button id="library-trash" data-view="trash" aria-pressed="false">Trash</button>
+      <span id="library-count" role="status"></span>
     </div>
     <p class="library-message" role="status"></p>
     <button id="library-recover" hidden>Save as copy</button>
     <div id="library-list"></div>
-    <p class="library-note">Saved in this browser. Export a JSON file to keep a backup.</p>`;
+    <p class="library-note">Decks, folders and favorites stay in this browser. Export your decks as JSON for backups.</p>`;
   dialog.querySelector('.icon-button').onclick = () => dialog.close();
   document.body.append(dialog);
   return dialog;
@@ -119,7 +150,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError 
       return write(interrupted.deck, row);
     }
     if ((await read(row.id)).json !== interrupted.json) {
-      await write({ ...interrupted.deck, title: interrupted.deck.title + ' (recovered)' });
+      await write({ ...interrupted.deck, title: interrupted.deck.title + ' (recovered)' }, { folder: row.folder });
       recovered = true;
     }
     return current;
@@ -141,7 +172,12 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError 
   const list = dialog.querySelector('#library-list');
   const message = dialog.querySelector('.library-message');
   const recover = dialog.querySelector('#library-recover');
-  let trash = false;
+  const search = dialog.querySelector('#library-search');
+  const folder = dialog.querySelector('#library-folder');
+  const sort = dialog.querySelector('#library-sort');
+  const views = dialog.querySelectorAll('[data-view]');
+  let view = 'decks';
+  let rows = [], folders = [];
   let unsaved;
   let pending = Promise.resolve();
   function queue(task) {
@@ -195,9 +231,13 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError 
 
   function newProject(deck, recovery = false) {
     const snapshot = structuredClone(deck);
+    const destination = dialog.open && view !== 'trash' ? folderName(folder.value) : '';
     return queue(async () => {
       if (unsaved && !recovery) throw new Error('Open Library and save your changes as a copy first.');
-      return switchTo(await transaction(db, async ({ write, activate }) => activate(await write(snapshot))));
+      return switchTo(await transaction(db, async ({ projects, write, activate }) => {
+        const name = recovery ? (await request(projects.get(active.id)))?.folder : destination;
+        return activate(await write(snapshot, name ? { folder: name } : undefined));
+      }));
     });
   }
 
@@ -212,7 +252,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError 
           const deck = JSON.parse((await read(row.id)).json);
           if (operation === 'Duplicate') {
             deck.title = deck.title.slice(0, 155) + ' copy';
-            return activate(await write(deck));
+            return activate(await write(deck, { folder: latest.folder }));
           }
           deck.title = title;
           const renamed = await write(deck, latest);
@@ -240,55 +280,205 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError 
     });
   }
 
+  // Folder and star changes never change the edit revision or the deck JSON.
+  // Read the latest row under the write lock so other tabs' edits are preserved.
+  function organize(row, field, value) {
+    return queue(async () => {
+      const updated = await transaction(db, async ({ projects }) => {
+        const latest = await request(projects.get(row.id));
+        if (!latest || latest.trashed) return false;
+        if (latest[field] === value) return true;
+        if (latest[field] !== row[field]) return false;
+        await request(projects.put({ ...latest, [field]: value }));
+        return true;
+      });
+      const action = field === 'folder' ? 'move' : 'favorite';
+      await refresh();
+      if (!updated) message.textContent += ' This deck changed in another tab. Check the latest details and try again.';
+      else if (field === 'folder' && !unsaved) message.textContent = 'Moved to ' + (value || 'Unfiled') + '.';
+      const card = list.querySelector('[data-deck-id="' + row.id + '"]');
+      const target = card?.querySelector('[data-action="' + action + '"]');
+      if (dialog.open && !dialog.contains(document.activeElement)) {
+        (target || dialog.querySelector('[data-view="' + view + '"]')).focus();
+      }
+    });
+  }
+
+  function folderOptions() {
+    // Prefix values to distinguish real names like "all" from filter options.
+    return [new Option('Unfiled', ''), ...folders.map(name => {
+      const reserved = ['all folders', 'unfiled', '+ new folder…'].includes(normalized(name));
+      return new Option(reserved ? 'Folder · ' + name : name, folderValue(name));
+    })];
+  }
+
+  function editCard(card, row, trigger, moving) {
+    list.querySelector('form [data-action=cancel]')?.click();
+    const form = document.createElement('form');
+    form.innerHTML = '<input required autocomplete="off"><button type="submit" class="lib-primary"></button>' +
+      '<button type="button" data-action="cancel">Cancel</button>';
+    const input = form.querySelector('input');
+    const confirm = form.querySelector('[type=submit]');
+    const cancel = form.querySelector('[type=button]');
+    const destination = document.createElement('select');
+    input.maxLength = moving ? 60 : 160;
+    input.placeholder = moving ? 'New folder name' : 'Deck name';
+    input.setAttribute('aria-label', input.placeholder);
+    input.oninput = () => input.setCustomValidity('');
+    confirm.textContent = moving ? 'Move' : 'Save';
+    if (moving) {
+      destination.setAttribute('aria-label', 'Move to folder');
+      destination.append(...folderOptions(), new Option('+ New folder…', 'new'));
+      destination.value = folders.length ? folderValue(row.folder) : 'new';
+      destination.onchange = () => {
+        input.hidden = input.disabled = destination.value !== 'new';
+        if (!input.hidden) input.focus();
+      };
+      form.prepend(destination);
+    } else {
+      input.value = row.title;
+    }
+    form.onsubmit = event => {
+      event.preventDefault();
+      const text = input.value.trim().normalize();
+      if (!input.disabled && !text) {
+        input.setCustomValidity(moving ? 'Enter a folder name.' : 'Enter a deck name.');
+        return input.reportValidity();
+      }
+      if (!moving) return act(row, 'Rename', text);
+      const name = destination.value === 'new'
+        ? folders.find(name => normalized(name) === normalized(text)) || text
+        : folderName(destination.value);
+      organize(row, 'folder', name);
+    };
+    const controls = card.querySelector('.library-actions');
+    cancel.onclick = () => {
+      controls.hidden = false;
+      form.remove();
+      trigger.focus();
+    };
+    controls.hidden = true;
+    card.append(form);
+    if (moving) destination.onchange();
+    if (input.hidden) destination.focus();
+    else {
+      input.focus();
+      input.select();
+    }
+  }
+
   function projectCard(row) {
     const card = document.createElement('article');
     card.className = 'library-card';
+    card.dataset.deckId = row.id;
     const selected = row.id === active.id && !row.trashed;
     if (selected) card.setAttribute('aria-current', 'true');
     const heading = document.createElement('h3');
     heading.id = 'library-title-' + row.id;
     card.setAttribute('aria-labelledby', heading.id);
-    heading.textContent = row.title || 'Untitled presentation';
+    heading.textContent = deckName(row);
+    const favorite = document.createElement('button');
+    favorite.className = 'icon-button library-star';
+    favorite.innerHTML = star;
+    favorite.dataset.action = 'favorite';
+    favorite.setAttribute('aria-pressed', String(!!row.favorite));
+    favorite.title = row.favorite ? 'Remove from favorites' : 'Add to favorites';
+    favorite.setAttribute('aria-label', 'Favorite ' + deckName(row));
+    favorite.disabled = row.trashed;
+    favorite.onclick = () => organize(row, 'favorite', !row.favorite);
+    const details = document.createElement('div');
+    details.className = 'library-details';
     const meta = document.createElement('small');
-    meta.textContent = [
-      selected ? 'Current' : '', row.count + (row.count === 1 ? ' frame' : ' frames'),
-      new Date(row.modified).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
-    ].filter(Boolean).join(' · ');
+    meta.textContent = (selected ? 'Current · ' : '') + row.count + (row.count === 1 ? ' frame' : ' frames');
+    const date = new Date(row.modified);
+    if (Number.isFinite(date.getTime())) {
+      const modified = document.createElement('time');
+      modified.dateTime = date.toISOString();
+      modified.textContent = displayDate.format(date);
+      meta.append(modified);
+    }
+    details.append(heading);
+    if (row.folder) {
+      const tag = document.createElement('span');
+      tag.className = 'library-folder-tag';
+      tag.innerHTML = folderIcon;
+      tag.append(row.folder);
+      details.append(tag);
+    }
+    details.append(meta);
     const controls = document.createElement('div');
     controls.className = 'library-actions';
-    for (const label of trash ? ['Restore'] : ['Open', 'Rename', 'Duplicate', 'Trash']) {
+    for (const label of row.trashed ? ['Restore'] : ['Open', 'Move', 'Rename', 'Duplicate', 'Trash']) {
       const button = document.createElement('button');
-      button.textContent = label;
       button.dataset.action = label.toLowerCase();
+      if (label === 'Trash' || label === 'Duplicate') {
+        const icon = label === 'Trash' ? 'trash' : 'copy';
+        button.innerHTML = '<svg aria-hidden="true" class="icon"><use href="#i-' + icon + '"/></svg>';
+        button.title = label === 'Trash' ? 'Move to Trash' : 'Duplicate deck';
+        button.setAttribute('aria-label', label);
+      } else {
+        button.textContent = label;
+      }
       button.onclick = () => {
-        if (label !== 'Rename') return act(row, label);
-        const form = document.createElement('form');
-        form.innerHTML = '<input aria-label="Deck name" required maxlength="160"><button class="lib-primary">Save</button><button type="button">Cancel</button>';
-        const input = form.querySelector('input');
-        input.value = row.title;
-        form.onsubmit = event => {
-          event.preventDefault();
-          if (input.value.trim()) act(row, 'Rename', input.value.trim());
-        };
-        form.lastElementChild.onclick = () => { card.replaceChildren(heading, meta, controls); button.focus(); };
-        card.replaceChildren(heading, form);
-        input.select();
+        if (label === 'Rename' || label === 'Move') editCard(card, row, button, label === 'Move');
+        else act(row, label);
       };
       controls.append(button);
     }
-    card.append(heading, meta, controls);
+    card.append(favorite, details, controls);
     return card;
   }
 
-  async function refresh() {
-    const rows = await transaction(db, ({ projects }) => request(projects.getAll()), 'readonly');
-    const visible = rows.filter(row => row.trashed === trash).sort((a, b) => b.modified - a.modified);
-    dialog.querySelector('#library-decks').setAttribute('aria-pressed', !trash);
-    dialog.querySelector('#library-trash').setAttribute('aria-pressed', trash);
-    message.textContent = unsaved ? 'Your latest changes are unsaved. Save a separate copy before switching decks.'
-      : visible.length ? '' : 'Trash is empty.';
+  function emptyState(filtering) {
+    const empty = document.createElement('div');
+    empty.className = 'library-empty';
+    empty.innerHTML = (!filtering && view === 'favorites' ? star : folderIcon) + '<strong></strong><p></p>';
+    const [title, help] = filtering ? ['No matching decks', 'Try another title or look in all folders.']
+      : view === 'trash' ? ['Trash is empty.', 'Decks you move to Trash can be restored here.']
+        : ['No favorites yet', 'Use the star beside a deck to keep it here.'];
+    empty.querySelector('strong').textContent = title;
+    empty.querySelector('p').textContent = help;
+    const button = document.createElement('button');
+    button.textContent = filtering ? 'Clear filters' : 'View decks';
+    button.onclick = () => {
+      if (!filtering) view = 'decks';
+      resetFilters();
+      render();
+      search.focus();
+    };
+    empty.append(button);
+    return empty;
+  }
+
+  function render() {
+    const query = normalized(search.value);
+    const visible = rows.filter(row => {
+      if (!!row.trashed !== (view === 'trash') || (view === 'favorites' && !row.favorite)) return false;
+      if (folder.value !== 'all' && folder.value !== folderValue(row.folder)) return false;
+      return !query || normalized(deckName(row)).includes(query);
+    }).sort(sorts[sort.value]);
+    for (const tab of views) tab.setAttribute('aria-pressed', String(tab.dataset.view === view));
+    dialog.querySelector('#library-count').textContent = visible.length + (visible.length === 1 ? ' deck' : ' decks');
+    message.textContent = unsaved ? 'Your latest changes are unsaved. Save a separate copy before switching decks.' : '';
     recover.hidden = !unsaved;
-    list.replaceChildren(...visible.map(projectCard));
+    if (visible.length) list.replaceChildren(...visible.map(projectCard));
+    else list.replaceChildren(emptyState(query || folder.value !== 'all'));
+  }
+
+  async function refresh() {
+    rows = await transaction(db, ({ projects }) => request(projects.getAll()), 'readonly');
+    folders = [...new Set(rows.map(row => row.folder).filter(Boolean))].sort(byTitle.compare);
+    const previous = folder.value;
+    folder.replaceChildren(new Option('All folders', 'all'), ...folderOptions());
+    folder.value = previous;
+    if (folder.selectedIndex < 0) folder.value = 'all';
+    render();
+  }
+
+  function resetFilters() {
+    search.value = '';
+    folder.value = 'all';
+    list.scrollTop = 0;
   }
 
   recover.onclick = () => {
@@ -297,14 +487,47 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError 
     deck.title = deck.title.slice(0, 155) + ' copy';
     newProject(deck, true);
   };
-  dialog.querySelector('#library-decks').onclick = () => { trash = false; queue(refresh); };
-  dialog.querySelector('#library-trash').onclick = () => { trash = true; queue(refresh); };
+  for (const tab of views) tab.onclick = () => {
+    view = tab.dataset.view;
+    resetFilters();
+    queue(refresh);
+  };
   dialog.querySelector('#library-new').onclick = () => newProject(createBlankDeck());
+  search.oninput = folder.onchange = sort.onchange = () => {
+    list.scrollTop = 0;
+    render();
+  };
+  dialog.onkeydown = event => {
+    if (event.isComposing) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+      event.preventDefault();
+      search.focus();
+      search.select();
+    } else if (event.key === 'Escape') {
+      const cancel = list.querySelector('form [data-action=cancel]');
+      if (cancel) {
+        event.preventDefault();
+        cancel.click();
+      } else if (search.value) {
+        event.preventDefault();
+        search.value = '';
+        render();
+        search.focus();
+      }
+    } else if (event.target === search && ['Enter', 'ArrowDown'].includes(event.key)) {
+      event.preventDefault();
+      const first = list.querySelector('[data-action=open], [data-action=restore]');
+      if (event.key === 'Enter' && view !== 'trash') first?.click();
+      else first?.focus();
+    }
+  };
 
   function open() {
-    trash = false;
+    view = 'decks';
+    resetFilters();
     list.replaceChildren();
     dialog.showModal();
+    if (matchMedia('(pointer: fine)').matches) search.focus();
     return queue(refresh);
   }
   return { open, save, current, newProject };

@@ -130,6 +130,7 @@ export function newItem(type, properties = {}) {
     if (properties.flipY === true) item.flipY = true;
   }
   if (type === 'audio' || type === 'video') {
+    for (const flag of ['playOnEntry', 'loop', 'muted']) if (properties[flag] === true) item[flag] = true;
     const src = properties.src;
     const valid = type === 'audio'
       ? /^data:audio\/(mpeg|mp4|wav|webm|ogg|aac|flac);base64,[a-z0-9+/]+={0,2}$/i
@@ -193,8 +194,13 @@ export function newStop(target, { title = '', notes = '', transition, automatic 
   return stop;
 }
 
-export function newEffect(itemId, kind) {
-  return { id: makeId('effect'), itemId, kind };
+export function newEffect(itemId, kind, options = {}) {
+  const result = { id: makeId('effect'), itemId, kind };
+  if (['with', 'after'].includes(options.start)) result.start = options.start;
+  if (['rise', 'pop', 'wipe'].includes(options.motion)) result.motion = options.motion;
+  if (Number.isInteger(options.duration)) result.duration = Math.max(50, Math.min(5000, options.duration));
+  if (Number.isInteger(options.delay)) result.delay = Math.max(0, Math.min(5000, options.delay));
+  return result;
 }
 
 export function newSection(title = 'Untitled section') {
@@ -354,7 +360,7 @@ function normalizeEffects(node, source, ids) {
         !Object.hasOwn(EFFECT_LABELS, effect.kind)) {
       throw new Error('A story stop has an invalid object effect.');
     }
-    const restored = newEffect(effect.itemId, effect.kind);
+    const restored = newEffect(effect.itemId, effect.kind, effect);
     restored.id = reserveId(effect.id, restored.id, ids);
     return restored;
   });

@@ -29,6 +29,27 @@ export function objectsInStop(deck, stop) {
     : []);
 }
 
+// A cue is one press of Next. Never start conflicting animations on a single
+// target. If a grouped edit would do so, give the next action its own click.
+export function effectCues(effects) {
+  const cues = [];
+  let members, end, offset;
+  for (const effect of effects) {
+    if (!members || !['with', 'after'].includes(effect.start) || members.has(effect.itemId)) {
+      members = new Set();
+      cues.push([]);
+      end = offset = 0;
+    }
+    members.add(effect.itemId);
+    if (effect.start === 'after') offset = end;
+    const duration = effect.kind === 'appear' ? 0 : (effect.duration ?? 300);
+    const wait = offset + (effect.delay ?? 0);
+    end = Math.max(end, wait + duration);
+    cues.at(-1).push({ itemId:effect.itemId, kind:effect.kind, motion:effect.motion || 'fade', duration, wait });
+  }
+  return cues;
+}
+
 export function timelineForStop(deck, stop) {
   const items = new Set(objectsInStop(deck, stop).map(({ item }) => item.id));
   const effects = (stop?.effects ?? []).filter(({ itemId }) => items.has(itemId));
@@ -37,12 +58,12 @@ export function timelineForStop(deck, stop) {
   for (const { itemId, kind } of effects) {
     if (!initial.has(itemId)) initial.set(itemId, starting.get(itemId) ?? (kind === 'fade-out'));
   }
-  return { effects, initial };
+  return { effects, initial, cues: effectCues(effects) };
 }
 
-export function visibilityAt({ effects, initial }, cursor) {
+export function visibilityAt({ cues, initial }, cursor) {
   const visibility = new Map(initial);
-  for (const { itemId, kind } of effects.slice(0, cursor)) {
+  for (const cue of cues.slice(0, cursor)) for (const { itemId, kind } of cue) {
     visibility.set(itemId, kind !== 'fade-out');
   }
   return visibility;

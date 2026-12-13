@@ -862,6 +862,7 @@ input.deck-name:hover, button.deck-name:hover { border-color: var(--rule); }
 }
 
 .presentation > .viewport {
+  overflow: clip;
   background: radial-gradient(ellipse at 48% 49%, #28234d, #16142e 74%);
 }
 
@@ -1395,8 +1396,7 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
 #private-notes { white-space: pre-wrap; }
 #audience-open { display: block; width: 100%; margin-top: 20px; padding: 10px; }
 #audience-status { display: block; margin-top: 8px; color: #d7d1ec; }
-main.presentation .frame-item { transition: opacity 300ms ease; }
-@media (prefers-reduced-motion: reduce) { main.presentation .frame-item { transition: none; } }
+main.presentation .frame-item { transition: none; }
 #local-decks { color: #5944c9; font-size: 13px; padding: 8px; }
 #save-status { max-width: 22vw; }
 #save-status span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -1509,3 +1509,12 @@ main.presentation > .playback-tools { position:absolute; z-index:2; right:14px; 
   .explore-dock #capture-view, .explore-dock button:last-of-type { padding:0 6px; font-size:11px; }
   .capture-feedback:not(:empty) { font-size:11px; }
 }
+
+.effect-timing { padding: 3px 1px; min-width: 0; }
+.effect-timing summary { padding: 4px 0; color: var(--accent-dark); font-size: 11px; font-weight: 650; cursor: pointer; }
+.effect-timing[open] summary { margin-bottom: 4px; }
+.effect-timing > label + label, .effect-times { margin-top: 8px; }
+.effect-times { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; }
+.effect-times input, .effect-timing select { width:100%; min-width:0; }
+.effect-list li { min-width:0; }
+.effect-list li .field-label span { overflow-wrap:anywhere; }

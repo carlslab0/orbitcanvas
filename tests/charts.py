@@ -10,6 +10,9 @@ from playwright.sync_api import expect, sync_playwright
 URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:3000/'
 
 
+errors = []
+
+
 def open_blank(browser, mobile=False):
     context = browser.new_context(viewport={'width': 390, 'height': 844} if mobile else
                                   {'width': 1440, 'height': 900}, has_touch=mobile,
@@ -184,14 +187,14 @@ def mobile(page):
     print('PASS Touch authoring, decimal commas and a renamed chart stop')
 
 
-with sync_playwright() as pw, tempfile.TemporaryDirectory() as temp:
-    errors = []
-    browser = pw.chromium.launch()
-    desktop = open_blank(browser)
-    toolbar(desktop)
-    author(desktop)
-    edit(desktop)
-    roundtrip(desktop, temp)
-    mobile(open_blank(browser, mobile=True))
-    browser.close()
-    assert not errors, errors
+if __name__ == '__main__':
+    with sync_playwright() as pw, tempfile.TemporaryDirectory() as temp:
+        browser = pw.chromium.launch()
+        desktop = open_blank(browser)
+        toolbar(desktop)
+        author(desktop)
+        edit(desktop)
+        roundtrip(desktop, temp)
+        mobile(open_blank(browser, mobile=True))
+        browser.close()
+        assert not errors, errors

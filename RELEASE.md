@@ -1,0 +1,32 @@
+# Orbit 0.12.0 · Motion and presenting
+
+This release brings the offline editor, presenter, export tools and optional local MCP server together on the main branch. Orbit is free software under the MIT license.
+
+## Try it in three minutes
+
+1. Open a presentation. Try **Templates → First flight** for an illustrated example with two timed reveals and a comparison chart. Select a frame background, then Shift-click another. On a phone choose **Multi** and tap the other frame. Move them together and choose **Add zoom-out stop** in the Inspector.
+2. Select two objects in one frame and choose **Animate**. Add them together. Open **Timing** for the second effect, choose **After previous**, and set a short delay. Preview the sequence, then press Left to rewind.
+3. Choose **Present**. Press **L** to point or **S** to spotlight. Press **Esc** to clear the tool. Press **B** twice to blank and restore the screen. Try the same shortcuts in an exported HTML presentation.
+4. Insert a bar or line chart. Paste a table with a header and two or three columns of values. Change the data after placing it. You can also use CSV and TSV files.
+5. In **Deck library**, star your deck, put it in a folder and find it by title. Export an editable JSON backup before moving between browsers.
+
+## Changes since 0.11
+
+- Groups of frames can be aligned, distributed and duplicated. Copies include the relevant story sections, internal links, connections, effects and notes. Links to unselected stops are omitted.
+- One click can trigger several reveals, with independent motion, delay and duration. Playback respects reduced motion and sends cues to the audience window.
+- Local sound and video can loop, start muted or start on entry and after a reveal. Browsers can require a manual Play gesture. Overview, zoom-out and region views leave playback manual.
+- Deleting a focused story row preserves its frame. Keyboard nudges can carry objects out to the free canvas without breaking their close-ups. Undo cancels a stale region draft. Offscreen links and media no longer pull the camera out of position when tabbing.
+- During offline playback, a frame outside the route opens as a temporary detail. Previous or Next returns to the same reveal.
+- The [MCP guide](MCP.md) covers typed timing, media and chart edits, the interactive story map and optional local rendering. No model or account is required to edit in the browser.
+
+## Upgrading
+
+Export projects as editable JSON first. A local project belongs to the browser and site where it was created. Service workers update the cached editor when you next connect. If you use a standalone HTML file, keep a backup before changing its location. For self-hosting, update all application files together.
+
+Editable decks stay at version 8. New timing and media fields are optional. Older editors can omit these settings when saving. Use 0.12 or newer to edit comparison charts. Folder and favorite choices live only in the local library. Speaker notes remain in the editable file. Share a player or static export when notes are private.
+
+## Scope
+
+HTML keeps camera moves and interactions. PDF and PowerPoint exports are static images, one per playable stop. Importing complex slide masters, embedded charts or PowerPoint animations can lose detail. Mobile testing uses Chromium touch emulation. Real devices, Safari and every assistive technology combination have not been verified. Shared editing requires the optional server. Orbit does not provide hosted audience polling, viewer analytics or live webcam production.
+
+See [README](README.md) for running Orbit and the test commands. [ROADMAP](ROADMAP.md) records the release milestones.

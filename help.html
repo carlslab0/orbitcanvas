@@ -38,6 +38,7 @@
       <section id="start" class="help-card">
         <h2>Get started</h2>
         <ol>
+          <li>For a guided example choose <strong>Templates → First flight → Use</strong>, then <strong>Present</strong>. Advance through a night patrol to switch off a sign and reveal a comparison chart. The birds, buildings and chart are editable.</li>
           <li>For a head start, choose <strong>Templates</strong> in the top bar. Preview the camera path with the arrows and choose <strong>Use this template</strong>. You can edit the objects and stops.</li>
           <li>Open the menu next to the deck name. Choose <strong>Open sample deck</strong> to explore or <strong>New presentation</strong> to start empty.</li>
           <li>Double-click or double-tap empty space to write. Press Enter to finish or Shift + Enter for a new line. Tap another spot and choose Shape, Arrow or Image.</li>
@@ -63,8 +64,8 @@
         <dl>
           <div><dt>Sketch an idea</dt><dd>Choose <strong>Draw</strong> and pick a pen or highlighter, color and thickness. Drag to draw. Hold Shift for a straight line. Choose Done, then drag or resize each stroke like any other object.</dd></div>
           <div><dt>Choose a shape</dt><dd>Open the small arrow beside Shape. Pick a symbol, then tap to place it or drag to set its size. Hold Shift for equal sides. Change the outline and fill in the Inspector.</dd></div>
-          <div><dt>Play a clip</dt><dd>Choose <strong>Media</strong> and select a video or audio file up to 10 MB. Preview it and insert it. Use its controls in Present or offline HTML. Moving to a different stop pauses the clip. Playback depends on your browser’s file support.</dd></div>
-          <div><dt>Create a chart</dt><dd>Select <strong>Chart</strong>. Choose bar, line or donut and enter 2–10 label and value pairs. You can paste two spreadsheet columns or open a CSV or TSV. Insert it, then select the group and choose <strong>Edit chart</strong> in the Inspector to change its values. Keep the parts grouped to preserve chart editing.</dd></div>
+          <div><dt>Play a clip</dt><dd>Choose <strong>Media</strong> and select a video or audio file up to 10 MB. Preview it and insert it. Choose <strong>Play on entry</strong> to start when the story reaches this frame or clip. If you animate the clip, it starts after its reveal. You can also choose <strong>Loop</strong> or <strong>Start muted</strong>. In a wide view, or if your browser blocks autoplay, press Play on the clip. Moving to another stop pauses it. Sound for automatic playback comes from the presenter’s window.</dd></div>
+          <div><dt>Create a chart</dt><dd>Select <strong>Chart</strong>. Choose bar, line or donut and enter 2–10 label and value pairs. Paste a table or open a CSV or TSV. To compare groups in a bar or line chart, include a header such as Month, North, South. Put a month and one number per group in each row. Use up to three series. Insert it, then select the group and choose <strong>Edit chart</strong> in the Inspector to change its values. Keep the parts grouped to preserve chart editing.</dd></div>
           <div><dt>Add a PDF</dt><dd>Open <strong>Media</strong> and select a PDF up to 25 MB. Choose up to 24 pages, for example 3, 1, 5-7. Each becomes a picture in a new frame. Add labels and arrows on top.</dd></div>
           <div><dt>Bring in PowerPoint slides</dt><dd>Open the project menu and choose <strong>Insert PowerPoint slides</strong>. Pick an unlocked .pptx file up to 25 MB. Choose up to 24 slides in the order you want. Edit text, solid shapes, groups and embedded pictures. Some text styles and theme colors carry over. Nested groups become a single editable group. Fonts and positions may change. Use PDF for charts and complex designs. Undo removes the whole import.</dd></div>
         </dl>
@@ -84,6 +85,7 @@
         <dl>
           <div><dt>Try a layout</dt><dd>Select a frame and open the Frame tab. Choose <strong>Compare</strong> for two cards or <strong>Process</strong> for three steps. Orbit adds a new frame. Double-tap a label to rewrite it.</dd></div>
           <div><dt>Move several things together</dt><dd>Hold Shift and click objects on the free canvas or inside one frame. On a phone choose <strong>Multi</strong> (two squares) and tap each object. Tap again to remove one. Drag a selected object to move the set. Choose Select to finish.</dd></div>
+          <div><dt>Move whole frames together</dt><dd>Select the background of a frame, then Shift-click other frames. On a phone, choose <strong>Multi</strong> and tap the other frames. Drag the selection to move it. You can also drag a box around frames in Multi. Open the Inspector to align frames, space three or more evenly, or add a zoom-out stop for the selection. <strong>Duplicate with story</strong> copies the selected frames, their internal links, stops and notes. Press Esc to return to a single frame.</dd></div>
           <div><dt>Group objects</dt><dd>In Multi, drag a box around objects on the same layer. Choose <strong>Group</strong> to keep them together. Use <strong>Ungroup</strong> to separate them, or Alt-click one member to adjust it alone.</dd></div>
           <div><dt>Rotate and resize</dt><dd>Drag the round handle to rotate and the corner to resize. Hold Shift to rotate in 15° steps or keep proportions. You can enter rotation and opacity in the Inspector.</dd></div>
           <div><dt>Use guides</dt><dd>Drag near an edge or center to snap to it. Hold Alt for free movement or switch off the magnet in the toolbar.</dd></div>
@@ -110,20 +112,22 @@
           <li>Select a stop in the story and choose <strong>Animate</strong> in the Inspector.</li>
           <li>Pick a text box, shape, arrow, or image. Choose <strong>Appear</strong>, <strong>Fade in</strong>, or <strong>Fade out</strong>, then choose <strong>Add effect</strong>.</li>
           <li>Use the arrows beside an effect to reorder it. Under <strong>Before the first click</strong>, choose which objects should already be visible.</li>
-          <li>Choose <strong>Preview animations</strong>. Each click or tap on Next plays one effect. The next press after the last effect moves the camera to the following stop.</li>
+          <li>Open <strong>Timing</strong> to choose a motion, speed and delay. Use <strong>With previous</strong> to start effects together or <strong>After previous</strong> to play them in sequence on one click. Use <strong>On click</strong> to wait for another press. A second effect on the same object gets a new click.</li>
+          <li>Choose <strong>Preview animations</strong>. Each press of Next plays one group. Previous rewinds the group. After the last group, Next moves the camera.</li>
         </ol>
-        <p>Try adding a text box that fades in, then an arrow that appears to point at it. If you reuse a view, you can give that stop its own effects.</p>
+        <p>For a quick reveal, select several objects, open <strong>Animate</strong> and choose <strong>Animate together</strong>. Try a title that rises while an arrow fades in. If you reuse a view, you can give that stop its own effects.</p>
       </section>
       <section id="presenting" class="help-card">
         <h2>Present</h2>
+        <p><strong>Point something out.</strong> Open Highlights beside the presenter controls. Choose Laser pointer (<kbd>L</kbd>) or Spotlight (<kbd>S</kbd>), then move, drag or use the arrow keys to point. Choose Blank screen (<kbd>B</kbd>) for a pause. Press B again to return. <kbd>Esc</kbd> turns the current tool off. The audience sees the highlights and the blank screen.</p>
         <p><strong>Go off the path for a moment.</strong> Pinch or use the wheel to zoom around a detail. You can also press <kbd>E</kbd> or tap the magnifier, then tap to enlarge and drag to move. The audience window follows. Choose <strong>Back to story</strong> or press <kbd>Esc</kbd> to resume at the same reveal. The first arrow key returns to your view too.</p>
         <p><strong>Keep a view you like.</strong> When rehearsing a local deck, select <strong>+ Save view</strong> in the zoom controls. Continue the talk as usual. On exit, Orbit puts each view after its original stop. A view from the overview goes first. These stops remember the camera area. They start with all objects visible. Rename them, bend their moves or add effects in the Inspector. One Undo removes the set.</p>
-        <p>Swipe left to advance or right to go back. Choose an interval and press ▶ for autoplay. Turn on ↻ to repeat. Each effect and stop gets one interval. Manual navigation or playing media pauses autoplay. The corner icon enters full screen when the browser allows it.</p>
+        <p>Swipe left to advance or right to go back. Choose an interval and press ▶ for autoplay. Turn on ↻ to repeat. Each group of effects and each stop gets an interval. Long effects finish before the next advance. Manual navigation or playing media pauses autoplay. The corner icon enters full screen when the browser allows it.</p>
         <ul>
           <li>Choose a story stop, open <strong>Stop</strong> and write private presenter notes. In Present, choose <strong>Presenter</strong> to see notes, elapsed time and what comes next.</li>
           <li>Choose <strong>Open audience window</strong> and put that window on your second screen. Share only that window. Allow pop-ups if it does not open.</li>
           <li>Use <strong>Next</strong> or <kbd>→</kbd> to advance and <strong>Previous</strong> or <kbd>←</kbd> to rewind an effect or step. Use the double arrow to skip the remaining effects at a stop.</li>
-          <li>Use the map button or <kbd>O</kbd> to see the whole canvas and jump directly to a frame. The path button shows or hides the dotted route.</li>
+          <li>Use the map button or <kbd>O</kbd> to see the whole canvas and jump directly to a frame. If a frame has no stop, it opens as a detail. Next or Previous brings you back to the same reveal. The path button shows or hides the dotted route.</li>
           <li>Press <kbd>Esc</kbd> or use the close button to go back to editing. Your device's reduced-motion setting makes moves and fades immediate.</li>
         </ul>
       </section>
@@ -136,6 +140,7 @@
           <div><dt>Keep notes private</dt><dd>Only the editable JSON includes notes among the download formats. Share the HTML, PDF or PowerPoint with your audience.</dd></div>
           <div><dt>Restyle a deck</dt><dd>In the project menu choose <strong>Deck styles</strong>. Preview a palette and font. For gallery templates, opt into free canvas text. Chart labels, locked items and mixed formatting stay intact. Check text wrapping after changing fonts. Undo once to restore the previous style.</dd></div>
           <div><dt>Reuse a layout</dt><dd>Select a frame or some objects and choose <strong>Save to collection</strong> in the inspector. In another project, open <strong>My collection</strong> from the project menu and insert a copy. Notes, story links and web links stay behind. Use local images. Clear browser storage only after exporting decks you want to keep. Temporary collections last until the page closes.</dd></div>
+          <div><dt>Find a presentation</dt><dd>In <strong>Deck library</strong>, search by title, sort by date, name or number of frames, or filter by folder. Tap a star to add a favorite. Choose <strong>Move</strong> to create or change a folder. Folders and favorites stay in this browser. You can search Trash too.</dd></div>
           <div><dt>Save a copy</dt><dd>Orbit saves your work in this browser. Open <strong>Deck library</strong> in the project menu to switch, rename, duplicate or move a deck to Trash. Choose Trash to restore a deck. Use <strong>Export .orbit.json</strong> in the project menu to keep a backup.</dd></div>
           <div><dt>Open a deck</dt><dd>Use <strong>Import .orbit.json</strong> in the project menu. The library keeps imported files as separate projects. Older Orbit files can be imported too.</dd></div>
           <div><dt>Use another device</dt><dd>Move the exported file to the other device and import it there. The app link opens Orbit, and each browser keeps its own deck.</dd></div>
@@ -176,11 +181,12 @@
           <div><dt>Ctrl/⌘ + G</dt><dd>Group. Add Shift to ungroup.</dd></div>
           <div><dt>Ctrl/⌘ + A</dt><dd>Select all objects on this layer.</dd></div>
           <div><dt>Ctrl/⌘ + C, X, V</dt><dd>Copy, cut and paste within this editor tab.</dd></div>
+          <div><dt>Ctrl/⌘ + D</dt><dd>Duplicate selected objects or a set of frames.</dd></div>
           <div><dt><kbd>Space</kbd> + drag</dt><dd>Pan while editing</dd></div>
           <div><dt><kbd>0</kbd></dt><dd>Fit canvas</dd></div>
           <div><dt><kbd>F</kbd> / <kbd>T</kbd></dt><dd>Add frame or text</dd></div>
           <div><dt><kbd>Ctrl</kbd> or <kbd>⌘</kbd> + <kbd>Z</kbd></dt><dd>Undo. Hold Shift to redo.</dd></div>
-          <div><dt><kbd>Delete</kbd> / <kbd>P</kbd></dt><dd>Delete selection or present</dd></div>
+          <div><dt><kbd>Delete</kbd> / <kbd>P</kbd></dt><dd>Delete selection or present. Delete on a focused story row only removes that visit.</dd></div>
         </dl>
       </section>
     </div>

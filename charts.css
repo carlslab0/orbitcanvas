@@ -77,19 +77,26 @@
 }
 #chart-form .chart-data-heading { gap: 4px; margin-block: 14px 9px; }
 #chart-form h3 { margin-right: auto; font-size: 13px; font-weight: 680; }
-#chart-form :is(#chart-add,#chart-paste,#chart-import) { color: var(--accent-dark); font-size: 12px; padding: 5px 7px; }
+#chart-form :is(#chart-add,#chart-series-add,#chart-paste,#chart-import) { color: var(--accent-dark); font-size: 12px; padding: 5px 7px; }
 #chart-paste-panel { display: grid; gap: 10px; color: var(--muted); font-size: 12px; }
 #chart-paste-panel #chart-table { color: var(--ink); line-height: 1.45; resize: vertical; }
 #chart-apply { justify-self: end; }
-.chart-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) auto; gap: 6px; }
+.chart-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 30px; gap: 6px; }
+#chart-grid[data-series="2"] .chart-row { grid-template-columns: minmax(0, 1.15fr) repeat(2, minmax(0, 1fr)) 30px; }
+#chart-grid[data-series="3"] .chart-row { grid-template-columns: repeat(4, minmax(0, 1fr)) 30px; gap: 4px; }
+#chart-grid:not([data-series="1"]) input { padding-inline: 5px; font-variant-numeric: tabular-nums; }
+.chart-series { display: grid; grid-template-columns: 1fr 24px; align-items: center; gap: 2px; min-width: 0; }
+.chart-series > span { width: 10px; height: 10px; border-radius: 50%; margin-left: 5px; }
+#chart-form .chart-series button { width: 24px; height: 24px; padding: 3px; color: var(--muted); }
+#chart-form .chart-series input { grid-column: 1 / -1; color: var(--ink); font-weight: 650; background: #f5f5fc; }
 #chart-rows { display: grid; gap: 6px; }
 #chart-rows button { color: var(--muted); padding: 6px; }
 #chart-rows button:hover:not(:disabled) { color: #a3314f; background: #fff1f4; }
 #chart-rows button .icon { width: 15px; height: 15px; }
-.chart-columns { font-size: 11px; font-weight: 650; color: var(--muted); margin: 0 0 6px; }
-.chart-columns::after { content: ''; width: 29px; }
-#chart-grid #chart-add { margin: 8px 0 0 -7px; }
-#chart-count { margin-left: 6px; color: var(--muted); font-size: 11px; }
+.chart-columns { align-items: end; font-size: 11px; font-weight: 650; color: var(--muted); margin: 0 0 6px; }
+.chart-columns:has(input) > span { padding-bottom: 10px; }
+.chart-additions { margin: 8px 0 0 -7px; display: flex; align-items: center; gap: 4px; }
+#chart-count { margin-left: auto; color: var(--muted); font-size: 11px; }
 @media (max-width: 760px) {
   #chart-dialog { width: min(calc(100vw - 16px), 540px); max-width: none; max-height: calc(100dvh - 16px); }
   #chart-form { max-height: calc(100dvh - 18px); }
@@ -103,7 +110,7 @@
   #chart-form footer { justify-content: flex-end; flex-wrap: wrap; }
   #chart-message { flex-basis: 100%; }
   #chart-form #chart-colors { gap: 11px; }
-  #chart-form :is(#chart-add,#chart-paste,#chart-import) { min-height: 35px; }
+  #chart-form :is(#chart-add,#chart-series-add,#chart-paste,#chart-import) { min-height: 35px; }
 }
 @media (max-height: 590px) {
   .chart-design { position: static; align-content: start; }

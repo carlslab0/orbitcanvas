@@ -14,7 +14,7 @@ from .views import walk
 
 # Chart editing uses the prefixes in charts.js to identify the parts.
 _CHART_PART = re.compile(
-    r"plot-(card|accent|title|ring|total|caption|axis|guide[0-4]|(?:label|value|mark|segment)[0-9])-"
+    r"plot-(card|accent|title|ring|total|caption|axis|rule|zero|(?:guide|tick)[0-4]|(?:series|key)[0-2]|label[0-9]|(?:value|mark|segment)[12]?[0-9])-"
 )
 _MIME = {
     "image": r"image/(?:jpeg|png|gif|webp)",
@@ -89,7 +89,7 @@ def _frame_stop(source_story, frame_id, frame, ids, title):
                      if node["type"] == "stop" and node["target"]["type"] == "frame"
                      and node["target"]["frameId"] == frame_id), {})
     effects = [
-        {"id": _id("effect"), "itemId": ids[e["itemId"]], "kind": e["kind"]}
+        {**e, "id": _id("effect"), "itemId": ids[e["itemId"]]}
         for e in original.get("effects", []) if e["itemId"] in ids
     ]
     animated = {effect["itemId"] for effect in effects}

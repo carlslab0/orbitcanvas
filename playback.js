@@ -1,7 +1,56 @@
+import { setupStageFocus } from './focus.js';
+import { syncMedia } from './media.js';
+import { setupPresenterTools, paintPresenterTools, mapPresenterPoint } from './presenter.js';
 import { motionCurve, pointOnCurve } from './story.js';
 
 // These functions are also embedded in the offline HTML file. Keep them self-contained.
-export function paintView(stage, view, cursor, width, height, revealAll = false) {
+// The editor, live audience and offline reader share the same rendering rules.
+// Settle to the previous cue before advancing so a quick double click cannot
+// leave an invisible object interactive or a partial animation running.
+export function paintEffects(world, visible, cue, overview = false) {
+  const playing = new Map((cue || []).map(effect => [effect.itemId, effect]));
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const item of world.querySelectorAll('.frame-item')) {
+    item.orbitEffect?.cancel();
+    item.orbitEffect = null;
+    const id = item.dataset.itemId;
+    const wasHidden = item.classList.contains('effect-hidden');
+    const hidden = visible.get(id) === false;
+    item.classList.toggle('effect-hidden', hidden);
+    item.inert = hidden || (!overview && !item.closest('.frame.is-current'));
+    if (hidden) item.setAttribute('aria-hidden', 'true');
+    else item.removeAttribute('aria-hidden');
+    if (item.inert) item.querySelectorAll('audio,video').forEach(player => player.pause());
+    const effect = playing.get(id);
+    if (!effect || reduced || wasHidden === hidden || (!effect.wait && !effect.duration)) continue;
+    const off = { opacity: 0 };
+    const on = { opacity: Number(item.style.getPropertyValue('--item-opacity') || '1') };
+    if (effect.duration && effect.motion === 'rise') {
+      off.translate = hidden ? '0 -24px' : '0 24px';
+      on.translate = '0 0';
+    } else if (effect.duration && effect.motion === 'pop') {
+      off.scale = '.72';
+      on.scale = '1';
+    } else if (effect.duration && effect.motion === 'wipe') {
+      off.clipPath = 'inset(0 100% 0 0)';
+      on.clipPath = 'inset(0 0 0 0)';
+    }
+    const animation = item.animate(hidden ? [on, off] : [off, on], {
+      duration: effect.duration, delay: effect.wait, easing: 'ease-in-out', fill: 'backwards',
+    });
+    item.orbitEffect = animation;
+    // Do not allow an invisible link to activate in the delay before an entrance.
+    if (!hidden && effect.wait) {
+      item.inert = true;
+      const unlock = () => {
+        if (item.orbitEffect === animation) item.inert = false;
+      };
+      animation.finished.then(unlock, () => {});
+    }
+  }
+}
+
+export function paintView(stage, view, cursor, width, height, revealAll = false, cue) {
   const { rect, wide, frameIds, initial, effects } = view;
   const pad = wide ? 90 : 75;
   const scale = Math.min(view.maxScale, (width - 2 * Math.min(pad, width * .12)) / (rect.w || 1),
@@ -22,13 +71,10 @@ export function paintView(stage, view, cursor, width, height, revealAll = false)
     edge.classList.toggle('outside-step', !ids.length || ids.some(id => !frames.has(id)));
   }
   const visible = new Map(initial);
-  for (const effect of effects.slice(0, cursor)) visible.set(effect.itemId, effect.kind !== 'fade-out');
-  for (const item of world.querySelectorAll('.frame-item')) {
-    const hidden = !revealAll && visible.get(item.dataset.itemId) === false;
-    item.classList.toggle('effect-hidden', hidden);
-    item.inert = hidden || !item.closest('.frame.is-current');
-    if (item.inert) item.querySelectorAll('audio,video').forEach(player => player.pause());
+  for (const group of effects.slice(0, cursor)) {
+    for (const effect of group) visible.set(effect.itemId, effect.kind !== 'fade-out');
   }
+  paintEffects(world, revealAll ? new Map() : visible, cue, view.overview);
 }
 
 // Store a world-space focal point so projector and presenter can have different aspect ratios.
@@ -212,14 +258,21 @@ export function setupPlaybackTools(stage, next, back, ended, restart, report) {
     toggle.title = active ? 'Pause autoplay' : 'Start autoplay';
     toggle.setAttribute('aria-label', toggle.title);
     toggle.setAttribute('aria-pressed', String(active));
-    if (active) timer = setTimeout(() => {
+    if (!active) return;
+    let interval = Number(speed.value) * 1000;
+    for (const animation of canvas.getAnimations({ subtree: true })) {
+      if (animation.playState !== 'running' || animation.effect?.target?.orbitEffect !== animation) continue;
+      const remaining = animation.effect.getComputedTiming().endTime - (animation.currentTime || 0);
+      interval = Math.max(interval, remaining + 250);
+    }
+    timer = setTimeout(() => {
       if (!stage.isConnected || (stage.matches('dialog') && !stage.open)) return play(false);
       if (ended()) {
         if (repeat.getAttribute('aria-pressed') !== 'true') return play(false);
         restart();
       } else next();
       play(true);
-    }, Number(speed.value) * 1000);
+    }, interval);
   }
   function stop() { if (timer) play(false); }
   const explore = setupExploration(stage, panel, stop, report);
@@ -281,6 +334,7 @@ export function startReader(data, live = false, localSession) {
   document.body.innerHTML = '<main class="presentation"><div class="viewport"><div class="world"></div></div></main>';
   const stage = document.querySelector('.presentation');
   const world = stage.querySelector('.world');
+  setupStageFocus(stage);
   let index = 0, cursor = 0, detail, lastSequence = -1;
   let previous, forward, progress, lastView, lastIndex, motion, explore, liveZoom;
   world.style.transition = 'none';
@@ -290,11 +344,12 @@ export function startReader(data, live = false, localSession) {
     lastView = null;
     world.innerHTML = data.html;
   }
-  function draw() {
+  function draw(animateCue = false) {
     if (!data) return;
     const view = detail || data.steps[index] || data.overview;
     const initial = new DOMMatrixReadOnly(getComputedStyle(world).transform);
-    paintView(stage, view, cursor, innerWidth, innerHeight);
+    paintView(stage, view, cursor, innerWidth, innerHeight, false,
+      animateCue ? view.effects[cursor - 1] : undefined);
     if (lastView !== view) {
       motion?.cancel();
       world.querySelectorAll('audio,video').forEach(player => player.pause());
@@ -316,12 +371,13 @@ export function startReader(data, live = false, localSession) {
     }
     if (live) paintExploration(world, liveZoom);
     else if (explore?.state) explore.paint();
+    syncMedia(world, view, live);
     lastView = view;
     lastIndex = index;
     if (!live) {
-      previous.disabled = !cursor && index < 0;
-      forward.disabled = index === data.steps.length - 1 && cursor >= view.effects.length;
-      progress.textContent = index < 0 ? 'Overview' : (index + 1) + ' / ' + data.steps.length;
+      previous.disabled = !detail && !cursor && index < 0;
+      forward.disabled = !detail && index === data.steps.length - 1 && cursor >= view.effects.length;
+      progress.textContent = detail ? 'Frame detail' : index < 0 ? 'Overview' : (index + 1) + ' / ' + data.steps.length;
     }
   }
   window.addEventListener('resize', () => { motion?.cancel(); draw(); });
@@ -332,6 +388,8 @@ export function startReader(data, live = false, localSession) {
       if (msg?.session !== session ||
           !Number.isInteger(msg.sequence) || msg.sequence <= lastSequence) return;
       lastSequence = msg.sequence;
+      if (msg.toolsOnly) return paintPresenterTools(stage, msg.presenter);
+      if (!msg.motionOnly) paintPresenterTools(stage, msg.presenter);
       liveZoom = msg.explore;
       if (msg.motionOnly && data) return paintExploration(world, liveZoom);
       if (msg.snapshot) load(msg.snapshot);
@@ -339,7 +397,7 @@ export function startReader(data, live = false, localSession) {
       cursor = msg.cursor;
       detail = msg.detail;
       stage.classList.toggle('hide-story-path', msg.hidePath);
-      draw();
+      draw(msg.animateCue === true);
     };
     if (localSession) {
       const channel = new MessageChannel();
@@ -359,21 +417,31 @@ export function startReader(data, live = false, localSession) {
   controls.innerHTML = '<button class="presentation-button" aria-label="Previous">←</button><span id="presentation-progress"></span><button class="presentation-button" aria-label="Next">→</button><button class="presentation-button" aria-label="Overview">⌂</button>';
   stage.append(controls);
   [previous, progress, forward] = controls.children;
+  const presenterTools = setupPresenterTools(stage, () => {});
+  const blank = () => presenterTools.state?.mode === 'blank';
   function advance(delta) {
-    if (delta > 0 && cursor < (data.steps[index]?.effects.length || 0)) cursor++;
+    if (blank()) return;
+    if (detail) {
+      detail = undefined;
+      draw();
+      return;
+    }
+    const animateCue = delta > 0 && cursor < (data.steps[index]?.effects.length || 0);
+    if (animateCue) cursor++;
     else if (delta < 0 && cursor) cursor--;
     else if (index + delta >= -1 && index + delta < data.steps.length) {
       index += delta;
       cursor = delta > 0 ? 0 : data.steps[index]?.effects.length || 0;
     }
-    draw();
+    draw(animateCue);
   }
   explore = setupPlaybackTools(stage, () => advance(1), () => advance(-1),
-    () => forward.disabled, () => { index = 0; cursor = 0; draw(); });
+    () => forward.disabled, () => { if (!blank()) { index = 0; cursor = 0; draw(); } });
   previous.onclick = () => advance(-1);
   forward.onclick = () => advance(1);
-  controls.lastElementChild.onclick = () => { index = -1; cursor = 0; draw(); };
+  controls.lastElementChild.onclick = () => { if (!blank()) { detail = undefined; index = -1; cursor = 0; draw(); } };
   stage.querySelector('.viewport').onclick = event => {
+    if (blank()) return;
     if (event.target.closest('audio,video')) return;
     const link = event.target.closest('[data-link],[data-jump-id]');
     if (link?.dataset.link) {
@@ -383,18 +451,24 @@ export function startReader(data, live = false, localSession) {
     }
     if (link?.dataset.jumpId) {
       const destination = data.steps.findIndex(step => step.id === link.dataset.jumpId);
-      if (destination >= 0 && destination !== index) {
+      if (destination >= 0 && (detail || destination !== index)) {
+        detail = undefined;
         index = destination;
         cursor = 0;
         draw();
         return;
       }
     }
-    const frameId = event.target.closest('.frame')?.dataset.frameId;
+    if (detail) return advance(1);
+    const frameId = event.target.closest('.frame:not(.free-layer)')?.dataset.frameId;
     const wide = data.steps[index]?.wide && data.steps[index].frameIds.includes(frameId);
     const jump = (index < 0 || wide) && frameId ? data.steps.findIndex(step => step.frameId === frameId) : -1;
-    if (jump < 0) advance(1);
-    else { index = jump; cursor = 0; draw(); }
+    if (jump >= 0) { index = jump; cursor = 0; draw(); }
+    else if ((wide || index < 0) && frameId && data.details?.some(view => view.frameId === frameId)) {
+      // Preserve the story cursor. A click, Next or Back returns to this exact reveal.
+      detail = data.details.find(view => view.frameId === frameId);
+      draw();
+    } else advance(1);
   };
   window.onkeydown = event => {
     if (event.target.closest('audio,video')) return;
@@ -405,6 +479,7 @@ export function startReader(data, live = false, localSession) {
   };
   draw();
   return snapshot => {
+    detail = undefined;
     const id = data.steps[index]?.id;
     const updated = snapshot.steps.findIndex(step => step.id === id);
     index = index < 0 ? -1 : updated >= 0 ? updated : Math.min(index, snapshot.steps.length - 1);
@@ -443,7 +518,7 @@ export async function embedPictures(snapshot) {
 }
 
 export function readerScript() {
-  return [motionCurve, pointOnCurve, paintView, paintExploration, setupExploration, setupPlaybackTools, startReader].join('\n');
+  return [motionCurve, pointOnCurve, paintEffects, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, syncMedia, mapPresenterPoint, paintPresenterTools, setupPresenterTools, startReader].join('\n');
 }
 
 export function offlineFile(data, css) {

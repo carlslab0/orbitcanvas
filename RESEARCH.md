@@ -71,3 +71,16 @@ The comparison here builds on the documented Prezi Present workflows above. The 
 ## Interactive MCP and rehearsal · Orbit 0.11
 
 Follow-up to the comparison above. The editor now turns unscripted camera positions into editable region stops. This addresses the earlier gap around keeping a useful excursion. A deck-wide style picker combines five palettes with simple typography, including optional free-canvas fonts. The MCP Apps view shows the route, supports navigation and can request rendered slides from the local server. The MCP integration is an Orbit-specific design choice. Comparison to Prezi still concerns creative workflows and presentation behavior.
+
+## Motion and presenting · Orbit 0.12
+
+This update applies the earlier [Prezi Present](https://prezi.com/product/) and [product update](https://support.prezi.com/hc/en-us/articles/360050232633-What-s-new-in-Prezi-Product-updates) comparison to real authoring tasks. These observations refer to Orbit tests. They do not establish feature-by-feature equivalence with a particular Prezi subscription.
+
+| Task | What now works offline | Remaining constraint |
+| --- | --- | --- |
+| Show a system, then one part | Select several frames, add a zoom-out and open an unlisted detail from the overview. Next restores the exact reveal. | Cross-frame selections work on frames as units. Individual object groups still use one layer. |
+| Direct attention | Play several effects on one click or stagger them. Use a laser, spotlight or blank screen on a second display. | This is an ordered cue list. There is no continuous video timeline. |
+| Compare results | Editable grouped bar and line charts with legends, value tables and CSV or TSV import | Up to three series and ten categories. Spreadsheet data is imported as a snapshot. |
+| Organize projects | Search and sort decks, assign folders and star favorites in the browser. | Other devices need the editable file. Folder membership is local. |
+
+[Live polls](https://prezi.com/features/live-polls/), [audience questions](https://prezi.com/features/qa/) and [team branding](https://prezi.com/features/brand-kit/) illustrate areas where services and organizational controls would extend beyond the current local editor. Orbit intentionally leaves generative authoring out. The optional MCP server connects external clients to files chosen by the author.

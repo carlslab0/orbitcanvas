@@ -49,6 +49,20 @@ def parse_with_browser_model(deck):
 
 
 class OperationTests(unittest.TestCase):
+    def test_timing_and_cloning(self):
+        from orbit_mcp.reuse import insert_layout
+        from collab import audience_deck
+        timing = dict(op="time_effect", id="fx", stopId="open", duration=720, delay=130, motion="pop")
+        doc = apply_operations(BLANK, [INTRO, LABEL, OPEN, {**EFFECT,"motion":"rise"},timing])
+        parsed = parse_with_browser_model(doc)
+        for deck in (parsed,audience_deck(parsed),insert_layout(BLANK,parsed,'intro')):
+            effect = deck['story'][0]['effects'][0]
+            self.assertEqual((effect['duration'],effect['delay'],effect['motion']),(720,130,'pop'))
+        with self.assertRaises(ValueError):
+            apply_operations(doc,[{**timing,'id':'missing'}])
+        with self.assertRaises(ValueError):
+            apply_operations(doc,[{**timing,'delay':-1}])
+
     def test_build_story_and_round_trip(self):
         operations = [
             dict(op="set_title", title="A launch plan"),

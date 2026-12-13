@@ -165,3 +165,17 @@ Resume on GitHub branch `update/interactive-mcp` or from the local v0.11.0 tag i
 | Rehearse a path | Save one or more live camera positions, retain the original talk, insert the views on exit | rehearsal.py, explore.py |
 
 Test changes in a temporary MCP folder with read-only access first. Use a separate database for sharing tests. Further parity work could include multi-series charts, cross-layer groups, richer media timelines and physical phone testing. The server remains local and opt-in.
+
+### Motion and presenting · v0.12.0
+
+Integration branch `update/animation-sequences`. See [release notes](RELEASE.md) for migration and scope. No file migration or database version change is required.
+
+| Milestone | Delivered | Regression checks |
+| --- | --- | --- |
+| Frame editing | Select and move, align, distribute, duplicate a story subset and add a wide stop | frame_selection.mjs, frame_sets.py |
+| Animation timing | Simultaneous and sequential reveals, delays, adjustable duration, four motion styles, synchronized rewind | choreography.py, test_operations.py |
+| Presenting | Highlights, blank screen, off-path detail, keyboard and focus fixes | presenter_tools.py, stage_focus.py, story_safety.py |
+| Local media and charts | Entry playback, loop and mute, editable comparison charts and MCP operations | media_controls.py, multiseries.py, test_media_options.py, test_mcp_charts.py |
+| Local library | Favorites, folders, filtering and sorting that survive other tabs editing deck content | library_organize.py, library_e2e.py |
+
+The next research priorities are native editable PowerPoint output, cross-layer selections, more flexible media timelines and testing on physical phones. Preserve a completely local authoring path. Treat an online audience service as an optional deployment with its own privacy and retention decisions.

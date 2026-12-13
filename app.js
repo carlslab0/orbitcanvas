@@ -5,14 +5,17 @@ import { setupCharts } from './charts.js';
 import { bindRichText, textMarkup } from './richtext.js';
 import { setupTopics } from './topics.js';
 import { setupDrawing, bindDrawingInspector, drawingMarkup } from './drawing.js';
-import { setupMedia, mediaMarkup } from './media.js';
+import { setupPresenterTools } from './presenter.js';
+import { setupStageFocus } from './focus.js';
+import { selectedFrames, moveFrames, frameBounds, arrangeFrames, duplicateFrames } from './frameset.js';
+import { setupMedia, mediaMarkup, bindMediaInspector, syncMedia } from './media.js';
 import {
   beginTransform, duplicateItems, groupMembers, groupSelection, guideMarkup,
   selectionHandles, snapMove, snapTargets,
 } from './creative.js';
 import { setupLibrary } from './library.js';
 import { setupSharing } from './sharing.js';
-import { setupPlaybackTools, readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
+import { paintEffects, setupPlaybackTools, readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
 import {
   ARROW_DIRECTIONS, FONT_FAMILIES, makeId, webLink, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
   loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
@@ -42,7 +45,9 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const px = (value) => `${value}px`;
 
 const portable = !!byId('portable-styles');
-const remotePage = !portable && location.hash.startsWith('#share=');
+// The public example is a player, isolated from the browser's local projects.
+const demo = !location.hash && new URLSearchParams(location.search).get('demo') === 'first-flight';
+const remotePage = demo || (!portable && location.hash.startsWith('#share='));
 let viewerOnly = false, updateReader;
 let library, sharing, pendingSave, saveNumber = 0;
 let savedDeck = remotePage ? {} : loadDeck();
@@ -51,6 +56,8 @@ let deck = remotePage ? createBlankDeck() : savedDeck.deck ?? createSampleDeck()
 let selectedFrameId = deck.frames[0]?.id;
 let selectedItemId;
 const selectedIds = new Set();
+const frameSet = new Set();
+const frameSelection = () => selectedFrames(deck, frameSet);
 const selection = () => selectedFrame()?.items.filter(item => selectedIds.has(item.id)) ?? [];
 let copiedStyle, clipboardItems;
 let snapping = true;
@@ -77,8 +84,7 @@ let presentationSteps = [];
 let presentationTimeline = timelineForStop(deck);
 let effectCursor = 0;
 let returnCursor = 0;
-let runningEffect;
-let animationObject;
+let animationObject, animationSelection = [];
 let animationKind = 'fade-in';
 let showContext = true;
 let inspectorTab = 'frame';
@@ -210,6 +216,7 @@ function finishPlacement(moving) {
 }
 
 function chooseItems(items) {
+  frameSet.clear();
   selectedIds.clear();
   for (const item of items) selectedIds.add(item.id);
   selectedItemId = items.at(-1)?.id;
@@ -493,7 +500,7 @@ function mutate(update, inspect = true) {
 function stepHistory(action) {
   const snapshot = history[action](deck);
   if (!snapshot) return;
-  if (picking()) setTool('select');
+  if (picking() || tool === 'region') setTool('select');
   deck = snapshot;
   pathPicked = [];
   if (!selectedFrame()) selectedFrameId = deck.frames[0]?.id;
@@ -505,6 +512,7 @@ function stepHistory(action) {
 }
 
 function setSelection(frameId, itemId) {
+  frameSet.clear();
   selectedStoryId = undefined;
   selectedConnectionId = undefined;
   selectedFrameId = frameId;
@@ -690,7 +698,7 @@ function renderWorld(target, editing) {
     handle += `<div class="region-outline" aria-hidden="true" style="left:${px(region.x)};top:${px(region.y)};width:${px(region.w)};height:${px(region.h)}"></div>`;
   }
   target.innerHTML = route + renderConnections(target.id, editing) + deck.frames.map((frame) => {
-    const selected = editing && !selectedStoryId && !selectedConnectionId && frame.id === selectedFrameId;
+    const selected = editing && !selectedStoryId && !selectedConnectionId && (frame.id === selectedFrameId || frameSet.has(frame.id));
     const item = selected ? selectedItem() : undefined;
     const picked = editing && (tool === 'path'
       ? pathPicked.includes(frameStop(deck, frame.id)?.id) : builder?.frameIds.includes(frame.id));
@@ -708,7 +716,7 @@ function renderWorld(target, editing) {
         ${frame.subtitle ? `<p class="frame-subtitle">${escapeHtml(frame.subtitle)}</p>` : ''}
         ${frame.items.map((item) => itemMarkup(item, editing)).join('')}
       </div>
-      ${selected && !frame.free && !item && tool === 'select' ? '<span class="resize-handle" data-resize aria-hidden="true"></span>' : ''}
+      ${selected && !frame.free && !item && !frameSet.size && tool === 'select' ? '<span class="resize-handle" data-resize aria-hidden="true"></span>' : ''}
       ${item && ['select', 'multi'].includes(tool) ? selectionHandles(selection(), camera.scale) : ''}
       ${!editing ? `<button class="frame-jump" aria-label="${position ? `Go to frame ${position}` : 'View frame'}: ${escapeHtml(frame.title || 'Untitled frame')}"></button>` : ''}
     </article>`;
@@ -871,7 +879,7 @@ function renderStoryInspector(node) {
       title: `${storyTitle(node)} copy`, transition: node.transition,
     });
     copy.notes = node.notes;
-    copy.effects = node.effects.map(({ itemId, kind }) => newEffect(itemId, kind));
+    copy.effects = node.effects.map(effect => newEffect(effect.itemId, effect.kind, effect));
     copy.visibility = structuredClone(node.visibility);
     insertStop(copy);
   };
@@ -884,6 +892,7 @@ function effectOptions(kind) {
 
 function openAnimations(stop, itemId) {
   if (!stop) return;
+  animationSelection = itemId ? selection().map(obj => obj.id) : [];
   animationObject = itemId ?? animationObject;
   selectStory(stop, true, 'animations');
 }
@@ -893,21 +902,38 @@ function renderAnimationInspector(stop) {
   const labels = new Map(objects.map(({ frame, item }) => [
     item.id, `${item.text.trim().slice(0, 60) || itemLabels[item.type]} · ${frame.title || 'Untitled frame'}`,
   ]));
-  const { initial } = timelineForStop(deck, stop);
+  const { initial, cues } = timelineForStop(deck, stop);
+  const picked = animationSelection.filter(id => labels.has(id));
+  const playable = cues.flatMap((group, i) => group.map(() => i + 1));
+  let nextCue = 0;
+  const cueNumbers = stop.effects.map(effect => labels.has(effect.itemId) ? playable[nextCue++] : 0);
   inspector.innerHTML = `<div class="field-group">
     <h3>Animate this stop</h3>
-    <p class="inspector-hint">Each click plays the next effect before the camera moves on.</p>
+    <p class="inspector-hint">Play one or more effects per click. Adjust start times under Timing.</p>
     <label class="field-label"><span>Object</span><select id="animation-object" ${objects.length ? '' : 'disabled'}>
       ${objects.map(({ item }) => `<option value="${item.id}">${escapeHtml(labels.get(item.id))}</option>`).join('')}
     </select></label>
     ${objects.length ? '' : '<p class="inspector-hint">Add a text box, shape, or image in this view to animate it.</p>'}
     <label class="field-label"><span>Effect</span><select id="animation-kind">${effectOptions(animationKind)}</select></label>
     ${actionButton('add-effect', 'plus', 'Add effect', !objects.length)}
+    ${picked.length > 1 ? actionButton('add-selection-effects', 'layers', 'Animate ' + picked.length + ' together') : ''}
   </div>
-  ${stop.effects.length ? `<div class="field-group"><h3>Playback order</h3>
+  ${stop.effects.length ? `<div class="field-group"><h3>Playback order · ${cues.length} ${cues.length === 1 ? "click" : "clicks"}</h3>
     <ol class="effect-list">${stop.effects.map((effect, index) => `<li data-effect-id="${effect.id}">
       <label class="field-label"><span>${escapeHtml(labels.get(effect.itemId) ?? 'Object unavailable at this stop')}</span>
         <select data-effect-kind>${effectOptions(effect.kind)}</select></label>
+      <details class="effect-timing">
+        <summary>Timing · ${cueNumbers[index] ? 'Click ' + cueNumbers[index] : 'Skipped'}${index && cueNumbers[index] && cueNumbers[index] === cueNumbers[index-1] ? (effect.start === 'after' ? ' · After' : ' · Together') : ''}</summary>
+        <label class="field-label">Start<select data-timing="start" ${index ? '' : 'disabled'}>
+          <option value="click">On click</option><option value="with">With previous</option><option value="after">After previous</option>
+        </select></label>
+        ${['with', 'after'].includes(effect.start) && index && cueNumbers[index] && cueNumbers[index-1] && cueNumbers[index] !== cueNumbers[index-1] ? '<p class="inspector-hint">This object already has an effect in the previous click. It gets a separate click.</p>' : ''}
+        ${effect.kind === 'appear' ? '' : '<label class="field-label">Motion<select data-timing="motion"><option value="fade">Fade</option><option value="rise">Rise</option><option value="pop">Pop</option><option value="wipe">Wipe</option></select></label>'}
+        <div class="effect-times">
+          ${effect.kind === 'appear' ? '' : '<label class="field-label">Time (ms)<input data-timing="duration" type="number" min="50" max="5000" step="50"></label>'}
+          <label class="field-label">Delay (ms)<input data-timing="delay" type="number" min="0" max="5000" step="50"></label>
+        </div>
+      </details>
       <div class="effect-actions">
         <button class="icon-button" data-effect-command="earlier" aria-label="Move effect ${index + 1} earlier" ${index === 0 ? 'disabled' : ''}>${icon('arrow-up')}</button>
         <button class="icon-button" data-effect-command="later" aria-label="Move effect ${index + 1} later" ${index === stop.effects.length - 1 ? 'disabled' : ''}>${icon('arrow-down')}</button>
@@ -925,18 +951,21 @@ function renderAnimationInspector(stop) {
   if (labels.has(animationObject)) picker.value = animationObject;
   picker.onchange = () => { animationObject = picker.value; };
   byId('animation-kind').onchange = (event) => { animationKind = event.target.value; };
-  byId('add-effect').onclick = () => {
-    const itemId = picker.value;
-    if (!labels.has(itemId)) return;
-    animationObject = itemId;
+  function appendEffects(ids) {
+    if (!ids.length || ids.some(id => !labels.has(id))) return;
+    animationObject = ids[0];
     mutate(() => {
-      if (!stop.effects.some((effect) => effect.itemId === itemId)) {
-        stop.visibility.push({ itemId, visible: animationKind === 'fade-out' });
+      for (const [index, itemId] of ids.entries()) {
+        if (!stop.effects.some(effect => effect.itemId === itemId)) {
+          stop.visibility.push({ itemId, visible: animationKind === 'fade-out' });
+        }
+        stop.effects.push(newEffect(itemId, animationKind, { start:index ? 'with' : 'click' }));
       }
-      stop.effects.push(newEffect(itemId, animationKind));
     });
     byId('add-effect').focus();
-  };
+  }
+  byId('add-effect').onclick = () => appendEffects([picker.value]);
+  if (picked.length > 1) byId('add-selection-effects').onclick = () => appendEffects(picked);
   inspector.querySelectorAll('[data-effect-id]').forEach((row) => {
     const index = stop.effects.findIndex(({ id }) => id === row.dataset.effectId);
     const effect = stop.effects[index];
@@ -958,9 +987,36 @@ function renderAnimationInspector(stop) {
 }
 
 function bindEffectRow(stop, row, effect, index) {
-  row.querySelector('[data-effect-kind]').onchange = (event) => {
-    mutate(() => { effect.kind = event.target.value; }, false);
+  function refreshTiming(key) {
+    const next = inspector.querySelector(`[data-effect-id="${effect.id}"]`);
+    next.querySelector('details').open = !!key;
+    next.querySelector(key ? `[data-timing="${key}"]` : '[data-effect-kind]').focus({ preventScroll:true });
+  }
+  row.querySelector('[data-effect-kind]').onchange = event => {
+    const next = event.target.value;
+    mutate(() => {
+      const first = stop.effects.find(e => e.itemId === effect.itemId);
+      const entry = stop.visibility.find(e => e.itemId === effect.itemId);
+      if (first === effect && entry && entry.visible === (effect.kind === 'fade-out')) entry.visible = next === 'fade-out';
+      effect.kind = next;
+    });
+    refreshTiming();
   };
+  const defaults = { start:'click', motion:'fade', duration:300, delay:0 };
+  for (const input of row.querySelectorAll('[data-timing]')) {
+    const key = input.dataset.timing;
+    input.value = !index && key === 'start' ? 'click' : effect[key] ?? defaults[key];
+    input.onchange = () => {
+      const value = input.type === 'number' ? (input.value ? Math.round(clamp(Number(input.value), Number(input.min), 5000)) : defaults[key]) : input.value;
+      input.value = value;
+      if (value === (effect[key] ?? defaults[key])) return;
+      mutate(() => {
+        if (value === defaults[key]) delete effect[key];
+        else effect[key] = value;
+      }, key === 'start');
+      if (key === 'start') refreshTiming(key);
+    };
+  }
   row.querySelectorAll('[data-effect-command]').forEach((button) => {
     button.onclick = () => {
       const command = button.dataset.effectCommand;
@@ -998,7 +1054,66 @@ function renderConnectionInspector(connection) {
   byId('delete-connection').onclick = deleteSelection;
 }
 
+function chooseFrames(ids) {
+  chooseItems([]);
+  selectedConnectionId = selectedStoryId = undefined;
+  inspectorTab = 'frame';
+  selectedFrameId = ids.at(-1);
+  if (ids.length > 1) ids.forEach(id => frameSet.add(id));
+}
+
+function toggleFrame(id) {
+  const ids = new Set(frameSet);
+  if (!ids.size && !selectedStoryId && !selectedConnectionId && !selectedItemId && selectedFrame() && !selectedFrame().free) {
+    ids.add(selectedFrameId);
+  }
+  if (frameSet.size && ids.has(id)) ids.delete(id);
+  else ids.add(id);
+  chooseFrames([...ids]);
+  render();
+}
+
+function duplicateFrameSet() {
+  const frames = frameSelection();
+  if (frames.length < 2) return;
+  setTool('select');
+  mutate(() => {
+    const copies = duplicateFrames(deck, frames);
+    chooseFrames(copies.map(frame => frame.id));
+    focusFrame(frameBounds(copies));
+  });
+}
+
+function renderFrameSelection() {
+  const frames = frameSelection();
+  byId('inspector-tabs').replaceChildren();
+  const align = { left: 'Left', right: 'Right', center: 'Center X', middle: 'Center Y', top: 'Top', bottom: 'Bottom' };
+  const space = { across: 'Horizontally', down: 'Vertically' };
+  const buttons = options => Object.entries(options).map(([key, text]) =>
+    '<button class="secondary-button" data-frame-arrange="' + key + '">' + text + '</button>').join('');
+  inspector.innerHTML = `<div class="field-group">
+    <h3>${frames.length} frames selected</h3>
+    ${actionButton('frame-wide', 'plus', 'Add zoom-out stop')}
+    ${actionButton('frame-copy-set', 'copy', 'Duplicate with story')}
+    ${actionButton('frame-set-focus', 'fit', 'Fit selection')}
+    <p class="inspector-hint">Drag the selected frames to move them together. Shift-click or use Multi to change the selection.</p>
+    </div><div class="field-group"><h3>Align frames</h3><div class="arrange">${buttons(align)}</div></div>
+    ${frames.length > 2 ? '<div class="field-group"><h3>Space evenly</h3><div class="arrange">' + buttons(space) + '</div></div>' : ''}
+    <div class="field-group">${actionButton('frame-set-clear', 'close', 'Clear selection')}</div>`;
+  inspector.querySelectorAll('[data-frame-arrange]').forEach(button => {
+    button.onclick = () => mutate(() => arrangeFrames(frames, button.dataset.frameArrange));
+  });
+  byId('frame-set-clear').onclick = () => setSelection();
+  byId('frame-set-focus').onclick = () => focusFrame(frameBounds(frames));
+  byId('frame-copy-set').onclick = duplicateFrameSet;
+  byId('frame-wide').onclick = () => {
+    setTool('select');
+    insertStop(newStop({ type: 'wide', frameIds: frames.map(frame => frame.id) }, { title: 'Zoom out', automatic: true }));
+  };
+}
+
 function renderInspector() {
+  if (frameSet.size) return renderFrameSelection();
   const entry = selectedStory();
   const connection = selectedConnection();
   if (entry || connection) {
@@ -1074,6 +1189,7 @@ function renderInspector() {
     bindField('item-rotation', item, 'rotation', raw => Math.round(Number(raw)) % 360);
     addStyleControls(frame, item);
     addLinkControls(item);
+    if (['video', 'audio'].includes(item.type)) bindMediaInspector(item, inspector, mutate);
     if (item.type === 'drawing') bindDrawingInspector(item, inspector, mutate);
     addArrangeControls(frame);
     byId('delete-element').onclick = deleteSelection;
@@ -1142,6 +1258,8 @@ function renderInspector() {
 }
 
 function render(inspect = true) {
+  if (frameSet.size && (selectedStoryId || selectedItemId || selectedConnectionId || !frameSet.has(selectedFrameId)
+      || !['select', 'multi', 'pan'].includes(tool) || frameSelection().length !== frameSet.size)) frameSet.clear();
   if (!selectedItemId || !selectedIds.has(selectedItemId)) {
     selectedIds.clear();
     if (selectedItemId) selectedIds.add(selectedItemId);
@@ -1294,6 +1412,7 @@ function addItem(type, properties = {}) {
 }
 
 function duplicateFrame() {
+  if (frameSet.size) return duplicateFrameSet();
   const frame = selectedFrame();
   if (!frame) return;
   setTool('select');
@@ -1307,7 +1426,7 @@ function duplicateFrame() {
       const ids = new Map(frame.items.map((item, index) => [item.id, clone.items[index].id]));
       next.notes = beside.node.notes;
       next.effects = beside.node.effects.filter(effect => ids.has(effect.itemId))
-        .map(effect => newEffect(ids.get(effect.itemId), effect.kind));
+        .map(effect => newEffect(ids.get(effect.itemId), effect.kind, effect));
       next.visibility = beside.node.visibility.filter(entry => ids.has(entry.itemId))
         .map(entry => ({ ...entry, itemId: ids.get(entry.itemId) }));
       next.transition = { ...beside.node.transition };
@@ -1345,18 +1464,20 @@ function deleteSelection() {
       if (frame.free && !frame.items.length) clearFreeLayer(frame);
     } else {
       const index = deck.frames.indexOf(frame);
-      deck.frames.splice(index, 1);
+      const removed = frameSet.size ? new Set(frameSet) : new Set([frame.id]);
+      frameSet.clear();
+      deck.frames = deck.frames.filter(candidate => !removed.has(candidate.id));
       const entries = storyEntries(deck);
       for (const { node } of entries) {
         if (node.target?.type === 'wide') {
-          node.target.frameIds = node.target.frameIds.filter((id) => id !== frame.id);
+          node.target.frameIds = node.target.frameIds.filter((id) => !removed.has(id));
         }
       }
       for (const { node, siblings, index } of entries.reverse()) {
-        if (node.automatic && ((node.target.type === 'frame' && node.target.frameId === frame.id) ||
+        if (node.automatic && ((node.target.type === 'frame' && removed.has(node.target.frameId)) ||
             (node.target.type === 'wide' && node.target.frameIds.length < 2))) siblings.splice(index, 1);
       }
-      deck.connections = deck.connections.filter(({ from, to }) => from !== frame.id && to !== frame.id);
+      deck.connections = deck.connections.filter(({ from, to }) => !removed.has(from) && !removed.has(to));
       pathPicked = pathPicked.filter((id) => storyEntry(id));
       selectedFrameId = deck.frames[Math.min(index, deck.frames.length - 1)]?.id;
     }
@@ -1415,7 +1536,7 @@ function insertStop(stop, beside = selectedStoryId ?? activeStop()?.id) {
 function selectStory(node, details = false, tab = 'stop') {
   const frame = node.target?.type === 'frame' && deck.frames.find(({ id }) => id === node.target.frameId);
   if (!details && frame && frameStop(deck, frame.id) === node) {
-    if (selectedStoryId || selectedItemId || selectedConnectionId || selectedFrameId !== frame.id || inspectorTab !== 'frame') {
+    if (frameSet.size || selectedStoryId || selectedItemId || selectedConnectionId || selectedFrameId !== frame.id || inspectorTab !== 'frame') {
       setSelection(frame.id);
     }
     const left = frame.x * camera.scale + camera.x;
@@ -1585,6 +1706,7 @@ function animateCamera(from, to, destination, settings, reverse) {
 }
 
 function movePresentation(index, { frame, immediate = false, resize = false, atEnd = false, cursor = 0 } = {}) {
+  if (!resize && presenterTools.state?.mode === 'blank') return;
   if (!resize) explore.reset(false);
   if (!resize && (index !== presentationIndex || frame || temporaryFrame)) {
     presentationWorld.querySelectorAll('audio,video').forEach(player => player.pause());
@@ -1634,35 +1756,14 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
   byId('return-story').hidden = !frame;
   byId('presentation-overview').setAttribute('aria-pressed', String(!step));
   presentationTimeline = timelineForStop(deck, step);
-  effectCursor = atEnd ? presentationTimeline.effects.length : Math.min(cursor, presentationTimeline.effects.length);
+  effectCursor = atEnd ? presentationTimeline.cues.length : Math.min(cursor, presentationTimeline.cues.length);
   syncPresentationEffects();
 }
 
-function syncPresentationEffects(effect) {
-  const visibility = visibilityAt(presentationTimeline, effectCursor);
-  const animated = effect && effect.kind !== 'appear' && !reducedMotion.matches
-    ? presentationWorld.querySelector(`[data-item-id="${effect.itemId}"]`) : null;
-  const startOpacity = animated && Number(getComputedStyle(animated).opacity);
-  runningEffect?.cancel();
-  runningEffect = undefined;
-  presentationWorld.querySelectorAll('.frame-item').forEach((element) => {
-    const hidden = visibility.get(element.dataset.itemId) === false;
-    element.classList.toggle('effect-hidden', hidden);
-    element.inert = hidden || (!presentation.classList.contains('is-overview') && !element.closest('.frame.is-current'));
-    if (element.inert) element.querySelectorAll('audio,video').forEach(player => player.pause());
-    if (hidden) element.setAttribute('aria-hidden', 'true');
-    else element.removeAttribute('aria-hidden');
-  });
-  if (animated) {
-    const endOpacity = visibility.get(effect.itemId) === false ? 0 :
-      Number(animated.style.getPropertyValue('--item-opacity') || '1');
-    if (Math.abs(startOpacity - endOpacity) > 0.01) {
-      runningEffect = animated.animate([{ opacity: startOpacity }, { opacity: endOpacity }], {
-        duration: 300, easing: 'ease-in-out',
-      });
-    }
-  }
-  const count = presentationTimeline.effects.length;
+function syncPresentationEffects(cue) {
+  paintEffects(presentationWorld, visibilityAt(presentationTimeline, effectCursor), cue, presentationIndex < 0 && !temporaryFrame);
+  syncMedia(presentationWorld, temporaryFrame ? { target: { type: 'frame', frameId: temporaryFrame.id } } : presentationSteps[presentationIndex]);
+  const count = presentationTimeline.cues.length;
   const pending = effectCursor < count;
   const progress = byId('presentation-effect-progress');
   progress.hidden = !count;
@@ -1671,7 +1772,7 @@ function syncPresentationEffects(effect) {
   byId('previous-frame').disabled = !temporaryFrame && presentationIndex < 0;
   byId('previous-frame').setAttribute('aria-label', effectCursor ? 'Previous effect' : 'Previous frame');
   byId('next-frame').disabled = !temporaryFrame && !pending && presentationIndex >= presentationSteps.length - 1;
-  syncAudience();
+  syncAudience(false, !!cue);
   byId('next-frame').setAttribute('aria-label', pending ? 'Next effect' : 'Next frame');
 }
 
@@ -1681,12 +1782,13 @@ let sequence = 0;
 // Project only rendered content, camera geometry and effects. Notes stay in the editor.
 function publicView(stop) {
   const { rect: { x, y, w, h }, frameIds, wide, maxScale } = viewForStop(deck, stop);
-  const { initial, effects } = timelineForStop(deck, stop);
+  const { initial, cues } = timelineForStop(deck, stop);
   return {
     rect: { x, y, w, h }, frameIds, wide, maxScale, overview: !stop, id: stop?.id,
     bend: stop?.transition?.bend ?? 0, duration: stop?.transition?.duration ?? 620,
     frameId: stop?.target.type === 'frame' ? stop.target.frameId : undefined,
-    initial: [...initial], effects: effects.map(({ itemId, kind }) => ({ itemId, kind })),
+    target: stop && { type: stop.target.type, frameId: stop.target.frameId, itemId: stop.target.itemId },
+    initial: [...initial], effects: cues,
   };
 }
 
@@ -1695,21 +1797,24 @@ export function audienceSnapshot() {
   container.id = 'reader';
   renderWorld(container, false);
   container.querySelectorAll('.frame-jump').forEach(button => button.remove());
+  const steps = storySteps(deck).filter(stop => viewForStop(deck, stop)).map(publicView);
+  const onPath = new Set(steps.map(step => step.frameId));
+  const details = regularFrames().filter(frame => !onPath.has(frame.id))
+    .map(frame => publicView({ target: { type: 'frame', frameId: frame.id } }));
   return {
-    title: deck.title, html: container.innerHTML, overview: publicView(),
-    steps: storySteps(deck).filter(stop => viewForStop(deck, stop)).map(publicView),
+    title: deck.title, html: container.innerHTML, overview: publicView(), steps, details,
   };
 }
 
-function syncAudience(initial = false) {
+function syncAudience(initial = false, animateCue = false) {
   const current = presentationSteps[presentationIndex];
   byId('private-notes').textContent = temporaryFrame ? 'Frame detail' : current?.notes || 'No notes for this stop.';
   const next = presentationSteps[presentationIndex + 1];
   byId('next-cue').textContent = next ? storyTitle(next) : 'End of story';
   if (!audienceWindow || audienceWindow.closed) return;
   const message = {
-    session, sequence: ++sequence, index: presentationIndex, cursor: effectCursor,
-    explore: explore.state,
+    session, sequence: ++sequence, index: presentationIndex, cursor: effectCursor, animateCue,
+    explore: explore.state, presenter: presenterTools.state,
     hidePath: presentation.classList.contains('hide-story-path'),
     detail: temporaryFrame && publicView({ target: { type: 'frame', frameId: temporaryFrame.id } }),
     snapshot: initial ? audienceSnapshot() : undefined,
@@ -1744,7 +1849,7 @@ byId('audience-open').onclick = () => {
   session = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
   if (portable) {
     if (audienceURL) URL.revokeObjectURL(audienceURL);
-    const page = `<!doctype html><meta charset="utf-8"><style>${byId('portable-styles').textContent}</style>
+    const page = `<!doctype html><meta charset="utf-8"><style>${readerStyles()}</style>
       <body><script>${readerScript()}\nstartReader(null, true, ${JSON.stringify(session)});</script></body>`;
     audienceURL = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
     audienceWindow = window.open(audienceURL, '_blank', 'popup,width=1200,height=760');
@@ -1769,6 +1874,16 @@ function beginTimer() {
   elapsedTimer = setInterval(tick, 1000);
 }
 
+function readerStyles() {
+  return ['styles', 'presenter'].map(name => {
+    const local = byId('portable-' + name);
+    if (local) return local.textContent;
+    const sheet = [...document.styleSheets].find(entry => entry.href?.endsWith('/' + name + '.css'));
+    if (!sheet) throw Error('Could not load presentation styles.');
+    return [...sheet.cssRules].map(rule => rule.cssText).join('\n');
+  }).join('\n');
+}
+
 async function exportPresentation(format) {
   openMenu(false);
   const snapshot = audienceSnapshot();
@@ -1778,12 +1893,7 @@ async function exportPresentation(format) {
     notify('Preparing ' + format.toUpperCase() + '…');
     if (!await embedPictures(snapshot)) return notify('Export cancelled.');
     if (format === 'html') {
-      let css = byId('portable-styles')?.textContent;
-      if (!css) {
-        const sheet = [...document.styleSheets].find(entry => entry.href?.endsWith('/styles.css'));
-        if (!sheet) throw Error('Could not load presentation styles.');
-        css = [...sheet.cssRules].map(rule => rule.cssText).join('\n');
-      }
+      const css = readerStyles();
       downloadFile(offlineFile(snapshot, css), title + '.html', 'text/html');
     } else {
       const { exportSlides } = await import('./exports.js');
@@ -1811,12 +1921,13 @@ function startPresentation(index = 0) {
 }
 
 function navigatePresentation(delta) {
+  if (presenterTools.state?.mode === 'blank') return;
   if (temporaryFrame) {
     movePresentation(presentationIndex, { cursor: returnCursor });
     return;
   }
-  if (delta > 0 && effectCursor < presentationTimeline.effects.length) {
-    const effect = presentationTimeline.effects[effectCursor++];
+  if (delta > 0 && effectCursor < presentationTimeline.cues.length) {
+    const effect = presentationTimeline.cues[effectCursor++];
     syncPresentationEffects(effect);
   } else if (delta < 0 && effectCursor > 0) {
     effectCursor--;
@@ -1953,6 +2064,7 @@ function openMenu(open) {
 }
 
 function loadProject(nextDeck, initial = true) {
+  frameSet.clear();
   insertionPoint = lastBlankTap = undefined;
   saveNumber++;
   history.clear();
@@ -1982,6 +2094,7 @@ function replaceDeck(nextDeck) {
     return library.newProject(nextDeck);
   }
   setTool('select');
+  frameSet.clear();
   collapsedSections.clear();
   mutate(() => {
     deck = nextDeck;
@@ -2188,7 +2301,7 @@ byId('zoom-out').onclick = () => zoomTo(camera.scale / 1.2);
 byId('zoom-level').onclick = () => zoomTo(1);
 byId('multi-tool').onclick = () => {
   setTool(tool === 'multi' ? 'select' : 'multi');
-  if (tool === 'multi') notify('Tap objects in one frame to select them. Drag to move together.');
+  if (tool === 'multi') notify('Tap frames or objects to select several. Drag the selection to move it.');
 };
 byId('select-tool').onclick = () => setTool('select');
 byId('pan-tool').onclick = () => setTool('pan');
@@ -2521,10 +2634,13 @@ viewport.addEventListener('pointerdown', (event) => {
     choosePathFrame(frameId);
     return;
   }
-  if (!hand && !itemId && !bending && !resize && (tool === 'multi' || (event.shiftKey && tool === 'select'))) {
+  const frameMember = !pan && !itemId && !bending && !resize && frameSet.has(frameId);
+  if (!hand && !itemId && !bending && !resize && ((tool === 'multi' && !frameMember) ||
+      (event.shiftKey && ['multi', 'select'].includes(tool)))) {
     drag = {
       id: event.pointerId, marquee: true, origin: worldPoint(event),
-      layer: deck.frames.find(f => f.id === frameId) || freeLayer(), append: event.shiftKey,
+      frameId, layer: deck.frames.find(f => f.id === frameId) || freeLayer(), append: event.shiftKey,
+      startX: event.clientX, startY: event.clientY,
     };
     viewport.setPointerCapture(event.pointerId);
     return;
@@ -2542,7 +2658,7 @@ viewport.addEventListener('pointerdown', (event) => {
     chooseItems(next);
     selectedItemId = itemId;
     render();
-  } else if (!member && !pan && !bending && (frameId !== selectedFrameId || itemId !== selectedItemId ||
+  } else if (!frameMember && !member && !pan && !bending && (frameId !== selectedFrameId || itemId !== selectedItemId ||
       selectedStoryId || selectedConnectionId)) {
     setSelection(frameId, itemId);
   }
@@ -2561,7 +2677,13 @@ viewport.addEventListener('pointerdown', (event) => {
   };
   if (!pan && !bending && !drag.blocked) {
     const entries = moving.map(entry => entry.item);
-    if (controls) drag.transform = beginTransform(entries, worldPoint(event), layer);
+    if (frameMember) {
+      drag.frames = frameSelection();
+      drag.origins = drag.frames.map(({ x, y }) => ({ x, y }));
+      drag.bounds = frameBounds(drag.frames);
+      drag.targets = snapTargets(deck, layer, []).filter(frame => !frameSet.has(frame.id));
+      drag.tappedFrame = frameId;
+    } else if (controls) drag.transform = beginTransform(entries, worldPoint(event), layer);
     else if (!resize && layer) {
       drag.bounds = entries.length ? boundsForFrames(entries) : visualBox(layer);
       if (entries.length) {
@@ -2634,7 +2756,9 @@ viewport.addEventListener('pointermove', (event) => {
     moveY = adjusted.dy;
     drag.guides = adjusted.guides;
   }
-  if (drag.transform) {
+  if (drag.frames) {
+    moveFrames(drag.frames, moveX, moveY, drag.origins);
+  } else if (drag.transform) {
     if (drag.rotating) drag.transform.turn(worldPoint(event), event.shiftKey);
     else drag.transform.resize(worldPoint(event), event.shiftKey);
   } else if (drag.normal) {
@@ -2660,10 +2784,29 @@ viewport.addEventListener('pointermove', (event) => {
 function finishDrag(event) {
   if (event.pointerId !== drag?.id) return;
   if (drag.marquee) {
-    const { layer, rect, append } = drag;
+    const { layer, rect, append, frameId, startX, startY } = drag;
     drag = undefined;
     world.querySelector('.marquee')?.remove();
-    if (event.type !== 'pointerup' || !layer || !rect) return;
+    if (event.type !== 'pointerup') return;
+    if (Math.hypot(event.clientX - startX, event.clientY - startY) < 4) {
+      if (frameId && layer && !layer.free) toggleFrame(frameId);
+      else if (!append) setSelection();
+      return;
+    }
+    if (!rect) return;
+    if (!frameId) {
+      const covered = regularFrames().filter(frame => frame.x >= rect.x && frame.y >= rect.y &&
+        frame.x + frame.w <= rect.x + rect.w && frame.y + frame.h <= rect.y + rect.h);
+      if (covered.length) {
+        const ids = append ? new Set(frameSet) : new Set();
+        if (append && selectedFrame() && !selectedFrame().free && !selectedItemId) ids.add(selectedFrameId);
+        covered.forEach(frame => ids.add(frame.id));
+        chooseFrames([...ids]);
+        render();
+        return;
+      }
+    }
+    if (!layer) return;
     const items = new Set(append && selectedFrameId === layer.id ? selection() : []);
     for (const item of layer.items) {
       const { x, y, w, h } = visualBox(item);
@@ -2697,6 +2840,13 @@ function finishDrag(event) {
   lastBlankTap = undefined;
   const text = event.type === 'pointerup' && !drag.moved && !drag.pan && !drag.resize && !drag.rotating && !drag.normal
     ? selectedFrame()?.items.find(item => item.id === drag.itemId) : undefined;
+  if (drag.tappedFrame && !drag.moved && event.type === 'pointerup') {
+    const id = drag.tappedFrame;
+    drag = undefined;
+    if (tool === 'multi') toggleFrame(id);
+    else setSelection(id);
+    return;
+  }
   if (drag.single && !drag.moved && event.type === 'pointerup') {
     chooseItems(drag.single);
     drag = undefined;
@@ -2776,6 +2926,8 @@ byId('open-help').onclick = (event) => {
 byId('exit-presentation').onclick = () => presentation.close();
 presentation.addEventListener('close', () => {
   presentationWorld.querySelectorAll('audio,video').forEach(player => player.pause());
+  presenterTools.reset(false);
+  syncMedia(presentationWorld, null);
   presentationWorld.replaceChildren();
   clearInterval(elapsedTimer);
   audienceWindow?.close();
@@ -2787,12 +2939,17 @@ presentation.addEventListener('close', () => {
   byId('presenter-panel').hidden = true;
   byId('presenter-toggle').setAttribute('aria-expanded', 'false');
   cameraAnimation?.cancel();
-  runningEffect?.cancel();
 });
 reducedMotion.addEventListener('change', () => {
   if (!presentation.open || !reducedMotion.matches) return;
   cameraAnimation?.cancel();
   syncPresentationEffects();
+});
+setupStageFocus(presentation);
+const presenterTools = setupPresenterTools(presentation, state => {
+  if (audienceWindow && !audienceWindow.closed) {
+    sendAudience({ session, sequence: ++sequence, toolsOnly: true, presenter: state });
+  }
 });
 const explore = setupPlaybackTools(presentation, () => navigatePresentation(1), () => navigatePresentation(-1),
   () => byId('next-frame').disabled, () => movePresentation(0), () => {
@@ -2868,9 +3025,10 @@ byId('previous-frame').onclick = () => navigatePresentation(-1);
 byId('next-frame').onclick = () => navigatePresentation(1);
 byId('return-story').onclick = () => movePresentation(presentationIndex, { cursor: returnCursor });
 byId('skip-effects').onclick = () => {
+  if (presenterTools.state?.mode === 'blank') return;
   if (presentationIndex < presentationSteps.length - 1) movePresentation(presentationIndex + 1);
   else {
-    effectCursor = presentationTimeline.effects.length;
+    effectCursor = presentationTimeline.cues.length;
     syncPresentationEffects();
   }
 };
@@ -2881,6 +3039,7 @@ byId('presentation-path').onclick = () => {
   syncAudience();
 };
 presentationViewport.addEventListener('click', (event) => {
+  if (presenterTools.state?.mode === 'blank') return;
   if (event.target.closest('audio,video')) return;
   const link = event.target.closest('[data-link],[data-jump-id]');
   if (link?.dataset.link) {
@@ -2892,7 +3051,8 @@ presentationViewport.addEventListener('click', (event) => {
     const target = presentationSteps.findIndex(step => step.id === link.dataset.jumpId);
     if (target >= 0 && target !== presentationIndex) return movePresentation(target);
   }
-  const frameId = event.target.closest('.frame-jump:not(:disabled)')?.closest('.frame').dataset.frameId;
+  const card = event.target.closest('.frame:not(.free-layer)');
+  const frameId = card?.querySelector('.frame-jump:not(:disabled)') && card.dataset.frameId;
   if (!frameId) {
     navigatePresentation(1);
     return;
@@ -2926,13 +3086,29 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.key === 'Escape') {
     if (tool === 'multi') setTool('select');
-    if (selectedIds.size > 1) setSelection(selectedFrameId);
+    if (frameSet.size || selectedIds.size > 1) setSelection(selectedFrameId);
     openMenu(false);
     if (tool === 'path' || tool === 'region' || picking()) setTool('select');
   }
   if (event.target.closest('input, textarea, select, [contenteditable]')) return;
   const key = event.key.toLowerCase();
   const modifier = event.ctrlKey || event.metaKey;
+  const focusedRow = event.target.closest('#story-list .story-row');
+  if (focusedRow && !modifier && !event.altKey && key === 'delete') {
+    event.preventDefault();
+    if (event.repeat || !storyEntry(focusedRow.dataset.id)) return;
+    // The first stop also opens its frame inspector. Delete in the path must
+    // remove only the visit, even when the frame has multiple visits.
+    const rows = [...storyList.querySelectorAll('.story-row')];
+    const index = rows.indexOf(focusedRow);
+    selectedStoryId = focusedRow.dataset.id;
+    selectedConnectionId = undefined;
+    deleteSelection();
+    const next = storyList.querySelectorAll('.story-row');
+    const neighbor = next[index] || next[index - 1];
+    if (neighbor) restoreStoryFocus(neighbor.dataset.id);
+    return;
+  }
   if (modifier && key === 'g' && selectedItem()) {
     event.preventDefault();
     const items = selection();
@@ -2948,20 +3124,33 @@ document.addEventListener('keydown', (event) => {
     render();
     return;
   }
-  if (!modifier && !event.altKey && selectedItem() && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
+  if (!modifier && !event.altKey && (selectedItem() || frameSet.size) && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(key)) {
     event.preventDefault();
     const items = selection().filter(item => !item.locked);
     const step = event.shiftKey ? 10 : 1;
     const dx = (Number(key === 'arrowright') - Number(key === 'arrowleft')) * step;
     const dy = (Number(key === 'arrowdown') - Number(key === 'arrowup')) * step;
-    if (items.length) mutate(() => {
+    if (frameSet.size) mutate(() => moveFrames(frameSelection(), dx, dy));
+    else if (items.length) mutate(() => {
       for (const item of items) { item.x += dx; item.y += dy; }
+      // Allow artwork to bleed over the edge while nudging. Once a center
+      // crosses the border, transfer the selection before its targets disappear.
+      const source = selectedFrame();
+      if (source.free || items.some(({ x, y, w, h }) => x + w / 2 < 0 || y + h / 2 < 0 ||
+          x + w / 2 > source.w || y + h / 2 > source.h)) {
+        finishPlacement(items.map(item => ({ item })));
+      }
     });
     return;
   }
   if ((event.ctrlKey || event.metaKey) && key === 'z') {
     event.preventDefault();
     stepHistory(event.shiftKey ? 'redo' : 'undo');
+    return;
+  }
+  if (modifier && key === 'd' && frameSet.size) {
+    event.preventDefault();
+    duplicateFrameSet();
     return;
   }
   if ((event.ctrlKey || event.metaKey) && key === 'd' && selectedItem()) {
@@ -3007,7 +3196,7 @@ new ResizeObserver(() => {
 }).observe(presentationViewport);
 
 // A hosted tab never reads or writes local project data.
-sharing = portable ? {} : setupSharing({
+sharing = portable || demo ? {} : setupSharing({
   getDeck: () => deck,
   replaceRemote: loadProject,
   notify,
@@ -3023,7 +3212,12 @@ sharing = portable ? {} : setupSharing({
 });
 byId('share-deck').onclick = () => { openMenu(false); sharing.open(); };
 byId('open-library').onclick = () => { openMenu(false); library.open(); };
-if (remotePage) {
+if (demo) {
+  viewerOnly = true;
+  const { firstFlight } = await import('./flightpath.js');
+  deck = firstFlight();
+  startReader(audienceSnapshot());
+} else if (remotePage) {
   for (const id of ['templates', 'new-template', 'new-deck', 'open-library', 'open-sample', 'import-deck', 'mcp-workspace', 'collection', 'deck-styles']) byId(id).hidden = true;
   byId('local-decks').hidden = false;
   byId('open-help').onclick = event => { event.currentTarget.target = '_blank'; };
@@ -3055,6 +3249,7 @@ if (savedDeck.error) notify('Autosave is paused. Open the project menu to downlo
 
 async function prepareOfflineTools() {
   const status = byId('offline-state');
+  if (demo) return;
   if (portable) {
     status.textContent = 'Offline editor · save a JSON backup before moving this file';
     return;

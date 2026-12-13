@@ -20,7 +20,7 @@ from .reuse import insert_layout
 from .storage import NAME, Workspace, WorkspaceError, encode
 
 
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 DeckID = Annotated[str, Field(pattern=f"^{NAME}$", description="Bare ID without .orbit.json")]
 ObjectID = Annotated[str, Field(pattern="^[a-zA-Z0-9_-]{1,128}$")]
 Revision = Annotated[str, Field(pattern="^[a-f0-9]{64}$", description="Current revision from a fresh read")]
@@ -259,6 +259,7 @@ def make_server(store: Workspace, *, port=8765):
             def edit_chart(deck_id: DeckID, expected_revision: Revision, spec: ChartSpec, mode: Mode,
                            group_id: ObjectID | None = None) -> dict[str, Any]:
                 """Add a bar, line or donut chart frame. Pass group_id to replace an existing chart in place.
+                For grouped bars or lines, give 2–3 series names and one value per series in each row.
                 Use validate to check or commit to save. Keep chart values and artwork in sync with this tool.
                 """
                 snapshot = check_revision(store, deck_id, expected_revision)

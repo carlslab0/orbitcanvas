@@ -6,7 +6,7 @@ from copy import deepcopy
 from math import cos, radians, sin
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 
 def _browser_length(limit: int):
@@ -130,6 +130,26 @@ class UpdateItem(ItemFields):
     op: Literal["update_item"]
 
 
+class SetMedia(Model):
+    """Set playback on an unlocked audio or video item. Specify at least one flag.
+    Omitted flags stay unchanged. False restores the manual, unmuted, single-play defaults.
+    """
+
+    model_config = ConfigDict(json_schema_extra={"minProperties": 3})
+    op: Literal["set_media"]
+    id: Id
+    playOnEntry: bool = Field(default_factory=bool, title="Play on entry", description=(
+        "Start when revealed at this frame or clip stop. Wider views use manual playback."))
+    loop: bool = Field(default_factory=bool, description="Repeat until paused, hidden or the stop changes.")
+    muted: bool = Field(default_factory=bool, description="Start with the sound off.")
+
+    @model_validator(mode="after")
+    def require_setting(self):
+        if not self.model_fields_set.difference({"op", "id"}):
+            raise ValueError("Provide playOnEntry, loop or muted.")
+        return self
+
+
 class LinkItem(Model):
     """Make an object jump to an existing story stop during playback."""
 
@@ -241,7 +261,21 @@ class ReorderStory(Model):
                           description="Every direct stop and section ID exactly once, in the desired order.")
 
 
-class AddEffect(Model):
+class Timing(Model):
+    start: Literal["click", "with", "after"] | None = None
+    motion: Literal["fade", "rise", "pop", "wipe"] | None = None
+    duration: int | None = Field(default=None, ge=50, le=5000)
+    delay: int | None = Field(default=None, ge=0, le=5000)
+
+
+class TimeEffect(Timing):
+    """Adjust the start, motion or timing of an existing effect, in milliseconds."""
+    op: Literal["time_effect"]
+    id: Id
+    stopId: Id
+
+
+class AddEffect(Timing):
     """Append an effect for an object visible at this stop."""
 
     op: Literal["add_effect"]
@@ -254,8 +288,8 @@ class AddEffect(Model):
 
 Operation = Annotated[
     SetTitle | AddCanvas | AddFrame | UpdateFrame | AddItem | UpdateItem |
-    LinkItem | AddConnection | AddSection | UpdateSection | AddStop |
-    UpdateStop | MoveStory | ReorderStory | AddEffect,
+    SetMedia | LinkItem | AddConnection | AddSection | UpdateSection | AddStop |
+    UpdateStop | MoveStory | ReorderStory | AddEffect | TimeEffect,
     Field(discriminator="op"),
 ]
 Batch = Annotated[list[Operation], Field(min_length=1, max_length=100)]
@@ -341,7 +375,7 @@ def _item_patch(item: dict, patch: dict) -> None:
         else:
             item.pop("runs", None)
     item.update(patch)
-    for key in ("italic", "underline"):
+    for key in ("italic", "underline", "playOnEntry", "loop", "muted"):
         if patch.get(key) is False:
             del item[key]
 
@@ -530,9 +564,15 @@ class _Editor:
             self.edited_frames.add(op.id)
         elif isinstance(op, AddItem):
             self.add_item(op)
-        elif isinstance(op, UpdateItem):
+        elif isinstance(op, (UpdateItem, SetMedia)):
             _, item = _lookup(self.items, op.id, "object")
-            _item_patch(item, _changes(op))
+            if isinstance(op, SetMedia):
+                if item["type"] not in ("audio", "video"):
+                    raise ValueError("Choose an audio or video object for playback settings.")
+                patch = op.model_dump(exclude_unset=True, exclude={"op", "id"})
+            else:
+                patch = _changes(op)
+            _item_patch(item, patch)
             self.edited_items.add(op.id)
         elif isinstance(op, LinkItem):
             _, item = _lookup(self.items, op.id, "object")
@@ -560,11 +600,17 @@ class _Editor:
             if len(op.ids) != len(siblings) or set(op.ids) != {node["id"] for node in siblings}:
                 raise ValueError("List every direct stop and section ID exactly once. Use move_story to change parents.")
             siblings[:] = [self.story[key] for key in op.ids]
+        elif isinstance(op, TimeEffect):
+            stop = self.node(op.stopId, "stop")
+            target = next((e for e in stop.get("effects", []) if e["id"] == op.id), None)
+            if not target:
+                raise ValueError("Choose an effect in the specified stop.")
+            target.update(_changes(op, "stopId"))
         elif isinstance(op, AddEffect):
             self.reserve(op.id)
             stop = self.node(op.stopId, "stop")
             _lookup(self.items, op.itemId, "object")
-            stop.setdefault("effects", []).append({"id": op.id, "kind": op.kind, "itemId": op.itemId})
+            stop.setdefault("effects", []).append({"id": op.id, **_changes(op, "stopId", "initiallyVisible")})
             if op.initiallyVisible is not None:
                 visibility = stop.setdefault("visibility", [])
                 visibility[:] = [v for v in visibility if v["itemId"] != op.itemId]

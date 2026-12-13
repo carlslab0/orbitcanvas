@@ -12,6 +12,29 @@ const escape = text => String(text).replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
 
+function playbackOptions(item = {}) {
+  const options = [['playOnEntry', 'Play on entry'], ['loop', 'Loop'], ['muted', 'Start muted']];
+  return `<div class="clip-options">${options.map(([key, label]) =>
+    `<label><input type="checkbox" name="${key}"${item[key] === true ? ' checked' : ''}>${label}</label>`
+  ).join('')}</div>
+  <p class="clip-hint">For automatic playback, put the clip in a frame or add a Zoom stop to it. In wider views, press Play.</p>`;
+}
+
+export function bindMediaInspector(item, container, mutate) {
+  const section = document.createElement('div');
+  section.className = 'field-group clip-settings';
+  section.innerHTML = '<h3>Playback</h3>' + playbackOptions(item);
+  container.firstElementChild.after(section);
+  section.onchange = event => {
+    const { name, checked } = event.target;
+    mutate(() => {
+      if (checked) item[name] = true;
+      else delete item[name];
+    });
+    container.querySelector(`.clip-options input[name="${name}"]`)?.focus({ preventScroll: true });
+  };
+}
+
 // Inline the media card's appearance so the exact same markup can be rendered
 // in the editor, standalone player, audience display and static slide exports.
 export function mediaMarkup(item, editing) {
@@ -25,11 +48,70 @@ export function mediaMarkup(item, editing) {
   const content = video ? fallback + play + (poster ? '' : title) : waveform + title;
   const card = `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 14px;overflow:hidden;background:${video ? '#17142d' : 'linear-gradient(120deg,#2c245a,#494187)'};color:white;font-size:15px;font-weight:650;line-height:1.2;pointer-events:none">${content}</div>`;
   if (editing || !item.src) return card;
-  const attrs = `controls preload="metadata" aria-label="${label}" src="${escape(item.src)}"`;
+  // Never emit autoplay. A deck can contain many inactive, off-screen clips.
+  const flags = (item.playOnEntry === true ? ' data-play-on-entry' : '') +
+    (item.loop === true ? ' loop' : '') + (item.muted === true ? ' muted' : '');
+  const attrs = `controls${flags} preload="metadata" aria-label="${label}" src="${escape(item.src)}"`;
   if (video) {
     return card + `<video ${attrs} playsinline ${poster ? 'poster="' + poster + '"' : ''} style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#17142d"></video>`;
   }
   return card + `<div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:3px 8px;background:#30275e;color:white;font:600 12px/1.3 system-ui">${title}<audio ${attrs} style="width:100%;min-width:0;min-height:0;height:48px"></audio></div>`;
+}
+
+// Embedded verbatim in exported readers. Start once per visit or reveal,
+// preserving manual pause, seek and mute across resizes and unrelated cues.
+export function syncMedia(stage, stop, live = false) {
+  const target = stop?.target;
+  for (const player of stage.querySelectorAll('audio,video')) {
+    // The presenter supplies sound for both displays. Show the underlying
+    // waveform on the audience screen instead of an idle second audio player.
+    if (live && player.hasAttribute('data-play-on-entry')) {
+      player.muted = true;
+      if (player.tagName === 'AUDIO') {
+        player.parentElement.style.display = 'none';
+        continue;
+      }
+    }
+    const item = player.closest('.frame-item');
+    const frame = item.closest('.frame');
+    const hidden = item.classList.contains('effect-hidden') || !frame.classList.contains('is-current');
+    const inFocus = target && target.frameId === frame.dataset.frameId &&
+      (target.type === 'frame' || (target.type === 'object' && target.itemId === item.dataset.itemId));
+    const entry = player.orbitEntry;
+    const key = stop?.id ?? target?.frameId;
+    if (!inFocus || hidden || !player.hasAttribute('data-play-on-entry') ||
+        item.style.getPropertyValue('--item-opacity') === '0') {
+      if (entry || !stop || item.inert) player.pause();
+      entry?.hint?.remove();
+      player.orbitEntry = null;
+      continue;
+    }
+    const effect = item.orbitEffect;
+    if (entry && entry.key === key && (entry.started || entry.effect === effect)) continue;
+    entry?.hint?.remove();
+    const visit = player.orbitEntry = { key, effect };
+    const current = () => player.orbitEntry === visit && player.isConnected && !item.inert;
+    function start() {
+      if (!current()) return;
+      visit.started = true;
+      player.muted = live || player.defaultMuted;
+      player.currentTime = 0;
+      player.play().catch(error => {
+        if (!current() || error.name !== 'NotAllowedError') return;
+        const hint = visit.hint = document.createElement('span');
+        hint.setAttribute('role', 'status');
+        hint.style.cssText = 'position:absolute;top:3px;left:6px;max-width:95%;pointer-events:none;background:#17142d;color:white;border-radius:6px;padding:2px 6px;font:600 12px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+        hint.textContent = 'Press Play to start';
+        player.after(hint);
+        player.onplay = () => {
+          hint.remove();
+          player.onplay = null;
+        };
+      });
+    }
+    if (effect) effect.finished.then(start, () => {});
+    else start();
+  }
 }
 
 function mediaType(file) {
@@ -179,6 +261,7 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
           <img id="media-cover" alt="Poster for editor and static exports">
           <button id="media-poster">Use current frame as poster</button>
         </div>
+        <div id="media-playback" hidden>${playbackOptions()}</div>
         <div id="media-pdf-options" hidden>
           <div class="media-page-bar">
             <button type="button" id="media-prev" aria-label="Preview previous PDF page">←</button>
@@ -227,6 +310,8 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
     insert.textContent = 'Insert';
     range.disabled = find('change').disabled = find('poster').disabled = false;
     find('details').hidden = find('video').hidden = find('pdf-options').hidden = true;
+    find('playback').hidden = true;
+    find('playback').querySelectorAll('input').forEach(input => { input.checked = false; });
     find('cover').removeAttribute('src');
     drop.hidden = find('about').hidden = false;
     status('');
@@ -364,6 +449,7 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
         };
       }
       insert.textContent = 'Insert ' + kind;
+      find('playback').hidden = false;
       insert.disabled = false;
       status('Insert to save the clip in your deck. It plays in Present and offline HTML.');
       insert.focus();
@@ -416,6 +502,7 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
         sameDeck();
         ensureSize(current.deck, src.length + (poster?.length || 0));
         const props = { text: current.file.name.slice(0, 160), src };
+        for (const input of find('playback').querySelectorAll('input:checked')) props[input.name] = true;
         if (kind === 'video') {
           const scale = Math.min(320 / player.videoWidth, 240 / player.videoHeight);
           Object.assign(props, { poster, w: Math.round(player.videoWidth * scale), h: Math.round(player.videoHeight * scale) });
