@@ -1,12 +1,12 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.13.0-publish';
+const version = prefix + '0.14.0-layers';
 const assets = [
   './', './index.html', './help.html', './orbit_mcp/story_map.html', './audience.html', './app.js', './model.js',
   './story.js', './animation.js', './playback.js', './library.js', './sharing.js',
   './styles.css', './library.css', './sharing.css', './exports.js', './editable.js',
-  './flightpath.js', './focus.js', './frameset.js', './presenter.js', './publish.js', './presenter.css', './publish.css', './stylesets.js', './stylesets.css', './collection.js', './collection.css', './workspace.js', './workspace.css', './charts.js', './charts.css', './richtext.js', './richtext.css',
+  './flightpath.js', './focus.js', './frameset.js', './presenter.js', './layers.js', './publish.js', './presenter.css', './layers.css', './publish.css', './stylesets.js', './stylesets.css', './collection.js', './collection.css', './workspace.js', './workspace.css', './charts.js', './charts.css', './richtext.js', './richtext.css',
   './powerpoint.js', './topics.js', './topics.css', './creative.js', './creative.css', './polish.css',
   './templates.js', './templates.css', './media.js', './media.css', './drawing.js', './drawing.css',
   './assets/media-pdf.js', './assets/media-pdf-worker.js',

@@ -80,6 +80,7 @@ function cloneDesign(layer, items, layout) {
   for (const item of frame.items) {
     delete item.jumpId;
     delete item.href;
+    delete item.layerName;
     // Keep the text size when moving a free selection to a different layer.
     if (!layout && item.type === 'text' && !item.fontSize) {
       item.fontSize = Math.max(12, Math.min(36, layer.w * .042));

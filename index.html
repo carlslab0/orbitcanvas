@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="./workspace.css">
   <link rel="stylesheet" href="./collection.css">
   <link rel="stylesheet" href="./stylesets.css">
+  <link rel="stylesheet" href="./layers.css">
   <link rel="stylesheet" href="./publish.css">
   <link rel="stylesheet" href="./richtext.css">
   <link rel="stylesheet" href="./charts.css">
@@ -77,10 +78,11 @@
     <div class="header-divider"></div>
     <div class="project-menu">
       <input id="deck-name" disabled class="deck-name" aria-label="Presentation name" maxlength="160" spellcheck="false">
-      <button id="file-toggle" class="icon-button file-toggle" aria-label="Project menu" aria-controls="file-menu" aria-expanded="false" title="Project menu"><svg class="icon"><use href="#i-chevron-down"/></svg></button>
+      <button id="file-toggle" disabled class="icon-button file-toggle" aria-label="Project menu" aria-controls="file-menu" aria-expanded="false" title="Project menu"><svg class="icon"><use href="#i-chevron-down"/></svg></button>
       <div id="file-menu" class="file-menu" hidden>
         <button id="open-library" hidden><svg class="icon"><use href="#i-layers"/></svg>Deck library</button>
         <button id="deck-styles"><svg class="icon"><use href="#i-palette"/></svg>Deck styles</button>
+        <button id="open-layers"><svg class="icon"><use href="#i-layers"/></svg>Object layers</button>
         <button id="collection"><svg class="icon"><use href="#i-template"/></svg>My collection</button>
         <button id="mcp-workspace"><svg class="icon"><use href="#i-folder"/></svg>MCP workspace</button>
         <button id="share-deck"><svg class="icon"><use href="#i-route"/></svg>Share &amp; comments</button>
@@ -194,7 +196,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.13.0</span>
+    <span class="build-version">v0.14.0</span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>
 
@@ -239,6 +241,9 @@
   <dialog id="shortcuts-dialog" class="utility-dialog" aria-labelledby="shortcuts-title">
     <div class="dialog-heading"><h2 id="shortcuts-title">Keyboard shortcuts</h2><form method="dialog"><button class="icon-button" aria-label="Close shortcuts"><svg class="icon"><use href="#i-close"/></svg></button></form></div>
     <dl><div><dt>Select tool</dt><dd><kbd>V</kbd></dd></div><div><dt>Hand tool</dt><dd><kbd>H</kbd></dd></div><div><dt>Pan temporarily</dt><dd><kbd>Space</kbd> + drag</dd></div><div><dt>Fit canvas</dt><dd><kbd>0</kbd></dd></div><div><dt>Add a frame</dt><dd><kbd>F</kbd></dd></div><div><dt>Add text</dt><dd><kbd>T</kbd></dd></div><div><dt>Draw / shapes</dt><dd>D / S</dd></div>
+    <div><dt>Quick actions</dt><dd>Right-click or Shift + F10</dd></div>
+    <div><dt>Drag a copy</dt><dd>Ctrl / Cmd + drag</dd></div>
+    <div><dt>Find object layers</dt><dd>L</dd></div>
     <div><dt>Select all in layer</dt><dd>Ctrl + A</dd></div>
     <div><dt>Group / ungroup</dt><dd>Ctrl + G / Ctrl + Shift + G</dd></div>
     <div><dt>Copy, cut, paste</dt><dd>Ctrl + C, X, V</dd></div>

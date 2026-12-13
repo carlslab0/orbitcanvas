@@ -1,4 +1,5 @@
 import { setupStyles, styleFontStack } from './stylesets.js';
+import { installLayers } from './layers.js';
 import { setupCollection } from './collection.js';
 import { setupWorkspace } from './workspace.js';
 import { setupCharts } from './charts.js';
@@ -10,7 +11,7 @@ import { setupStageFocus } from './focus.js';
 import { selectedFrames, moveFrames, frameBounds, arrangeFrames, duplicateFrames } from './frameset.js';
 import { setupMedia, mediaMarkup, bindMediaInspector, syncMedia } from './media.js';
 import {
-  beginTransform, duplicateItems, groupMembers, groupSelection, guideMarkup,
+  beginTransform, commandMenu, suggestPlacement, duplicateItems, groupMembers, groupSelection, moveLayer, guideMarkup,
   selectionHandles, snapMove, snapTargets,
 } from './creative.js';
 import { setupLibrary } from './library.js';
@@ -264,6 +265,27 @@ function arrange(frame, items, action) {
   }
 }
 
+function arrangeAction(frame, items, action) {
+  const editable = items.filter(item => !item.locked);
+  const locked = editable.length !== items.length;
+  if (!action) return;
+  if (action === 'remove') return deleteSelection();
+  if (action === 'group' || action === 'ungroup') return mutate(() => groupSelection(frame, items, action === 'ungroup'));
+  if (action === 'zoom') {
+    if (editable.length === 1) return insertStop(newStop({ type: 'object', frameId: frame.id, itemId: editable[0].id }));
+    const rect = boundsForFrames(editable);
+    rect.x += frame.x;
+    rect.y += frame.y;
+    return insertStop(newStop({ type: 'region', rect }));
+  }
+  if (action === 'detach') return mutate(() => transferItems(frame, ensureCanvas(), editable));
+  if (action === 'wrap') return mutate(() => wrapSelection(frame, editable));
+  mutate(() => {
+    if (action === 'lock') items.forEach(item => { item.locked = !locked; });
+    else arrange(frame, editable, action);
+  });
+}
+
 function addArrangeControls(frame) {
   const items = selection();
   const editable = items.filter(item => !item.locked);
@@ -289,25 +311,7 @@ function addArrangeControls(frame) {
     '<div class="arrange">' + Object.entries(actions).map(([key, label]) =>
       '<button class="secondary-button" data-arrange="' + key + '"' +
       (!editable.length && key !== 'lock' ? ' disabled' : '') + '>' + label + '</button>').join('') + '</div>';
-  group.onclick = event => {
-    const action = event.target.dataset.arrange;
-    if (!action) return;
-    if (action === 'remove') return deleteSelection();
-    if (action === 'group' || action === 'ungroup') return mutate(() => groupSelection(frame, items, action === 'ungroup'));
-    if (action === 'zoom') {
-      if (editable.length === 1) return insertStop(newStop({ type: 'object', frameId: frame.id, itemId: editable[0].id }));
-      const rect = boundsForFrames(editable);
-      rect.x += frame.x;
-      rect.y += frame.y;
-      return insertStop(newStop({ type: 'region', rect }));
-    }
-    if (action === 'detach') return mutate(() => transferItems(frame, ensureCanvas(), editable));
-    if (action === 'wrap') return mutate(() => wrapSelection(frame, editable));
-    mutate(() => {
-      if (action === 'lock') items.forEach(item => { item.locked = !locked; });
-      else arrange(frame, editable, action);
-    });
-  };
+  group.onclick = event => arrangeAction(frame, items, event.target.dataset.arrange);
   const groupId = items[0]?.groupId;
   if (groupId?.startsWith('chart-') && items.every(i => i.groupId === groupId) &&
       !frame.items.some(i => i.groupId === groupId && i.locked)) {
@@ -1287,6 +1291,7 @@ function render(inspect = true) {
   byId('region-controls').hidden = tool !== 'region';
   byId('save-region').disabled = !regionDraft?.rect;
   renderStory();
+  layers.render();
   renderWorld(world, true);
   if (inspect) renderInspector();
   renderMinimap();
@@ -1379,6 +1384,88 @@ function placeFrame(frame) {
   viewport.focus();
 }
 
+function frameObstacles(frame) {
+  const obstacles = frame.items.map(visualBox);
+  const surface = world.querySelector('[data-frame-id="' + frame.id + '"]');
+  if (surface && camera.scale > 0) {
+    const origin = surface.getBoundingClientRect();
+    for (const node of surface.querySelectorAll('.frame-kicker, .frame-title, .frame-subtitle')) {
+      if (!node.textContent) continue;
+      const rect = node.getBoundingClientRect();
+      obstacles.push({ x: (rect.left - origin.left) / camera.scale,
+        y: (rect.top - origin.top) / camera.scale, w: rect.width / camera.scale,
+        h: rect.height / camera.scale, weight: 2 });
+    }
+  }
+  if (frame.illustration) obstacles.push({ x: frame.w * .60, y: frame.h * .13,
+    w: frame.w * .40, h: frame.h * .74, weight: .4 });
+  return obstacles;
+}
+
+function quickActions(x, y, target) {
+  if (drawing.active() || viewerOnly || document.querySelector('dialog[open]')) return;
+  if (target) {
+    const layer = deck.frames.find(f => f.id === target.frameId);
+    if (layer && target.itemId) {
+      if (!selectedIds.has(target.itemId) || selectedFrameId !== layer.id) {
+        pickLayer(layer.id, target.itemId, false, false);
+      }
+    } else setSelection(layer?.id);
+  }
+  const frame = selectedFrame(), items = selection(), item = selectedItem();
+  let title = frame && !frame.free ? frame.title || 'Frame' : 'Free canvas';
+  const point = worldPoint({ clientX: x, clientY: y });
+  const commands = [];
+  if (item && items.length) {
+    const locked = items.some(i => i.locked);
+    title = items.length > 1 ? items.length + ' objects' : item.layerName || itemLabels[item.type];
+    const action = (name, glyph, caption, hint) => {
+      commands.push([name, glyph, caption, () => arrangeAction(frame, items, name), hint]);
+    };
+    if (!locked) {
+      if (item.groupId?.startsWith('chart-') && items.every(i => i.groupId === item.groupId)) {
+        commands.push(['edit', 'chart', 'Edit chart', () => charts.open(frame, item.groupId)]);
+      } else if (items.length === 1 && item.type === 'text') {
+        commands.push(['edit', 'text', 'Edit text', () => editCanvasText(item)]);
+      }
+      action('zoom', 'fit', 'Add zoom stop');
+      action('duplicate', 'copy', 'Duplicate', 'Ctrl D');
+      if (items.length > 1 && (!item.groupId || items.some(i => i.groupId !== item.groupId))) {
+        action('group', 'layers', 'Group', 'Ctrl G');
+      }
+      if (items.some(i => i.groupId)) action('ungroup', 'layout', 'Ungroup');
+      action('front', 'arrow-up', 'Bring to front');
+      action('back', 'arrow-down', 'Send to back');
+      if (frame.free) action('wrap', 'frame', 'Frame selection');
+      else action('detach', 'map', 'Detach from frame');
+    }
+    action('lock', 'check', locked ? 'Unlock' : 'Lock in place');
+    if (!locked) action('remove', 'trash', 'Delete', 'Del');
+  } else {
+    function insert(type) {
+      if (frame && !frame.free) {
+        const { w, h } = newItem(type);
+        addItem(type, { x: Math.round(point.x - frame.x - (type === 'text' ? 0 : w / 2)),
+          y: Math.round(point.y - frame.y - h / 2) });
+        if (type === 'text') editCanvasText(selectedItem());
+      } else {
+        startFreeCanvas(point);
+        placeFree(type, {}, point);
+      }
+    }
+    commands.push(['text', 'text', 'Write here', () => insert('text')],
+      ['shape', 'shape', 'Add rectangle', () => insert('shape')],
+      ['arrow', 'arrow-right', 'Add arrow', () => insert('arrow')]);
+    if (frame && !frame.free) {
+      commands.push(['stop', 'route', 'Add story stop', () => insertStop(newStop({ type: 'frame', frameId: frame.id }))],
+        ['duplicate', 'copy', 'Duplicate frame', duplicateFrame]);
+    }
+    commands.push(['fit', 'fit', 'Fit canvas', fitCanvas, '0']);
+  }
+  commands.push(['layers', 'layers', 'Object layers', openLayers, 'L']);
+  commandMenu({ x, y, title, commands, icon });
+}
+
 function addItem(type, properties = {}) {
   drawing.cancel();
   setTool('select');
@@ -1394,6 +1481,7 @@ function addItem(type, properties = {}) {
   item.h = Math.min(item.h, frame.h);
   item.x = clamp(item.x, 0, frame.w - item.w);
   item.y = clamp(item.y, 0, frame.h - item.h);
+  if (properties.x == null && properties.y == null) suggestPlacement(frame, item, frameObstacles(frame));
   mutate(() => {
     frame.items.push(item);
     selectedStoryId = undefined;
@@ -1585,6 +1673,7 @@ function setTool(value) {
   if (tool !== 'region') regionDraft = undefined;
   if (previous === value || (!pathChanged && wasPicking === picking() && previous !== 'region' && tool !== 'region')) return;
   if (pathChanged) pathPicked = [];
+  if (tool === 'path') layers.hide();
   if (tool === 'path') {
     selectedItemId = undefined;
     selectedConnectionId = undefined;
@@ -2097,7 +2186,7 @@ function loadProject(nextDeck, initial = true) {
   if (!selectedStory()) selectedStoryId = undefined;
   if (!selectedConnection()) selectedConnectionId = undefined;
   render();
-  if (initial) fitCanvas();
+  if (initial) { layers.hide(); fitCanvas(); }
   if (!remotePage) saveStatus('Saved locally');
   openMenu(false);
 }
@@ -2170,6 +2259,77 @@ window.addEventListener('storage', (event) => {
     notify('Another tab changed the saved deck. Export this copy before reloading.');
   }
 });
+
+function pickLayer(frameId, itemId, additive, focus = true) {
+  const frame = deck.frames.find(f => f.id === frameId);
+  if (!frame) return;
+  const members = itemId ? groupMembers(frame, itemId) : [];
+  if (itemId && !members.length) return;
+  drawing.cancel();
+  if (tool !== 'multi') setTool('select');
+  const current = selection();
+  const extend = members.length && additive && selectedFrameId === frameId;
+  const remove = extend && members.every(item => selectedIds.has(item.id));
+  const next = !extend ? members : remove ? current.filter(item => !members.includes(item))
+    : [...new Set([...current, ...members])];
+  selectedFrameId = frame.id;
+  selectedStoryId = selectedConnectionId = undefined;
+  inspectorTab = 'frame';
+  chooseItems(next);
+  if (members.length && !remove) selectedItemId = itemId;
+  render();
+  if (remove || !focus) return;
+  if (frame.free && !next.length && !frame.items.length) return fitCanvas();
+  const box = next.length ? boundsForFrames(next) : boundsForFrames([frame]);
+  if (next.length) { box.x += frame.x; box.y += frame.y; }
+  const left = box.x * camera.scale + camera.x, top = box.y * camera.scale + camera.y;
+  if (left < 12 || top < 60 || left + box.w * camera.scale > viewport.clientWidth - 12 ||
+      top + box.h * camera.scale > viewport.clientHeight - 60 || camera.scale < .35) {
+    focusFrame(box, members.length ? 1.5 : 1.15);
+  }
+}
+
+const layers = installLayers({
+  panel: byId('story-panel'), icon, pick: pickLayer,
+  read: () => ({ frames: deck.frames, frameId: selectedFrameId, itemIds: [...selectedIds], multi: tool === 'multi' }),
+  move(frameId, itemId, aboveId) {
+    const frame = deck.frames.find(f => f.id === frameId);
+    if (!frame) return;
+    const reordered = moveLayer(frame, itemId, aboveId);
+    if (reordered) mutate(() => { frame.items = reordered; });
+  },
+  rename(frameId, itemId, name) {
+    const item = deck.frames.find(f => f.id === frameId)?.items.find(i => i.id === itemId);
+    const label = name.trim().slice(0, 80);
+    if (!item || (item.layerName || '') === label) return;
+    mutate(() => {
+      if (label) item.layerName = label;
+      else delete item.layerName;
+    });
+  },
+  lock(frameId, itemId, locked) {
+    const frame = deck.frames.find(f => f.id === frameId);
+    if (!frame) return;
+    const members = groupMembers(frame, itemId);
+    if (!members.some(item => !!item.locked !== locked)) return;
+    mutate(() => {
+      for (const item of members) {
+        if (locked) item.locked = true;
+        else delete item.locked;
+      }
+    });
+  },
+});
+
+function openLayers() {
+  openMenu(false);
+  const panel = byId('story-panel');
+  const style = getComputedStyle(panel);
+  if (style.display === 'none' || style.visibility === 'hidden') togglePanel('story-panel', 'toggle-story');
+  layers.show();
+  byId('layers-search')?.focus({ preventScroll: true });
+}
+byId('open-layers').onclick = openLayers;
 
 function togglePanel(panelId, buttonId) {
   const panel = byId(panelId);
@@ -2628,6 +2788,9 @@ viewport.addEventListener('pointerdown', (event) => {
   const rotating = Boolean(event.target.closest('[data-rotate]'));
   const resize = Boolean(event.target.closest('[data-resize]'));
   const bending = Boolean(event.target.closest('[data-bend]'));
+  const quick = tool === 'select' && !spaceHeld && !drawing.active() && !controls && !resize &&
+    !bending && !connectionId && (event.button === 2 || event.pointerType === 'touch')
+    ? { frameId, itemId, start: event.timeStamp } : undefined;
   const hand = tool === 'pan' || spaceHeld || event.button !== 0;
   const pan = hand || (!frameId && !bending);
   viewport.focus({ preventScroll: true });
@@ -2684,6 +2847,8 @@ viewport.addEventListener('pointerdown', (event) => {
   drag = {
     blank: pan && !hand && tool === 'select' && !connectionId,
     single: member && !extend && !controls && selectedIds.size > 1 && targets.length !== selectedIds.size ? targets : undefined,
+    quick, copyDrag: !pan && !controls && !resize && moving.length && !moving.some(({item}) => item.locked) &&
+      moving.length === selection().length && (event.ctrlKey || event.metaKey),
     moving, toggle: extend && member ? targets : undefined, rotating, itemId,
     blocked: !pan && !bending && selectedFrame()?.items.find(item => item.id === itemId)?.locked,
     id: event.pointerId, pan, resize, target, moved: false,
@@ -2751,7 +2916,18 @@ viewport.addEventListener('pointermove', (event) => {
     drag.toggle = drag.single = undefined;
     return;
   }
-  if (!drag.moved && !drag.pan) drag.before = structuredClone(deck);
+  if (!drag.moved && !drag.pan) {
+    drag.before = structuredClone(deck);
+    if (drag.copyDrag) {
+      const original = drag.moving.map(entry => entry.item);
+      const copies = duplicateItems(original);
+      drag.originalIds = original.map(item => item.id);
+      selectedFrame().items.push(...copies);
+      chooseItems(copies);
+      drag.moving = copies.map(item => ({ item, x: item.x, y: item.y }));
+      drag.targets = snapTargets(deck, selectedFrame(), copies);
+    }
+  }
   drag.moved = true;
   if (drag.pan) {
     insertionPoint = undefined;
@@ -2842,6 +3018,14 @@ function finishDrag(event) {
     render();
     return;
   }
+  if (drag.quick && !drag.moved && event.type === 'pointerup' &&
+      (event.button === 2 || event.pointerType === 'touch' && event.timeStamp - drag.quick.start >= 520) &&
+      Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 6) {
+    const target = drag.quick;
+    drag = lastBlankTap = lastTextTap = undefined;
+    quickActions(event.clientX, event.clientY, target);
+    return;
+  }
   if (drag.blank && !drag.moved && event.type === 'pointerup') {
     drag = undefined;
     const point = worldPoint(event);
@@ -2879,7 +3063,10 @@ function finishDrag(event) {
       if (drag.moving.length && !drag.transform) finishPlacement(drag.moving);
       history.record(drag.before);
       persist();
-    } else deck = drag.before;
+    } else {
+      deck = drag.before;
+      if (drag.originalIds) chooseItems(selectedFrame().items.filter(item => drag.originalIds.includes(item.id)));
+    }
     drag = undefined;
     render();
   }
@@ -3108,6 +3295,13 @@ document.addEventListener('keydown', (event) => {
   if (event.target.closest('input, textarea, select, [contenteditable]')) return;
   const key = event.key.toLowerCase();
   const modifier = event.ctrlKey || event.metaKey;
+  if (event.key === 'ContextMenu' || (event.shiftKey && key === 'f10')) {
+    event.preventDefault();
+    const rect = (world.querySelector('.frame-item.selected') || world.querySelector('.frame.selected') || viewport)
+      .getBoundingClientRect();
+    quickActions(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return;
+  }
   const focusedRow = event.target.closest('#story-list .story-row');
   if (focusedRow && !modifier && !event.altKey && key === 'delete') {
     event.preventDefault();
@@ -3176,7 +3370,7 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const shortcuts = {
-    d: () => drawing.open('draw'), s: () => drawing.open('shapes'),
+    l: openLayers, d: () => drawing.open('draw'), s: () => drawing.open('shapes'),
     v: () => { drawing.cancel(); setTool('select'); }, h: () => setTool('pan'), f: addFrame,
     t: () => addItem('text'), p: startPresentation, '0': fitCanvas, delete: deleteSelection,
     ' ': () => { spaceHeld = true; setTool(tool); },
@@ -3259,7 +3453,10 @@ if (demo) {
   render();
   fitCanvas();
 }
-if (!viewerOnly) byId('deck-name').disabled = false;
+if (!viewerOnly) {
+  byId('deck-name').disabled = false;
+  byId('file-toggle').disabled = false;
+}
 if (savedDeck.error) notify('Autosave is paused. Open the project menu to download or back up the stored deck.');
 
 async function prepareOfflineTools() {

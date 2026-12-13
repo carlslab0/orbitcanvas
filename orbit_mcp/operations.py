@@ -130,6 +130,45 @@ class UpdateItem(ItemFields):
     op: Literal["update_item"]
 
 
+class GroupItems(Model):
+    """Combine two or more ungrouped objects in one frame. Their paint order stays intact."""
+
+    op: Literal["group_items"]
+    groupId: Id
+    ids: list[Id] = Field(min_length=2, max_length=500, json_schema_extra={"uniqueItems": True})
+
+
+class UngroupItems(Model):
+    """Release every member of an ordinary group by supplying a member object ID."""
+
+    op: Literal["ungroup_items"]
+    id: Id
+
+
+class TranslateItems(Model):
+    """Move objects by a relative offset. Include one or more member IDs to move an entire group once."""
+
+    op: Literal["translate_items"]
+    ids: list[Id] = Field(min_length=1, max_length=500, json_schema_extra={"uniqueItems": True})
+    dx: Position
+    dy: Position
+
+
+class MoveLayer(Model):
+    """Move an object or group to the back, to the front, or immediately above another object."""
+
+    op: Literal["move_layer"]
+    id: Id
+    position: Literal["back", "front", "above"]
+    aboveId: Id | None = None
+
+    @model_validator(mode="after")
+    def check_anchor(self):
+        if (self.position == "above") != (self.aboveId is not None):
+            raise ValueError("Provide aboveId only for an above move.")
+        return self
+
+
 class SetMedia(Model):
     """Set playback on an unlocked audio or video item. Specify at least one flag.
     Omitted flags stay unchanged. False restores the manual, unmuted, single-play defaults.
@@ -288,6 +327,7 @@ class AddEffect(Timing):
 
 Operation = Annotated[
     SetTitle | AddCanvas | AddFrame | UpdateFrame | AddItem | UpdateItem |
+    GroupItems | UngroupItems | TranslateItems | MoveLayer |
     SetMedia | LinkItem | AddConnection | AddSection | UpdateSection | AddStop |
     UpdateStop | MoveStory | ReorderStory | AddEffect | TimeEffect,
     Field(discriminator="op"),
@@ -523,6 +563,61 @@ class _Editor:
         frame["items"].append(item)
         self.edited_items.add(op.id)
 
+    def arrange_items(self, op: GroupItems | UngroupItems | TranslateItems | MoveLayer) -> None:
+        ids = op.ids if isinstance(op, (GroupItems, TranslateItems)) else [op.id]
+        chosen = set(ids)
+        if len(chosen) != len(ids):
+            raise ValueError("Include each object ID only once.")
+        pairs = [_lookup(self.items, key, "object") for key in ids]
+        frame = pairs[0][0]
+        if not isinstance(op, TranslateItems) and any(f is not frame for f, _ in pairs):
+            raise ValueError("Choose objects in a single frame.")
+        # Group IDs in old files can be reused in another frame. Always scope
+        # membership to the parent, including cross-frame translations.
+        groups = {(f["id"], obj["groupId"]) for f, obj in pairs if obj.get("groupId")}
+        members = [obj for f, obj in self.items.values() if
+                   obj["id"] in chosen or (f["id"], obj.get("groupId")) in groups]
+        if any(obj.get("locked") for obj in members):
+            raise ValueError("Unlock every affected object in Orbit before arranging it.")
+
+        if isinstance(op, GroupItems):
+            if groups:
+                raise ValueError("Ungroup existing members before creating a new group.")
+            if op.groupId.startswith("chart-") or any(o.get("groupId") == op.groupId for _, o in self.items.values()):
+                raise ValueError("Use a new group ID without the reserved chart- prefix.")
+            self.reserve(op.groupId)
+            for obj in members:
+                obj["groupId"] = op.groupId
+        elif isinstance(op, UngroupItems):
+            if not groups or any(group.startswith("chart-") for _, group in groups):
+                raise ValueError("Choose a member of an ordinary group. Charts must remain intact.")
+            for obj in members:
+                obj.pop("groupId", None)
+        elif isinstance(op, TranslateItems):
+            for obj in members:
+                for name, delta in (("x", op.dx), ("y", op.dy)):
+                    value = obj[name] + delta
+                    if not -10_000_000 <= value <= 10_000_000:
+                        raise ValueError("The translation would exceed the canvas limits.")
+                    obj[name] = value
+                self.edited_items.add(obj["id"])
+        else:
+            # Read the current paint order. The lookup index was built before
+            # this batch and may predate another layer move.
+            moving = {obj["id"] for obj in members}
+            block = [obj for obj in frame["items"] if obj["id"] in moving]
+            others = [obj for obj in frame["items"] if obj["id"] not in moving]
+            index = len(others) if op.position == "front" else 0
+            if op.aboveId is not None:
+                parent, anchor = _lookup(self.items, op.aboveId, "object")
+                if parent is not frame or op.aboveId in moving:
+                    raise ValueError("Choose a different layer in the same frame as the anchor.")
+                anchor_group = anchor.get("groupId")
+                index = max(i + 1 for i, obj in enumerate(others)
+                            if obj is anchor or (anchor_group and obj.get("groupId") == anchor_group))
+            others[index:index] = block
+            frame["items"] = others
+
     def edit_stop(self, op: AddStop | UpdateStop) -> None:
         if op.target is not None:
             self.check_target(op.target)
@@ -574,6 +669,8 @@ class _Editor:
                 patch = _changes(op)
             _item_patch(item, patch)
             self.edited_items.add(op.id)
+        elif isinstance(op, (GroupItems, UngroupItems, TranslateItems, MoveLayer)):
+            self.arrange_items(op)
         elif isinstance(op, LinkItem):
             _, item = _lookup(self.items, op.id, "object")
             if item["type"] in ("audio", "video") or item.get("href") or item.get("locked"):

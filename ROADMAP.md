@@ -183,3 +183,7 @@ The next research priorities are native editable PowerPoint output, cross-layer 
 ## Export options · v0.13.0
 
 Preview and reorder a subset of stops, export separate reveal pages, choose a PNG moment and size, or create a PowerPoint deck with editable text, simple artwork and pictures. Preserve the earlier image-based output. Verify the panel with `tests/publish.py`, Office XML and import with `tests/editable_slides.py`, and the MCP format with `tests/mcp_e2e.py --render` and `tests/render_mcp.py`.
+
+## Layer editing · v0.14.0
+
+Check `tests/layers.py` and `tests/gestures.py` for editor-only names, group locks, keyboard and touch commands, Ctrl/Cmd-drag duplication and movement precision. Run `tests/mcp_e2e.py` for atomic layering commands. Groups remain within one frame or the free canvas. MCP can shift objects in multiple frames together by a specified offset.

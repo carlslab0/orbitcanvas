@@ -111,6 +111,9 @@ export function newItem(type, properties = {}) {
   };
   if (type === 'drawing') Object.assign(item, normalizeDrawing(properties));
   if (properties.locked === true) item.locked = true;
+  if (typeof properties.layerName === 'string' && properties.layerName.trim()) {
+    item.layerName = properties.layerName.trim().slice(0, 80);
+  }
   if (Number.isFinite(properties.rotation)) item.rotation = Math.round(properties.rotation) % 360;
   if (Number.isFinite(properties.opacity)) item.opacity = Math.max(0, Math.min(100, properties.opacity));
   if (validId(properties.groupId)) item.groupId = properties.groupId;

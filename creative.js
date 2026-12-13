@@ -22,6 +22,22 @@ export function groupMembers(frame, id, individual = false) {
   return individual || !item.groupId ? [item] : frame.items.filter(entry => entry.groupId === item.groupId);
 }
 
+// Layer rows run front-to-back, while the canvas paints back-to-front.
+// Keep the group's internal order even when its members were interleaved.
+export function moveLayer(frame, itemId, aboveId) {
+  const members = new Set(groupMembers(frame, itemId));
+  if (!members.size || [...members].some(item => item.locked)) return;
+  const others = frame.items.filter(item => !members.has(item));
+  let index = 0;
+  if (aboveId != null) {
+    const anchor = groupMembers(frame, aboveId).at(-1);
+    if (!anchor || members.has(anchor)) return;
+    index = others.indexOf(anchor) + 1;
+  }
+  others.splice(index, 0, ...members);
+  return others.some((item, i) => item !== frame.items[i]) ? others : undefined;
+}
+
 export function groupSelection(frame, items, release) {
   const groupId = makeId('group');
   const ids = new Set(items.map(item => item.groupId).filter(Boolean));
@@ -159,4 +175,95 @@ export function guideMarkup(guides, scale) {
       : `top:${position}px;left:${start}px;height:${1.5 / scale}px;width:${length}px`;
     return '<span class="snap-guide" style="' + style + '"></span>';
   }).join('');
+}
+
+// Prefer the first open area near the usual insertion point. Score a bounded
+// grid, independent of the number of items on the canvas. Explicit drops skip it.
+export function suggestPlacement(frame, item, obstacles) {
+  const box = visualBox(item);
+  const x = item.x, y = item.y, w = box.w, h = box.h;
+  const roomX = frame.w - w, roomY = frame.h - h;
+  if (roomX < 0 || roomY < 0 || !obstacles.length) return;
+  const margin = Math.min(8, frame.w * .02, frame.h * .02);
+  let cost = Infinity;
+  function candidate(left, top) {
+    left = Math.max(0, Math.min(roomX, left));
+    top = Math.max(0, Math.min(roomY, top));
+    const distance = Math.hypot((left - box.x) / frame.w, (top - box.y) / frame.h);
+    let loss = distance * .025;
+    for (const other of obstacles) {
+      const dx = Math.min(left + w, other.x + other.w + margin) - Math.max(left, other.x - margin);
+      const dy = Math.min(top + h, other.y + other.h + margin) - Math.max(top, other.y - margin);
+      if (dx > 0 && dy > 0) loss += dx * dy * (other.weight || 1) / (w * h);
+      if (loss >= cost) return;
+    }
+    cost = loss;
+    item.x = Math.round(x + left - box.x);
+    item.y = Math.round(y + top - box.y);
+  }
+  candidate(box.x, box.y);
+  if (!cost) return;
+  for (let row = 0; row <= 12; row++) {
+    for (let col = 0; col <= 12; col++) {
+      candidate(margin + (roomX - 2 * margin) * col / 12, margin + (roomY - 2 * margin) * row / 12);
+    }
+  }
+}
+
+// A native dialog provides focus containment, Escape and a clickable backdrop.
+// Its buttons use the same commands as the keyboard and inspector.
+export function commandMenu({ x, y, title, commands, icon }) {
+  const menu = document.createElement('dialog');
+  menu.id = 'canvas-commands';
+  menu.setAttribute('aria-labelledby', 'canvas-command-title');
+  const label = document.createElement('h2');
+  label.id = 'canvas-command-title';
+  label.textContent = title;
+  menu.append(label);
+  const buttons = [];
+  for (const [id, glyph, caption, run, hint] of commands) {
+    const button = document.createElement('button');
+    button.dataset.command = id;
+    button.innerHTML = icon(glyph);
+    button.append(document.createTextNode(caption));
+    if (hint) {
+      const key = document.createElement('kbd');
+      key.textContent = hint;
+      button.append(key);
+    }
+    button.onclick = () => {
+      menu.close();
+      menu.remove();
+      run();
+    };
+    menu.append(button);
+    buttons.push(button);
+  }
+  menu.onkeydown = event => {
+    const index = buttons.indexOf(document.activeElement);
+    const target = { ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: buttons.length - 1 };
+    if (!Object.hasOwn(target, event.key)) return;
+    event.preventDefault();
+    buttons[(target[event.key] + buttons.length) % buttons.length].focus();
+  };
+  // A long press can synthesize a click on the menu just opened at
+  // pointerup. Require a fresh press before acting, including on the backdrop.
+  let pressed = false;
+  menu.addEventListener('pointerdown', () => { pressed = true; }, true);
+  menu.addEventListener('click', event => {
+    if (event.detail && !pressed) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    } else if (event.target === menu) menu.close();
+  }, true);
+  const dismiss = () => menu.close();
+  menu.onclose = () => {
+    window.removeEventListener('resize', dismiss);
+    menu.remove();
+  };
+  document.body.append(menu);
+  menu.showModal();
+  menu.style.left = Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 8)) + 'px';
+  window.addEventListener('resize', dismiss);
 }
