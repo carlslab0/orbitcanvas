@@ -2,6 +2,52 @@
 
 Connect an MCP client to a dedicated folder of editable Orbit presentations. This optional Python process can inspect a story, lay out supplied content, edit a deck and render it locally. It uses no model, cloud generation service or API key. The regular editor, standalone HTML editor and file exports work independently.
 
+## Connect Codex or Claude
+
+In Orbit open **File → MCP workspace → Client setup**. Choose the app on your computer. The quick setup makes a dedicated **Orbit Decks** folder in your home directory. Clients start the local server as needed over stdio. No API key, public port or login to Orbit is required.
+
+- **Claude Desktop** — download **Orbit.mcpb** and open it in Claude. Review the unsigned extension before installing it. A version and policy supporting local MCPB 0.4 extensions with uv are required. This extension is read-only. If it is unavailable or you need editing, choose the terminal method instead. Use just one method at a time.
+- **Codex** — copy the setup command. It uses the Codex CLI when available. Without it, the installer can add a new Orbit entry to the user configuration, preserving existing contents and backing up the file.
+- **Claude Code** — install the Claude CLI, then copy the setup command. Orbit registers at user scope so it works across projects.
+
+On a trusted HTTPS host with [uv](https://docs.astral.sh/uv/getting-started/installation/) installed locally, run the single command shown in Orbit. For example, after deploying the 0.33.0 website to orbit.carlslab.de, choose one of these commands.
+
+```sh
+uv run --no-project https://orbit.carlslab.de/assets/orbit-connect.py codex
+uv run --no-project https://orbit.carlslab.de/assets/orbit-connect.py claude-code
+```
+
+For a private preview, a standalone editor or a host that requires login, download **Orbit-Connect.py** from Client setup. In its download folder run one of these commands. On Windows with Python, replace **python3** with **py**. If the browser renamed the download, use its actual filename.
+
+```sh
+python3 -I Orbit-Connect.py codex
+python3 -I Orbit-Connect.py claude-code
+python3 -I Orbit-Connect.py claude-desktop
+```
+
+The installer works with Python 3.11+ or **uv run --no-project Orbit-Connect.py codex**. It installs dependencies into a private versioned environment under **~/.orbit**, checks server startup and registers only the chosen client. Internet access is normally needed on first setup. The file can be removed afterwards. Review any downloaded code before running it.
+
+### Share your first presentation
+
+1. Restart your client. Open **File → MCP workspace → Deck files** in Orbit.
+2. Choose **Orbit Decks** in your home directory and save a new copy. If your browser cannot pick a folder, use **Download copy** and move the downloaded file there. Notes are omitted by default. Share only decks you intend the client to read.
+3. Ask the client “Use Orbit to list my decks and show the story map for the first one.” If the folder is empty, check where the file was saved and make sure it ends in **.orbit.json**.
+4. To edit, enable **Allow creating and editing decks** before copying the command, or append **--allow-write**. After a client edit, use **Refresh → Review** in Deck files, or open the updated file as a new project. Your original browser project stays separate.
+
+Repeating the same registration leaves it alone. To change one, first check the existing settings. If appropriate, add **--replace** to the updated command. Without a Codex CLI, change an existing Orbit entry in Codex settings instead. For Claude Desktop, quit the app before using the terminal fallback. A prior JSON configuration gets a private backup. Keep backups private.
+
+To disconnect, remove the Orbit extension or the **orbit** MCP entry in your client and restart it. For the CLIs, use **codex mcp remove orbit** or **claude mcp remove --scope user orbit**. Removing a connection leaves your projects intact.
+
+For another folder, add **--workspace "/absolute/path/to/Orbit Decks"**. For image libraries and rendering, install the full package below. A source or wheel installation supports **--connect codex**, **--connect claude-code** or **--connect claude-desktop** in place of **--print-config**.
+
+### Self-host the setup page
+
+Build the static site with **python3 tools/build_site.py Orbit-website.zip**. Extract the contents at your existing web root, preserving any API routes and files you manage separately. Keep the installer at **assets/orbit-connect.py** available as a static HTTPS download. Do not execute it on the web server. The zip also includes **Orbit.mcpb** at the root.
+
+Link directly to **/?connect=codex**, **/?connect=claude-code** or **/?connect=claude**. Links select instructions only. Hosting this site creates no public MCP endpoint. Claude web connectors or a remote Codex environment cannot see a folder on your laptop. Only the device running the MCP process has access to that folder.
+
+Maintainers should run **python3 tools/build_connect.py --out-dir dist** after server, manifest or template changes. Verify the generated installer with **python3 tools/build_connect.py --check**. The lightweight bundle uses the same server source as the full wheel, with no browser renderer or local photo library enabled.
+
 ## Try the map without installing anything
 
 In Orbit, open the menu next to the presentation title and choose **MCP workspace → Story map**. This is a local preview using the open browser project. It needs no MCP connection, reads no workspace files and works offline.
@@ -14,7 +60,7 @@ The release kit contains the editor, a Python wheel, an example deck folder and 
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install orbitcanvas_mcp-0.32.0-py3-none-any.whl
+.venv/bin/python -m pip install orbitcanvas_mcp-0.33.0-py3-none-any.whl
 .venv/bin/orbit-mcp --workspace decks --check
 .venv/bin/orbit-mcp --workspace decks --print-config
 ```
@@ -23,7 +69,7 @@ python3 -m venv .venv
 
 ```powershell
 py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.32.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.33.0-py3-none-any.whl
 .venv\Scripts\orbit-mcp.exe --workspace decks --check
 .venv\Scripts\orbit-mcp.exe --workspace decks --print-config
 ```
@@ -335,7 +381,7 @@ npm install --prefix ../orbit-apps-test --ignore-scripts @modelcontextprotocol/e
 python tests/apps_bridge.py ../orbit-apps-test
 python -m pip install setuptools wheel
 python tools/build_mcp.py --out-dir dist
-python tests/wheel_install.py dist/orbitcanvas_mcp-0.32.0-py3-none-any.whl
+python tests/wheel_install.py dist/orbitcanvas_mcp-0.33.0-py3-none-any.whl
 ```
 
 The packaged-server smoke test installs into an isolated environment with access to the test interpreter's packages. It runs outside the checkout. The wheel includes the editor and its third-party license files. No user presentations are bundled in the wheel.

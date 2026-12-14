@@ -1,7 +1,7 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.32.0-studio';
+const version = prefix + '0.33.0-connect';
 const assets = [
   './', './index.html', './help.html', './orbit_mcp/story_map.html', './audience.html', './app.js', './model.js',
   './story.js', './animation.js', './playback.js', './library.js', './sharing.js',
@@ -13,10 +13,14 @@ const assets = [
   './assets/jszip.min.js', './assets/pptxgen.min.js',
 ].map(path => new URL(path, self.registration.scope).href);
 
+const installer = new URL('./assets/orbit-connect.py', self.registration.scope).href;
+
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(version);
     await cache.addAll(assets.map(url => new Request(url, { cache: 'reload', redirect: 'error' })));
+    // Some hosts block Python downloads. Editor availability takes priority.
+    try { await cache.add(new Request(installer, {cache:'reload', redirect:'error'})); } catch {}
     await self.skipWaiting();
   })());
 });
@@ -33,6 +37,6 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   url.search = '';
   url.hash = '';
-  if (!assets.includes(url.href)) return;
+  if (url.href !== installer && !assets.includes(url.href)) return;
   event.respondWith((async () => (await (await caches.open(version)).match(url.href)) || fetch(event.request))());
 });
