@@ -182,3 +182,72 @@
   .presenter-tool-layer { forced-color-adjust: none; }
   .presenter-highlights button[aria-pressed="true"] { border-color: Highlight; }
 }
+
+[data-presenter-local][data-presenter-tool="pen"] .presenter-tool-layer {
+  pointer-events: auto;
+  cursor: crosshair !important;
+}
+
+.presenter-ink {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.presenter-ink path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3.5px;
+  vector-effect: non-scaling-stroke;
+}
+
+.presenter-ink path:first-child {
+  stroke: #171229;
+  stroke-width: 6px;
+  opacity: .8;
+}
+
+.presenter-highlights-panel button[data-highlight-mode="pen"] svg { color: #ffd36e; }
+.presenter-highlights-panel { max-height: calc(100dvh - 60px); overflow: auto; overscroll-behavior: contain; }
+.presenter-ink-options { display: grid; gap: 6px; margin: 4px 3px 1px; padding-top: 6px; border-top: 1px solid #ffffff27; }
+.presenter-ink-options[hidden] { display: none; }
+.presenter-ink-colors, .presenter-ink-actions { display: grid; gap: 5px; }
+.presenter-ink-colors { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.presenter-ink-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.presenter-highlights-panel .presenter-ink-options button {
+  justify-content: center;
+  min-width: 0;
+  padding-inline: 3px;
+  border-color: #ffffff29;
+  background: #ffffff08;
+  font-size: 11px;
+  text-align: center;
+}
+.presenter-highlights-panel .presenter-ink-options button:hover:enabled { background: #4a3e70; }
+.presenter-highlights-panel .presenter-ink-options button:disabled { cursor: default; opacity: .45; }
+.presenter-highlights-panel .presenter-ink-swatch[aria-pressed="true"] { border-color: var(--ink-swatch); background: #ffffff21; }
+.presenter-highlights-panel .presenter-ink-options .presenter-ink-swatch {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 41px;
+  font-size: 9px;
+}
+
+.presenter-ink-dot {
+  width: 13px;
+  height: 13px;
+  border: 1px solid #0006;
+  border-radius: 50%;
+  background: var(--ink-swatch);
+}
+
+@media (forced-colors: active) {
+  .presenter-ink-dot { forced-color-adjust: none; }
+}

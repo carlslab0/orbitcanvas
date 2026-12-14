@@ -17,7 +17,7 @@ Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on
 - Try **First flight** at [localhost:3000/?demo=first-flight](http://localhost:3000/?demo=first-flight) when running the editor. Choose **Templates → First flight → Use** to open an editable copy. Generate the same example with `node examples/flightpath.mjs > flightpath.orbit.json`.
 - Shift-click frame backgrounds or use **Multi**. Drag, align, distribute and duplicate several frames with their internal story and notes. Use **Add zoom-out stop** to visit the whole selection in one step.
 - Select several objects and open **Animate**. Play them together or open **Timing** to stagger their entrances. Preview fades, rises, wipes and pops. Rewind or skip a group in one press.
-- In Present or offline HTML, use **L** for a laser pointer, **S** for a spotlight and **B** to blank the screen. **Esc** clears a tool. Open an unlisted frame from a wide view, then return to the same reveal with Next.
+- In Present or offline HTML, use **P** to draw temporary ink, **L** for a laser pointer, **S** for a spotlight and **B** to blank the screen. **Esc** clears a tool. Open an unlisted frame from a wide view, then return to the same reveal with Next.
 - Compare up to three bar or line series. Paste a table with a header row or edit the data directly. Play a local audio or video clip on entry, loop it, or start muted.
 - Search, sort, star and file local decks in folders. The organization stays in the browser. The optional [MCP server](MCP.md) can edit timings, playback flags and series data.
 - The [release notes](RELEASE.md) cover compatibility and known limits. The in-app Help has step-by-step instructions.
@@ -142,6 +142,7 @@ python3 tests/video_show.py http://localhost:3000/
 python3 tests/headings.py http://localhost:3000/
 python3 tests/photo.py http://localhost:3000/
 python3 tests/connections.py http://localhost:3000/
+python3 tests/presenter_ink.py http://localhost:3000/
 python3 tests/camera_flight.py http://localhost:3000/
 python3 tests/media_trim.py http://localhost:3000/
 python3 tests/backdrop.py http://localhost:3000/

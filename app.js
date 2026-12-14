@@ -1969,6 +1969,7 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
   const wasTemporary = Boolean(temporaryFrame);
   if (frame && !wasTemporary) returnCursor = effectCursor;
   presentationIndex = clamp(index, -1, presentationSteps.length - 1);
+  if (!resize && (previous !== presentationIndex || frame !== temporaryFrame)) presenterTools.clearInk(false);
   if (!resize && !frame) pace.visit(presentationIndex);
   temporaryFrame = frame;
   const step = frame ? { target: { type: 'frame', frameId: frame.id } } : presentationSteps[presentationIndex];

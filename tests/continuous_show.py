@@ -67,7 +67,7 @@ def check_landing(stage):
     assert max(abs(x),abs(y)) < 1, (x,y)
 
 
-def show(browser,url,loops,interval):
+def show(browser,url,loops,interval,ink=False):
     errors = []
     ctx = browser.new_context(viewport=dict(width=1480,height=900))
     ctx.on('weberror',lambda e: errors.append(str(e.error)[:150]))
@@ -84,6 +84,11 @@ def show(browser,url,loops,interval):
     display = projector(page)
     page.select_option('.playback-tools select',str(interval))
     page.click('.repeat-toggle')
+    if ink:
+        from presenter_ink import PAINT, feature, draw, expect_position, expect_pen
+        page.keyboard.press('p')
+        expect_pen(page)
+        expect_pen(display)
     page.click('#pace-restart')
     start = time.monotonic()
     page.click('.auto-toggle')
@@ -116,9 +121,21 @@ def show(browser,url,loops,interval):
             width,height = [(1280,720),(1024,768),(720,960),(1600,900)][visits%4]
             display.set_viewport_size(dict(width=width,height=height))
             stage_at(display,stop,visible)
+        if ink:
+            if visible:
+                draw(page,feature(page,.27,.23),feature(page,.7,.84))
+                expect(page.locator(PAINT)).to_have_count(1)
+                expect(display.locator(PAINT)).to_have_count(1)
+                expect_position(page)
+                expect_position(display)
+            else:
+                expect(page.locator(PAINT)).to_have_count(0)
+                expect(display.locator(PAINT)).to_have_count(0)
         if step and at == 13 and step//28%2 == 1 and interval >= 5:
             display.close()
             display = projector(page,stop,visible)
+            if ink:
+                expect_position(display)
         if step and step%7 == 6:
             elapsed = seconds(page.inner_text('#elapsed'))
             assert abs(elapsed - (now-start)) <= 2.5, (elapsed,now-start)
@@ -147,9 +164,10 @@ if __name__ == '__main__':
     parser.add_argument('url',nargs='?',default='http://127.0.0.1:3000/')
     parser.add_argument('--engine',choices=['chromium','firefox','webkit'],default='chromium')
     parser.add_argument('--loops',type=int,default=1)
+    parser.add_argument('--ink',action='store_true',help='Draw on every reveal and check projector alignment and clearing.')
     parser.add_argument('--interval',type=int,choices=[2,5,10,15,30,60],default=2)
     args = parser.parse_args()
     with sync_playwright() as pw:
         browser = getattr(pw,args.engine).launch()
-        show(browser,args.url,max(1,args.loops),args.interval)
+        show(browser,args.url,max(1,args.loops),args.interval,args.ink)
         browser.close()

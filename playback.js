@@ -1,7 +1,7 @@
 import { setupNavigator } from './navigator.js';
 import { setupStageFocus } from './focus.js';
 import { bindClipRange, syncMedia } from './media.js';
-import { setupPresenterTools, paintPresenterTools, mapPresenterPoint } from './presenter.js';
+import { setupPresenterTools, paintPresenterTools, mapPresenterPoint, presenterInkConfig } from './presenter.js';
 import { cameraFlight, motionCurve, pointOnCurve } from './story.js';
 
 // These functions are also embedded in the offline HTML file. Keep them self-contained.
@@ -311,6 +311,9 @@ export function setupPlaybackTools(stage, next, back, ended, restart, report) {
     if (ownsScreen && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   });
   stage.addEventListener('click', event => {
+    // Choosing Pen pauses a running show once. If the presenter explicitly
+    // resumes autoplay, completing a stroke should not pause it again.
+    if (stage.dataset.presenterTool === 'pen' && event.target.closest('.presenter-tool-layer')) return;
     if (canvas.contains(event.target) || event.target.closest('.presentation-controls')) stop();
   }, true);
   stage.addEventListener('keydown', event => {
@@ -360,6 +363,7 @@ export function startReader(data, live = false, localSession) {
     paintView(stage, view, cursor, innerWidth, innerHeight, false,
       animateCue ? view.effects[cursor - 1] : undefined);
     if (lastView !== view) {
+      if (!live && lastView) presenterTools.clearInk();
       motion?.cancel();
       world.querySelectorAll('audio,video').forEach(player => player.pause());
       if (lastView && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -496,6 +500,7 @@ export function startReader(data, live = false, localSession) {
     index = index < 0 ? -1 : updated >= 0 ? updated : Math.min(index, snapshot.steps.length - 1);
     cursor = updated < 0 ? 0 : Math.min(cursor, snapshot.steps[updated].effects.length);
     explore.reset();
+    presenterTools.clearInk();
     load(snapshot);
     draw();
   };
@@ -529,7 +534,7 @@ export async function embedPictures(snapshot) {
 }
 
 export function readerScript() {
-  return [setupNavigator, motionCurve, pointOnCurve, cameraFlight, paintEffects, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, bindClipRange, syncMedia, mapPresenterPoint, paintPresenterTools, setupPresenterTools, startReader].join('\n');
+  return [setupNavigator, motionCurve, pointOnCurve, cameraFlight, paintEffects, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, bindClipRange, syncMedia, mapPresenterPoint, presenterInkConfig, paintPresenterTools, setupPresenterTools, startReader].join('\n');
 }
 
 export function offlineFile(data, css) {

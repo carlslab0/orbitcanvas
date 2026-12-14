@@ -219,3 +219,7 @@ Check `tests/photo.py` for gestures, mirrored crop, masks, filtered PowerPoint p
 ## Curved frame connections · v0.22.0
 
 Check `tests/connections.py` for gestures, style changes, reversal, duplication and narrow-screen playback. Run `node tests/frame_selection.mjs` to verify wide view geometry across 432 combinations of position, size and curvature. `tests/test_connections.py` covers the MCP editor and viewer projection.
+
+## Presenter pen · v0.23.0
+
+Check `tests/presenter_ink.py` and `tests/presenter_tools.py` for mark alignment across screens, undo and clear, touch, navigation, and private annotation data. The offline player embeds its own copy of these controls.
