@@ -33,3 +33,14 @@
 }
 .rich-inline:not(:popover-open) { display:none }
 .rich-inline [role=group] { grid-template-columns:repeat(4,minmax(0,1fr)) }
+
+.text-overflow {
+  display:flex; align-items:center; justify-content:space-between; gap:4px;
+  padding:4px 5px 4px 10px; background:#fff3dc; border-radius:8px;
+  font-size:12px; color:#804416; font-weight:580;
+}
+.inspector-panel #fit-text {
+  min-height:32px; border:1px solid #e4c69f; border-radius:6px; background:white;
+  font-size:12px; color:#693910;
+}
+.inspector-panel #fit-text:hover { background:#fff9ed }

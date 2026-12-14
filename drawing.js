@@ -77,14 +77,16 @@ function inkPoints(ink, pressure, x, y) {
   });
 }
 
-// Use identical midpoint smoothing for the centerline and the edges of a nib.
-// A continuous filled outline avoids seams between translucent or scaled samples.
+// The two edges of a filled nib are traced in opposite directions. Start
+// and end them with matching half segments so the edges don't cross or
+// pinch shut on a quick curve with just a handful of samples.
 const xy = p => rounded(p.x) + ',' + rounded(p.y);
-function curve(points) {
-  let path = '';
+const mid = (a,b) => ({ x: (a.x+b.x)/2, y: (a.y+b.y)/2 });
+function curve(points, symmetric = false) {
+  let path = symmetric && points.length > 2 ? ' L' + xy(mid(points[0], points[1])) : '';
   for (let i = 1; i < points.length - 1; i++) {
     const a = points[i], b = points[i + 1];
-    path += ' Q' + xy(a) + ' ' + xy({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    path += ' Q' + xy(a) + ' ' + xy(mid(a,b));
   }
   return path + ' L' + xy(points.at(-1));
 }
@@ -92,10 +94,9 @@ function inkPath(points) {
   return 'M' + xy(points[0]) + (points.length === 1 ? ' l0,0' : curve(points));
 }
 const radius = (width, force) => width * (.2 + .8 * force) / 2;
-function nibPath(points, width) {
+function nibEdges(points, width) {
   const left = [], right = [];
   let nx = 0, ny = 1, force = points[0].force;
-  const arc = r => ' A' + rounded(r) + ',' + rounded(r) + ' 0 0 0 ';
   for (let i = 0; i < points.length; i++) {
     const p = points[i], a = points[i - 1] ?? p, b = points[i + 1] ?? p;
     const dx = b.x - a.x, dy = b.y - a.y;
@@ -106,9 +107,13 @@ function nibPath(points, width) {
     left.push({ x: p.x + nx * r, y: p.y + ny * r });
     right.push({ x: p.x - nx * r, y: p.y - ny * r });
   }
-  right.reverse();
-  return 'M' + xy(left[0]) + curve(left) + arc(radius(width, force)) + xy(right[0]) +
-    curve(right) + arc(radius(width, points[0].force)) + xy(left[0]) + 'Z';
+  return { left, right: right.reverse(), start: radius(width, points[0].force), end: radius(width, force) };
+}
+function nibPath(points, width) {
+  const { left, right, start, end } = nibEdges(points, width);
+  const arc = r => ' A' + rounded(r) + ',' + rounded(r) + ' 0 0 0 ';
+  return 'M' + xy(left[0]) + curve(left, true) + arc(end) + xy(right[0]) +
+    curve(right, true) + arc(start) + xy(left[0]) + 'Z';
 }
 
 // Test against the actual ink, including rotated objects. Sweep between input
@@ -126,9 +131,9 @@ function crosses(a, b, c, d, r) {
 }
 // Subdivide the same quadratic segments used in the SVG. Long gaps between
 // samples otherwise make a sparse curve erasable only along its control polygon.
-function flattenStroke(points) {
+function flattenStroke(points, symmetric = false) {
   const result = [points[0]];
-  const mid = (a,b) => ({x: (a.x+b.x)/2, y: (a.y+b.y)/2, radius: (a.radius+b.radius)/2});
+  if (symmetric && points.length > 2) result.push(mid(points[0],points[1]));
   const split = (a,b,c,depth) => {
     if (!depth || distanceToLine(b,a,c) <= .6) { result.push(c); return; }
     const l = mid(a,b), r = mid(b,c), m = mid(l,r);
@@ -142,14 +147,54 @@ function flattenStroke(points) {
   return result;
 }
 
-function enclosed(point, polygon) {
-  let inside = false;
+function enclosed(point, polygon, nonzero = false) {
+  let winding = 0;
   for (let i=0, j=polygon.length-1; i<polygon.length; j=i++) {
     const a=polygon[i], b=polygon[j];
     if ((a.y > point.y) !== (b.y > point.y) &&
-        point.x < a.x + (b.x-a.x) * (point.y-a.y) / (b.y-a.y)) inside = !inside;
+        point.x < a.x + (b.x-a.x) * (point.y-a.y) / (b.y-a.y)) winding += b.y > a.y ? 1 : -1;
   }
-  return inside;
+  return nonzero ? winding !== 0 : winding % 2 !== 0;
+}
+
+function strokeHitTest(item, matrix) {
+  const width = Math.min(item.strokeWidth, item.w, item.h);
+  const scale = Math.hypot(matrix.a, matrix.b);
+  const map = size => u => width / 2 + u * (size - width) / 100;
+  const screen = p => new DOMPoint(p.x, p.y).matrixTransform(matrix);
+  const pressure = item.variant === 'pen' && item.pressure;
+  const points = inkPoints(item.ink, pressure, map(item.w), map(item.h));
+  const sweep = (line,a,b,r) => line.some((p,i) => crosses(a,b,p,line[i-1] ?? p,r));
+  if (!pressure) {
+    const line = flattenStroke(points.map(screen));
+    return (a,b,r) => sweep(line, a, b, r + width * scale / 2);
+  }
+  // Follow the same tapered outline and round caps as the SVG. Applying the
+  // thickest sample across an entire segment erases nearby fine lines by mistake.
+  const { left, right, start, end } = nibEdges(points, width);
+  const outline = flattenStroke(left.map(screen), true).concat(flattenStroke(right.map(screen), true));
+  const first = screen(points[0]), last = screen(points.at(-1));
+  return (a,b,r) => distanceToLine(first,a,b) <= start * scale + r ||
+    distanceToLine(last,a,b) <= end * scale + r || enclosed(a, outline, true) || sweep(outline,a,b,r);
+}
+
+// Restrict a fast eraser sweep to the portion that can touch a frame.
+// Otherwise the same movement can hit clipped ink outside the frame and
+// enter the frame through an empty part of its border.
+function hitInFrame(test, frame, a, b, r) {
+  let enter = 0, exit = 1;
+  const clip = (start, delta, min, max) => {
+    if (!delta) return min <= start && start <= max;
+    const t0 = (min - start) / delta, t1 = (max - start) / delta;
+    enter = Math.max(enter, Math.min(t0,t1));
+    exit = Math.min(exit, Math.max(t0,t1));
+    return enter <= exit;
+  };
+  const dx = b.x - a.x, dy = b.y - a.y;
+  if (!clip(a.x, dx, frame.left - r, frame.right + r) ||
+      !clip(a.y, dy, frame.top - r, frame.bottom + r)) return false;
+  const point = t => ({ x: a.x + dx*t, y: a.y + dy*t });
+  return test(enter ? point(enter) : a, exit < 1 ? point(exit) : b, r);
 }
 
 function eraserTargets(viewport, items) {
@@ -162,24 +207,16 @@ function eraserTargets(viewport, items) {
     if (!matrix) continue;
     const bounds = node.getBoundingClientRect();
     const clip = node.closest('.frame:not(.free-layer)')?.getBoundingClientRect();
-    const width = Math.min(item.strokeWidth, item.w, item.h);
-    const scale = Math.hypot(matrix.a, matrix.b);
-    const map = size => u => width / 2 + u * (size - width) / 100;
-    let points;
+    if (clip && (bounds.right <= clip.left || bounds.left >= clip.right ||
+        bounds.bottom <= clip.top || bounds.top >= clip.bottom)) continue;
+    let test;
     const hit = (a,b,r) => {
       const minX = Math.min(a.x,b.x) - r, maxX = Math.max(a.x,b.x) + r;
       const minY = Math.min(a.y,b.y) - r, maxY = Math.max(a.y,b.y) + r;
       const outside = rect => rect.right < minX || rect.left > maxX || rect.bottom < minY || rect.top > maxY;
       if (outside(bounds) || (clip && outside(clip))) return false;
-      points ??= flattenStroke(inkPoints(item.ink, item.variant === 'pen' && item.pressure, map(item.w), map(item.h))
-        .map(p => {
-          const point = new DOMPoint(p.x, p.y).matrixTransform(matrix);
-          return { x: point.x, y: point.y, radius: radius(width * scale, p.force) };
-        }));
-      return points.some((p,i) => {
-        const q = points[i-1] ?? p;
-        return crosses(a,b,p,q,r + Math.max(p.radius, q.radius));
-      });
+      test ??= strokeHitTest(item, matrix);
+      return clip ? hitInFrame(test,clip,a,b,r) : test(a,b,r);
     };
     targets.push({ node, id: item.id, hit });
   }
@@ -282,14 +319,44 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
   // on lift and eat only their matching native click, even if a tool switch
   // replaced the button. Keyboard activation and color/range inputs stay native.
   let tap, lifted;
+  // A palm can land on Undo or Done while the Pencil is down, and lift
+  // after the stroke ends. Preventing pointerdown alone still allows a
+  // native click, including on browsers that synthesize it after pointerup.
+  const contacts = new Map();
+  function rememberLift(event) {
+    lifted = { x:event.clientX, y:event.clientY, time:event.timeStamp };
+  }
   document.addEventListener('pointerdown', event => {
     lifted = tap = undefined;
-    if (mode !== 'draw' || !event.isPrimary || event.pointerType !== 'touch') return;
+    if (!mode || event.pointerType !== 'touch') return;
+    const palm = gesture?.pointerType === 'pen';
+    contacts.set(event.pointerId, palm);
+    if (palm) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    if (mode !== 'draw' || !event.isPrimary) return;
     const button = event.target.closest('button');
     if (button && panel.contains(button)) {
       tap = { id:event.pointerId, button, x:event.clientX, y:event.clientY };
     }
   }, true);
+  for (const type of ['pointerup','pointercancel']) {
+    document.addEventListener(type, event => {
+      const palm = contacts.get(event.pointerId);
+      contacts.delete(event.pointerId);
+      if (!palm) return;
+      if (type === 'pointerup') rememberLift(event);
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, true);
+  }
+  // Native range controls can respond to Touch Events even when the matching
+  // Pointer Event was prevented. Keep the next stroke's weight unchanged.
+  panel.addEventListener('touchstart', event => {
+    if (gesture?.pointerType === 'pen' && event.cancelable) event.preventDefault();
+  }, { passive: false });
   panel.addEventListener('pointercancel', () => { tap = undefined; });
   panel.addEventListener('pointerup', event => {
     const start = tap;
@@ -297,7 +364,7 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
     if (start?.id !== event.pointerId ||
         Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10 ||
         !start.button.contains(document.elementFromPoint(event.clientX, event.clientY))) return;
-    lifted = { x:event.clientX, y:event.clientY, time:event.timeStamp };
+    rememberLift(event);
     start.button.click();
   });
   document.addEventListener('click', event => {
@@ -344,6 +411,7 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
     panel.hidden = false;
     viewport.classList.add('drawing-active');
     viewport.classList.toggle('ink-mode', next === 'draw');
+    if (next === 'draw' && viewport.clientHeight < 300) panel.classList.add('folded');
     drawButton.setAttribute('aria-pressed', String(mode === 'draw'));
     shapesButton.setAttribute('aria-pressed', String(mode === 'shapes'));
     const selectButton = document.getElementById('select-tool');
@@ -390,6 +458,7 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
     if (event.pointerType === 'pen') detectPencil();
   });
   function drawControls() {
+    hideHover();
     const erasing = brush === 'eraser', lasso = brush === 'lasso';
     const { color, size } = lasso ? settings.pen : current();
     const colorNames = brush === 'marker' ? ['Yellow','Pink','Orange','Mint','Sky','Lilac']
@@ -569,16 +638,16 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
   }
   document.addEventListener('keydown', onKey, true);
   document.addEventListener('pointerdown', event => {
-    if (gesture?.pointerType === 'pen' && event.pointerType === 'touch' && !viewport.contains(event.target)) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      return;
-    }
     if (!mode || viewport.contains(event.target) || panel.contains(event.target) ||
         event.target.closest('#draw-tool,#shapes-tool,#undo,#redo,.canvas-tools,#minimap')) return;
     cancel();
   }, true);
-  window.addEventListener('blur', () => { discard(); resetTouches(); });
+  window.addEventListener('blur', () => {
+    tap = undefined;
+    contacts.clear();
+    discard();
+    resetTouches();
+  });
 
   // Touch navigation has its own pointer set. A Pencil can take over from a
   // tentative finger mark, and fingers never take capture away from a pen.
@@ -651,6 +720,14 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
     gesture.points.push(point);
     if (Math.abs(point.force - .5) > .005) gesture.hasForce = true;
   }
+  function showEraser(x, y, size) {
+    preview.hidden = false;
+    preview.classList.add('eraser-tip');
+    preview.style.cssText = `left:${x-size/2}px;top:${y-size/2}px;width:${size}px;height:${size}px`;
+  }
+  function hideHover() {
+    if (!gesture && !preview.hidden) discard();
+  }
   function refreshPreview() {
     pending = undefined;
     if (!gesture) return;
@@ -658,8 +735,7 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
     const { variant, color, size, points, first, end, shift } = gesture;
     const variable = gesture.variable && gesture.hasForce;
     if (gesture.erased) {
-      preview.classList.add('eraser-tip');
-      preview.style.cssText = `left:${end.x - size / 2}px;top:${end.y - size / 2}px;width:${size}px;height:${size}px`;
+      showEraser(end.x, end.y, size);
     } else if (variant === 'lasso') {
       if (!preview.firstChild) {
         preview.style.cssText = 'inset:0';
@@ -717,11 +793,15 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
 
   viewport.addEventListener('pointerdown', event => {
     if (!mode) return;
-    if (!gesture && event.button !== 0) return; // Right-drag can still pan.
+    hideHover();
+    // Let the editor pan on Space+drag or right drag between strokes.
+    if (!gesture && !fingers.size && (event.button !== 0 || viewport.classList.contains('pan-mode'))) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     const id = event.pointerId;
     if (mode === 'draw' && event.pointerType === 'pen') {
+      // Include a resting hand that arrived just before the pen.
+      for (const id of contacts.keys()) contacts.set(id, true);
       if (gesture?.pointerType === 'touch') discard();
       resetTouches();
       detectPencil();
@@ -747,7 +827,16 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
     begin(event);
     refreshPreview();
   }, true);
+  viewport.addEventListener('pointerleave', hideHover);
   viewport.addEventListener('pointermove', event => {
+    // Hover-capable pens and mice can check the eraser footprint before
+    // contact. A hover never runs the hit test or changes the presentation.
+    if (!gesture && mode === 'draw' && brush === 'eraser' && !fingers.size &&
+        !event.buttons && event.pointerType !== 'touch' && !viewport.classList.contains('pan-mode')) {
+      const bounds = viewport.getBoundingClientRect();
+      showEraser(event.clientX - bounds.left, event.clientY - bounds.top, settings.eraser.size);
+      return;
+    }
     if (fingers.has(event.pointerId)) {
       fingers.set(event.pointerId, event);
       if (pinch) {

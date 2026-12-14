@@ -144,7 +144,12 @@ export function setupPresenterTools(stage, onChange) {
     <button class="presenter-highlights-toggle" type="button" aria-label="Presentation highlights"
       aria-expanded="false" aria-controls="presenter-highlights-panel" title="Presentation highlights">${icon('tools')}</button>
     <div id="presenter-highlights-panel" class="presenter-highlights-panel" role="group" aria-label="Presentation highlights" hidden>
-      <span class="presenter-highlights-title" aria-hidden="true">Highlights</span>
+      <div class="presenter-highlights-title">
+        <span aria-hidden="true">Highlights</span>
+        <button type="button" class="presenter-highlights-dismiss" aria-label="Close highlights" aria-keyshortcuts="Escape" title="Close highlights (Esc)">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M5 15 15 5"/></svg>
+        </button>
+      </div>
       ${Object.keys(labels).map(mode => `<button type="button" data-highlight-mode="${mode}"
         aria-pressed="false" aria-keyshortcuts="${keys[mode]}">${icon(mode)}<span>${labels[mode]}</span><kbd aria-hidden="true">${keys[mode]}</kbd></button>`).join('')}
       <div class="presenter-ink-options" hidden>
@@ -167,6 +172,7 @@ export function setupPresenterTools(stage, onChange) {
   if (!wrapper.parentNode) (header || stage).append(wrapper);
   const toggle = wrapper.querySelector('.presenter-highlights-toggle');
   const panel = wrapper.querySelector('.presenter-highlights-panel');
+  const dismiss = panel.querySelector('.presenter-highlights-dismiss');
   const status = wrapper.querySelector('.presenter-tool-status');
   const buttons = [...panel.querySelectorAll('[data-highlight-mode]')];
   const options = panel.querySelector('.presenter-ink-options');
@@ -200,6 +206,11 @@ export function setupPresenterTools(stage, onChange) {
     if (open) (buttons.find(button => button.getAttribute('aria-pressed') === 'true') || buttons[0]).focus();
     else if (returnFocus) toggle.focus({ preventScroll: true });
   }
+  dismiss.onclick = () => setOpen(false, true);
+  // Tab and the stop finder can leave this popup without generating a click.
+  document.addEventListener('focusin', event => {
+    if (!panel.hidden && !wrapper.contains(event.target)) setOpen(false);
+  });
   function update(next, notify = true) {
     if (next && ['laser', 'spotlight'].includes(next.mode) && !next.anchor) {
       next = { ...next, anchor: mapPresenterPoint(stage, next) };
@@ -209,6 +220,10 @@ export function setupPresenterTools(stage, onChange) {
         next?.anchor?.x === state?.anchor?.x && next?.anchor?.y === state?.anchor?.y && next?.strokes === state?.strokes) return;
     state = next;
     paintPresenterTools(stage, state);
+    if (!state?.strokes?.length && (document.activeElement === undoInk || document.activeElement === clearInkButton)) {
+      // Disabling a focused control would leave keyboard users on the document.
+      pencil.focus({ preventScroll: true });
+    }
     undoInk.disabled = clearInkButton.disabled = !state?.strokes?.length;
     if (changedMode) {
       const mode = state?.mode;
@@ -223,7 +238,7 @@ export function setupPresenterTools(stage, onChange) {
       toggle.title = mode ? 'Presentation highlights · ' + labels[mode] : 'Presentation highlights';
       restore.hidden = !isBlank;
       options.hidden = mode !== 'pen';
-      hint.textContent = mode === 'pen' ? 'Draw on the slide. Ink clears when you change stops.'
+      hint.textContent = mode === 'pen' ? 'Ink clears when you change stops or leave Pen.'
         : 'Move, drag, or use arrow keys to point.';
       status.textContent = isBlank ? 'Screen blanked. Press B to show the presentation.'
         : mode === 'pen' ? 'Pen on. Draw on the slide or press Escape to stop.'
@@ -296,6 +311,26 @@ export function setupPresenterTools(stage, onChange) {
       : strokes;
     update({ ...state, strokes: visible });
   }
+  // Make room for a long mark without repeatedly thinning its first half.
+  // Prefer points that barely deviate from the line joining their neighbors.
+  // Keep both neighbors on this pass so a corner cannot vanish in a batch.
+  function simplifyStroke(points) {
+    const candidates = [];
+    for (let i = 2; i < points.length - 2; i += 2) {
+      const x = points[i] - points[i - 2], y = points[i + 1] - points[i - 1];
+      const dx = points[i + 2] - points[i - 2], dy = points[i + 3] - points[i - 1];
+      const length2 = dx * dx + dy * dy;
+      const t = length2 ? Math.max(0, Math.min(1, (x * dx + y * dy) / length2)) : 0;
+      candidates.push({ i, error: (x - t * dx) ** 2 + (y - t * dy) ** 2 });
+    }
+    const remove = new Set();
+    for (const { i } of candidates.sort((a, b) => a.error - b.error)) {
+      if (remove.has(i - 2) || remove.has(i + 2)) continue;
+      remove.add(i);
+      if (remove.size >= ink.keepPoints / 4) break;
+    }
+    return points.filter((_, i) => !remove.has(i - i % 2));
+  }
   function recordPoint(event) {
     if (stroke.last && Math.hypot(event.clientX - stroke.last.x, event.clientY - stroke.last.y) < 1.5) return;
     const rect = layer.getBoundingClientRect();
@@ -305,20 +340,14 @@ export function setupPresenterTools(stage, onChange) {
       y: fraction(event.clientY - rect.top, rect.height),
     });
     if (!point || Math.abs(point.x) > 1e8 || Math.abs(point.y) > 1e8) return;
-    if (stroke.points.length >= ink.keepPoints * 2) {
-      // Keep the shape approximated and make room for the rest of a long line.
-      stroke.points = stroke.points.filter((_, i, points) => i % 4 < 2 || i >= points.length - 2);
-    }
+    if (stroke.points.length >= ink.keepPoints * 2) stroke.points = simplifyStroke(stroke.points);
     stroke.points.push(Math.round(point.x * 100) / 100, Math.round(point.y * 100) / 100);
     stroke.last = { x: event.clientX, y: event.clientY };
     if (inkTimer == null) inkTimer = setTimeout(publishInk, 34);
   }
   function startStroke(event) {
     if (event.pointerType === 'touch' && pencil.getAttribute('aria-pressed') === 'true') return;
-    if (event.pointerType === 'pen') {
-      if (automatic) pencil.setAttribute('aria-pressed', 'true');
-      if (stroke?.pointerType === 'touch') stopStroke();
-    }
+    if (event.pointerType === 'pen' && stroke?.pointerType === 'touch') stopStroke();
     if (penPointer != null) return;
     if (!panel.hidden) setOpen(false, true);
     penPointer = event.pointerId;
@@ -347,6 +376,18 @@ export function setupPresenterTools(stage, onChange) {
     event.preventDefault();
     event.stopImmediatePropagation();
   }
+  // Detect a stylus on the Pen control itself, before the first palm contact.
+  // While writing, block both direct pointer handlers and touch-generated
+  // clicks on controls, e.g. Next under the heel of a hand. Resume on pen-up.
+  stage.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch' && stroke?.pointerType === 'pen') return consume(event);
+    if (automatic && event.pointerType === 'pen' &&
+        (event.target.closest('[data-highlight-mode="pen"], [data-ink-color]') ||
+         (event.target === layer && state?.mode === 'pen'))) pencil.setAttribute('aria-pressed', 'true');
+  }, true);
+  stage.addEventListener('touchstart', event => {
+    if (stroke?.pointerType === 'pen') consume(event);
+  }, { capture: true, passive: false });
   function togglePanel() { setOpen(panel.hidden, !panel.hidden); }
   let touchStart, touchHandled;
   toggle.addEventListener('pointerdown', event => {
@@ -413,8 +454,15 @@ export function setupPresenterTools(stage, onChange) {
   }
   layer.addEventListener('pointerup', finishPoint);
   layer.addEventListener('pointercancel', finishPoint);
-  layer.addEventListener('lostpointercapture', finishStroke);
+  layer.addEventListener('lostpointercapture', finishPoint);
   layer.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') dropPoint(); });
+  window.addEventListener('blur', () => {
+    // A window switch can swallow the release. Never leave touch blocked or
+    // connect the unfinished line to the next stroke after returning.
+    touchStart = undefined;
+    if (stroke) { stopStroke(); publishInk(); }
+    if (touchPointer != null) { clearMotion(); dropPoint(); }
+  });
   layer.addEventListener('click', consume);
   layer.addEventListener('wheel', consume, { passive: false });
   for (const type of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) {
@@ -437,6 +485,15 @@ export function setupPresenterTools(stage, onChange) {
       return consume(event);
     }
     if (event.ctrlKey || event.metaKey) return;
+    if (!panel.hidden && ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'home', 'end'].includes(key)) {
+      const choices = [...panel.querySelectorAll('button:enabled')].filter(button => button !== dismiss && !button.closest('[hidden]'));
+      const offset = key === 'arrowup' || key === 'arrowleft' ? -1 : 1;
+      const current = choices.indexOf(target);
+      const index = key === 'home' ? 0 : key === 'end' || (current < 0 && offset < 0) ? choices.length - 1 :
+        (current + offset + choices.length) % choices.length;
+      choices[index].focus();
+      return consume(event);
+    }
     const match = Object.keys(keys).find(mode => keys[mode].toLowerCase() === key);
     if (match) {
       if (!event.repeat) select(match);

@@ -141,7 +141,7 @@ function format(runs, start, end, key, color) {
 
 // Both the inspector and the free canvas edit a draft. Canvas changes commit
 // together on blur, so Escape can discard the entire edit, including marks.
-export function bindRichText({ item, input, mutate, notify, inline = false, onCancel }) {
+export function bindRichText({ item, input, mutate, notify, inline = false, onCancel, preview }) {
   // A textarea can lose its first newline when parsed from HTML.
   input.value = item.text;
   const panel = document.createElement('div');
@@ -246,7 +246,7 @@ export function bindRichText({ item, input, mutate, notify, inline = false, onCa
   }
 
   input.addEventListener('beforeinput', event => { before = { ...selection(), type: event.inputType }; });
-  input.addEventListener('input', () => { updateDraft(); refresh(); });
+  input.addEventListener('input', () => { updateDraft(); preview?.(draft); refresh(); });
   let cancelled = false;
   if (inline) input.addEventListener('blur', () => {
     viewport?.removeEventListener('resize', refresh);

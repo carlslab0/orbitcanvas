@@ -103,6 +103,9 @@
   display: grid;
   gap: 3px;
   width: min(226px, calc(100vw - 16px));
+  max-height: calc(100dvh - 66px);
+  overflow: auto;
+  overscroll-behavior: contain;
   padding: 7px;
   border: 1px solid #ffffff2b;
   border-radius: 11px;
@@ -111,7 +114,21 @@
 }
 
 .presentation > .presenter-highlights .presenter-highlights-panel { right: auto; left: 0; }
-.presenter-highlights-title { padding: 4px 7px; color: #eee7ff; font-weight: 720; }
+.presenter-highlights-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 7px;
+  color: #eee7ff;
+  font-weight: 720;
+}
+.presenter-highlights .presenter-highlights-dismiss {
+  justify-content: center;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  color: #d6ccea;
+}
 .presenter-highlights-panel button {
   justify-content: flex-start;
   gap: 8px;
@@ -135,7 +152,7 @@
   text-align: center;
 }
 
-.presenter-highlights-hint { margin: 3px 6px 2px; color: #d6ccea; font-size: 10px; font-weight: 500; }
+.presenter-highlights-hint { margin: 3px 6px 2px; color: #d6ccea; font-size: 11px; font-weight: 500; }
 .presenter-tool-status {
   position: absolute;
   width: 1px;
@@ -167,15 +184,16 @@
   cursor: not-allowed;
 }
 
+@media (max-width: 650px) {
+  .presentation-header .presenter-highlights-panel { right: auto; left: 0; }
+}
 @media (max-width: 550px) {
   .presentation-header .presenter-highlights { margin-left: 0; }
-  .presentation-header .presenter-highlights-panel {
-    position: fixed;
-    top: 50px;
-    right: 8px;
-  }
-  .presenter-highlights-panel button { min-height: 41px; }
   .presentation > .presenter-highlights { top: 10px; left: 8px; }
+}
+@media (max-width: 550px), (pointer: coarse) {
+  .presenter-highlights-panel button { min-height: 41px; }
+  .presenter-highlights .presenter-highlights-dismiss { min-height: 40px; min-width: 40px; }
 }
 
 @media (forced-colors: active) {
@@ -213,7 +231,6 @@
 }
 
 .presenter-highlights-panel button[data-highlight-mode="pen"] svg { color: #ffd36e; }
-.presenter-highlights-panel { max-height: calc(100dvh - 60px); overflow: auto; overscroll-behavior: contain; }
 .presenter-ink-options { display: grid; gap: 6px; margin: 4px 3px 1px; padding-top: 6px; border-top: 1px solid #ffffff27; }
 .presenter-ink-options[hidden] { display: none; }
 .presenter-ink-colors, .presenter-ink-actions { display: grid; gap: 5px; }
@@ -237,15 +254,25 @@
   align-content: center;
   gap: 2px;
   min-height: 41px;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .presenter-ink-dot {
+  display: grid;
+  place-items: center;
   width: 13px;
   height: 13px;
   border: 1px solid #0006;
   border-radius: 50%;
   background: var(--ink-swatch);
+}
+.presenter-ink-swatch[aria-pressed=true] .presenter-ink-dot::after {
+  content: '';
+  width: 7px;
+  height: 4px;
+  border: solid #211b3a;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
 }
 
 @media (forced-colors: active) {
@@ -257,6 +284,30 @@
   border-color: #b6aafb;
 }
 .presenter-pencil[aria-pressed=true]::before { content: '✓'; }
+/* A landscape phone has room beside the tools for all four colors and undo. */
+@media (min-width: 448px) and (max-height: 490px) {
+  .presenter-highlights-panel:has(> .presenter-ink-options:not([hidden])) {
+    width: 410px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+    column-gap: 9px;
+  }
+  .presenter-highlights-panel > [data-highlight-mode] { grid-column: 1; }
+  .presenter-ink-options {
+    grid-column: 2;
+    grid-row: 1 / 5;
+    align-content: center;
+    padding-top: 0;
+    border: 0;
+  }
+  .presenter-ink-options:not([hidden]) + .presenter-highlights-hint { grid-column: 2; grid-row: 5; }
+}
+@media (min-width: 551px) and (max-width: 820px) and (max-height: 490px) {
+  .presentation-header .presenter-highlights-panel:has(> .presenter-ink-options:not([hidden])) {
+    position: fixed;
+    top: 58px;
+    left: calc(50% - 205px);
+  }
+}
 [data-presenter-tool="pen"] .presenter-tool-layer {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
