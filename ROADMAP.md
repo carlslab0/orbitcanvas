@@ -199,3 +199,7 @@ Check `tests/backdrop.py` for canvas and frame selection, undo, local photos and
 ## Camera paths and playback ranges · v0.17.0
 
 Check `tests/camera_flight.py` for bent paths, reverse playback, cuts, mobile and reduced motion. The longer `tests/continuous_show.py` exercise checks centering on two screens and projector reconnection. Run `tests/media_trim.py` and `tests/test_media_options.py` for playback boundaries. Cropping playback retains the original file.
+
+## Local version history · v0.18.0
+
+Check `tests/versions.py` for named and automatic records, retention, downloads, conflict recovery, quota retry and reopening as a copy. Switch on `--live` for a 70-minute check with real edits and reloads. Keep the existing library tests for migration, pending writes and trash recovery. The current IndexedDB schema uses numeric deck keys and separate string keys for historical copies.

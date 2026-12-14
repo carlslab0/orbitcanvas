@@ -70,6 +70,10 @@ Double-click empty space and type. Tap a spot before choosing Shape or Arrow. Dr
 
 ## Save and collaborate
 
+Choose **Project menu → Version history** to name a checkpoint, download its editable JSON or reopen it as an independent copy. The browser library stores versions separately from the deck. Sharing the current deck or exporting a player excludes version history. Downloads of editable versions include their own notes and original media.
+
+While editing, Orbit keeps the pre-edit state up to once per five minutes. Automatic history is bounded to 12 versions and 48 MiB per deck. When an edit runs out of storage, Orbit may reclaim that deck’s automatic history to make room. Manual versions remain until removed or browser storage is cleared or evicted. Keep important versions as files on disk. This feature requires IndexedDB and is available for local decks.
+
 The project menu opens **Deck library** for new projects, switching, renaming, duplication and trash recovery. Each browser stores decks and embedded images in IndexedDB. Orbit imports the previous browser save once, keeping the old localStorage keys intact. Two tabs editing the same local project can diverge. In the stale tab use **Deck library → Save as copy**. When IndexedDB is unavailable the editor falls back to one localStorage deck. Export portable JSON backups before clearing site data.
 
 To enable optional collaboration, choose a private database location outside the project. For example, run the following from the project directory.
@@ -143,6 +147,7 @@ python3 tests/drawing.py http://localhost:3000/
 python3 tests/media.py http://localhost:3000/
 python3 tests/powerpoint.py http://localhost:3000/
 python3 tests/library_e2e.py http://localhost:3000/
+python3 tests/versions.py http://localhost:3000/
 node tests/frame_selection.mjs
 for scenario in first_flight frame_sets choreography presenter_tools stage_focus story_safety library_organize multiseries media_controls
 do

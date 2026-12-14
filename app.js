@@ -1,3 +1,4 @@
+import { openVersions } from './versions.js';
 import { openBackdrop } from './backdrop.js';
 import { setupStyles, styleFontStack } from './stylesets.js';
 import { installLayers } from './layers.js';
@@ -3520,6 +3521,10 @@ sharing = portable || demo ? {} : setupSharing({
   },
 });
 byId('share-deck').onclick = () => { openMenu(false); sharing.open(); };
+byId('history-open').onclick = () => {
+  openMenu(false);
+  if (library) openVersions({ api: library.versions, notify, icon });
+};
 byId('open-library').onclick = () => { openMenu(false); library.open(); };
 if (demo) {
   viewerOnly = true;
@@ -3537,7 +3542,7 @@ if (demo) {
     document.body.inert = true;
     try {
       library = await setupLibrary({
-        initialDeck: deck, replaceLocal: loadProject, notify,
+        initialDeck: deck, replaceLocal: loadProject, notify, download: downloadFile,
         onError(message) { saveStatus('Autosave paused · ' + message, true); notify(message); },
       });
       deck = library.current();
@@ -3549,6 +3554,7 @@ if (demo) {
     }
   }
   byId('open-library').hidden = !library;
+  byId('history-open').hidden = !library;
   persist();
   render();
   fitCanvas();
