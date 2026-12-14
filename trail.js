@@ -49,6 +49,7 @@ function trailDialog(exit, icon) {
           <circle id="trail-anchor" r="13"/>
           <circle id="trail-end" r="11"/>
           <path id="trail-arrow" d="M-14 -12L12 0L-14 12L-7 0Z"/>
+          <g id="trail-points"/>
         </svg>
       </div>
       <div class="trail-presets" role="group" aria-label="Path presets">
@@ -57,6 +58,16 @@ function trailDialog(exit, icon) {
         <button data-trail="below">${icon('arrow-down')} Below</button>
         <button data-trail="arc">${icon('route')} Arc</button>
         <button data-trail="loop">${icon('undo')} Loop</button>
+      </div>
+      <div class="trail-edit">
+        <button id="trail-mode" aria-pressed="false" aria-controls="trail-controls">Edit points</button>
+        <div id="trail-controls" hidden>
+          <button id="trail-prev" aria-label="Previous point">${icon('arrow-left')}</button>
+          <span id="trail-index" role="status"></span>
+          <button id="trail-next" aria-label="Next point">${icon('arrow-right')}</button>
+          <button id="trail-add" title="Insert before this point">Insert</button>
+          <button id="trail-remove">Remove</button>
+        </div>
       </div>
       <div class="trail-values">
         <label>Offset X<input id="trail-x" type="number" step="1" min="-100000" max="100000"></label>
@@ -115,7 +126,8 @@ export function editTrail({effect, snapshot, step, icon, apply, notify}) {
     stage.style.transform = 'scale(' + screen.getBoundingClientRect().width/1280 + ')';
   });
   observer.observe(screen);
-  let points = [], drag, animation;
+  let points = [], drag, animation, editing = false, active = 0;
+  const tip = el('tip').textContent;
   const frame = target.closest('.frame');
   const box = frame.classList.contains('free-layer') ? outer : frame.querySelector('.frame-content').getBoundingClientRect();
   const space = (low,high) => Math.max(0,(high-low)*1280/outer.width - 6);
@@ -145,9 +157,16 @@ export function editTrail({effect, snapshot, step, icon, apply, notify}) {
     animation = undefined;
     screen.classList.remove('is-playing');
   }
-  function refresh(next) {
+  function refresh(next, index = next.length-1) {
     stop();
     points = next;
+    active = Math.max(0, Math.min(points.length-1,index));
+    el('index').textContent = (points.length ? active+1 : 0) + ' / ' + points.length;
+    el('prev').disabled = active === 0;
+    el('next').disabled = active >= points.length-1;
+    el('remove').disabled = points.length < 2;
+    el('add').disabled = points.length >= 64;
+    el('points').replaceChildren();
     const valid = points.some(([dx,dy])=>dx || dy);
     const coords = [[x,y],...points.map(([dx,dy])=>[x+dx*scale,y+dy*scale])];
     const d = 'M' + coords.map(pair=>pair.join(' ')).join('L');
@@ -164,8 +183,23 @@ export function editTrail({effect, snapshot, step, icon, apply, notify}) {
       const degrees = Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI + (exit ? 0 : 180);
       arrow.setAttribute('transform','translate('+a.x+' '+a.y+') rotate('+degrees+')');
     }
-    el('x').value = points.at(-1)?.[0] ?? 0;
-    el('y').value = points.at(-1)?.[1] ?? 0;
+    if (editing) {
+      const marks = el('points');
+      for (let i=0; i<points.length; i++) {
+        const node = document.createElementNS('http://www.w3.org/2000/svg','circle');
+        node.setAttribute('cx',coords[i+1][0]);
+        node.setAttribute('cy',coords[i+1][1]);
+        node.setAttribute('r',i===active?15:7);
+        marks.append(node);
+      }
+      const mark = marks.children[active];
+      if (mark) {
+        mark.classList.add('current');
+        marks.append(mark);
+      }
+    }
+    el('x').value = points[active]?.[0] ?? 0;
+    el('y').value = points[active]?.[1] ?? 0;
     el('play').disabled = el('save').disabled = !valid;
     const outside = coords.some(([px,py])=>px<0 || px>1280 || py<0 || py>720);
     el('report').textContent = !valid ? 'Draw a path or choose a direction.' : outside
@@ -175,25 +209,62 @@ export function editTrail({effect, snapshot, step, icon, apply, notify}) {
     el('duration').value = effect.duration ?? 900;
     refresh(effect.path ? structuredClone(effect.path) : preset('arc'));
   }
-  function moveEnd(dx,dy) {
-    const next = points.slice(0,-1);
-    next.push([clamp(dx),clamp(dy)]);
-    refresh(next);
+  function movePoint(dx,dy) {
+    const next = points.slice();
+    next[active] = [clamp(dx),clamp(dy)];
+    refresh(next,active);
   }
+  el('mode').onclick = () => {
+    editing = !editing;
+    el('controls').hidden = !editing;
+    el('mode').setAttribute('aria-pressed',String(editing));
+    el('tip').textContent = editing
+      ? 'Drag a point or use the arrow keys on the path. Page Up and Page Down select points. Insert adds a midpoint.'
+      : tip;
+    refresh(points);
+  };
+  el('prev').onclick = () => refresh(points,active-1);
+  el('next').onclick = () => refresh(points,active+1);
+  el('add').onclick = () => {
+    if (points.length >= 64) return;
+    const [a,b] = points[active-1] || [0,0];
+    const [c,d] = points[active] || [100,0];
+    const next = points.slice();
+    next.splice(active,0,[clamp((a+c)/2),clamp((b+d)/2)]);
+    refresh(next,active);
+  };
+  el('remove').onclick = () => {
+    if (points.length>1) refresh(points.filter((_,i)=>i!==active),active);
+  };
   for (const node of dialog.querySelectorAll('[data-trail]')) node.onclick = () => refresh(preset(node.dataset.trail));
-  for (const key of ['x','y']) el(key).onchange = () => moveEnd(+el('x').value,+el('y').value);
+  for (const key of ['x','y']) el(key).onchange = () => movePoint(+el('x').value,+el('y').value);
   el('duration').onchange = () => { el('duration').value = clamp(+el('duration').value || 900,50,5000); };
   surface.onkeydown = e => {
     const d = e.shiftKey ? 20 : 2;
     const choices = {ArrowLeft:[-d,0],ArrowRight:[d,0],ArrowDown:[0,d],ArrowUp:[0,-d]};
+    if (editing) {
+      const commands = {PageUp:'prev',PageDown:'next',Insert:'add',Delete:'remove'};
+      if (Object.hasOwn(commands,e.key)) {
+        e.preventDefault();
+        el(commands[e.key]).click();
+        return;
+      }
+    }
     if (!Object.hasOwn(choices,e.key)) return;
     e.preventDefault();
     const [dx,dy] = choices[e.key];
-    moveEnd(+el('x').value+dx,+el('y').value+dy);
+    movePoint(+el('x').value+dx,+el('y').value+dy);
   };
-  function sample(e) {
+  function coordinates(e) {
     const bounds = surface.getBoundingClientRect();
-    const point = from((e.clientX-bounds.left)*1280/bounds.width-x,(e.clientY-bounds.top)*720/bounds.height-y);
+    return from((e.clientX-bounds.left)*1280/bounds.width-x,(e.clientY-bounds.top)*720/bounds.height-y);
+  }
+  function sample(e) {
+    const point = coordinates(e);
+    if (editing) {
+      movePoint(point[0]+drag.offset[0],point[1]+drag.offset[1]);
+      return;
+    }
     if (drag.track.length && distance(point,drag.track.at(-1))*scale<3) return;
     drag.track.push(point);
     if (drag.track.length>512) drag.track=drag.track.filter((_,i)=>!(i%2));
@@ -201,9 +272,20 @@ export function editTrail({effect, snapshot, step, icon, apply, notify}) {
   }
   surface.onpointerdown = e => {
     if (drag || e.button!==0) return;
-    drag = {id:e.pointerId, previous:points, track:[]};
+    drag = {id:e.pointerId, previous:points, index:active, track:[]};
     surface.setPointerCapture(e.pointerId);
-    sample(e);
+    if (editing && points.length) {
+      const here = coordinates(e);
+      let nearest = active;
+      for (let i=0; i<points.length; i++) {
+        if (distance(points[i],here) < distance(points[nearest],here)) nearest = i;
+      }
+      drag.offset = [points[nearest][0]-here[0],points[nearest][1]-here[1]];
+      refresh(points,nearest);
+    } else {
+      drag.offset = [0,0];
+      sample(e);
+    }
   };
   surface.onpointermove = e => {
     if (drag?.id===e.pointerId) sample(e);
@@ -215,7 +297,7 @@ export function editTrail({effect, snapshot, step, icon, apply, notify}) {
   };
   surface.onlostpointercapture = e => {
     if (drag?.id!==e.pointerId) return;
-    refresh(drag.previous);
+    refresh(drag.previous,drag.index);
     drag = undefined;
   };
   el('play').onclick = () => {

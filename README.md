@@ -5,7 +5,7 @@ Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on
 ## Creative editing and presenting
 
 - Choose **Project menu → Check presentation** before a talk. Open a result to fix clipped text, review offline media, find broken jumps and inspect stops the player would skip.
-- Select an object and choose **Animate → Fade in → Add effect → Draw path**. Draw a curve, tap for a straight line or try a loop. The object can arrive or leave along your path in Present, HTML and video.
+- Select an object and choose **Animate → Fade in → Add effect → Draw path**. Draw a curve, tap for a straight line or try a loop. Choose **Edit points** to refine it with the keyboard or by dragging individual dots. The object can arrive or leave along your path in Present, HTML and video.
 - Press **B** in the editor for **Storyboard**. Compare each stop on arrival and after the reveals. Drag stops to rearrange them, move them to another section or repeat a visit with its own cues. Apply the whole edit at once.
 - Select **Connect frames**, then pick two frames. Drag the middle of the selected line to bend it. Choose one arrow, two or none, and set a color, thickness or dash pattern. Add a **Zoom-out step** to show both frames, the curve and its label together.
 - Double-tap an image to drag its crop, mirror it, add a mask, adjust color or replace it in place. The original source stays in editable and HTML files. Use pre-redacted photos for sensitive material.

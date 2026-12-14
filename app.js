@@ -2473,6 +2473,7 @@ function pickLayer(frameId, itemId, additive, focus = true) {
   if (itemId && !members.length) return;
   drawing.cancel();
   if (tool !== 'multi') setTool('select');
+  frameSet.clear();
   const current = selection();
   const extend = members.length && additive && selectedFrameId === frameId;
   const remove = extend && members.every(item => selectedIds.has(item.id));
@@ -3602,6 +3603,24 @@ document.addEventListener('keydown', (event) => {
     const rect = (world.querySelector('.frame-item.selected') || world.querySelector('.frame.selected') || viewport)
       .getBoundingClientRect();
     quickActions(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    return;
+  }
+  if (key === 'delete' && event.target.closest('#layers-view')) {
+    event.preventDefault();
+    if (event.repeat || modifier || event.altKey) return;
+    const row = event.target.closest('.layer-row');
+    const active = event.target.closest('.layer-pick[aria-pressed=true]');
+    // Arrow keys only browse the list. Never delete an earlier canvas,
+    // grouped frame, story or connector selection from an unrelated row.
+    const same = active && !selectedStoryId && !selectedConnectionId && !frameSet.size &&
+      selectedFrameId === row.dataset.frameId && (row.dataset.itemId
+        ? selectedIds.has(row.dataset.itemId) && selectedItem() : !selectedItem());
+    if (!same) return notify('Press Enter on a layer to select it before deleting.');
+    const selector = '#layers-list .layer-row';
+    const index = [...document.querySelectorAll(selector)].indexOf(row);
+    deleteSelection();
+    const next = document.querySelectorAll(selector);
+    ((next[index] || next[index-1])?.querySelector('.layer-pick') || byId('layers-search')).focus();
     return;
   }
   const focusedRow = event.target.closest('#story-list .story-row');

@@ -64,6 +64,18 @@ def overlap(page):
     text.locator('.layer-pick').click()
     expect(page.locator(WORLD + '.selected')).to_have_attribute('data-item-id', 'copy')
     expect(page.locator('#item-text')).to_have_value('Under the cover')
+    page.keyboard.press('ArrowUp')
+    cover = row(page, 'cover').locator('.layer-pick')
+    expect(cover).to_be_focused()
+    page.keyboard.press('Delete')
+    assert order(page) == ['copy', 'cover', 'badge', 'tag']
+    page.keyboard.press('Enter')
+    expect(page.locator(WORLD + '.selected')).to_have_attribute('data-item-id', 'cover')
+    cover.press('Delete')
+    assert order(page) == ['copy', 'badge', 'tag']
+    page.keyboard.press('Control+z')
+    assert order(page) == ['copy', 'cover', 'badge', 'tag']
+    text.locator('.layer-pick').click()
     page.keyboard.press('Alt+ArrowUp')
     assert order(page) == ['cover', 'copy', 'badge', 'tag']
     page.click('#undo')

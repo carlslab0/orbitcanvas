@@ -58,3 +58,15 @@
   .trail-tip { font-size:12px; }
   .trail-foot { padding:8px; }
 }
+
+.trail-edit,#trail-controls:not([hidden]) { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; align-items:center; }
+#trail-index { font-size:12px; font-variant-numeric:tabular-nums; min-width:46px; text-align:center; }
+#trail-dialog #trail-mode[aria-pressed=true] { border-color:var(--accent); color:var(--accent-dark); background:var(--accent-soft); }
+#trail-controls button:disabled { opacity:.48; }
+#trail-points circle { cursor:move; fill:white; stroke:#362576; stroke-width:3px; }
+#trail-points .current { fill:#ffda69; stroke:#31216b; stroke-width:5px; }
+#trail-surface:focus-visible { outline:3px solid var(--accent); outline-offset:-3px; }
+@media (max-width:640px) {
+  #trail-controls { gap:3px; }
+  #trail-dialog #trail-controls button { padding:5px; min-width:32px; }
+}

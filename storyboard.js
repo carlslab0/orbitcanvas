@@ -263,9 +263,27 @@ export function openStoryboard({story, active, snapshot, title, copy, icon, pain
     const {key} = e;
     if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(key)) return;
     e.preventDefault();
-    const columns = Math.max(1,getComputedStyle(grid).gridTemplateColumns.split(' ').length);
-    const delta = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[key];
-    if (e.altKey && delta) return shift(Math.sign(delta));
+    const delta = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[key];
+    if (e.altKey && delta) return shift(delta);
+    if (key==='ArrowDown' || key==='ArrowUp') {
+      // Section headings span a full row, so a section may end mid-grid.
+      const current = target(e);
+      if (!current) return;
+      const x = current.offsetLeft, y = current.offsetTop;
+      let nearest, row = Infinity, distance = Infinity;
+      for (const card of grid.querySelectorAll('.board-card')) {
+        const dy = (card.offsetTop-y)*delta;
+        if (dy<=0 || dy>row) continue;
+        const dx = Math.abs(card.offsetLeft-x);
+        if (dy<row || dx<distance) {
+          nearest = card;
+          row = dy;
+          distance = dx;
+        }
+      }
+      if (nearest) select(nearest.dataset.stop,true);
+      return;
+    }
     const next = key==='Home' ? 0 : key==='End' ? steps.length-1 : selectedIndex()+delta;
     const dest = steps[Math.min(steps.length-1,Math.max(0,next))];
     if (dest) select(dest.node.id,true);

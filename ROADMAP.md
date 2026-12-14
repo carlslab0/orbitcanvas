@@ -239,3 +239,7 @@ Check `tests/trails.py` for freehand touches, offsets, entrance and exit timing,
 ## Check presentation · v0.27.0
 
 Run `tests/checks.py` on a local URL or portable editor. Check filters, select a skipped stop, repair a clipped text box and rerun. Browser measurements use the installed fonts. The command doesn't fetch remote files or test network links.
+
+## Finer motion controls · v0.28.0
+
+Check `tests/trails.py` for coordinate entry, point dragging, keyboard changes, undo and playback. Use `tests/layers.py` to verify Delete after navigating away from a selection. Use `tests/storyboard.py` to verify keyboard navigation across uneven sections.

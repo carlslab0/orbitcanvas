@@ -64,6 +64,18 @@ def run(browser, url, work, mobile, screenshots):
         page.click('#board-start')
         expect(cards.first.locator('.item-text')).to_have_css('opacity','0')
         if not mobile:
+            # The next section starts on a new visual row even after a short one.
+            cards.nth(4).click()
+            horizontal=cards.nth(4).evaluate('n=>n.offsetLeft')
+            adjacent=cards.evaluate_all('''(cards,x)=>{
+              const options=cards.filter(n=>n.offsetTop===cards[5].offsetTop);
+              return options.sort((a,b)=>Math.abs(a.offsetLeft-x)-Math.abs(b.offsetLeft-x))[0].dataset.stop;
+            }''',horizontal)
+            cards.nth(4).press('ArrowDown')
+            expect(selected).to_have_attribute('data-stop',adjacent)
+            selected.press('ArrowUp')
+            expect(selected).to_have_attribute('data-stop','visit-5')
+            cards.first.click()
             dest=cards.nth(1)
             dest_width=dest.bounding_box()['width']
             cards.first.drag_to(dest,target_position=dict(x=dest_width-10,y=30))
