@@ -153,6 +153,7 @@ export function setupPresenterTools(stage, onChange) {
             data-ink-color="${color.id}" style="--ink-swatch:${color.value}" aria-pressed="${i === 0}"
             aria-label="${color.name} ink" title="${color.name} ink"><span class="presenter-ink-dot" aria-hidden="true"></span>${color.name}</button>`).join('')}
         </div>
+        <button type="button" class="presenter-pencil" aria-pressed="false" title="Ignore finger marks while using a pen">Pencil only</button>
         <div class="presenter-ink-actions">
           <button type="button" class="presenter-ink-undo" title="Undo stroke (Ctrl/Cmd+Z)" disabled>Undo stroke</button>
           <button type="button" class="presenter-ink-clear" disabled>Clear ink</button>
@@ -170,6 +171,12 @@ export function setupPresenterTools(stage, onChange) {
   const buttons = [...panel.querySelectorAll('[data-highlight-mode]')];
   const options = panel.querySelector('.presenter-ink-options');
   const swatches = [...options.querySelectorAll('[data-ink-color]')];
+  const pencil = options.querySelector('.presenter-pencil');
+  let automatic = true;
+  pencil.onclick = () => {
+    automatic = false;
+    pencil.setAttribute('aria-pressed', String(pencil.getAttribute('aria-pressed') !== 'true'));
+  };
   const undoInk = options.querySelector('.presenter-ink-undo');
   const clearInkButton = options.querySelector('.presenter-ink-clear');
   const hint = panel.querySelector('.presenter-highlights-hint');
@@ -307,18 +314,23 @@ export function setupPresenterTools(stage, onChange) {
     if (inkTimer == null) inkTimer = setTimeout(publishInk, 34);
   }
   function startStroke(event) {
+    if (event.pointerType === 'touch' && pencil.getAttribute('aria-pressed') === 'true') return;
+    if (event.pointerType === 'pen') {
+      if (automatic) pencil.setAttribute('aria-pressed', 'true');
+      if (stroke?.pointerType === 'touch') stopStroke();
+    }
     if (penPointer != null) return;
     if (!panel.hidden) setOpen(false, true);
     penPointer = event.pointerId;
     layer.setPointerCapture(penPointer);
-    stroke = { color, points: [], last: null };
+    stroke = { color, points: [], last: null, pointerType: event.pointerType };
     recordPoint(event);
     publishInk();
   }
   function finishStroke(event) {
     if (penPointer !== event.pointerId) return;
     if (event.type === 'pointerup') recordPoint(event);
-    if (stroke.points.length) {
+    if (event.type === 'pointerup' && stroke.points.length) {
       strokes = [...strokes.slice(1 - ink.keepStrokes), { color: stroke.color, points: stroke.points }];
     }
     stopStroke();
@@ -368,7 +380,7 @@ export function setupPresenterTools(stage, onChange) {
   layer.addEventListener('pointerdown', event => {
     event.stopPropagation();
     if (!state || state.mode === 'blank' || event.button !== 0) return;
-    if (state.mode === 'pen') return startStroke(event);
+    if (state.mode === 'pen') { event.preventDefault(); return startStroke(event); }
     if (event.pointerType !== 'mouse') {
       if (touchPointer != null) return;
       clearTimeout(lingerTimer);
@@ -380,7 +392,10 @@ export function setupPresenterTools(stage, onChange) {
   layer.addEventListener('pointermove', event => {
     event.stopPropagation();
     if (state?.mode === 'pen') {
-      if (event.pointerId === penPointer) recordPoint(event);
+      if (event.pointerId === penPointer) {
+        for (const sample of event.getCoalescedEvents?.() || []) recordPoint(sample);
+        recordPoint(event);
+      }
     } else if (event.pointerType === 'mouse' || event.pointerId === touchPointer) point(event);
   });
   function dropPoint() {

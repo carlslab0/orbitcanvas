@@ -115,7 +115,7 @@ class ReuseTests(unittest.TestCase):
             ("image", dict(src="data:image/png;base64,QQ==", flipX=True, zoom=135)),
             ("video", dict(src="data:video/mp4;base64,QQ==", poster="data:image/jpeg;base64,QQ==")),
             ("audio", dict(src="data:audio/wav;base64,QQ==")),
-            ("drawing", dict(variant="pen", ink="0,0 100,100", strokeColor="#123456", strokeWidth=5)),
+            ("drawing", dict(variant="pen", ink="0,0 100,100", pressure="22ff", strokeColor="#123456", strokeWidth=5)),
         ]:
             custom["items"].append(dict(id=kind, type=kind, text="Media", x=40, y=150, w=120, h=80,
                                         color="#252545", groupId="extras", **attrs))
@@ -124,6 +124,7 @@ class ReuseTests(unittest.TestCase):
         self.assertEqual(frame["title"], "")
         self.assertEqual(result["story"][0]["title"], "Media")
         self.assertEqual(len({item["groupId"] for item in frame["items"]}), 2)
+        self.assertEqual(frame["items"][-1]["pressure"], "22ff")
         self.assertEqual(result, parse_with_browser_model(result))
 
     def test_reject_remote_and_unsupported_media_before_copy(self):

@@ -331,6 +331,61 @@ function retro() {
   return deck;
 }
 
+function coastlines() {
+  const deck = { ...createBlankDeck(), title:'Coastlines · A Pencil exercise' };
+  const paper = '#fff9ec', navy = '#193b4a', sea = '#097c82', sun = '#fa723f';
+  const frame = { ...newFrame({x:0,y:0,w:1280,h:800,title:'',theme:'white'}), id:'coastlines' };
+  deck.frames.push(frame);
+  deck.story.push({ ...newStop({type:'frame',frameId:frame.id},{title:'Coastlines'}), id:'sketch' });
+  deck.story.push({ ...newStop({type:'region', rect:{x:52,y:252,w:575,h:438},fit:true},
+    {title:'Notice the changing line width'}), id:'reference' });
+  deck.story.push({ ...newStop({type:'frame',frameId:frame.id},{title:'Compare your waves'}), id:'compare' });
+  function add(type,x,y,w,h,color,props={}) {
+    const item = newItem(type,{x,y,w,h,color,...props});
+    frame.items.push({...item,id:'coast-'+frame.items.length});
+  }
+  function label(text,x,y,w,size,props={}) {
+    add('text',x,y,w,size*1.35,navy,{text,fontSize:size,fontFamily:'system-ui',weight:600,...props});
+  }
+  function brush(points,width,color,name) {
+    const xs=points.map(p=>p[0]), ys=points.map(p=>p[1]);
+    const x=Math.min(...xs), y=Math.min(...ys), w=Math.max(...xs)-x, h=Math.max(...ys)-y;
+    const unit=(p,range)=>range ? Math.round(100000*p/range)/1000 : 50;
+    const ink=points.map(([u,v])=>unit(u-x,w)+','+unit(v-y,h)).join(' ');
+    const pressure=points.map(p=>Math.round(p[2]*255).toString(16).padStart(2,'0')).join('');
+    add('drawing',x-width/2,y-width/2,w+width,h+width,color,
+      {variant:'pen',ink,pressure,strokeWidth:width,layerName:name});
+  }
+  add('shape',0,0,1280,800,paper,{locked:true,layerName:'Paper'});
+  label('ORBIT    /    SKETCHBOOK',60,44,620,17,{spacing:3,color:sea,weight:700});
+  label('01     —     INK',960,44,260,17,{align:'right',spacing:2,color:sea});
+  add('line',60,87,1160,2,'#cedccc');
+  label('Coastlines',55,115,600,88,{fontFamily:'Georgia',weight:500,italic:true,spacing:-3});
+  label('Draw another stretch of sea.',680,140,540,30);
+  label('Press gently, then lean into each wave.',680,186,550,22,{weight:400});
+  add('shape',60,262,558,374,'#dbefe5',{locked:true,layerName:'Sky'});
+  add('shape',662,262,558,374,'#f3eddf',{locked:true,layerName:'Practice area'});
+  add('circle',344,308,148,148,sun,{layerName:'Sun'});
+  for (let i=0;i<5;i++) {
+    const wave = Array.from({length:96},(_,j)=>{
+      const t=j/95;
+      const a=2*Math.PI*t;
+      const z=a*(1.15+.12*i)+.94*i;
+      return [101+474*t,462+31*i+12*Math.sin(z)+7*Math.cos(z*2.7),
+        .04+.92*Math.sin(t*Math.PI)*(.6+.4*Math.sin(z+.1))];
+    });
+    brush(wave,17,i%2?navy:sea,'Wave '+(i+1));
+  }
+  for (const [x,y,k] of [[152,371,1.3],[252,320,.82],[259,400,.56]]) {
+    const wing=[[0,2,.08],[14,0,.68],[29,7,1],[37,18,.62],[44,6,.83],[59,0,.61],[76,0,.02]];
+    brush(wing.map(([u,v,p])=>[x+u*k,y+v*k,p]),7*k,navy,'Gull');
+  }
+  label('REFERENCE',60,659,360,16,{spacing:3,color:sea,weight:700});
+  label('YOUR TURN',662,659,350,16,{spacing:3,color:sea,weight:700});
+  label('Try the pen at 10 px. Use two fingers to zoom, then circle your waves with the lasso.',60,723,1170,23,{weight:400});
+  return deck;
+}
+
 const designs = [
   { recipe: neighborhood, category: 'Mind map', description: 'Move between a central idea and four connected destinations.' },
   { recipe: portfolio, category: 'Portfolio', description: 'Spotlight three pieces, then pull back to see the collection.' },
@@ -340,6 +395,7 @@ const designs = [
   { recipe: retro, category: 'Workshop', description: 'Lead a discussion and reveal the votes on each idea.' },
   { recipe: firstFlight, category: 'First flight', description: 'Follow a night patrol in this fictional island story. Use Present to reveal the lights and compare the two roads.' },
   { recipe: bloom, category: 'Bloom', description: 'Bring in a bee on a curved path, zoom in on a strawberry and return to the whole map.' },
+  { recipe: coastlines, category: 'Coastlines', description: 'Try Apple Pencil, a finger or a mouse. Choose Use this template to open Draw. Add waves on the right, then try the lasso.' },
 ];
 
 // Shared by the gallery and the optional MCP server. Return a fresh editable deck.
@@ -401,7 +457,7 @@ function preview(container, deck, itemMarkup, renderConnections) {
   return { show, close() { resize.disconnect(); flight?.cancel(); } };
 }
 
-export function setupTemplates({ createProject, notify, itemMarkup, renderConnections }) {
+export function setupTemplates({ createProject, notify, itemMarkup, renderConnections, startDrawing }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog';
   dialog.id = 'template-dialog';
@@ -437,7 +493,10 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
       const deck = designs[index].recipe();
       const result = await createProject(deck);
       dialog.close();
-      if (result !== false) notify('Created ' + deck.title);
+      if (result !== false) {
+        if (designs[index].recipe === coastlines) startDrawing();
+        notify('Created ' + deck.title);
+      }
     } catch (error) {
       dialog.close();
       notify('Could not create this deck. ' + error.message);
@@ -539,9 +598,11 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
   });
   dialog.addEventListener('close', reset);
   dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
-  return function openTemplates() {
+  return function openTemplates(name) {
     if (dialog.open || busy) return;
     dialog.showModal();
-    gallery();
+    const index = designs.findIndex(entry => entry.category.toLowerCase().replaceAll(' ', '-') === name);
+    if (index >= 0) tour(index, designs[index].recipe());
+    else gallery();
   };
 }

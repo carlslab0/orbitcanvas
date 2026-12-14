@@ -9,7 +9,7 @@ import subprocess
 from typing import Literal
 
 Style = Literal["spectrum", "tidepool", "paper", "daybreak", "midnight"]
-Template = Literal["mind-map", "portfolio", "roadmap", "lesson", "report", "workshop", "first-flight", "bloom"]
+Template = Literal["mind-map", "portfolio", "roadmap", "lesson", "report", "workshop", "first-flight", "bloom", "coastlines"]
 
 
 _ROOT = Path(__file__).resolve().parents[1]

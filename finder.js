@@ -7,7 +7,7 @@ const commands = [
   ['add-frame','Frame','frame','slide page','F'],
   ['shapes-tool','Shapes','shape','gallery polygon star triangle','S'],
   ['add-image','Image','image','photo picture upload'],
-  ['draw-tool','Draw','draw','pen marker highlighter freehand sketch','D'],
+  ['draw-tool','Draw','draw','pen marker highlighter freehand sketch Apple Pencil handwriting stylus pressure lasso eraser','D'],
   ['chart-tool','Chart','chart','table graph bars donut data'],
   ['media-tool','Video, audio or PDF','media','clip music sound slides'],
   ['topics-tool','Topic or subtopic','topic','mind map'],

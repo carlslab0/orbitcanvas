@@ -300,6 +300,13 @@ def audience_deck(deck):
                     require(item["clipEnd"] > item.get("clipStart", 0))
             if kind == "drawing":
                 fields += " variant ink strokeWidth strokeColor"
+                pressure = item.get("pressure")
+                ink = item.get("ink")
+                if (item.get("variant") in ("pen", "marker") and isinstance(ink, str)
+                        and isinstance(pressure, str) and len(pressure) <= 8192
+                        and len(pressure) == 2 * (1 + ink.count(" "))
+                        and re.fullmatch(r"[0-9a-f]+", pressure)):
+                    fields += " pressure"
             visible = pick(item, fields)
             if kind == "image":
                 project_image_style(item, visible)

@@ -509,11 +509,11 @@ function persist() {
   byId('download-saved').hidden = !savedDeck.error || savedDeck.raw === null;
 }
 
-function mutate(update, inspect = true) {
+function mutate(update, inspect = true, appendedInk) {
   history.record(deck);
   update();
   persist();
-  render(inspect);
+  render(inspect, appendedInk);
 }
 
 function stepHistory(action) {
@@ -1470,7 +1470,22 @@ function renderInspector() {
   });
 }
 
-function render(inspect = true) {
+// Consecutive strokes in one layer only add a single SVG. Keep previously
+// rendered artwork and media nodes alive during handwriting. Undo, deletion,
+// cross-layer changes and other edits always use the full render path.
+function appendInk(item) {
+  const frame = world.querySelector('.frame.selected');
+  const content = frame?.querySelector('.frame-content');
+  if (!content || frame.dataset.frameId !== selectedFrameId || !drawing.active()) return false;
+  content.querySelectorAll('.frame-item.selected').forEach(node => node.classList.remove('selected'));
+  content.insertAdjacentHTML('beforeend', itemMarkup(item, true));
+  frame.querySelector('.transform-controls')?.remove();
+  frame.insertAdjacentHTML('beforeend', selectionHandles([item], camera.scale));
+  world.querySelector('.route-lines').innerHTML = pathMarkup();
+  return true;
+}
+
+function render(inspect = true, appendedInk) {
   if (frameSet.size && (selectedStoryId || selectedItemId || selectedConnectionId || !frameSet.has(selectedFrameId)
       || !['select', 'multi', 'pan'].includes(tool) || frameSelection().length !== frameSet.size)) frameSet.clear();
   if (!selectedItemId || !selectedIds.has(selectedItemId)) {
@@ -1500,7 +1515,7 @@ function render(inspect = true) {
   byId('save-region').disabled = !regionDraft?.rect;
   renderStory();
   layers.render();
-  renderWorld(world, true);
+  if (!appendedInk || !appendInk(appendedInk)) renderWorld(world, true);
   if (inspect) renderInspector();
   renderMinimap();
 }
@@ -1515,10 +1530,12 @@ function fitView(target, rect, padding, maxScale) {
   const height = target.clientHeight;
   const padX = Math.min(padding, width * 0.12);
   const padY = target === viewport ? Math.min(Math.max(76, padding), height * 0.22) : Math.min(padding, height * 0.12);
-  const scale = Math.min(maxScale, (width - 2 * padX) / (rect.w || 1), (height - 2 * padY) / (rect.h || 1));
+  const sketching = target === viewport && viewport.classList.contains('ink-mode');
+  const top = sketching ? Math.min(140, height * .37) : padY;
+  const scale = Math.min(maxScale, (width - 2 * padX) / (rect.w || 1), (height - top - padY) / (rect.h || 1));
   return {
     x: width / 2 - (rect.x + rect.w / 2) * scale,
-    y: height / 2 - (rect.y + rect.h / 2) * scale,
+    y: (height + top - padY) / 2 - (rect.y + rect.h / 2) * scale,
     scale,
   };
 }
@@ -2832,12 +2849,59 @@ storyList.addEventListener('dragend', () => { storyDrag = undefined; });
 
 function insertDrawing(properties) {
   const item = newItem('drawing', properties);
+  // A line drawn inside a frame must travel with it and be visible when
+  // presenting that frame. Keep edge-crossing strokes on the free canvas.
+  const owner = ['pen','marker'].includes(item.variant) && regularFrames().reverse().find(frame =>
+    item.x >= frame.x && item.y >= frame.y &&
+    item.x + item.w <= frame.x + frame.w && item.y + item.h <= frame.y + frame.h);
+  const sameLayer = (owner || freeLayer()) === selectedFrame() && selectedItem()?.type === 'drawing'
+    && !selectedStoryId && !selectedConnectionId && !frameSet.size;
   mutate(() => {
-    const layer = ensureCanvas();
+    const layer = owner || ensureCanvas();
+    item.x -= layer.x;
+    item.y -= layer.y;
     layer.items.push(item);
     selectedFrameId = layer.id;
     selectedConnectionId = selectedStoryId = undefined;
     chooseItems([item]);
+  }, true, sameLayer ? item : undefined);
+}
+
+function selectInk(inside) {
+  const groups = [];
+  for (const frame of deck.frames) {
+    const strokes = frame.items.filter(item => !item.locked && item.type === 'drawing' &&
+      ['pen','marker'].includes(item.variant) &&
+      inside({ x: frame.x + item.x + item.w / 2, y: frame.y + item.y + item.h / 2 }));
+    if (strokes.length) groups.push({ frame, strokes });
+  }
+  // Existing drag, group and resize commands work in one coordinate system.
+  // Never move unrelated objects or silently choose one of several frames.
+  if (groups.length !== 1) return 0;
+  const { frame, strokes } = groups[0];
+  selectedFrameId = frame.id;
+  selectedStoryId = selectedConnectionId = undefined;
+  chooseItems(strokes);
+  render();
+  return strokes.length;
+}
+
+function eraseInk(ids) {
+  mutate(() => {
+    for (const frame of deck.frames) {
+      frame.items = frame.items.filter(item => !ids.has(item.id));
+      if (frame.free && !frame.items.length) clearFreeLayer(frame);
+    }
+    for (const stop of storySteps(deck)) {
+      stop.effects = stop.effects.filter(effect => !ids.has(effect.itemId));
+      stop.visibility = stop.visibility.filter(entry => !ids.has(entry.itemId));
+      // Preserve timing, notes and links to a stop whose subject was erased.
+      if (stop.target.type === 'object' && ids.has(stop.target.itemId)) {
+        const owner = deck.frames.find(frame => frame.id === stop.target.frameId);
+        stop.target = owner && !owner.free ? { type: 'frame', frameId: owner.id } : { type: 'canvas' };
+      }
+    }
+    if (ids.has(selectedItemId)) chooseItems([]);
   });
 }
 
@@ -2891,8 +2955,10 @@ function insertPages(pages) {
   focusFrame(boundsForFrames(frames));
 }
 
-const drawing = setupDrawing({ viewport, worldPoint, getCamera: () => camera,
-  getScale: () => camera.scale, setTool, insert: insertDrawing, notify });
+const drawing = setupDrawing({ viewport, getCamera: () => camera,
+  getScale: () => camera.scale, setTool, insert: insertDrawing, notify,
+  getInk: () => new Map(deck.frames.flatMap(frame => frame.items.map(item => [item.id, item]))),
+  erase: eraseInk, selectInk, navigate: movePinch });
 const collection = remotePage ? null : setupCollection({
   getFrame: selectedFrame, selection, notify, itemMarkup, artMarkup,
   insertLayout(frame) {
@@ -2987,20 +3053,20 @@ byId('topics-tool').onclick = setupTopics({
     if (view) focusFrame(view.rect, view.maxScale);
   },
 });
-if (!remotePage) {
-  let openTemplates;
-  byId('templates').onclick = byId('new-template').onclick = async () => {
-    openMenu(false);
-    drawing.cancel();
-    try {
-      const { setupTemplates } = await import('./templates.js');
-      openTemplates ??= setupTemplates({ createProject: replaceDeck, notify, itemMarkup, renderConnections });
-      openTemplates();
-    } catch (error) {
-      notify('Could not open templates. ' + error.message);
-    }
-  };
+let openTemplates;
+async function showTemplates(name) {
+  openMenu(false);
+  drawing.cancel();
+  try {
+    const { setupTemplates } = await import('./templates.js');
+    openTemplates ??= setupTemplates({ createProject: replaceDeck, notify, itemMarkup, renderConnections,
+      startDrawing() { drawing.open('draw'); fitCanvas(); } });
+    openTemplates(name);
+  } catch (error) {
+    notify('Could not open templates. ' + error.message);
+  }
 }
+if (!remotePage) byId('templates').onclick = byId('new-template').onclick = () => showTemplates();
 byId('media-tool').onclick = setupMedia({ addItem, addPages: insertPages, notify, getDeck: () => deck });
 byId('snap-tool').onclick = () => {
   snapping = !snapping;
@@ -3020,6 +3086,10 @@ viewport.addEventListener('wheel', (event) => {
 // Two fingers take over from a drag, keeping the canvas point under their midpoint fixed.
 const fingers = new Map();
 let pinch;
+function movePinch(start, span) {
+  camera = { ...start.camera, x: start.camera.x + span.x - start.x, y: start.camera.y + span.y - start.y };
+  zoomTo(start.camera.scale * span.distance / start.distance, span.x, span.y);
+}
 function fingerSpan() {
   const [a, b] = fingers.values();
   const rect = viewport.getBoundingClientRect();
@@ -3046,8 +3116,7 @@ viewport.addEventListener('pointermove', event => {
   if (!pinch) return;
   event.stopImmediatePropagation();
   const span = fingerSpan();
-  camera = { ...pinch.camera, x: pinch.camera.x + span.x - pinch.x, y: pinch.camera.y + span.y - pinch.y };
-  zoomTo(pinch.camera.scale * span.distance / pinch.distance, span.x, span.y);
+  movePinch(pinch, span);
 }, true);
 for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
   viewport.addEventListener(type, event => {
@@ -3734,12 +3803,21 @@ document.addEventListener('keyup', (event) => {
 });
 window.addEventListener('blur', releaseSpace);
 
+let previousEditorSize;
 new ResizeObserver(() => {
   if (viewerOnly) return;
   setPanelState('story-panel', 'toggle-story');
   setPanelState('inspector-panel', 'toggle-inspector');
+  const width = viewport.clientWidth, height = viewport.clientHeight;
+  const sketching = viewport.classList.contains('ink-mode');
   if (showContext) fitCanvas();
-  else renderMinimap();
+  else if (previousEditorSize && (sketching || previousEditorSize.sketching)) {
+    // Removing the side panels or rotating an iPad should preserve the focal point.
+    camera.x += (width - previousEditorSize.width) / 2;
+    camera.y += (height - previousEditorSize.height) / 2;
+    updateCamera();
+  } else renderMinimap();
+  previousEditorSize = { width, height, sketching };
 }).observe(viewport);
 new ResizeObserver(() => {
   if (presentation.open && (presentedSize[0] !== presentationViewport.clientWidth ||
@@ -3801,6 +3879,21 @@ if (demo) {
   persist();
   render();
   fitCanvas();
+  if (!savedDeck.error) {
+    const url = new URL(location.href);
+    const template = url.searchParams.get('template');
+    if (template) {
+      // Preview only. The visitor chooses whether to create a project.
+      await showTemplates(template);
+      if (!portable) {
+        url.searchParams.delete('template');
+        window.history.replaceState(window.history.state, '', url);
+      }
+    } else if (url.searchParams.get('tool') === 'draw') {
+      drawing.open('draw');
+      fitCanvas();
+    }
+  }
 }
 if (!viewerOnly) {
   byId('deck-name').disabled = false;

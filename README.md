@@ -8,6 +8,15 @@ Run `python3 serve.py` and open [the editor](http://localhost:3000/), or make a 
 
 Try [Bloom](http://localhost:3000/?demo=bloom) for a six-stop tour with coordinated object motion, a close-up and a connected map. Choose **Templates → Bloom → Use** to edit your own copy. Run `node examples/bloom.mjs > bloom.orbit.json` for the same project as a file.
 
+## Draw on iPad
+
+Open Orbit in Safari and tap **Draw** with Apple Pencil, or bookmark [the drawing view](http://localhost:3000/?tool=draw) on your own host. It opens the current local project. For a blank page, use **New presentation** first. Try [Coastlines](http://localhost:3000/?template=coastlines) or **Templates → Coastlines → Use** to open a practice sheet with editable pressure strokes.
+
+- **Pencil only** turns on when the browser identifies a pen. Turn it off to allow finger drawing. Between strokes, use two fingers to pan and pinch. Pressure changes width only on supported pens. A mouse, the highlighter and pens without pressure use a fixed width.
+- Choose **Line** for straight ink, **Eraser** to remove entire strokes, or **Lasso** to select multiple strokes in one frame or on the canvas. Drag the selection to move it. **Group** keeps it together.
+- Strokes fully inside a frame belong to it. Cross its edge to draw on the free canvas. Draw during a talk with **Highlights → Pen** for temporary marks instead.
+- Wait for **Ready offline** on the hosted page before going offline. Save a JSON copy for backup, especially before changing devices or clearing Safari website data.
+
 ## Creative editing and presenting
 
 - Press **/** or **Ctrl/Cmd + K** outside a text field. Type a tool like “arrow” or “zoom out”, or find a word anywhere on your canvas. On touchscreens tap the magnifier by the zoom controls.
@@ -58,7 +67,7 @@ Open **Project menu → MCP workspace** to exchange files with a local Model Con
 
 ## Creative Studio
 
-- Preview eight editable templates, sketch directly on the canvas or create a branching **Topic** map. Each topic includes a map stop, cards with links and a return path.
+- Preview nine editable templates, sketch directly on the canvas or create a branching **Topic** map. Each topic includes a map stop, cards with links and a return path.
 - Group, rotate, resize, snap, nudge and align objects within a layer. Alt-click selects a single group member. Change typography, opacity and image orientation. Link objects to a stop or a web page.
 - Use **Media** for browser-playable video or audio up to 10 MB per clip and PDFs up to 25 MB. Up to 24 PDF pages become images per import. PDF.js and its worker are bundled under the Apache 2.0 license in assets/media-LICENSE.txt.
 - Use **Project menu → Insert PowerPoint slides** for up to 24 slides at a time from a .pptx file up to 25 MB. Editable text, solid shapes, grouped artwork and embedded pictures are supported. Nested groups are flattened. Charts, gradients, animations, font metrics and complex master layouts may differ or be missing. For visual fidelity, use a PDF.
