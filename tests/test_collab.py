@@ -87,6 +87,24 @@ class CollaborationTest(unittest.TestCase):
             self.call("POST", "session", key, status=403)
         self.assertEqual(self.deck, self.call("GET", "deck", self.edit["token"])["deck"])
 
+    def test_viewer_keeps_only_valid_camera_and_clip_settings(self):
+        stop = self.deck["story"][0]["children"][0]
+        move = {"travel": "custom", "pullback": 75, "easing": "smooth"}
+        stop["transition"] = move | {"notes": "PRIVATE"}
+        clip = {"id":"vox", "type":"audio", "clipStart":.71, "clipEnd":2.4}
+        self.deck["frames"][0]["items"].append(clip)
+        for obj, key, value in [(stop["transition"],"travel","PRIVATE"),(clip,"clipEnd",.4),
+                                (stop["transition"],"pullback",96),(clip,"clipStart",True)]:
+            previous = obj[key]
+            obj[key] = value
+            self.call("PUT", "deck", self.owner, {"revision":1,"deck":self.deck}, 400)
+            obj[key] = previous
+        self.call("PUT", "deck", self.owner, {"revision":1,"deck":self.deck})
+        viewer = self.call("GET", "deck", self.view["token"])["deck"]
+        self.assertNotIn("PRIVATE", json.dumps(viewer))
+        self.assertEqual(viewer["story"][0]["children"][0]["transition"],move)
+        self.assertEqual(viewer["frames"][0]["items"][-1],clip)
+
     def test_expired_session(self):
         token = self.call("POST", "session", self.owner)["token"]
         db = sqlite3.connect(self.path)

@@ -1,0 +1,102 @@
+#versions-dialog {
+  --vgap: 20px;
+  width: min(94vw, 746px);
+  max-width: 96vw;
+  max-height: min(92dvh, 746px);
+  border-radius: 17px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.45;
+}
+#versions-dialog[open] { display: flex; flex-direction: column; }
+#versions-dialog p { margin: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+#versions-dialog .dialog-heading { padding: 14px var(--vgap); }
+.versions-heading { min-width: 0; }
+#versions-title { display: flex; align-items: center; gap: 9px; font-size: 17px; }
+#versions-title .icon { width: 21px; height: 21px; color: var(--accent); }
+#versions-close { flex: none; }
+#versions-dialog .versions-heading p { display: flex; gap: 8px; align-items: center; }
+#versions-deck { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#versions-revision:not(:empty) { white-space: nowrap; margin-top: 3px; }
+#versions-revision:not(:empty)::before, .version-date span::before { content: '·'; margin-right: 8px; }
+#version-form { padding: 16px var(--vgap) 10px; }
+#version-form label { display: block; font-size: 12px; font-weight: 680; margin-bottom: 6px; }
+#version-form label span { font-weight: 450; color: var(--muted); }
+.versions-input, .version-actions, .version-confirm div { display: flex; gap: 7px; }
+#version-label {
+  flex: 1; min-width: 0; padding: 8px 11px;
+  border: 1px solid #dfe1ee; border-radius: 8px; background: var(--chrome);
+}
+#versions-dialog button:not(.icon-button) {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 36px; gap: 6px; white-space: nowrap;
+  padding: 7px 10px; border: 1px solid #dfe1ee; border-radius: 8px;
+  color: #424665; background: white; font-size: 12px; font-weight: 650;
+}
+#versions-dialog button .icon { width: 16px; height: 16px; }
+#versions-dialog button:not(.icon-button):hover:not(:disabled) {
+  background: var(--accent-soft); border-color: #ccc4ff; color: var(--accent-dark);
+}
+#versions-dialog #version-save { background: var(--accent); border-color: transparent; color: white; }
+#versions-dialog #version-save:hover:not(:disabled) { background: var(--accent-dark); }
+.versions-feedback { margin-inline: var(--vgap); display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.versions-feedback p:empty { display: none; }
+#versions-dialog #versions-error { color: #9c2c48; flex: 1 1 160px; max-height: 90px; overflow-y: auto; }
+#versions-dialog #versions-status { color: #19634d; }
+.versions-intro { padding: 9px var(--vgap) 10px; }
+#versions-list-title { font-size: 14px; margin: 0 0 2px; }
+#versions-list {
+  list-style: none; min-height: 0; margin: 0; padding: 2px var(--vgap) 15px;
+  overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 10px;
+}
+.version-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  gap: 12px; padding: 14px; border: 1px solid var(--rule); border-radius: 12px;
+}
+.version-row + .version-row { margin-top: 9px; }
+.version-row:focus-within { border-color: #c3bbff; background: #fbfaff; }
+.version-heading { display: flex; align-items: center; gap: 7px; margin-bottom: 3px; }
+.version-heading h4 { margin: 0; font-size: 14px; min-width: 0; overflow-wrap: anywhere; }
+.version-auto { background: #eff0fa; color: #575e83; font-size: 11px; padding: 2px 6px; border-radius: 6px; }
+.version-date { display: flex; gap: 0 8px; flex-wrap: wrap; }
+#versions-dialog .version-deck-name:not(:empty) { color: var(--ink); margin-bottom: 3px; }
+#versions-dialog [data-version-action=copy] {
+  background: var(--accent-soft); color: var(--accent-dark); border-color: transparent;
+}
+#versions-dialog [data-version-action=copy]:hover:not(:disabled) { background: var(--accent); color: white; }
+#versions-dialog [data-version-action=remove]:hover:not(:disabled) { color: #a33254; background: #fff1f4; border-color: #f7cbd4; }
+.version-confirm { display: grid; gap: 6px; }
+.version-confirm strong { font-size: 12px; color: #9c2c48; }
+#versions-dialog [data-version-action=confirm] { background: #ad2d4d; color: white; border-color: transparent; }
+#versions-dialog [data-version-action=confirm]:hover:not(:disabled) { background: #8c203a; color: white; }
+#versions-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  background: var(--chrome); border: 1px dashed #dfe1ee; border-radius: 12px;
+  padding: 28px 16px; margin: 0 var(--vgap) 16px; text-align: center;
+}
+#versions-empty .icon { width: 28px; height: 28px; color: var(--accent); }
+#versions-empty strong { font-size: 15px; }
+#versions-empty p { max-width: 38ch; }
+#versions-dialog .versions-note { padding: 13px var(--vgap); border-top: 1px solid var(--rule); }
+@media (max-width: 650px) {
+  #versions-dialog { --vgap: 14px; max-height: 95dvh; }
+  #versions-dialog .dialog-heading, #versions-dialog .versions-note { padding-block: 10px; }
+  #version-form { padding-block: 11px 6px; }
+  #version-label { font-size: 16px; }
+  #versions-dialog button:not(.icon-button) { min-height: 40px; }
+  .version-row { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 11px; }
+  .version-confirm div, .version-actions { gap: 5px; }
+  #versions-dialog [data-version-action=copy], .version-confirm button { flex: 1; }
+  #versions-dialog [data-version-action=remove], #versions-dialog [data-version-action=download] {
+    min-width: 40px; padding-inline: 8px;
+  }
+}
+@media (max-width: 375px) {
+  #version-save .icon, #versions-dialog [data-version-action=download] span { display: none; }
+  #versions-dialog [data-version-action=copy] { padding-inline: 5px; }
+}
+@media (max-height: 550px) {
+  #versions-dialog[open] { display: block; overflow-y: auto; }
+  #versions-dialog .dialog-heading { position: sticky; top: 0; z-index: 1; background: white; }
+  #versions-list { overflow: visible; }
+}

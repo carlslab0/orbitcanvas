@@ -1,3 +1,4 @@
+import { photoEffects } from './photo.js';
 import { normalizeRuns } from './richtext.js';
 import { normalizeDrawing } from './drawing.js';
 import { DEFAULT_MOVE } from './story.js';
@@ -76,6 +77,73 @@ function imageSource(value) {
   return '';
 }
 
+const shadePercent = (amount, fallback) => Number.isFinite(amount) ? Math.min(100, Math.max(0, Math.round(amount))) : fallback;
+
+// Only locally embedded raster photos are allowed. Never copy a URL or raw
+// CSS value from a document into the canvas or a distribution file.
+export function normalizeBackdrop(value) {
+  if (!value || typeof value !== 'object') return;
+  const { kind } = value;
+  const ink = ['light', 'dark'].includes(value.ink) ? value.ink : 'auto';
+  if (kind === 'photo') {
+    const { src } = value;
+    if (typeof src !== 'string' || src.length > 4200000 ||
+        !/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(src)) return;
+    return { kind, ink, src, x: shadePercent(value.x, 50), y: shadePercent(value.y, 50),
+      shade: shadePercent(value.shade, 35) };
+  }
+  const color = colorOr(value.color);
+  if (!color) return;
+  if (kind === 'solid') return { kind, color, ink };
+  const color2 = colorOr(value.color2);
+  if (kind === 'gradient' && color2) return { kind, color, color2, ink,
+    angle: Number.isFinite(value.angle) ? Math.min(360, Math.max(0, Math.round(value.angle))) : 135 };
+}
+
+export function backdropInk(bg) {
+  if (bg.ink === 'light') return '#ffffff';
+  if (bg.ink === 'dark') return '#16182e';
+  if (bg.kind === 'photo') return bg.shade < 25 ? '#16182e' : '#ffffff';
+  // Pick the foreground with better worst-case contrast at the endpoints.
+  const values = [bg.color, bg.color2 || bg.color].map(hex => {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+    return .2126 * r + .7152 * g + .0722 * b;
+  });
+  return 1.05 / (.05 + Math.max(...values)) > (.05 + Math.min(...values)) / .06 ? '#ffffff' : '#16182e';
+}
+
+export function backdropFill(bg) {
+  let fill = bg.color;
+  if (bg.kind === 'gradient') fill = 'linear-gradient(' + bg.angle + 'deg,' + bg.color + ',' + bg.color2 + ')';
+  if (bg.kind === 'photo') {
+    const tint = 'rgba(0,0,0,' + bg.shade / 100 + ')';
+    fill = 'linear-gradient(' + tint + ',' + tint + '), url(' + bg.src + ') ' + bg.x + '% ' + bg.y + '% / cover no-repeat #30324a';
+  }
+  return fill;
+}
+
+export function backdropStyle(value) {
+  const bg = normalizeBackdrop(value);
+  if (!bg) return '';
+  const ink = backdropInk(bg);
+  return 'background:' + backdropFill(bg) + ';--frame-ink:' + ink + ';--frame-muted:' + ink + ';color:' + ink + ';';
+}
+
+// Only accept known typed fields. Imported text styles never contain CSS.
+export function normalizeHeading(value) {
+  const clean = {};
+  if (!isRecord(value)) return clean;
+  for (const [key,low,high] of [['x',0,98],['y',0,98],['width',2,100],['size',6,480]]) {
+    if (Number.isFinite(value[key])) clean[key] = Math.max(low,Math.min(high,Math.round(value[key])));
+  }
+  if (['left','center','right'].includes(value.align)) clean.align = value.align;
+  if (FONT_FAMILIES.includes(value.fontFamily)) clean.fontFamily = value.fontFamily;
+  if (colorOr(value.color)) clean.color = colorOr(value.color);
+  for (const key of ['bold','italic']) if (typeof value[key] === 'boolean') clean[key] = value[key];
+  return clean;
+}
+
 export function newFrame(properties = {}) {
   const { x, y, w, h, title, subtitle, theme, illustration, eyebrow } = properties;
   const frame = {
@@ -89,10 +157,32 @@ export function newFrame(properties = {}) {
     theme: THEMES.includes(theme) ? theme : 'white',
     items: [],
   };
+  const backdrop = normalizeBackdrop(properties.backdrop);
+  if (backdrop && !properties.free) frame.backdrop = backdrop;
   if (properties.free === true) Object.assign(frame, { free: true, x: 0, y: 0, w: 560, h: 320 });
   if (ILLUSTRATIONS.includes(illustration)) frame.illustration = illustration;
   if (typeof eyebrow === 'string') frame.eyebrow = eyebrow;
+  if (!properties.free && isRecord(properties.headings)) {
+    for (const field of ['title','subtitle','eyebrow']) {
+      const style = normalizeHeading(properties.headings[field]);
+      if (Object.keys(style).length) (frame.headings ??= {})[field] = style;
+    }
+  }
   return frame;
+}
+
+export function normalizeClipRange({ clipStart, clipEnd } = {}) {
+  const seconds = value => {
+    if (!Number.isFinite(value) || value <= 0) return 0;
+    const milliseconds = Math.round(value * 1000);
+    return Number.isSafeInteger(milliseconds) ? milliseconds / 1000 : 0;
+  };
+  const start = seconds(clipStart);
+  const end = seconds(clipEnd);
+  const range = {};
+  if (start) range.clipStart = start;
+  if (end > start) range.clipEnd = end;
+  return range;
 }
 
 export function newItem(type, properties = {}) {
@@ -111,6 +201,9 @@ export function newItem(type, properties = {}) {
   };
   if (type === 'drawing') Object.assign(item, normalizeDrawing(properties));
   if (properties.locked === true) item.locked = true;
+  if (typeof properties.layerName === 'string' && properties.layerName.trim()) {
+    item.layerName = properties.layerName.trim().slice(0, 80);
+  }
   if (Number.isFinite(properties.rotation)) item.rotation = Math.round(properties.rotation) % 360;
   if (Number.isFinite(properties.opacity)) item.opacity = Math.max(0, Math.min(100, properties.opacity));
   if (validId(properties.groupId)) item.groupId = properties.groupId;
@@ -126,11 +219,13 @@ export function newItem(type, properties = {}) {
     if (['top', 'middle', 'bottom'].includes(properties.valign)) item.valign = properties.valign;
   }
   if (type === 'image') {
+    Object.assign(item, photoEffects(properties));
     if (properties.flipX === true) item.flipX = true;
     if (properties.flipY === true) item.flipY = true;
   }
   if (type === 'audio' || type === 'video') {
     for (const flag of ['playOnEntry', 'loop', 'muted']) if (properties[flag] === true) item[flag] = true;
+    Object.assign(item, normalizeClipRange(properties));
     const src = properties.src;
     const valid = type === 'audio'
       ? /^data:audio\/(mpeg|mp4|wav|webm|ogg|aac|flac);base64,[a-z0-9+/]+={0,2}$/i
@@ -198,6 +293,14 @@ export function newEffect(itemId, kind, options = {}) {
   const result = { id: makeId('effect'), itemId, kind };
   if (['with', 'after'].includes(options.start)) result.start = options.start;
   if (['rise', 'pop', 'wipe'].includes(options.motion)) result.motion = options.motion;
+  const path = options.path;
+  if (options.motion === 'path' && kind !== 'appear' && Array.isArray(path) && path.length <= 64 &&
+      path.every(pair => Array.isArray(pair) && pair.length === 2 &&
+        pair.every(n => Number.isInteger(n) && Math.abs(n) <= 100000)) &&
+      path.some(([x,y]) => x || y)) {
+    result.motion = 'path';
+    result.path = path.map(pair => [...pair]);
+  }
   if (Number.isInteger(options.duration)) result.duration = Math.max(50, Math.min(5000, options.duration));
   if (Number.isInteger(options.delay)) result.delay = Math.max(0, Math.min(5000, options.delay));
   return result;
@@ -207,12 +310,23 @@ export function newSection(title = 'Untitled section') {
   return { type: 'section', id: makeId('section'), title, children: [] };
 }
 
-export function newConnection(from, to, label = '') {
-  return { id: makeId('connection'), from, to, label };
+export function newConnection(from, to, label = '', style = {}) {
+  const edge = { id: makeId('connection'), from, to, label };
+  if (typeof style.color === 'string' && /^#[a-f\d]{6}$/i.test(style.color)) edge.color = style.color;
+  if (['both','none'].includes(style.heads)) edge.heads = style.heads;
+  if (['dashed','dotted'].includes(style.dash)) edge.dash = style.dash;
+  if (Number.isInteger(style.weight) && style.weight >= 1 && style.weight <= 16 && style.weight !== 4) {
+    edge.weight = style.weight;
+  }
+  if (Number.isInteger(style.bend) && style.bend && Math.abs(style.bend) <= 100) edge.bend = style.bend;
+  return edge;
 }
 
 function normalizeMove(value) {
   return {
+    ...(['wide', 'custom', 'cut'].includes(value?.travel) ? { travel: value.travel } : {}),
+    ...(['smooth', 'linear'].includes(value?.easing) ? { easing: value.easing } : {}),
+    ...(Number.isFinite(value?.pullback) ? { pullback: Math.round(Math.max(0, Math.min(95, value.pullback))) } : {}),
     bend: Number.isFinite(value?.bend) ? Math.min(2000, Math.max(-2000, value.bend)) : DEFAULT_MOVE.bend,
     duration: Number.isFinite(value?.duration) ? Math.min(4000, Math.max(100, value.duration)) : DEFAULT_MOVE.duration,
   };
@@ -269,14 +383,17 @@ export function parseDeck(text) {
   const connections = [];
   for (const source of Array.isArray(document.connections) ? document.connections : []) {
     if (!isRecord(source) || source.from === source.to || !frameIds.has(source.from) || !frameIds.has(source.to)) continue;
-    const connection = newConnection(source.from, source.to, stringOr(source.label).slice(0, 60));
+    const connection = newConnection(source.from, source.to, stringOr(source.label).slice(0, 60), source);
     connection.id = reserveId(source.id, connection.id, ids);
     connections.push(connection);
   }
   const story = document.version >= 2
     ? normalizeStory(document.story, ids)
     : migrateStory(frames, document.frames, document.overviews, ids);
-  return { version: DECK_VERSION, title: stringOr(document.title, 'Untitled presentation'), frames, story, connections };
+  const result = { version: DECK_VERSION, title: stringOr(document.title, 'Untitled presentation'), frames, story, connections };
+  const backdrop = normalizeBackdrop(document.backdrop);
+  if (backdrop) result.backdrop = backdrop;
+  return result;
 }
 
 function migrateStory(frames, sources, overviews, ids) {

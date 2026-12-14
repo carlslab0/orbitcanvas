@@ -1,3 +1,5 @@
+import { normalizeClipRange } from './model.js';
+
 // Uploaded media stays inside the deck. Only PDF imports need a decoder.
 // PDF.js and its worker ship with the editor, including the portable build.
 const MiB = 1024 * 1024;
@@ -20,12 +22,125 @@ function playbackOptions(item = {}) {
   <p class="clip-hint">For automatic playback, put the clip in a frame or add a Zoom stop to it. In wider views, press Play.</p>`;
 }
 
+const clipDurations = new WeakMap();
+
+function clipDuration(item) {
+  if (!item.src) return Promise.resolve(null);
+  if (!clipDurations.has(item)) {
+    const duration = new Promise(resolve => {
+      const probe = document.createElement(item.type);
+      probe.preload = 'metadata';
+      const finish = value => {
+        clearTimeout(timeout);
+        probe.onloadedmetadata = probe.onerror = null;
+        probe.removeAttribute('src');
+        probe.load();
+        resolve(Number.isFinite(value) && value > 0 ? value : null);
+      };
+      const timeout = setTimeout(() => finish(null), 5000);
+      probe.onloadedmetadata = () => finish(probe.duration);
+      probe.onerror = () => finish(null);
+      probe.src = item.src;
+    });
+    clipDurations.set(item, duration);
+  }
+  return clipDurations.get(item);
+}
+
+function bindRangeInputs(item, section, container, mutate) {
+  const form = section.querySelector('.clip-range');
+  const start = form.querySelector('#clip-start');
+  const end = form.querySelector('#clip-end');
+  const status = form.querySelector('#clip-range-status');
+  const apply = form.querySelector('#clip-apply-range');
+  const clear = form.querySelector('#clip-full-range');
+  let fileLength, checking = true;
+
+  function draft() {
+    const clipStart = start.value === '' ? 0 : start.valueAsNumber;
+    const clipEnd = end.value === '' ? undefined : end.valueAsNumber;
+    const range = normalizeClipRange({ clipStart, clipEnd });
+    if (start.validity.badInput || !Number.isFinite(clipStart) || clipStart < 0 ||
+        (clipStart > 0 && !range.clipStart)) {
+      return { input: start, error: 'Enter a start of zero or more seconds, to three decimal places.' };
+    }
+    if (end.validity.badInput || (clipEnd !== undefined && !range.clipEnd)) {
+      return { input: end, error: 'Enter an end after the start, or leave it blank.' };
+    }
+    if (fileLength && (range.clipStart ?? 0) >= fileLength) {
+      return { input: start, error: 'Start must be before the end of the file.' };
+    }
+    if (fileLength && (range.clipEnd ?? 0) > fileLength + .0005) {
+      return { input: end, error: 'End must be within the file.' };
+    }
+    return { range };
+  }
+  function preview(showError) {
+    const { range, input, error } = draft();
+    for (const field of [start, end]) {
+      if (showError && field === input) field.setAttribute('aria-invalid', 'true');
+      else field.removeAttribute('aria-invalid');
+    }
+    status.textContent = showError && error ? error : checking ? 'Checking file length…' :
+      fileLength ? 'File length: ' + Number(fileLength.toFixed(3)) + ' s.' : '';
+    status.classList.toggle('clip-range-error', Boolean(showError && error));
+    apply.disabled = checking || Boolean(range && range.clipStart === item.clipStart && range.clipEnd === item.clipEnd);
+  }
+  function save(range) {
+    if (range.clipStart !== item.clipStart || range.clipEnd !== item.clipEnd) mutate(() => {
+      delete item.clipStart;
+      delete item.clipEnd;
+      Object.assign(item, range);
+    });
+    container.querySelector('#clip-start')?.focus({ preventScroll: true });
+  }
+  form.addEventListener('input', () => preview(true));
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (checking) return;
+    const { range, input } = draft();
+    if (range) save(range);
+    else {
+      preview(true);
+      input.focus();
+    }
+  };
+  clear.onclick = () => {
+    if (item.clipStart || item.clipEnd) save({});
+    else { start.value = end.value = ''; preview(false); start.focus(); }
+  };
+  preview(false);
+  clipDuration(item).then(length => {
+    if (!form.isConnected) return;
+    checking = false;
+    fileLength = length;
+    preview(true);
+  });
+}
+
 export function bindMediaInspector(item, container, mutate) {
   const section = document.createElement('div');
   section.className = 'field-group clip-settings';
-  section.innerHTML = '<h3>Playback</h3>' + playbackOptions(item);
+  const range = normalizeClipRange(item);
+  section.innerHTML = '<h3>Playback</h3>' + playbackOptions(item) + `
+    <form class="clip-range" aria-label="Playback range" novalidate>
+      <h4>Clip range</h4>
+      <div class="clip-range-fields">
+        <label for="clip-start">Start (seconds)<input id="clip-start" type="number" inputmode="decimal"
+          min="0" step=".001" placeholder="0" value="${range.clipStart ?? ''}" aria-describedby="clip-range-hint clip-range-status"></label>
+        <label for="clip-end">End (seconds)<input id="clip-end" type="number" inputmode="decimal"
+          min="0" step=".001" placeholder="File end" value="${range.clipEnd ?? ''}" aria-describedby="clip-range-hint clip-range-status"></label>
+      </div>
+      <p class="clip-hint" id="clip-range-hint">Blank fields use the file boundaries. The source stays intact.</p>
+      <p id="clip-range-status" class="clip-hint" role="status"></p>
+      <div class="clip-range-actions">
+        <button id="clip-apply-range" type="submit">Apply range</button>
+        <button id="clip-full-range" type="button">Use full clip</button>
+      </div>
+    </form>`;
   container.firstElementChild.after(section);
   section.onchange = event => {
+    if (!event.target.matches('.clip-options input')) return;
     const { name, checked } = event.target;
     mutate(() => {
       if (checked) item[name] = true;
@@ -33,6 +148,7 @@ export function bindMediaInspector(item, container, mutate) {
     });
     container.querySelector(`.clip-options input[name="${name}"]`)?.focus({ preventScroll: true });
   };
+  bindRangeInputs(item, section, container, mutate);
 }
 
 // Inline the media card's appearance so the exact same markup can be rendered
@@ -49,8 +165,13 @@ export function mediaMarkup(item, editing) {
   const card = `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 14px;overflow:hidden;background:${video ? '#17142d' : 'linear-gradient(120deg,#2c245a,#494187)'};color:white;font-size:15px;font-weight:650;line-height:1.2;pointer-events:none">${content}</div>`;
   if (editing || !item.src) return card;
   // Never emit autoplay. A deck can contain many inactive, off-screen clips.
+  const { clipStart, clipEnd } = normalizeClipRange(item);
+  const trimmed = clipStart !== undefined || clipEnd !== undefined;
+  const loopFlag = trimmed ? ' data-clip-loop' : ' loop';
   const flags = (item.playOnEntry === true ? ' data-play-on-entry' : '') +
-    (item.loop === true ? ' loop' : '') + (item.muted === true ? ' muted' : '');
+    (item.loop === true ? loopFlag : '') + (item.muted === true ? ' muted' : '') +
+    (clipStart !== undefined ? ' data-clip-start="' + clipStart + '"' : '') +
+    (clipEnd !== undefined ? ' data-clip-end="' + clipEnd + '"' : '');
   const attrs = `controls${flags} preload="metadata" aria-label="${label}" src="${escape(item.src)}"`;
   if (video) {
     return card + `<video ${attrs} playsinline ${poster ? 'poster="' + poster + '"' : ''} style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#17142d"></video>`;
@@ -58,11 +179,81 @@ export function mediaMarkup(item, editing) {
   return card + `<div style="position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:3px 8px;background:#30275e;color:white;font:600 12px/1.3 system-ui">${title}<audio ${attrs} style="width:100%;min-width:0;min-height:0;height:48px"></audio></div>`;
 }
 
+// Embedded with syncMedia in exported readers. Source media and its native
+// controls remain intact. Timed checks supplement the browser's timeupdate.
+export function bindClipRange(player) {
+  if (player.orbitRange) return player.orbitRange;
+  if (!player.hasAttribute('data-clip-start') && !player.hasAttribute('data-clip-end')) return null;
+  const savedStart = Number(player.dataset.clipStart) || 0;
+  const savedEnd = Number(player.dataset.clipEnd) || Infinity;
+  const loop = player.hasAttribute('data-clip-loop');
+  let boundary;
+  function bounds() {
+    const duration = Number.isFinite(player.duration) && player.duration > 0 ? player.duration : Infinity;
+    const start = savedStart < duration ? savedStart : 0;
+    const end = Math.min(savedEnd, duration);
+    return { start, end: end > start ? end : duration };
+  }
+  function cancel() { clearTimeout(boundary); }
+  function reachEnd(start, end) {
+    cancel();
+    if (loop) {
+      const ended = player.ended;
+      player.currentTime = start;
+      if (ended && player.isConnected) player.play().catch(() => {});
+    } else {
+      player.pause();
+      if (player.currentTime !== end) player.currentTime = end;
+    }
+  }
+  function check() {
+    cancel();
+    if (player.paused || player.seeking || !player.isConnected || player.readyState < 2) return;
+    const { start, end } = bounds();
+    const remaining = end - player.currentTime;
+    if (remaining <= 0) reachEnd(start, end);
+    else if (Number.isFinite(remaining) && player.playbackRate > 0) {
+      boundary = setTimeout(check, Math.min(750, Math.max(12, remaining * 1000 / player.playbackRate)));
+    }
+  }
+  function clampSeek() {
+    const { start, end } = bounds();
+    if (player.currentTime + 1e-6 < start) player.currentTime = start;
+    else if (player.currentTime - 1e-6 > end) {
+      player.pause();
+      player.currentTime = end;
+    }
+  }
+  function initialize() {
+    const { start, end } = bounds();
+    if (player.currentTime < start || player.currentTime > end) player.currentTime = start;
+    check();
+  }
+  player.addEventListener('loadedmetadata', initialize);
+  player.addEventListener('durationchange', initialize);
+  player.addEventListener('play', () => {
+    const { start, end } = bounds();
+    if (player.currentTime < start || player.currentTime >= end) player.currentTime = start;
+    check();
+  });
+  player.addEventListener('seeking', () => { cancel(); clampSeek(); });
+  for (const event of ['playing', 'seeked', 'timeupdate', 'ratechange']) player.addEventListener(event, check);
+  player.addEventListener('pause', cancel);
+  player.addEventListener('ended', () => {
+    if (!loop || !player.ended) return;
+    const { start, end } = bounds();
+    reachEnd(start, end);
+  });
+  if (player.readyState >= 1) initialize();
+  return player.orbitRange = { start: () => bounds().start };
+}
+
 // Embedded verbatim in exported readers. Start once per visit or reveal,
 // preserving manual pause, seek and mute across resizes and unrelated cues.
 export function syncMedia(stage, stop, live = false) {
   const target = stop?.target;
   for (const player of stage.querySelectorAll('audio,video')) {
+    const range = bindClipRange(player);
     // The presenter supplies sound for both displays. Show the underlying
     // waveform on the audience screen instead of an idle second audio player.
     if (live && player.hasAttribute('data-play-on-entry')) {
@@ -95,7 +286,7 @@ export function syncMedia(stage, stop, live = false) {
       if (!current()) return;
       visit.started = true;
       player.muted = live || player.defaultMuted;
-      player.currentTime = 0;
+      player.currentTime = range?.start() ?? 0;
       player.play().catch(error => {
         if (!current() || error.name !== 'NotAllowedError') return;
         const hint = visit.hint = document.createElement('span');

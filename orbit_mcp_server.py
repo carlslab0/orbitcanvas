@@ -48,7 +48,7 @@ def client_config(client, arguments):
     return json.dumps({"mcpServers": {"orbit": entry}}, indent=2)
 
 
-def diagnose(store):
+def diagnose(store, library=None):
     """Check selected dependencies and folder access without starting a listener or changing files."""
     from importlib.metadata import PackageNotFoundError, version
     problems = []
@@ -58,6 +58,11 @@ def diagnose(store):
         report["eligible_files"] = len(store.names())
     except WorkspaceError:
         problems.append("Cannot list the workspace. Check the directory permissions.")
+    if library is not None:
+        try:
+            report["eligible_images"] = library.catalog(0, 1)["total"]
+        except WorkspaceError:
+            problems.append("Cannot list the image library. Check directory access.")
     if store.writable and not os.access(store.root, os.W_OK):
         problems.append("The folder does not appear writable. Check its permissions.")
     try:
@@ -66,7 +71,7 @@ def diagnose(store):
         from orbit_mcp.native import available
         report["orbit"] = VERSION
         report["templates_charts_styles"] = available()
-        make_server(store)
+        make_server(store, library=library)
     except (PackageNotFoundError, ImportError, AttributeError, ValueError, TypeError):
         problems.append("Could not load the server. Install Orbit MCP and its declared Python dependencies.")
     if store.render:
@@ -89,6 +94,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", type=Path, required=True, help="Existing dedicated folder with *.orbit.json files")
     parser.add_argument("--allow-write", action="store_true", help="Allow creating and editing workspace files")
+    parser.add_argument("--image-library", type=Path, help="Optional separate folder of PNG, JPEG and WebP files to place. Requires --allow-write and Pillow.")
     parser.add_argument("--allow-render", action="store_true", help="Enable offline preview and, with write access, export")
     parser.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio",
                         help="Default stdio. HTTP listens only on 127.0.0.1 and requires ORBIT_MCP_TOKEN.")
@@ -104,10 +110,23 @@ def main():
         store = Workspace(args.workspace, writable=args.allow_write, render=args.allow_render)
     except (WorkspaceError, OSError):
         parser.error("Choose an existing, accessible folder dedicated to Orbit decks.")
+    library = None
+    if args.image_library is not None:
+        if not store.writable:
+            parser.error("--image-library requires --allow-write.")
+        if importlib.util.find_spec("PIL") is None:
+            parser.error("Image placement requires Pillow. Install the optional images extra. See MCP.md.")
+        from orbit_mcp.images import ImageLibrary
+        try:
+            library = ImageLibrary(args.image_library)
+        except (WorkspaceError, OSError, ImportError):
+            parser.error("Choose an accessible image library and install Pillow. See MCP.md.")
+        if library.root.samefile(store.root):
+            parser.error("Use a separate directory for images and Orbit decks.")
     if args.client and not args.print_config:
         parser.error("--client is for --print-config only.")
     if args.check:
-        raise SystemExit(diagnose(store))
+        raise SystemExit(diagnose(store, library))
     if args.print_config:
         if args.transport != "stdio":
             parser.error("--print-config emits stdio settings only.")
@@ -116,6 +135,8 @@ def main():
             command.append("--allow-write")
         if store.render:
             command.append("--allow-render")
+        if library is not None:
+            command.extend(["--image-library", str(library.root)])
         print(client_config(args.client, command))
         return
     if importlib.util.find_spec("mcp") is None:
@@ -125,7 +146,7 @@ def main():
     from orbit_mcp.server import make_server
 
     if args.transport == "stdio":
-        make_server(store).run(transport="stdio")
+        make_server(store, library=library).run(transport="stdio")
         return
 
     # Drop the token from the environment before launching renderer subprocesses.
@@ -133,7 +154,7 @@ def main():
     if len(token) < 32 or not token.isascii() or not token.isprintable() or ' ' in token:
         parser.error("Set ORBIT_MCP_TOKEN to a random secret of at least 32 visible ASCII characters.")
     import uvicorn
-    app = make_server(store, port=args.port).streamable_http_app()
+    app = make_server(store, port=args.port, library=library).streamable_http_app()
     print(f"Orbit MCP is listening on http://127.0.0.1:{args.port}/mcp", file=sys.stderr)
     uvicorn.run(local_http(app, token), host="127.0.0.1", port=args.port, access_log=False,
                 proxy_headers=False, ws='none', log_level="warning")

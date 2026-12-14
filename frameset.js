@@ -160,7 +160,7 @@ export function duplicateFrames(deck, frames, dx, dy = 0) {
     }
   }
   const connections = deck.connections.filter(link => inside(link.from) && inside(link.to))
-    .map(link => newConnection(frameIds.get(link.from), frameIds.get(link.to), link.label));
+    .map(link => newConnection(frameIds.get(link.from), frameIds.get(link.to), link.label, link));
   deck.frames.push(...copies);
   deck.story.push(...story);
   deck.connections.push(...connections);

@@ -63,6 +63,54 @@ class OperationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             apply_operations(doc,[{**timing,'delay':-1}])
 
+    def test_grouped_layers_through_browser(self):
+        circle = dict(op="add_item", type="circle", frameId="intro", id="dot", x=44, y=120)
+        arrow = dict(circle, type="arrow", id="arrow", x=150)
+        build = [INTRO, LABEL, circle, arrow, OPEN, EFFECT]
+        deck = apply_operations(BLANK, build + [
+            dict(op="move_layer", id="label", position="front"),
+            dict(op="group_items", ids=["label", "arrow"], groupId="marks"),
+            dict(op="translate_items", ids=["arrow", "label"], dx=-2, dy=11),
+            dict(op="move_layer", id="label", position="back"),
+        ])
+        result = parse_with_browser_model(deck)
+        items = result["frames"][0]["items"]
+        self.assertEqual(["arrow","label","dot"], [item["id"] for item in items])
+        self.assertEqual([148,8,44], [item["x"] for item in items])
+        self.assertEqual([131,21,120], [item["y"] for item in items])
+        self.assertEqual(["marks","marks",None], [item.get("groupId") for item in items])
+        self.assertEqual(result["story"][0]["effects"][0]["itemId"], "label")
+        changed = apply_operations(result, [
+            dict(op="move_layer", id="arrow", position="above", aboveId="dot"),
+            dict(op="ungroup_items", id="label"),
+        ])
+        items = changed["frames"][0]["items"]
+        self.assertEqual(["dot","arrow","label"], [item["id"] for item in items])
+        self.assertTrue(all("groupId" not in item for item in items))
+
+    def test_invalid_layer_edits_rollback(self):
+        deck = apply_operations(BLANK, [INTRO, LABEL, dict(LABEL, id="b"),
+            dict(INTRO, id="next"),dict(LABEL, id="elsewhere", frameId="next")])
+        group = dict(op="group_items", ids=["label","b"], groupId="pair")
+        for op in [dict(group, ids=["label","label"]), dict(group, ids=["label","elsewhere"]),
+                   dict(group, groupId="chart-forbidden"), dict(group, groupId="b"),
+                   dict(op="move_layer", id="label", position="above", aboveId="elsewhere"),
+                   dict(op="move_layer", id="label", position="above"),
+                   dict(op="move_layer", id="label", position="front", aboveId="b"),
+                   dict(op="translate_items", ids=["label"], dx=800, dy=0)]:
+            with self.subTest(op=op), self.assertRaises(ValueError):
+                apply_operations(deck, [dict(op="set_title", title="Failed"), op])
+        self.assertEqual(deck["title"], "Blank")
+        deck = apply_operations(deck, [group])
+        with self.assertRaises(ValueError):
+            apply_operations(deck, [dict(op="move_layer", id="label", position="above", aboveId="b")])
+        deck["frames"][0]["items"][0]["locked"] = True
+        for op in [dict(op="translate_items", ids=["b","elsewhere"], dx=18, dy=18),
+                   dict(op="move_layer", id="b", position="back"),dict(op="ungroup_items", id="b")]:
+            with self.subTest(op=op), self.assertRaisesRegex(ValueError, "Unlock"):
+                apply_operations(deck, [op])
+        self.assertEqual(deck["frames"][1]["items"][0]["x"], 10)
+
     def test_build_story_and_round_trip(self):
         operations = [
             dict(op="set_title", title="A launch plan"),
@@ -75,7 +123,7 @@ class OperationTests(unittest.TestCase):
             dict(op="add_connection", id="line", **{"from": "intro"}, to="end", label="Then"),
             dict(op="add_section", id="act", title="Act"),
             dict(op="add_stop", id="map", target=dict(type="canvas")),
-            {**OPEN, "parentId": "act", "transition": dict(duration=1500, bend=45)},
+            {**OPEN, "parentId": "act", "transition": dict(duration=1500, bend=45, travel="custom", pullback=70, easing="smooth")},
             dict(op="add_stop", id="detail", parentId="act",
                  target=dict(type="object", frameId="end", itemId="dot")),
             dict(op="add_stop", id="both", target=dict(type="wide", frameIds=["intro", "end"])),
@@ -96,7 +144,8 @@ class OperationTests(unittest.TestCase):
         self.assertEqual(BLANK["frames"], [])
         self.assertEqual(deck["story"][0]["id"], "map")
         start = deck["story"][1]["children"][0]
-        self.assertEqual(start["transition"], {"duration": 900, "bend": 45})
+        self.assertEqual(start["transition"], {"duration": 900, "bend": 45, "travel": "custom",
+                                               "pullback": 70, "easing": "smooth"})
         self.assertEqual(start["visibility"], [{"itemId": "label", "visible": False}])
         self.assertEqual(deck["frames"][0]["items"][0]["jumpId"], "detail")
         self.assertEqual(deck["connections"][0]["from"], "intro")
@@ -174,7 +223,10 @@ class OperationTests(unittest.TestCase):
             {**OPEN, "title": "🌳" * 81},
             {**INTRO, "x": "2"}, {**INTRO, "x": True}, {**INTRO, "w": 0},
             {**INTRO, "x": float("nan")}, {**LABEL, "opacity": -2},
-            {**OPEN, "transition": {"duration": 4100}}, {**EFFECT, "kind": "unknown"},
+            {**OPEN, "transition": {"duration": 4100}},
+            {**OPEN, "transition": {"travel": "jump"}},
+            {**OPEN, "transition": {"pullback": 100}},
+            {**OPEN, "transition": {"easing": "foo"}}, {**EFFECT, "kind": "unknown"},
             dict(op="reorder_story", ids=["one"]),
             dict(op="reorder_story", ids=["one", "two"], notes="private text"),
             dict(op="reorder_story", ids=["one", "not/valid"]),

@@ -1,0 +1,177 @@
+#backdrop-dialog {
+  width: min(94vw, 784px);
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+  border-radius: 17px;
+  font-size: 13px;
+}
+#backdrop-dialog::backdrop { background: #18183773; backdrop-filter: blur(3px); }
+#backdrop-dialog :is(header, footer) {
+  display: flex;
+  align-items: center;
+  position: sticky;
+  z-index: 1;
+  gap: 8px;
+  padding: 12px 20px;
+  background: #fff;
+}
+#backdrop-dialog header { top: 0; }
+#backdrop-title { margin: 0; font-size: 20px; letter-spacing: -.035em; }
+#backdrop-dialog footer { bottom: 0; border-top: 1px solid var(--rule); }
+.backdrop-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 1fr);
+  gap: 22px;
+  padding: 20px;
+}
+.backdrop-sample { min-width: 0; align-self: start; }
+.backdrop-stage {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16/10;
+  background: var(--chrome);
+  border-radius: 12px;
+  container-type: size;
+}
+#backdrop-preview {
+  display: grid;
+  align-items: center;
+  position: relative;
+  width: min(100%, calc(100cqh * var(--sample-aspect, 1.6)));
+  aspect-ratio: var(--sample-aspect, 1.6);
+  border-radius: 12px;
+  background: linear-gradient(140deg, var(--frame-bg1), var(--frame-bg2));
+  color: var(--frame-ink);
+  overflow: hidden;
+  container-type: size;
+  box-shadow: inset 0 0 0 1px #17145214;
+}
+#backdrop-preview.backdrop-canvas { background: var(--canvas); }
+.backdrop-picture, .backdrop-picture::after { position: absolute; inset: 0; }
+.backdrop-picture::after { content: ''; background: rgb(0 0 0 / var(--sample-shade)); }
+.backdrop-miniatures, .backdrop-copy { position: relative; }
+.backdrop-copy { padding: min(8cqw, 8cqh); overflow-wrap: anywhere; }
+.backdrop-copy > *, .backdrop-miniatures > div {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.backdrop-copy strong { font-size: min(9cqw, 17cqh); font-weight: 780; line-height: 1.07; letter-spacing: -.04em; }
+.backdrop-copy small { margin-bottom: 5cqh; font-size: min(3cqw, 5cqh); text-transform: uppercase; letter-spacing: .09em; -webkit-line-clamp: 1; }
+.backdrop-copy span { margin-top: 5cqh; font-size: min(4cqw, 7cqh); }
+.backdrop-copy :empty { display: none; }
+.backdrop-miniatures {
+  display: flex;
+  padding: 0 9%;
+  gap: 4cqw;
+  align-items: center;
+  justify-content: center;
+}
+.backdrop-miniatures > div {
+  flex: 0 0 25cqw;
+  height: 15cqw;
+  padding: 2.5cqw;
+  background: linear-gradient(140deg, var(--frame-bg1), var(--frame-bg2));
+  color: var(--frame-ink);
+  border-radius: 1.6cqw;
+  box-shadow: 0 2cqw 4cqw #0d123639;
+  font-size: 2.8cqw;
+  font-weight: 720;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 3;
+}
+.backdrop-miniatures > div:nth-child(2) { transform: translateY(4cqw); }
+.backdrop-miniatures > div:nth-child(3) { transform: translateY(-5cqw); }
+.backdrop-caption, .backdrop-select {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.backdrop-caption { margin-top: 9px; color: var(--muted); font-size: 12px; }
+#backdrop-dialog label:has(input[type=checkbox]) { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+#backdrop-dialog input { accent-color: var(--accent); margin: 0; }
+#backdrop-dialog input:is([type=checkbox], [type=range]) { cursor: pointer; }
+#backdrop-dialog input[type=checkbox] { width: 16px; height: 16px; }
+.backdrop-options, #backdrop-colors, #backdrop-photo, #backdrop-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.backdrop-select { font-weight: 640; }
+#backdrop-dialog :is(button:not(.icon-button), select) {
+  min-height: 36px;
+  border: 1px solid #dfe1ee;
+  border-radius: 8px;
+  background: white;
+  padding: 6px 11px;
+  color: inherit;
+  font-weight: 640;
+}
+#backdrop-dialog select { font-weight: 500; max-width: 67%; }
+#backdrop-dialog button:not(.icon-button) { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+#backdrop-dialog button:hover:enabled { color: var(--accent-dark); background: var(--accent-soft); }
+.backdrop-kinds, .backdrop-palettes, .backdrop-stops { display: flex; gap: 8px; }
+.backdrop-kinds { padding: 3px; border-radius: 10px; background: #f0eff7; gap: 0; }
+#backdrop-dialog .backdrop-kinds button {
+  flex: 1;
+  border: 0;
+  padding-inline: 5px;
+  background: transparent;
+  color: #585e79;
+  min-height: 32px;
+}
+#backdrop-dialog .backdrop-kinds button[aria-pressed=true] {
+  background: white;
+  box-shadow: 0 1px 5px #31275f21;
+  color: var(--accent-dark);
+}
+#backdrop-dialog .backdrop-palettes button {
+  flex: 1;
+  padding: 0;
+  border: 1px solid #29245d12;
+}
+#backdrop-dialog .backdrop-palettes button:is([aria-pressed=true], :hover) {
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--accent);
+}
+.backdrop-palettes svg { padding: 1px; border-radius: 50%; color: #fff; background: #191638c9; stroke-width: 2.8; }
+.backdrop-palettes [aria-pressed=false] svg { visibility: hidden; }
+.backdrop-swatch {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  padding: 5px;
+  border-radius: 8px;
+  border: 1px solid #dfe1ee;
+  gap: 6px;
+}
+.backdrop-swatch input { padding: 0; border: 0; background: transparent; }
+.backdrop-swatch input[type=color] { width: 32px; height: 28px; cursor: pointer; border-radius: 5px; }
+.backdrop-swatch input::-webkit-color-swatch-wrapper { padding: 0; }
+.backdrop-swatch input::-webkit-color-swatch { border-radius: 5px; border: 1px solid #29245d12; }
+.backdrop-swatch input[type=text] { flex: 1; width: 7ch; min-width: 0; height: 26px; font-family: monospace; font-size: 13px; }
+.backdrop-swatch input:invalid { color: #b51c40; }
+.backdrop-range { display: grid; align-items: center; grid-template-columns: 58px minmax(0, 1fr) 42px; gap: 6px; }
+.backdrop-range input { height: 28px; width: 100%; }
+.backdrop-range output { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+#backdrop-text { padding-top: 12px; border-top: 1px solid var(--rule); }
+#backdrop-dialog #backdrop-upload { border: 1px dashed #9188df; color: var(--accent-dark); background: #f5f4ff; min-height: 48px; }
+#backdrop-photo p, #backdrop-status { margin: 0; font-size: 12px; color: var(--muted); }
+#backdrop-status:empty { display: none; }
+#backdrop-dialog #backdrop-reset { border-color: transparent; margin-right: auto; }
+#backdrop-dialog #backdrop-apply { border-color: transparent; background: var(--accent); color: white; padding-inline: 20px; }
+#backdrop-dialog #backdrop-apply:hover { background: var(--accent-dark); }
+
+@media (max-width: 680px) {
+  .backdrop-body { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 14px; }
+  #backdrop-dialog :is(header, footer) { padding: 8px 10px; }
+  #backdrop-dialog :is(footer button, #backdrop-apply) { padding-inline: 9px; }
+  .backdrop-stage { width: 100%; max-height: 28dvh; }
+  .backdrop-options, #backdrop-colors, #backdrop-photo, #backdrop-text { gap: 9px; }
+  .backdrop-palettes { gap: 7px; }
+}

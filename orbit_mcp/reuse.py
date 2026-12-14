@@ -65,6 +65,7 @@ def _remap_items(frame, original):
             raise ValueError("Use an embedded video poster before copying this layout.")
         item.pop("jumpId", None)
         item.pop("href", None)
+        item.pop("layerName", None)
         if raw.get("locked") is True:
             item["locked"] = True
         group = raw.get("groupId")

@@ -8,6 +8,9 @@ description = "Local Model Context Protocol server for editable Orbit presentati
 requires-python = ">=3.11"
 dynamic = ["version", "dependencies"]
 
+[project.optional-dependencies]
+images = ["Pillow>=11.3,<14"]
+
 [project.scripts]
 orbit-mcp = "orbit_mcp.__main__:main"
 

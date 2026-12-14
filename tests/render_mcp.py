@@ -130,6 +130,23 @@ class ChromiumRendererTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(pdf.startswith(b"%PDF-"))
         self.assertEqual(len(re.findall(rb"/Type\s*/Page\b", pdf)), 2)
         self.assertNotIn(SECRET.encode(), pdf)
+        deck = fixture()
+        group = "private-editor-group"
+        deck["frames"][1].update(x=0, y=0, w=700, h=440)
+        # Two adjacent, fully visible items. A clipped object goes in the background.
+        deck["frames"][1]["items"].extend([
+            dict(id="left", type="shape", x=75, y=240, w=100, h=70, color="#e56841", groupId=group),
+            dict(id="right", type="circle", x=225, y=240, w=80, h=80, color="#00a154", groupId=group)
+        ])
+        editable = await render(deck, "pptx-editable")
+        with ZipFile(BytesIO(editable)) as archive:
+            slides = [path for path in archive.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", path)]
+            self.assertEqual(len(slides), 2)
+            self.assertIn(b"<p:grpSp>", archive.read("ppt/slides/slide1.xml"))
+            for path in archive.namelist():
+                data = archive.read(path)
+                self.assertNotIn(SECRET.encode(), data)
+                self.assertNotIn(group.encode(), data)
         pptx = await render(fixture(), "pptx")
         with ZipFile(BytesIO(pptx)) as archive:
             slides = [path for path in archive.namelist() if re.fullmatch(r"ppt/slides/slide\d+\.xml", path)]

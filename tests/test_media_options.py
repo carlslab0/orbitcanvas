@@ -56,6 +56,22 @@ class MediaOptionsTests(unittest.TestCase):
         ])
         self.assertEqual(restored, self.deck)
 
+    def test_partial_clip_edits_round_and_clear(self):
+        def patch(deck, **changes):
+            return apply_operations(deck, [dict(op="set_media", id="voice", **changes)])
+        trimmed = patch(self.deck, clipStart=1.2155, clipEnd=4.2)
+        voice = trimmed["frames"][0]["items"][1]
+        self.assertEqual((voice["clipStart"], voice["clipEnd"]), (1.216, 4.2))
+        self.assertTrue(voice["loop"])
+        for bad in (dict(clipEnd=1.2159), dict(clipStart=4.2), dict(clipEnd=-2),
+                    dict(clipStart="2"), dict(clipEnd=True), dict(clipStart=-.1)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                patch(trimmed, **bad)
+        self.assertEqual((voice["clipStart"], voice["clipEnd"]), (1.216, 4.2))
+        rest = patch(trimmed, clipEnd=None)
+        self.assertEqual(rest["frames"][0]["items"][1]["clipStart"], 1.216)
+        self.assertEqual(patch(rest, clipStart=0), self.deck)
+
     def test_operation_schema_and_strict_flags(self):
         schema = operations_adapter.json_schema()
         ref = schema["items"]["discriminator"]["mapping"]["set_media"]

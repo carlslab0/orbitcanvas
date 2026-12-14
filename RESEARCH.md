@@ -84,3 +84,19 @@ This update applies the earlier [Prezi Present](https://prezi.com/product/) and 
 | Organize projects | Search and sort decks, assign folders and star favorites in the browser. | Other devices need the editable file. Folder membership is local. |
 
 [Live polls](https://prezi.com/features/live-polls/), [audience questions](https://prezi.com/features/qa/) and [team branding](https://prezi.com/features/brand-kit/) illustrate areas where services and organizational controls would extend beyond the current local editor. Orbit intentionally leaves generative authoring out. The optional MCP server connects external clients to files chosen by the author.
+
+## From zooming story to handout · Orbit 0.13
+
+The earlier [Prezi product update review](https://support.prezi.com/hc/en-us/articles/360050232633-What-s-new-in-Prezi-Product-updates) describes turning a spatial story into slides. Orbit now lets the author control what a reader sees at each reveal, choose stops and their order, and hand off supported objects as editable PowerPoint content. Clipping, fonts and effects remain conversion limits. The browser and LibreOffice checks compare Orbit files and do not test a signed-in Prezi account.
+
+## Creative control and reliability · Orbit 0.14–0.30
+
+The [Prezi Present overview](https://prezi.com/product/) and the [product update archive](https://support.prezi.com/hc/en-us/articles/360050232633-What-s-new-in-Prezi-Product-updates) emphasize navigation, visual storytelling and presenting without following a rigid slide order. The following comparisons describe Orbit's implementation and practical limits.
+
+| Workflow | Available locally | Remaining gap |
+| --- | --- | --- |
+| Find and change content | Search tools, layer names, text and camera stops. Duplicate by dragging, crop and recolor photos, and adjust built-in headings. | Eight bundled templates and a local collection. No hosted stock library or team asset service. |
+| Tell a story | Arrange repeat visits in the storyboard. Use curved arrows, automatic zoom-outs and editable motion paths with coordinated timing. | Objects animate on entrance and exit. Arbitrary persistent timelines and animated 3D scenes are outside the current model. |
+| Present flexibly | Jump to any reveal, follow a question with the camera, annotate with temporary ink, and return to the planned stop. | Local projector controls and rehearsal data. No hosted polling, attendee tracking or live webcam studio. |
+| Take work elsewhere | Offline HTML, JSON, PDF, PNG, editable or picture-based PowerPoint and WebM. Review common playback and layout problems before presenting. | Browser fonts and codecs vary. Embedded clips appear as stills in video export. Complex Office objects can flatten. |
+| Connect local tools | An optional MCP server can edit decks and place photos from a folder the author enables. | Each client needs access to a compatible local server. No generation service is bundled. |

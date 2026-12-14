@@ -608,7 +608,10 @@ def exercise_editor(page, url, directory):
     expect(frame_subtitle).to_be_focused()
     page.keyboard.insert_text("Frame restored from a portable file")
     frame_subtitle.press("Tab")
-    expect(page.locator("#field-x")).to_be_focused()
+    expect(page.locator("#edit-headings")).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(page.locator("#frame-background")).to_be_focused()
+    expect(page.locator("#field-x")).to_be_editable()
     expect(story.last).to_contain_text("Release notes")
 
     items = canvas_frames.last.locator(".frame-item")

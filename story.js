@@ -81,14 +81,92 @@ export function viewForStop(deck, stop) {
     case 'wide': {
       const frames = deck.frames.filter(({ id }) => target.frameIds.includes(id));
       return frames.length >= 2 ? {
-        rect: boundsForFrames(frames), frameIds: frames.map(({ id }) => id), wide: true, maxScale: 2.2,
+        rect: connectedBounds(deck, frames), frameIds: frames.map(({ id }) => id), wide: true, maxScale: 2.2,
       } : null;
     }
     case 'canvas':
-      return { rect: boundsForFrames(deck.frames), frameIds: deck.frames.map(({ id }) => id), wide: true, maxScale: 2.2 };
+      return { rect: connectedBounds(deck), frameIds: deck.frames.map(({ id }) => id), wide: true, maxScale: 2.2 };
     default:
       return null;
   }
+}
+
+// Camera stops and the editor use exactly the same geometry for wide shots.
+// A connector must be fully visible even when its endpoints are on a line.
+export function connectionLabelSize(length,label) {
+  // At normal zoom labels are 18px. A phone or a far-out view can enlarge
+  // short labels without letting a long paragraph cover the whole canvas.
+  return Math.max(18,Math.min(96,length*.065,length*.85/Math.max(1,Array.from(label).length)));
+}
+
+export function connectedBounds(deck, frames = deck.frames) {
+  if (!deck.connections?.length) return boundsForFrames(frames);
+  const byId = new Map(frames.map(f => [f.id, f]));
+  const boxes = [...frames];
+  for (const link of deck.connections) {
+    const from = byId.get(link.from), to = byId.get(link.to);
+    if (!from || !to) continue;
+    const curve = connectionRoute(from, to, link.bend);
+    // Axis extrema of a quadratic can occur away from the midpoint.
+    for (const key of ['x','y']) {
+      const a = curve.start[key], b = curve.control[key], c = curve.end[key];
+      const t = (a - b) / (a - 2*b + c);
+      if (t > 0 && t < 1) {
+        const {x,y} = pointOnCurve(curve,t);
+        boxes.push({x:x-10,y:y-10,w:20,h:20});
+      }
+    }
+    if (link.label) {
+      const size = connectionLabelSize(curve.length,link.label);
+      const width = Array.from(link.label).length * size + 12;
+      boxes.push({x:curve.x-width/2, y:curve.y-size*1.7-12, w:width,h:size*1.7+12});
+    }
+  }
+  return boundsForFrames(boxes);
+}
+
+// Find the first place the curve leaves the padded frame. Work from both
+// ends, then extract that exact segment with a de Casteljau subdivision.
+function exitTime(curve, frame, reverse) {
+  function inside(t) {
+    const p = pointOnCurve(curve, reverse ? 1 - t : t);
+    return p.x > frame.x - 3 && p.y > frame.y - 3 &&
+      p.x < frame.x + frame.w + 3 && p.y < frame.y + frame.h + 3;
+  }
+  let hi = 1/16;
+  while (hi < 1 && inside(hi)) hi += 1/16;
+  let lo = hi - 1/16;
+  for (let i=0; i<20; ++i) {
+    const mid = (lo + hi) / 2;
+    if (inside(mid)) lo = mid;
+    else hi = mid;
+  }
+  return reverse ? 1-hi : hi;
+}
+
+export function connectionRoute(from, to, bend = 0) {
+  const {start:a, end:b, normal} = motionCurve(from,to);
+  const length = Math.max(100, Math.hypot(b.x-a.x,b.y-a.y));
+  const curve = motionCurve(from, to, bend * length / 100);
+  const u = exitTime(curve,from,false), v = exitTime(curve,to,true);
+  let start = pointOnCurve(curve,u), end = pointOnCurve(curve,v);
+  let control;
+  if (v>u && Math.hypot(end.x-start.x,end.y-start.y)>10) {
+    const c = curve.control;
+    control = {
+      x:start.x+(v-u)*((1-u)*(c.x-a.x)+u*(b.x-c.x)),
+      y:start.y+(v-u)*((1-u)*(c.y-a.y)+u*(b.y-c.y)),
+    };
+  } else {
+    // When the frames touch or overlap there is no straight open segment.
+    const bottom = bend * normal.y > 0;
+    start = {x:a.x-Math.min(20,from.w/4),y:bottom ? from.y+from.h+3 : from.y-3};
+    end = {x:b.x+Math.min(20,to.w/4),y:bottom ? to.y+to.h+3 : to.y-3};
+    const offset = 68 + Math.abs(bend)*length/50;
+    control = {x:(a.x+b.x)/2, y:bottom ? Math.max(start.y,end.y)+offset : Math.min(start.y,end.y)-offset};
+  }
+  const route = {start,control,end};
+  return {...route,...pointOnCurve(route,.5),normal,length};
 }
 
 export function motionCurve(from, to, bend = 0) {
@@ -110,4 +188,41 @@ export function pointOnCurve({ start, end, control }, progress) {
     x: remaining ** 2 * start.x + 2 * remaining * progress * control.x + progress ** 2 * end.x,
     y: remaining ** 2 * start.y + 2 * remaining * progress * control.y + progress ** 2 * end.y,
   };
+}
+
+/** Identical camera path for the editor, projector and portable player.
+ * The rendered start can differ from 'from' if the last move was interrupted. */
+export function cameraFlight(from, to, start, endScale, width, height, move, reverse) {
+  const x = (width / 2 - start.e) / start.a, y = (height / 2 - start.f) / start.a;
+  const curve = motionCurve({x, y, w: 0, h: 0}, to, reverse ? -move.bend : move.bend);
+  const mid = pointOnCurve(curve, .5);
+  const natural = Math.sqrt(start.a * endScale);
+  let middle = natural;
+  if (move.travel === 'wide') {
+    // At halfway, both stops must fit around the bent path's actual center.
+    const radiusX = Math.max(Math.abs(x - mid.x) + from.w / 2,
+      Math.abs(curve.end.x - mid.x) + to.w / 2);
+    const radiusY = Math.max(Math.abs(y - mid.y) + from.h / 2,
+      Math.abs(curve.end.y - mid.y) + to.h / 2);
+    middle = Math.min(start.a, endScale, .44 * width / radiusX, .44 * height / radiusY);
+  } else if (move.travel === 'custom') {
+    middle *= 1 - (move.pullback ?? 50) / 100;
+  }
+  const keyframes = Array.from({length: 49}, (_, index) => {
+    const t = index / 48, center = pointOnCurve(curve, t);
+    let scale = start.a * (endScale / start.a) ** t;
+    if (move.travel === 'wide') {
+      // Meet at the widest scale with no snap or overshoot near a small stop.
+      const distance = Math.abs(t * 2 - 1);
+      const endpoint = t < .5 ? start.a : endScale;
+      scale = middle * (endpoint / middle) ** (distance * distance * (2 - distance));
+    } else if (move.travel === 'custom') {
+      scale *= (middle / natural) ** (4 * t * (1 - t));
+    }
+    const tx = width / 2 - center.x * scale, ty = height / 2 - center.y * scale;
+    return { transform: 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')' };
+  });
+  const easing = move.easing === 'linear' ? 'linear' : move.easing === 'smooth'
+    ? 'ease-in-out' : 'cubic-bezier(.27,.73,.26,1)';
+  return [keyframes, { duration: move.duration, easing }];
 }

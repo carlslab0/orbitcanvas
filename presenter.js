@@ -18,10 +18,23 @@ export function mapPresenterPoint(stage, point, toWorld = true) {
     : { x: (point.x * scale + offsetX) / bounds.width, y: (point.y * scale + offsetY) / bounds.height };
 }
 
+export function presenterInkConfig() {
+  return {
+    keepStrokes: 24,
+    keepPoints: 128,
+    colors: [
+      { id: 'gold', name: 'Gold', value: '#ffd36e' },
+      { id: 'coral', name: 'Coral', value: '#ff7899' },
+      { id: 'mint', name: 'Mint', value: '#72efd7' },
+      { id: 'white', name: 'White', value: '#ffffff' },
+    ],
+  };
+}
+
 export function paintPresenterTools(stage, state) {
   const viewport = stage.querySelector('.viewport');
   if (!viewport) return;
-  const mode = ['laser', 'spotlight', 'blank'].includes(state?.mode) ? state.mode : '';
+  const mode = ['laser', 'spotlight', 'pen', 'blank'].includes(state?.mode) ? state.mode : '';
   let layer = viewport.querySelector(':scope > .presenter-tool-layer');
   if (!layer && (mode || stage.hasAttribute('data-presenter-local'))) {
     layer = document.createElement('div');
@@ -29,9 +42,54 @@ export function paintPresenterTools(stage, state) {
     layer.setAttribute('aria-hidden', 'true');
     viewport.append(layer);
     const world = viewport.querySelector(':scope > .world');
-    let current, frameRequest;
+    const config = presenterInkConfig();
+    const palette = new Map(config.colors.map(color => [color.id, color.value]));
+    const svgElement = name => document.createElementNS('http://www.w3.org/2000/svg', name);
+    const ink = svgElement('svg');
+    ink.classList.add('presenter-ink');
+    const paths = svgElement('g');
+    ink.append(paths);
+    layer.append(ink);
+    let current, frameRequest, lastStrokes;
     function schedule() {
-      if (current?.anchor && frameRequest == null) frameRequest = requestAnimationFrame(draw);
+      if ((current?.anchor || current?.strokes?.length) && frameRequest == null) frameRequest = requestAnimationFrame(draw);
+    }
+    function drawStrokes(strokes) {
+      if (strokes === lastStrokes) return;
+      lastStrokes = strokes;
+      let count = 0;
+      for (const stroke of Array.isArray(strokes) ? strokes.slice(-config.keepStrokes) : []) {
+        const color = palette.get(stroke?.color);
+        const points = Array.isArray(stroke?.points) ? stroke.points.slice(0, config.keepPoints * 2) : [];
+        if (!color || points.length < 2 || points.length % 2 ||
+            points.some(value => !Number.isFinite(value) || Math.abs(value) > 1e8)) continue;
+        let definition = 'M' + points[0] + ' ' + points[1];
+        for (let i = 2; i < points.length; i += 2) definition += 'L' + points[i] + ' ' + points[i + 1];
+        if (points.length === 2) definition += 'l.0001 0';
+        let group = paths.children[count++];
+        if (!group) {
+          group = svgElement('g');
+          group.append(svgElement('path'), svgElement('path'));
+          paths.append(group);
+        }
+        const [back, front] = group.children;
+        if (front.getAttribute('d') !== definition) {
+          back.setAttribute('d', definition);
+          front.setAttribute('d', definition);
+        }
+        if (front.getAttribute('stroke') !== color) front.setAttribute('stroke', color);
+      }
+      while (paths.children.length > count) paths.lastElementChild.remove();
+    }
+    function projectStrokes() {
+      if (!current?.strokes?.length) return;
+      const origin = mapPresenterPoint(stage, { x: 0, y: 0 }, false);
+      const unit = mapPresenterPoint(stage, { x: 1, y: 1 }, false);
+      if (!origin || !unit) return;
+      const { width, height } = viewport.getBoundingClientRect();
+      paths.setAttribute('transform', 'matrix(' + [
+        (unit.x - origin.x) * width, 0, 0, (unit.y - origin.y) * height, origin.x * width, origin.y * height,
+      ].join(' ') + ')');
     }
     function draw() {
       if (frameRequest != null) cancelAnimationFrame(frameRequest);
@@ -47,9 +105,14 @@ export function paintPresenterTools(stage, state) {
       // Skip an off-screen spotlight while leaving the local pointing surface usable.
       layer.style.background = !inView && current?.mode === 'spotlight' ? 'none' : '';
       layer.style.visibility = !inView && current?.mode === 'spotlight' && !stage.hasAttribute('data-presenter-local') ? 'hidden' : '';
+      projectStrokes();
       if (world?.getAnimations().some(animation => animation.playState === 'running')) schedule();
     }
-    layer.paintPoint = next => { current = next; draw(); };
+    layer.paintPoint = next => {
+      current = next;
+      drawStrokes(next?.mode === 'pen' ? next.strokes : undefined);
+      draw();
+    };
     new ResizeObserver(schedule).observe(viewport);
     if (world) new MutationObserver(schedule).observe(world, { attributes: true, attributeFilter: ['style'] });
   }
@@ -67,12 +130,14 @@ export function setupPresenterTools(stage, onChange) {
     tools: '<path d="M12 3v4m0 10v4M3 12h4m10 0h4"/><circle cx="12" cy="12" r="6"/>',
     laser: '<path d="m3 21 9-9m4-8v2m4 2h2m-5 3 2 2m-7-8-2-2"/><circle cx="14" cy="10" r="2"/>',
     spotlight: '<circle cx="12" cy="12" r="7"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>',
+    pen: '<path d="m3 21 4.5-1 12-12a2.1 2.1 0 0 0-3-3l-12 12L3 21Zm11-13 3 3M12 21h9"/>',
     blank: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m6 18 12-12"/>',
     show: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m9 9 5 3-5 3z"/>',
   };
   const icon = name => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
-  const labels = { laser: 'Laser pointer', spotlight: 'Spotlight', blank: 'Blank screen' };
-  const keys = { laser: 'L', spotlight: 'S', blank: 'B' };
+  const labels = { laser: 'Laser pointer', spotlight: 'Spotlight', pen: 'Pen', blank: 'Blank screen' };
+  const keys = { laser: 'L', spotlight: 'S', pen: 'P', blank: 'B' };
+  const ink = presenterInkConfig();
   const wrapper = document.createElement('div');
   wrapper.className = 'presenter-highlights';
   wrapper.innerHTML = `
@@ -82,6 +147,17 @@ export function setupPresenterTools(stage, onChange) {
       <span class="presenter-highlights-title" aria-hidden="true">Highlights</span>
       ${Object.keys(labels).map(mode => `<button type="button" data-highlight-mode="${mode}"
         aria-pressed="false" aria-keyshortcuts="${keys[mode]}">${icon(mode)}<span>${labels[mode]}</span><kbd aria-hidden="true">${keys[mode]}</kbd></button>`).join('')}
+      <div class="presenter-ink-options" hidden>
+        <div class="presenter-ink-colors" role="group" aria-label="Ink color">
+          ${ink.colors.map((color, i) => `<button type="button" class="presenter-ink-swatch"
+            data-ink-color="${color.id}" style="--ink-swatch:${color.value}" aria-pressed="${i === 0}"
+            aria-label="${color.name} ink" title="${color.name} ink"><span class="presenter-ink-dot" aria-hidden="true"></span>${color.name}</button>`).join('')}
+        </div>
+        <div class="presenter-ink-actions">
+          <button type="button" class="presenter-ink-undo" title="Undo stroke (Ctrl/Cmd+Z)" disabled>Undo stroke</button>
+          <button type="button" class="presenter-ink-clear" disabled>Clear ink</button>
+        </div>
+      </div>
       <p class="presenter-highlights-hint">Move, drag, or use arrow keys to point.</p>
     </div>
     <span class="presenter-tool-status" role="status" aria-atomic="true"></span>`;
@@ -91,7 +167,12 @@ export function setupPresenterTools(stage, onChange) {
   const toggle = wrapper.querySelector('.presenter-highlights-toggle');
   const panel = wrapper.querySelector('.presenter-highlights-panel');
   const status = wrapper.querySelector('.presenter-tool-status');
-  const buttons = [...panel.querySelectorAll('button')];
+  const buttons = [...panel.querySelectorAll('[data-highlight-mode]')];
+  const options = panel.querySelector('.presenter-ink-options');
+  const swatches = [...options.querySelectorAll('[data-ink-color]')];
+  const undoInk = options.querySelector('.presenter-ink-undo');
+  const clearInkButton = options.querySelector('.presenter-ink-clear');
+  const hint = panel.querySelector('.presenter-highlights-hint');
   const restore = document.createElement('button');
   restore.className = 'presenter-unblank';
   restore.type = 'button';
@@ -102,9 +183,10 @@ export function setupPresenterTools(stage, onChange) {
   stage.setAttribute('data-presenter-local', '');
   paintPresenterTools(stage, null);
   const layer = stage.querySelector('.presenter-tool-layer');
-  if (!layer) return { state: null, reset() {} };
+  if (!layer) return { state: null, reset() {}, clearInk() {} };
 
   let state = null, pending, moveTimer, lingerTimer, touchPointer;
+  let color = ink.colors[0].id, strokes = [], stroke, penPointer, inkTimer;
   function setOpen(open, returnFocus = false) {
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
@@ -112,12 +194,15 @@ export function setupPresenterTools(stage, onChange) {
     else if (returnFocus) toggle.focus({ preventScroll: true });
   }
   function update(next, notify = true) {
-    if (next && next.mode !== 'blank' && !next.anchor) next = { ...next, anchor: mapPresenterPoint(stage, next) };
+    if (next && ['laser', 'spotlight'].includes(next.mode) && !next.anchor) {
+      next = { ...next, anchor: mapPresenterPoint(stage, next) };
+    }
     const changedMode = next?.mode !== state?.mode;
     if (!changedMode && next?.x === state?.x && next?.y === state?.y && next?.visible === state?.visible &&
-        next?.anchor?.x === state?.anchor?.x && next?.anchor?.y === state?.anchor?.y) return;
+        next?.anchor?.x === state?.anchor?.x && next?.anchor?.y === state?.anchor?.y && next?.strokes === state?.strokes) return;
     state = next;
     paintPresenterTools(stage, state);
+    undoInk.disabled = clearInkButton.disabled = !state?.strokes?.length;
     if (changedMode) {
       const mode = state?.mode;
       const isBlank = mode === 'blank';
@@ -130,7 +215,11 @@ export function setupPresenterTools(stage, onChange) {
       toggle.innerHTML = icon(mode || 'tools');
       toggle.title = mode ? 'Presentation highlights · ' + labels[mode] : 'Presentation highlights';
       restore.hidden = !isBlank;
+      options.hidden = mode !== 'pen';
+      hint.textContent = mode === 'pen' ? 'Draw on the slide. Ink clears when you change stops.'
+        : 'Move, drag, or use arrow keys to point.';
       status.textContent = isBlank ? 'Screen blanked. Press B to show the presentation.'
+        : mode === 'pen' ? 'Pen on. Draw on the slide or press Escape to stop.'
         : mode ? labels[mode] + ' on. Use arrow keys to point or Escape to stop.'
         : 'Presentation highlights off.';
       if (isBlank) restore.focus({ preventScroll: true });
@@ -146,6 +235,7 @@ export function setupPresenterTools(stage, onChange) {
   }
   function reset(notify = true) {
     clearMotion();
+    discardInk();
     setOpen(false, panel.contains(document.activeElement));
     update(null, notify);
   }
@@ -154,8 +244,9 @@ export function setupPresenterTools(stage, onChange) {
     // Suspend scheduled transitions before changing what the audience sees.
     stage.querySelector('.auto-toggle[aria-pressed="true"]')?.click();
     clearMotion();
-    setOpen(false, panel.contains(document.activeElement));
-    update({ mode, x: .5, y: .5, visible: mode !== 'laser' });
+    discardInk();
+    if (mode !== 'pen') setOpen(false, panel.contains(document.activeElement));
+    update(mode === 'pen' ? { mode, strokes: [] } : { mode, x: .5, y: .5, visible: mode !== 'laser' });
   }
   function queue(next) {
     pending = next;
@@ -173,6 +264,72 @@ export function setupPresenterTools(stage, onChange) {
     const percent = (value, size) => Math.round(Math.max(0, Math.min(1, value / Math.max(1, size))) * 10000) / 10000;
     queue({ ...state, x: percent(event.clientX - rect.left, rect.width),
       y: percent(event.clientY - rect.top, rect.height), visible: true, anchor: null });
+  }
+  function stopStroke() {
+    clearTimeout(inkTimer);
+    const pointer = penPointer;
+    inkTimer = penPointer = stroke = undefined;
+    if (pointer != null && layer.hasPointerCapture(pointer)) layer.releasePointerCapture(pointer);
+  }
+  function discardInk() {
+    stopStroke();
+    strokes = [];
+  }
+  function clearInk(notify = true) {
+    if (state?.mode !== 'pen' || (!strokes.length && !stroke)) return;
+    discardInk();
+    update({ ...state, strokes }, notify);
+  }
+  function publishInk() {
+    clearTimeout(inkTimer);
+    inkTimer = undefined;
+    if (state?.mode !== 'pen') return;
+    const visible = stroke?.points.length
+      ? [...strokes.slice(1 - ink.keepStrokes), { color: stroke.color, points: [...stroke.points] }]
+      : strokes;
+    update({ ...state, strokes: visible });
+  }
+  function recordPoint(event) {
+    if (stroke.last && Math.hypot(event.clientX - stroke.last.x, event.clientY - stroke.last.y) < 1.5) return;
+    const rect = layer.getBoundingClientRect();
+    const fraction = (value, size) => Math.min(1, Math.max(0, value / Math.max(1, size)));
+    const point = mapPresenterPoint(stage, {
+      x: fraction(event.clientX - rect.left, rect.width),
+      y: fraction(event.clientY - rect.top, rect.height),
+    });
+    if (!point || Math.abs(point.x) > 1e8 || Math.abs(point.y) > 1e8) return;
+    if (stroke.points.length >= ink.keepPoints * 2) {
+      // Keep the shape approximated and make room for the rest of a long line.
+      stroke.points = stroke.points.filter((_, i, points) => i % 4 < 2 || i >= points.length - 2);
+    }
+    stroke.points.push(Math.round(point.x * 100) / 100, Math.round(point.y * 100) / 100);
+    stroke.last = { x: event.clientX, y: event.clientY };
+    if (inkTimer == null) inkTimer = setTimeout(publishInk, 34);
+  }
+  function startStroke(event) {
+    if (penPointer != null) return;
+    if (!panel.hidden) setOpen(false, true);
+    penPointer = event.pointerId;
+    layer.setPointerCapture(penPointer);
+    stroke = { color, points: [], last: null };
+    recordPoint(event);
+    publishInk();
+  }
+  function finishStroke(event) {
+    if (penPointer !== event.pointerId) return;
+    if (event.type === 'pointerup') recordPoint(event);
+    if (stroke.points.length) {
+      strokes = [...strokes.slice(1 - ink.keepStrokes), { color: stroke.color, points: stroke.points }];
+    }
+    stopStroke();
+    publishInk();
+  }
+  function undoStroke() {
+    if (stroke) stopStroke();
+    else if (strokes.length) strokes = strokes.slice(0, -1);
+    else return;
+    publishInk();
+    status.textContent = 'Last ink stroke removed.';
   }
   function consume(event) {
     event.preventDefault();
@@ -197,6 +354,12 @@ export function setupPresenterTools(stage, onChange) {
     touchHandled = false;
   };
   for (const button of buttons) button.onclick = () => select(button.dataset.highlightMode);
+  for (const swatch of swatches) swatch.onclick = () => {
+    color = swatch.dataset.inkColor;
+    for (const button of swatches) button.setAttribute('aria-pressed', String(button === swatch));
+  };
+  undoInk.onclick = undoStroke;
+  clearInkButton.onclick = () => { clearInk(); status.textContent = 'Ink cleared.'; };
   restore.onclick = () => reset();
   stage.addEventListener('click', event => {
     if (!panel.hidden && !wrapper.contains(event.target)) setOpen(false);
@@ -205,6 +368,7 @@ export function setupPresenterTools(stage, onChange) {
   layer.addEventListener('pointerdown', event => {
     event.stopPropagation();
     if (!state || state.mode === 'blank' || event.button !== 0) return;
+    if (state.mode === 'pen') return startStroke(event);
     if (event.pointerType !== 'mouse') {
       if (touchPointer != null) return;
       clearTimeout(lingerTimer);
@@ -215,13 +379,16 @@ export function setupPresenterTools(stage, onChange) {
   });
   layer.addEventListener('pointermove', event => {
     event.stopPropagation();
-    if (event.pointerType === 'mouse' || event.pointerId === touchPointer) point(event);
+    if (state?.mode === 'pen') {
+      if (event.pointerId === penPointer) recordPoint(event);
+    } else if (event.pointerType === 'mouse' || event.pointerId === touchPointer) point(event);
   });
   function dropPoint() {
     if (state?.mode === 'laser') queue({ ...(pending || state), visible: false });
   }
   function finishPoint(event) {
     event.stopPropagation();
+    if (state?.mode === 'pen') return finishStroke(event);
     if (touchPointer !== event.pointerId) return;
     if (event.type === 'pointerup') {
       point(event);
@@ -231,6 +398,7 @@ export function setupPresenterTools(stage, onChange) {
   }
   layer.addEventListener('pointerup', finishPoint);
   layer.addEventListener('pointercancel', finishPoint);
+  layer.addEventListener('lostpointercapture', finishStroke);
   layer.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') dropPoint(); });
   layer.addEventListener('click', consume);
   layer.addEventListener('wheel', consume, { passive: false });
@@ -242,12 +410,18 @@ export function setupPresenterTools(stage, onChange) {
     if (!stage.isConnected || (stage.matches('dialog') && !stage.open)) return;
     const key = event.key.toLowerCase();
     const target = event.target;
+    if (target.closest?.('#stop-finder')) return;
     if (key === 'escape' && (!panel.hidden || state)) {
       if (!panel.hidden) setOpen(false, true);
       else reset();
       return consume(event);
     }
-    if (event.altKey || event.ctrlKey || event.metaKey || target.closest?.('input, textarea, select, audio, video, [contenteditable]')) return;
+    if (event.altKey || target.closest?.('input, textarea, select, audio, video, [contenteditable]')) return;
+    if (state?.mode === 'pen' && key === 'z' && (event.ctrlKey || event.metaKey) && !event.shiftKey) {
+      undoStroke();
+      return consume(event);
+    }
+    if (event.ctrlKey || event.metaKey) return;
     const match = Object.keys(keys).find(mode => keys[mode].toLowerCase() === key);
     if (match) {
       if (!event.repeat) select(match);
@@ -259,7 +433,7 @@ export function setupPresenterTools(stage, onChange) {
           (key === ' ' && !target.closest?.('button'))) consume(event);
       return;
     }
-    if (key.startsWith('arrow')) {
+    if (state.mode !== 'pen' && key.startsWith('arrow')) {
       const from = pending || mapPresenterPoint(stage, state.anchor, false) || state;
       const step = event.shiftKey ? .12 : .035;
       const clamp = value => Math.min(1, Math.max(0, value));
@@ -276,5 +450,5 @@ export function setupPresenterTools(stage, onChange) {
     consume(event);
   });
   stage.addEventListener('close', () => reset(false));
-  return { get state() { return state; }, reset };
+  return { get state() { return state; }, reset, clearInk };
 }

@@ -1,7 +1,41 @@
+import { setupNavigator } from './navigator.js';
 import { setupStageFocus } from './focus.js';
-import { syncMedia } from './media.js';
-import { setupPresenterTools, paintPresenterTools, mapPresenterPoint } from './presenter.js';
-import { motionCurve, pointOnCurve } from './story.js';
+import { bindClipRange, syncMedia } from './media.js';
+import { setupPresenterTools, paintPresenterTools, mapPresenterPoint, presenterInkConfig } from './presenter.js';
+import { cameraFlight, motionCurve, pointOnCurve } from './story.js';
+
+// Distances, not pointer sampling frequency, determine progress along a
+// hand-drawn path. Keep the object opaque until the outer fifth of the move.
+// Reverse these exact positions for an entrance. WebM uses the same samples.
+export function trailPoints(path, exit, opacity) {
+  const points = [{x:0,y:0,offset:0}];
+  let total = 0;
+  for (const [x,y] of path) {
+    const last = points.at(-1);
+    const distance = Math.hypot(x-last.x,y-last.y);
+    if (!distance) continue;
+    total += distance;
+    points.push({x,y,offset:total});
+  }
+  if (!total) return [];
+  for (const pt of points) pt.offset /= total;
+  const index = points.findIndex(pt=>pt.offset >= .8);
+  const a = points[index-1], b = points[index];
+  if (b.offset > .8) {
+    const t = (.8 - a.offset) / (b.offset - a.offset);
+    points.splice(index,0,{x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t, offset:.8});
+  }
+  for (const pt of points) {
+    pt.opacity = opacity * Math.min(1,5*(1-pt.offset));
+    if (!exit) pt.offset = 1-pt.offset;
+  }
+  return exit ? points : points.reverse();
+}
+
+export function trailKeyframes(path,exit,opacity) {
+  return trailPoints(path,exit,opacity).map(({offset,x,y,opacity}) =>
+    ({offset,translate:x + 'px ' + y + 'px',opacity}));
+}
 
 // These functions are also embedded in the offline HTML file. Keep them self-contained.
 // The editor, live audience and offline reader share the same rendering rules.
@@ -35,7 +69,9 @@ export function paintEffects(world, visible, cue, overview = false) {
       off.clipPath = 'inset(0 100% 0 0)';
       on.clipPath = 'inset(0 0 0 0)';
     }
-    const animation = item.animate(hidden ? [on, off] : [off, on], {
+    const keys = effect.motion === 'path' && effect.path
+      ? trailKeyframes(effect.path,hidden,on.opacity) : [];
+    const animation = item.animate(keys.length ? keys : hidden ? [on, off] : [off, on], {
       duration: effect.duration, delay: effect.wait, easing: 'ease-in-out', fill: 'backwards',
     });
     item.orbitEffect = animation;
@@ -58,6 +94,7 @@ export function paintView(stage, view, cursor, width, height, revealAll = false,
   const x = width / 2 - (rect.x + rect.w / 2) * scale;
   const y = height / 2 - (rect.y + rect.h / 2) * scale;
   const world = stage.querySelector('.world');
+  world.style.setProperty('--edge-font', 13 / scale + 'px');
   world.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
   stage.classList.toggle('is-group', wide && !view.overview);
   stage.classList.toggle('is-overview', !!view.overview);
@@ -212,11 +249,11 @@ export function setupExploration(stage, panel, pause, report) {
   });
   stage.addEventListener('close', () => reset(false));
   stage.querySelector('.presentation-controls').addEventListener('click', event => {
-    if (event.target.closest('button:not(#presentation-path)')) reset();
+    if (event.target.closest('button:not(#presentation-path,.stop-finder)')) reset();
   }, true);
   window.addEventListener('keydown', event => {
     if (!stage.isConnected || (stage.matches('dialog') && !stage.open) ||
-        event.altKey || event.metaKey || event.ctrlKey || event.target.closest?.('select,audio,video,input,textarea')) return;
+        event.altKey || event.metaKey || event.ctrlKey || event.target.closest?.('#stop-finder,select,audio,video,input,textarea')) return;
     const key = event.key.toLowerCase();
     if (key === 'e' && !event.repeat) toggle.click();
     else if (['=', '+', '-'].includes(key)) move(key === '-' ? 1 / 1.4 : 1.4);
@@ -251,10 +288,15 @@ export function setupPlaybackTools(stage, next, back, ended, restart, report) {
   const [toggle, speed, repeat, screen] = panel.children;
   const canvas = stage.querySelector('.viewport');
   let timer, start, ownsScreen = false;
+  function showPlayIcon(playing) {
+    toggle.innerHTML = '<svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15" fill="currentColor"><path d="' +
+      (playing ? 'M3 2h3.5v12H3zm6.5 0H13v12H9.5z' : 'M3 1.5 14 8 3 14.5Z') + '"/></svg>';
+  }
+  showPlayIcon(false);
   function play(active) {
     clearTimeout(timer);
     timer = undefined;
-    toggle.textContent = active ? 'Ⅱ' : '▶︎';
+    showPlayIcon(active);
     toggle.title = active ? 'Pause autoplay' : 'Start autoplay';
     toggle.setAttribute('aria-label', toggle.title);
     toggle.setAttribute('aria-pressed', String(active));
@@ -304,6 +346,9 @@ export function setupPlaybackTools(stage, next, back, ended, restart, report) {
     if (ownsScreen && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   });
   stage.addEventListener('click', event => {
+    // Choosing Pen pauses a running show once. If the presenter explicitly
+    // resumes autoplay, completing a stroke should not pause it again.
+    if (stage.dataset.presenterTool === 'pen' && event.target.closest('.presenter-tool-layer')) return;
     if (canvas.contains(event.target) || event.target.closest('.presentation-controls')) stop();
   }, true);
   stage.addEventListener('keydown', event => {
@@ -342,6 +387,8 @@ export function startReader(data, live = false, localSession) {
     data = snapshot;
     document.title = data.title;
     lastView = null;
+    world.parentElement.querySelector(':scope > .canvas-surface')?.remove();
+    if (data.surface) world.insertAdjacentHTML('beforebegin', data.surface);
     world.innerHTML = data.html;
   }
   function draw(animateCue = false) {
@@ -351,22 +398,17 @@ export function startReader(data, live = false, localSession) {
     paintView(stage, view, cursor, innerWidth, innerHeight, false,
       animateCue ? view.effects[cursor - 1] : undefined);
     if (lastView !== view) {
+      if (!live && lastView) presenterTools.clearInk();
       motion?.cancel();
       world.querySelectorAll('audio,video').forEach(player => player.pause());
       if (lastView && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const reverse = lastIndex === index + 1;
         const settings = reverse ? lastView : view;
-        const origin = { x: (innerWidth / 2 - initial.e) / initial.a,
-          y: (innerHeight / 2 - initial.f) / initial.a, w: 0, h: 0 };
-        const curve = motionCurve(origin, view.rect, reverse ? -settings.bend : settings.bend);
-        const destination = new DOMMatrixReadOnly(world.style.transform);
-        const keys = Array.from({ length: 25 }, (_, i) => {
-          const point = pointOnCurve(curve, i / 24);
-          const scale = initial.a * (destination.a / initial.a) ** (i / 24);
-          const x = innerWidth / 2 - point.x * scale, y = innerHeight / 2 - point.y * scale;
-          return { transform: 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')' };
-        });
-        motion = world.animate(keys, { duration: settings.duration, easing: 'cubic-bezier(.27,.73,.26,1)' });
+        if (settings.travel !== 'cut') {
+          const destination = new DOMMatrixReadOnly(world.style.transform);
+          motion = world.animate(...cameraFlight(lastView.rect, view.rect, initial,
+            destination.a, innerWidth, innerHeight, settings, reverse));
+        }
       }
     }
     if (live) paintExploration(world, liveZoom);
@@ -437,6 +479,14 @@ export function startReader(data, live = false, localSession) {
   }
   explore = setupPlaybackTools(stage, () => advance(1), () => advance(-1),
     () => forward.disabled, () => { if (!blank()) { index = 0; cursor = 0; draw(); } });
+  setupNavigator(stage, () => ({ data, index, cursor }), (number, reveal) => {
+    if (blank()) return;
+    explore.reset();
+    detail = undefined;
+    index = number;
+    cursor = Math.min(reveal, data.steps[index]?.effects.length || 0);
+    draw();
+  }, paintView);
   previous.onclick = () => advance(-1);
   forward.onclick = () => advance(1);
   controls.lastElementChild.onclick = () => { if (!blank()) { detail = undefined; index = -1; cursor = 0; draw(); } };
@@ -471,7 +521,7 @@ export function startReader(data, live = false, localSession) {
     } else advance(1);
   };
   window.onkeydown = event => {
-    if (event.target.closest('audio,video')) return;
+    if (event.target.closest('#stop-finder,audio,video,input,textarea,select')) return;
     if (event.key === 'Enter' && event.target.matches('[role="link"]')) return event.target.click();
     if (event.key === 'ArrowLeft' || event.key === 'PageUp') advance(-1);
     if (event.key === 'ArrowRight' || event.key === 'PageDown' || (event.key === ' ' && event.target === document.body)) advance(1);
@@ -485,6 +535,7 @@ export function startReader(data, live = false, localSession) {
     index = index < 0 ? -1 : updated >= 0 ? updated : Math.min(index, snapshot.steps.length - 1);
     cursor = updated < 0 ? 0 : Math.min(cursor, snapshot.steps[updated].effects.length);
     explore.reset();
+    presenterTools.clearInk();
     load(snapshot);
     draw();
   };
@@ -518,7 +569,7 @@ export async function embedPictures(snapshot) {
 }
 
 export function readerScript() {
-  return [motionCurve, pointOnCurve, paintEffects, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, syncMedia, mapPresenterPoint, paintPresenterTools, setupPresenterTools, startReader].join('\n');
+  return [setupNavigator, motionCurve, pointOnCurve, cameraFlight, trailPoints, trailKeyframes, paintEffects, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, bindClipRange, syncMedia, mapPresenterPoint, presenterInkConfig, paintPresenterTools, setupPresenterTools, startReader].join('\n');
 }
 
 export function offlineFile(data, css) {
@@ -527,16 +578,30 @@ export function offlineFile(data, css) {
   <style>${css}</style><body><script>${readerScript()}\nstartReader(${json});</script></body></html>`;
 }
 
-export function staticSlides(snapshot) {
+// A plan entry with no cursor shows all the artwork, matching classic PDF
+// and PowerPoint exports. A numeric cursor captures that reveal exactly.
+export function staticSlides(snapshot, plan, hidePath = false) {
   const stage = document.createElement('div');
   stage.className = 'presentation';
-  stage.innerHTML = '<div class="world" style="transition:none">' + snapshot.html + '</div>';
+  stage.innerHTML = (snapshot.surface || '') + '<div class="world" style="transition:none">' + snapshot.html + '</div>';
   stage.querySelectorAll('audio,video').forEach(player => {
     if (player.tagName === 'AUDIO') player.parentElement.remove();
     else player.remove();
   });
-  return snapshot.steps.map(view => {
-    paintView(stage, view, 0, 1280, 720, true);
-    return { html: stage.innerHTML, width: 1280, height: 720, className: stage.className };
-  });
+  stage.classList.toggle('hide-story-path', hidePath);
+  const pages = plan || snapshot.steps.map((_, index) => ({ index }));
+  // Serialize one page at a time. Materializing a long story up front would
+  // duplicate every embedded photo once per stop and once per reveal.
+  return {
+    length: pages.length,
+    *[Symbol.iterator]() {
+      for (const { index, cursor } of pages) {
+        const view = snapshot.steps[index];
+        paintView(stage, view, cursor ?? 0, 1280, 720, cursor == null);
+        const copy = cursor == null ? stage : stage.cloneNode(true);
+        if (copy !== stage) copy.querySelectorAll('.effect-hidden').forEach(element => element.remove());
+        yield { html: copy.innerHTML, width: 1280, height: 720, className: stage.className };
+      }
+    },
+  };
 }

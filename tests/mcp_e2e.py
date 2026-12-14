@@ -85,6 +85,7 @@ async def exercise(folder, transport, render):
         print('PASS MCP handshake', handshake.protocolVersion, handshake.serverInfo.version)
         tools = {t.name: t for t in (await client.list_tools()).tools}
         assert tools['edit_deck'].annotations.destructiveHint
+        assert 'list_images' not in tools and 'place_image' not in tools
         assert 'operations' in tools['edit_deck'].inputSchema['properties']
         assert 'preview_stop' in tools if render else 'preview_stop' not in tools
         assert len((await client.list_resource_templates()).resourceTemplates) >= 3
@@ -194,6 +195,47 @@ async def exercise(folder, transport, render):
             assert made['frames'] == made2['frames'] == built['frames'] + 1
             assert made2['group_id'] == made['group_id']
             print('PASS Create and restyle a native chart via MCP without duplicating frames')
+        layers = await call('create_deck', deck_id='layers', title='Layers')
+        layout = [dict(op='add_frame', id='canvas', x=0, y=0),
+                  dict(op='add_frame', id='next', x=1400, y=0),
+                  {'op':'add_connection','id':'route','from':'canvas','to':'next','weight':5,'bend':-50},
+                  dict(op='update_connection', id='route', heads='both', dash='dashed', bend=-40),
+                  *[dict(op='add_item', type='shape', id=name, frameId='canvas', x=30*i, y=80)
+                    for i, name in enumerate(['marker', 'base', 'dot'])],
+                  dict(op='add_stop', id='go', target=dict(type='frame',frameId='canvas'),
+                       transition=dict(travel='wide',easing='smooth')),
+                  dict(op='update_stop', id='go', transition=dict(travel='custom',pullback=60)),
+                  dict(op='set_heading', frameId='canvas', field='title',
+                       value=dict(x=0,y=14,width=68,size=42,fontFamily='Georgia',bold=False)),
+                  dict(op='set_background', value=dict(kind='solid',color='#052227')),
+                  dict(op='set_background', frameId='canvas', value=dict(kind='gradient',color='#165435',color2='#39d0cf')),
+                  dict(op='group_items', ids=['marker','dot'], groupId='marks'),
+                  dict(op='translate_items', ids=['dot'], dx=10, dy=14),
+                  dict(op='move_layer', id='marker', position='above', aboveId='base')]
+        await call('edit_deck', deck_id='layers', mode='commit', operations=layout, expected_revision=layers['revision'])
+        data = json.loads((folder/'layers.orbit.json').read_text())
+        assert [(o['id'],o['x']) for o in data['frames'][0]['items']] == [('base',30),('marker',10),('dot',70)]
+        info = await call('inspect_deck', deck_id='layers')
+        assert info['backdrop']['color'] == '#052227'
+        heading = (await call('inspect_frame',deck_id='layers',frame_id='canvas'))['frame']['headings']['title']
+        assert heading == dict(x=0,y=14,width=68,size=42,fontFamily='Georgia',bold=False)
+        print('PASS Heading layout and explicit style overrides')
+        assert info['frame_page']['entries'][0]['backdrop']['color2'] == '#39d0cf'
+        route = await call('inspect_story', deck_id='layers')
+        edge = route['connections']['entries'][0]
+        assert edge['weight']==5 and edge['bend']==-40 and edge['heads']=='both' and edge['dash']=='dashed'
+        print('PASS Curved frame relationship and line styles')
+        moved = await call('edit_deck', deck_id='layers', mode='commit',expected_revision=info['revision'],
+                           operations=[dict(op='add_effect',stopId='go',itemId='base',kind='fade-in',id='curve',
+                                            motion='path',path=[[34,8],[66,38]]),
+                                       dict(op='update_effect',stopId='go',id='curve',path=[[38,-17],[-60,-21]])])
+        path_data = json.loads((folder/'layers.orbit.json').read_text())['story'][0]['effects'][0]
+        assert moved['saved'] and path_data['path']==[[38,-17],[-60,-21]]
+        print('PASS Add and update a custom object motion path')
+        step = route['story']['entries'][0]
+        assert step['transition'] == dict(bend=0,duration=620,travel='custom',pullback=60,easing='smooth')
+        print('PASS Custom camera travel with retained speed curve')
+        print('PASS Custom backgrounds and grouped, translated and restacked editable artwork')
         if render:
             result = await client.call_tool('preview_stop', {'deck_id': 'trip', 'stop': 2})
             assert not result.isError, str(result.content)[:240]
@@ -208,12 +250,16 @@ async def exercise(folder, transport, render):
             assert result.content[0].data != draft.content[0].data and before == path.read_bytes()
             await fail('preview_edit', **{**edit, 'expected_revision':snap['revision']})
             print('PASS Pending edits preview with stale revision rejection and no file writes')
-            for fmt, signature in [('html', b'<!doctype html>'), ('pdf', b'%PDF'), ('pptx', b'PK'), ('png', b'\x89PNG')]:
+            for fmt, signature in [('html', b'<!doctype html>'), ('pdf', b'%PDF'), ('pptx', b'PK'), ('pptx-editable', b'PK'), ('webm', bytes.fromhex('1a45dfa3')), ('png', b'\x89PNG')]:
                 output = await call('export_deck', deck_id='trip', format=fmt,
-                                    expected_revision=saved['revision'], output_id='exported')
+                                    expected_revision=saved['revision'], output_id='editable' if fmt == 'pptx-editable' else 'exported')
+                if fmt == 'pptx-editable':
+                    assert output['filename'] == 'editable.pptx'
+                    await fail('export_deck', deck_id='trip', format=fmt,
+                               expected_revision=saved['revision'], output_id='exported')
                 file = (folder / output['filename']).read_bytes()
                 assert file.startswith(signature) and b'SPEAKER_SECRET' not in file
-            print('PASS MCP image preview and note-free HTML, PDF, PowerPoint and PNG exports')
+            print('PASS MCP image preview and note-free HTML, PDF, both PowerPoint formats, WebM and PNG exports')
 
     async with transport(make_command(folder, False, False)) as streams, ClientSession(*streams) as client:
         await client.initialize()

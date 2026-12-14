@@ -220,7 +220,7 @@ class Workspace:
     def export(self, name, extension, data):
         if not self.writable or not self.render:
             raise WorkspaceError("Export requires rendering and write access.")
-        if extension not in ("html", "pdf", "pptx", "png") or not 0 < len(data) <= MAX_EXPORT:
+        if extension not in ("html", "pdf", "pptx", "png", "webm") or not 0 < len(data) <= MAX_EXPORT:
             raise WorkspaceError("Unsupported export or output over 100 MiB.")
         filename = check_name(name) + "." + extension
         self._publish(filename, data)

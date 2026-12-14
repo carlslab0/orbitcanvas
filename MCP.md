@@ -14,7 +14,7 @@ The release kit contains the editor, a Python wheel, an example deck folder and 
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install orbitcanvas_mcp-0.12.0-py3-none-any.whl
+.venv/bin/python -m pip install orbitcanvas_mcp-0.30.0-py3-none-any.whl
 .venv/bin/orbit-mcp --workspace decks --check
 .venv/bin/orbit-mcp --workspace decks --print-config
 ```
@@ -23,7 +23,7 @@ python3 -m venv .venv
 
 ```powershell
 py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.12.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.30.0-py3-none-any.whl
 .venv\Scripts\orbit-mcp.exe --workspace decks --check
 .venv\Scripts\orbit-mcp.exe --workspace decks --print-config
 ```
@@ -91,7 +91,40 @@ Open the printed .orbit.json file in Orbit. To use it with the server, move it d
 .venv/bin/python orbit_mcp_server.py --workspace ../orbit-decks --allow-render --allow-write --print-config
 ```
 
-The renderer loads an isolated portable editor with network requests blocked. It accepts embedded images and browser-supported clips. Replace online images with local files before rendering. HTML retains animation, links and playback. PDF and PPTX contain one image per playable stop. PNG shows one stop with every object revealed. Audio and video are static outside HTML. Render up to 160 frames, 2,000 objects, 500 story entries and 500 connections. Static slide exports are limited to 100 slides. Large or slow renders may reach a memory or time limit. Use a smaller deck or the editor's own export.
+The renderer loads an isolated portable editor with network requests blocked. It accepts embedded images and browser-supported clips. Replace online images with local files before rendering. HTML retains animation, links and playback. Use `format="pdf"` or `"pptx"` for one picture per stop. Use `"pptx-editable"` for supported native text, images, shapes and groups over a picture of complex artwork. Both PowerPoint formats create a .pptx file, so use different output IDs. PNG shows one stop with every object revealed. Use `format="webm"` to save a silent 1280 × 720 video with camera moves, group reveals and three seconds to read each view. Video export requires a Chromium build with VP8 WebCodecs. The browser editor can add a separate soundtrack. Audio and video are static outside HTML. Render up to 160 frames, 2,000 objects, 500 story entries and 500 connections. Static slide and video exports are limited to 100 story stops. Large or slow renders may reach a memory or time limit. Use a smaller deck or the editor's own export.
+
+### Place a photo from a separate folder
+
+The optional image library lets an MCP client put approved pictures into slides. Create a separate folder with only the photos a client may use. A client with this option can see filenames and place any eligible image into a deck. Anyone who receives the deck or HTML show can recover the full normalized image, including areas outside a crop.
+
+Use **MCP workspace → Client setup**, enable edits, then enable local images. Install Pillow in the server environment and enter the image folder. The equivalent source setup is
+
+```sh
+python -m pip install "Pillow>=11.3,<14"
+python orbit_mcp_server.py --workspace ../orbit-decks --allow-write --image-library ../slide-photos --check
+python orbit_mcp_server.py --workspace ../orbit-decks --allow-write --image-library ../slide-photos --print-config
+```
+
+With the installed wheel, replace `python orbit_mcp_server.py` with `orbit-mcp`. Restart the client after updating its local configuration. Omitting `--image-library` removes both image tools.
+
+1. Call `list_images` to see eligible file IDs, byte sizes and SHA-256 revisions. It lists direct, ordinary files of at most 10 MiB. Names use the same letters, digits, underscores and hyphens as deck IDs, plus .jpg, .jpeg, .png or .webp. Files with spaces, links and subdirectories are skipped.
+2. Use `inspect_deck` to get the current deck revision. Copy the two revision strings into a `place_image` request. Enter the frame ID, local position and alternative text. Leave out `h` to preserve the proportions.
+
+```json
+{
+  "deck_id":"trip",
+  "expected_revision":"REPLACE_WITH_DECK_REVISION",
+  "image_id":"cover.png",
+  "image_revision":"REPLACE_WITH_IMAGE_REVISION",
+  "mode":"validate",
+  "target":{"action":"add","id":"cover-photo","frameId":"intro","x":240,"y":32,"w":240,"alt":"A coast at sunrise"}
+}
+```
+
+3. Review the result. Repeat with `"mode":"commit"`. If the deck or photo changed, inspect it again first. To replace the picture, use `"target":{"action":"replace","id":"cover-photo","alt":"New description"}`. The current position, crop, links and styling remain intact.
+4. Use `edit_deck` with `set_image` to adjust the crop, mask and color. The saved project embeds the picture. The client can now disconnect from the folder.
+
+Placement validates the image bytes and rejects animation or images above 20 megapixels. It applies orientation, strips metadata, and re-encodes to JPEG or transparent PNG at up to 2048 pixels per side and 2 MiB. The folder listing checks names and sizes before decoding, so a listed file can still fail placement.
 
 ## Timing, media and chart data
 
@@ -102,11 +135,14 @@ The renderer loads an isolated portable editor with network requests blocked. It
   {"op":"add_effect","id":"heading-in","stopId":"intro","itemId":"heading","kind":"fade-in","motion":"rise","duration":450},
   {"op":"add_effect","id":"icon-in","stopId":"intro","itemId":"icon","kind":"fade-in","start":"with","motion":"pop","delay":150},
   {"op":"time_effect","id":"icon-in","stopId":"intro","delay":200},
-  {"op":"set_media","id":"voice","playOnEntry":true,"loop":false,"muted":false}
+  {"op":"set_media","id":"voice","playOnEntry":true,"loop":false,"muted":false,"clipStart":2.5,"clipEnd":12},
+  {"op":"update_stop","id":"intro","transition":{"travel":"custom","pullback":60,"easing":"smooth"}}
 ]
 ```
 
-Effect starts are `click`, `with` or `after`. The latter two join the preceding click, either together or after its current sequence. Each object gets at most one effect per click. Motions are `fade`, `rise`, `wipe` or `pop`. Delay is 0–5000 ms, duration 50–5000 ms. Appear is instantaneous after its delay. Media settings apply to existing audio and video. Omitted flags stay unchanged. The inspector reports flags without exposing media bytes.
+Effect starts are `click`, `with` or `after`. The latter two join the preceding click, either together or after its current sequence. Each object gets at most one effect per click. Motions are `fade`, `rise`, `wipe` or `pop`. Delay is 0–5000 ms, duration 50–5000 ms. Appear is instantaneous after its delay. Media settings apply to existing audio and video. Omitted flags stay unchanged. The inspector reports flags and trim times without exposing media bytes. Provide clip times in seconds. Use `null` to clear either boundary. Trimming changes playback only. Exported players and editable decks still contain the original media.
+
+For `add_stop` and `update_stop`, choose `travel` from `direct`, `wide`, `custom` and `cut`. Wide fits both stops at the midpoint. Custom scales the view down by `pullback` percent (0–95, default 50). Choose `classic`, `smooth` or `linear` for `easing`. Instant cuts and reduced motion skip the movement.
 
 For `edit_chart`, pass a `spec` such as the following. Multi-series bar and line charts take 2–3 distinct series names and 2–10 rows. Each row has a number for every series in order. Single-series and donut charts use a scalar `value` and omit `series`.
 
@@ -129,15 +165,17 @@ For `edit_chart`, pass a `spec` such as the following. Multi-series bar and line
 | `inspect_chart` | Read an editable chart's data and colors | Read + Node |
 | `create_deck` | Create an empty editable presentation | Write |
 | `create_from_outline` | Arrange supplied titles, text and optional subtopics into a linked deck | Write |
-| `create_from_template` | Start with mind-map, portfolio, roadmap, lesson, report, workshop or first-flight | Write + Node |
+| `create_from_template` | Start with mind-map, portfolio, roadmap, lesson, report, workshop, first-flight or bloom | Write + Node |
 | `copy_deck` | Make a new working copy without speaker notes | Write |
 | `edit_deck` | Apply an ordered batch of 1–100 validated changes | Write |
 | `reuse_frame` | Copy an editable frame and its first whole-frame animation into another deck or the same deck | Write |
 | `apply_style` | Validate or apply a frame palette and font across a deck | Write + Node |
 | `edit_chart` | Add a chart or replace an existing chart group using its group_id | Write + Node |
 | `preview_stop` | Return an image of a 1-based playable stop | Render |
+| `list_images` | List image IDs and revisions in the chosen folder | Image library + write |
+| `place_image` | Validate or embed a local image, or replace a photo in place | Image library + write |
 | `preview_edit` | Render a batch of proposed edits as a PNG without saving changes | Render + write |
-| `export_deck` | Save a new HTML, PDF, PPTX or PNG file | Render + write |
+| `export_deck` | Save HTML, PDF, picture or editable PPTX, PNG or WebM | Render + write |
 
 Each client sees only the enabled tools. For paged results use the returned `next_offset` until null. A null `playable_index` means the stop has no valid view. Resources include `orbit://workspace/index`, `orbit://workspace/guide`, `orbit://workspace/operations`, `orbit://decks/{deck_id}`, and that deck's `/story` and `/frames/{frame_id}` paths. The operations resource contains the current JSON Schema.
 
@@ -156,6 +194,52 @@ Pass a `style` of `spectrum`, `tidepool`, `paper`, `daybreak` or `midnight` to `
 ### Reuse a layout
 
 Give `reuse_frame` the destination `deck_id` and `expected_revision`, the origin `source_id` and `source_revision`, a regular `frame_id` in the source, and `mode` set to `validate` or `commit`. Optional `x` and `y` specify the upper-left corner. By default the frame goes to the right of existing content. Optional `title` names the stop. A successful commit returns the new `frame_id` and `stop_id`. IDs, groups and effects are remapped. Private notes, remote pictures and external or internal links stay out of the copy. Browser collections are separate from workspace files.
+
+## Draw an object motion path
+
+Use `add_effect` or `update_effect` with `motion` set to `path`. Supply 1–64 pairs of signed whole numbers in canvas units. At least one offset must be nonzero. The resting position (0, 0) is implicit. Points run outward from the object's center. For an exit the object moves from rest to the last point. For an entrance it follows the line in reverse, ending at rest.
+
+```json
+{"op":"add_effect","id":"flight","stopId":"detail","itemId":"idea","kind":"fade-in","motion":"path","path":[[32,-20],[80,-35],[140,-20],[210,25]],"duration":1200}
+```
+
+Change `duration` or `delay` without replacing the path. To change only the route on a path effect, send a new `path` with the same effect and stop IDs. Set `motion` to `fade`, `rise`, `pop` or `wipe` to drop the custom geometry. `appear` is instantaneous and cannot have a path.
+
+## Style frame headings
+
+Use `update_frame` to change the words. Use `set_heading` to replace the style of `title`, `subtitle` or `eyebrow` (the small heading). The `x` and `y` coordinates and width are whole percentages of the frame. Size is in canvas pixels. All fields are optional. Send `null` as the value to restore that heading’s defaults.
+
+```json
+{"op":"set_heading","frameId":"intro","field":"title","value":{"x":14,"y":32,"width":62,"size":48,"fontFamily":"Georgia","bold":true,"italic":true,"align":"center","color":"#fff7dd"}}
+```
+
+## Set backgrounds
+
+Use `set_background` in an `edit_deck` batch. Omit `frameId` for the whole canvas. Replace the sample IDs with existing frame and embedded image IDs. Photos stay inside the file. Focus coordinates and shading are percentages.
+
+```json
+[
+  {"op":"set_background","value":{"kind":"solid","color":"#121221"}},
+  {"op":"set_background","frameId":"intro","value":{"kind":"gradient","color":"#094172","color2":"#107370","angle":45},"adaptText":true},
+  {"op":"set_background","frameId":"end","value":{"kind":"photo","imageId":"landscape","x":40,"y":50,"shade":20,"ink":"light"}}
+]
+```
+
+Set `value` to `null` to restore the theme. Optional `adaptText` recolors unlocked plain text. Removing the background keeps those text edits. Use undo in the editor or retain the previous file to undo both changes together.
+
+## Group, move and restack objects
+
+Use `inspect_frame` to find object IDs, listed from back to front. In an `edit_deck` batch, the following example groups a caption with a picture, moves the pair and puts them above a background object.
+
+```json
+[
+  {"op":"group_items","groupId":"example","ids":["caption","photo"]},
+  {"op":"translate_items","ids":["photo"],"dx":24,"dy":-12},
+  {"op":"move_layer","id":"caption","position":"above","aboveId":"backdrop"}
+]
+```
+
+Groups and their anchors belong to one frame or the free canvas. Use `"front"` or `"back"` without `aboveId` for an absolute position. Translation can include multiple frames' object IDs. Selecting any member moves its entire group once. Use `{"op":"ungroup_items","id":"caption"}` to separate an ordinary group. Keep charts intact. Unlock all affected objects in Orbit first. Editor-only layer names are left out of MCP inspection, template copies and audience exports.
 
 ## A camera path in two calls
 
@@ -225,6 +309,8 @@ Connect to `http://127.0.0.1:8765/mcp` and supply the same secret as `Authorizat
 
 Use the activated Python environment from the repository root. Tests use temporary files.
 
+For optional image placement, install Pillow as above. Run `python tests/image_mcp.py --http` to check the client, the server and revision handling. Add `python tests/image_mcp.py --render` with Chromium installed to verify the embedded picture in the offline show.
+
 ```sh
 python -m unittest discover -s tests -v
 python tests/mcp_e2e.py
@@ -248,7 +334,30 @@ npm install --prefix ../orbit-apps-test --ignore-scripts @modelcontextprotocol/e
 python tests/apps_bridge.py ../orbit-apps-test
 python -m pip install setuptools wheel
 python tools/build_mcp.py --out-dir dist
-python tests/wheel_install.py dist/orbitcanvas_mcp-0.12.0-py3-none-any.whl
+python tests/wheel_install.py dist/orbitcanvas_mcp-0.30.0-py3-none-any.whl
 ```
 
 The packaged-server smoke test installs into an isolated environment with access to the test interpreter's packages. It runs outside the checkout. The wheel includes the editor and its third-party license files. No user presentations are bundled in the wheel.
+
+## Edit existing photos
+
+Use `set_image` with an image object ID from `inspect_frame`. Keep the same picture, object identity, alt text and story links. For example, set a crop, shape and a warmer tone in one operation.
+
+```json
+{"op":"set_image","id":"portrait","zoom":155,"cropX":34,"cropY":60,"mask":"arch","filter":"warm","brightness":105,"contrast":95}
+```
+
+Zoom from 100 to 600 percent. Place the focal point with `cropX` and `cropY` from 0 to 100, measured before `flipX` and `flipY`. The shape can be `round`, `oval`, `diamond`, `hexagon` or `arch`. Filters are `mono`, `sepia`, `vivid`, `cool` and `warm`. Brightness and contrast accept integers from 0 to 200. Omit a setting to keep it. Pass null to clear a setting or `"reset":true` to clear all edits before applying new ones. To fit the full picture, clear all three crop values. HTML and project files retain the full original image.
+
+## Show how frames relate
+
+Draw a connector between two existing frames, change its style or remove it by ID. To show the relationship, include both frames in a `wide` stop. Read the connection IDs and styles with `inspect_story`.
+
+```json
+[
+  {"op":"add_connection","id":"feedback","from":"try","to":"learn","label":"Review","color":"#17acde","weight":6,"dash":"dashed","heads":"both","bend":-35},
+  {"op":"update_connection","id":"feedback","weight":8,"color":null}
+]
+```
+
+Arrows (`heads`) can be `end`, `both` or `none`. Use `solid`, `dashed` or `dotted` for `dash`. Set `weight` from 1 to 16. The signed `bend` is a whole percentage of the center-to-center distance, from −100 to 100. Set a style to null to restore the default. Use an empty string to remove a label. To remove the whole connection send `{"op":"delete_connection","id":"feedback"}`.

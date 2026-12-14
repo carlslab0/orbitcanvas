@@ -334,6 +334,10 @@ input.deck-name:hover, button.deck-name:hover { border-color: var(--rule); }
 }
 
 .viewport { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+.canvas-surface { position: absolute; inset: 0; pointer-events: none; }
+.editor-area > .viewport > .canvas-surface::after {
+  content: ''; position: absolute; inset: 0; background: radial-gradient(circle, #98a2c153 .8px, transparent .9px) 0 0/18px 18px;
+}
 .editor-area > .viewport {
   background-color: var(--canvas);
   background-image: radial-gradient(circle, #a5b1d380 .8px, transparent .9px);
@@ -1163,6 +1167,9 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
 }
 .item-resize::after { width: 10px; height: 10px; }
 .path-mode .route-lines path { stroke-width: 3; opacity: .8; }
+.motion-options { display:grid; gap:9px; }
+.motion-options output { color:var(--purple, #5749e9); font-variant-numeric:tabular-nums; }
+.motion-options input[type=range] { width:100%; min-width:0; accent-color:var(--purple, #5749e9); }
 .motion-fields .inspector-action { justify-self: start; }
 
 @media (max-width: 350px) {
@@ -1212,21 +1219,26 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
 .story-thumb.overview-thumb { display: grid; place-items: center; color: #6148d4; background: #eee9ff; }
 .story-thumb.overview-thumb svg { width: 19px; height: 19px; }
 .overview-members { margin: 3px 0 7px; padding-left: 19px; font-size: 12px; }
+#connection-auto { align-self:end; min-height:34px; }
+#connection-auto[aria-pressed=true] { border-color:#9388ee; background:var(--accent-soft); color:var(--accent-dark); }
 .connection-endpoints { margin: 0 0 8px; font-size: 12px; color: #594f7a; }
 .connection-links { display: grid; gap: 5px; }
 .connection-links button { justify-content: flex-start; text-align: left; }
 .connection-layer { position: absolute; inset: 0; overflow: visible; pointer-events: none; color: #6848ce; }
-.connection-layer marker path { fill: currentColor; }
+.connection-grip { pointer-events:all; cursor:grab; }
+.connection-grip:active { cursor:grabbing; }
+.connection-grip:hover circle:nth-child(2) { stroke:#5545ed; fill:#eeebff; }
+#viewport:is(.picking-mode,.pan-mode,.path-mode) .connection-grip { display:none; }
 .connection-line { fill: none; stroke: currentColor; stroke-width: 4; }
 .connection-hit { fill: none; stroke: transparent; stroke-width: 27; }
 #viewport:not(.picking-mode, .pan-mode, .path-mode) .connection-hit { cursor: pointer; pointer-events: stroke; }
 #viewport:not(.picking-mode, .pan-mode, .path-mode) .connection text { cursor: pointer; pointer-events: auto; }
-.connection.selected .connection-line { stroke-width: 6; }
 .connection-layer text {
   fill: currentColor;
   font: 700 18px var(--font);
+  font-size:clamp(18px, var(--edge-font,18px), var(--label-max,48px));
   stroke: #f3f0fc;
-  stroke-width: 5;
+  stroke-width: .24em;
   stroke-linejoin: round;
   paint-order: stroke;
 }
@@ -1394,7 +1406,15 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
 #elapsed { color: #87eee0; font-variant-numeric: tabular-nums; }
 #presenter-panel h3 { margin: 18px 0 5px; font-size: 12px; color: #c3b9ff; }
 #private-notes { white-space: pre-wrap; }
-#audience-open { display: block; width: 100%; margin-top: 20px; padding: 10px; }
+#audience-open {
+  display: block; width: 100%; margin-top: 20px; padding: 12px; border: 0; border-radius: 9px;
+  background: #c1b6ff; color: #201940; font-weight: 680; font-size: 13px;
+}
+#audience-open:hover { background: #dacfff; }
+#audience-open:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+#presenter-panel { overscroll-behavior: contain; scrollbar-width: thin; }
+#private-notes { line-height: 1.5; font-size: 15px; }
+#next-cue { font-size: 14px; }
 #audience-status { display: block; margin-top: 8px; color: #d7d1ec; }
 main.presentation .frame-item { transition: none; }
 #local-decks { color: #5944c9; font-size: 13px; padding: 8px; }
@@ -1464,6 +1484,9 @@ main.presentation > .playback-tools { position:absolute; z-index:2; right:14px; 
 .presentation-header #exit-presentation { flex:none }
 @media (max-width:550px) {
   .presentation-header { inset:10px 8px auto; gap:4px }
+  .presentation .playback-tools :is(button,select) { padding-inline: 3px; min-width: 26px; }
+  .presentation-header #presenter-toggle { padding-inline: 7px; }
+  #presenter-panel { right: 50%; transform: translateX(50%); top: 57px; padding: 14px; max-height: calc(100% - 120px); }
   .presentation-header .presentation-name { display:none }
   .presentation-header .playback-tools { margin-left:0; margin-right:auto }
   .presentation-controls { gap:3px; bottom:10px }

@@ -9,12 +9,12 @@ import subprocess
 from typing import Literal
 
 Style = Literal["spectrum", "tidepool", "paper", "daybreak", "midnight"]
-Template = Literal["mind-map", "portfolio", "roadmap", "lesson", "report", "workshop", "first-flight"]
+Template = Literal["mind-map", "portfolio", "roadmap", "lesson", "report", "workshop", "first-flight", "bloom"]
 
 
 _ROOT = Path(__file__).resolve().parents[1]
-_MODULES = ("orbit_mcp/native.mjs", "charts.js", "flightpath.js", "templates.js", "model.js", "story.js",
-            "richtext.js", "drawing.js", "animation.js", "stylesets.js")
+_MODULES = ("orbit_mcp/native.mjs", "charts.js", "bloom.js", "flightpath.js", "templates.js", "model.js", "story.js",
+            "richtext.js", "drawing.js", "photo.js", "animation.js", "stylesets.js")
 
 
 @lru_cache(maxsize=1)
@@ -71,7 +71,7 @@ def style_deck(deck: dict, style: Style, include_free_text: bool = False):
                 item["text"] = bool(obj.get("text"))
                 item["runs"] = [{"color": run.get("color")} for run in obj.get("runs", [])]
             items.append(item)
-        frames.append({"items": items, "theme": frame.get("theme", "white"),
+        frames.append({"items": items, "theme": frame.get("theme", "white"), "backdrop": bool(frame.get("backdrop")),
                        "free": bool(frame.get("free")), "locked": bool(frame.get("locked"))})
     styled = generate(style=style, frames=frames, includeFreeText=include_free_text)["frames"]
     updated = deepcopy(deck)

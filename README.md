@@ -2,15 +2,37 @@
 
 Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on a shared canvas, put them in story order, and present by moving the camera from frame to frame. The included **Beyond the Horizon** deck demonstrates the workflow.
 
-## Orbit 0.12 · Motion and presenting
+## Start in a minute
+
+Run `python3 serve.py` and open [the editor](http://localhost:3000/), or make a single offline file with `python3 portable.py Orbit.html`. No login is required. On a phone, open the served page in your browser. The menu beside the deck name contains the file tools. Save an editable **.orbit.json** to move work between devices.
+
+Try [Bloom](http://localhost:3000/?demo=bloom) for a six-stop tour with coordinated object motion, a close-up and a connected map. Choose **Templates → Bloom → Use** to edit your own copy. Run `node examples/bloom.mjs > bloom.orbit.json` for the same project as a file.
+
+## Creative editing and presenting
+
+- Press **/** or **Ctrl/Cmd + K** outside a text field. Type a tool like “arrow” or “zoom out”, or find a word anywhere on your canvas. On touchscreens tap the magnifier by the zoom controls.
+- Choose **Project menu → Check presentation** before a talk. Open a result to fix clipped text, review offline media, find broken jumps and inspect stops the player would skip.
+- Select an object and choose **Animate → Fade in → Add effect → Draw path**. Draw a curve, tap for a straight line or try a loop. Choose **Edit points** to refine it with the keyboard or by dragging individual dots. The object can arrive or leave along your path in Present, HTML and video.
+- Press **B** in the editor for **Storyboard**. Compare each stop on arrival and after the reveals. Drag stops to rearrange them, move them to another section or repeat a visit with its own cues. Apply the whole edit at once.
+- Select **Connect frames**, then pick two frames. Drag the middle of the selected line to bend it. Choose one arrow, two or none, and set a color, thickness or dash pattern. Add a **Zoom-out step** to show both frames, the curve and its label together.
+- Double-tap an image to drag its crop, mirror it, add a mask, adjust color or replace it in place. The original source stays in editable and HTML files. Use pre-redacted photos for sensitive material.
+- Double-click or double-tap a built-in title, subtitle or small heading to move and style it. Drag the words in the preview or enter percentages. Each text block can use a separate font, size, weight, color and alignment. Reset just the formatting, or undo all changes together.
+
+- Select a story stop and choose **Travel → Zoom out to fit both** to show where it sits relative to the preceding stop. Use an instant cut to skip motion. Select a video or sound clip and trim its playback times without changing the source file.
+- Choose **Project menu → Canvas background** or select frames and choose **Background**. Start with a solid color or two-color gradient. Add an embedded photo, adjust its focal point and darken it for contrast.
+- Use **Layers** to name, arrange and lock objects. Ctrl-drag or Cmd-drag to make a copy. During a talk, press **G** to find any stop, including a particular reveal. The private presenter can also time each stop.
+- In **Export**, pick individual stops and reveal steps for the PDF or PowerPoint. Use editable PowerPoint for common shapes, text and photos. Complex artwork can be flattened. Save PNG images up to 4K.
+
 
 - Try **First flight** at [localhost:3000/?demo=first-flight](http://localhost:3000/?demo=first-flight) when running the editor. Choose **Templates → First flight → Use** to open an editable copy. Generate the same example with `node examples/flightpath.mjs > flightpath.orbit.json`.
 - Shift-click frame backgrounds or use **Multi**. Drag, align, distribute and duplicate several frames with their internal story and notes. Use **Add zoom-out stop** to visit the whole selection in one step.
 - Select several objects and open **Animate**. Play them together or open **Timing** to stagger their entrances. Preview fades, rises, wipes and pops. Rewind or skip a group in one press.
-- In Present or offline HTML, use **L** for a laser pointer, **S** for a spotlight and **B** to blank the screen. **Esc** clears a tool. Open an unlisted frame from a wide view, then return to the same reveal with Next.
+- In Present or offline HTML, use **P** to draw temporary ink, **L** for a laser pointer, **S** for a spotlight and **B** to blank the screen. **Esc** clears a tool. Open an unlisted frame from a wide view, then return to the same reveal with Next.
 - Compare up to three bar or line series. Paste a table with a header row or edit the data directly. Play a local audio or video clip on entry, loop it, or start muted.
 - Search, sort, star and file local decks in folders. The organization stays in the browser. The optional [MCP server](MCP.md) can edit timings, playback flags and series data.
 - The [release notes](RELEASE.md) cover compatibility and known limits. The in-app Help has step-by-step instructions.
+
+The [MCP guide](MCP.md#place-a-photo-from-a-separate-folder) explains how to let a local client place images from a separate folder. This option requires Pillow, edit access and a folder explicitly selected for sharing. It is off by default.
 
 ## Orbit 0.11 · Interactive MCP
 
@@ -36,7 +58,7 @@ Open **Project menu → MCP workspace** to exchange files with a local Model Con
 
 ## Creative Studio
 
-- Preview seven editable templates, sketch directly on the canvas or create a branching **Topic** map. Each topic includes a map stop, cards with links and a return path.
+- Preview eight editable templates, sketch directly on the canvas or create a branching **Topic** map. Each topic includes a map stop, cards with links and a return path.
 - Group, rotate, resize, snap, nudge and align objects within a layer. Alt-click selects a single group member. Change typography, opacity and image orientation. Link objects to a stop or a web page.
 - Use **Media** for browser-playable video or audio up to 10 MB per clip and PDFs up to 25 MB. Up to 24 PDF pages become images per import. PDF.js and its worker are bundled under the Apache 2.0 license in assets/media-LICENSE.txt.
 - Use **Project menu → Insert PowerPoint slides** for up to 24 slides at a time from a .pptx file up to 25 MB. Editable text, solid shapes, grouped artwork and embedded pictures are supported. Nested groups are flattened. Charts, gradients, animations, font metrics and complex master layouts may differ or be missing. For visual fidelity, use a PDF.
@@ -54,7 +76,7 @@ Open [localhost:3000](http://localhost:3000/). The editor works without a build 
 
 ## Offline editing
 
-For a standalone editor, run `python3 portable.py Orbit.html` and open the resulting file in a current Chromium browser. It includes the editor, Help and all four export formats. Back up work as editable JSON. Browser storage for file URLs can depend on the browser and file path.
+For a standalone editor, run `python3 portable.py Orbit.html` and open the resulting file in a current Chromium browser. It includes the editor, Help and the export tools. Back up work as editable JSON. Browser storage for file URLs can depend on the browser and file path.
 
 On HTTPS or localhost, open the project menu and wait for **Ready offline** before disconnecting. The service worker caches the application shell, Help, presenter and export dependencies. Hosted copies, API responses and remote images are excluded. Increment the cache version in offline.js whenever publishing changed assets.
 
@@ -63,6 +85,10 @@ On HTTPS or localhost, open the project menu and wait for **Ready offline** befo
 Double-click empty space and type. Tap a spot before choosing Shape or Arrow. Drag an object across the edge of a frame to detach it. Drop it entirely inside a frame to attach it. Shift-click several free objects and choose **Frame selection** to wrap them. Choose **Zoom stop** to track one object, or **Draw view** to save any area of the composition as a stop. See [the editor comparison](RESEARCH.md) for the design rationale.
 
 ## Save and collaborate
+
+Choose **Project menu → Version history** to name a checkpoint, download its editable JSON or reopen it as an independent copy. The browser library stores versions separately from the deck. Sharing the current deck or exporting a player excludes version history. Downloads of editable versions include their own notes and original media.
+
+While editing, Orbit keeps the pre-edit state up to once per five minutes. Automatic history is bounded to 12 versions and 48 MiB per deck. When an edit runs out of storage, Orbit may reclaim that deck’s automatic history to make room. Manual versions remain until removed or browser storage is cleared or evicted. Keep important versions as files on disk. This feature requires IndexedDB and is available for local decks.
 
 The project menu opens **Deck library** for new projects, switching, renaming, duplication and trash recovery. Each browser stores decks and embedded images in IndexedDB. Orbit imports the previous browser save once, keeping the old localStorage keys intact. Two tabs editing the same local project can diverge. In the stale tab use **Deck library → Save as copy**. When IndexedDB is unavailable the editor falls back to one localStorage deck. Export portable JSON backups before clearing site data.
 
@@ -83,6 +109,8 @@ For a network deployment, use an HTTPS reverse proxy with site-level access cont
 ## Edit and present
 
 - Start from the sample or choose **New presentation** from the project menu. Add frames from the toolbar. Drag them on the canvas or enter positions and sizes in the inspector.
+- Press **L** or select **Layers** beside the story count. Search for text or an object type, click a covered object to select it, or use **Up** and **Down** to change its stacking order. Choose **Rename** or press **F2** to rename it. Names stay in the editable project.
+- Right-click, long-press and release, or press **Shift + F10** for actions at the selection. Drag with **Ctrl** or **Cmd** held to copy objects. Hold **Alt** to drag without snapping. **Esc** cancels a drag.
 - Use the inspector to edit a frame’s title, subtitle, and color. The toolbar adds text, shapes, and images to the selected frame and switches to Select. Drag the new element to move it, or drag its corner handle to resize it. Double-click or double-tap text to edit it in the inspector.
 - Use **Add stop** to visit a frame again, focus on one object, draw a canvas region, or return to the whole canvas. For a region, draw the rectangle or choose **Use view**, then choose **Save region**. Use **Change target** to retarget an existing stop.
 - Drag stops in **Story path** or use **Move earlier** and **Move later** in the inspector. Create a **Section** from **Add stop**, select it to add stops inside it, or use the **Section** field to move existing stops and sections. Story order is independent of canvas stacking.
@@ -92,6 +120,8 @@ For a network deployment, use an HTTPS reverse proxy with site-level access cont
 - Use **Connect frames** to draw a relationship. Select the starting frame and then the destination. Select the line to label it or reverse its arrow. Use **Arrow** in the toolbar for an arrow shape inside a frame, with color, size, and direction in the inspector.
 - Open **Animate** for a story stop, choose an object, and add an **Appear**, **Fade in**, or **Fade out** effect. Set starting visibility and reorder effects. Choose **Preview animations** to try them. Next and Previous step through groups of effects before moving the camera.
 - Choose **Present**. Use the arrow keys to advance and the map button to jump to any frame from the overview. Press **Esc** to return to the editor. Orbit respects the browser’s reduced-motion preference.
+- Press **G** or tap the counter to preview destinations by title, section or number. Jump to a specific reveal and use **Return** in the finder to resume at the previous reveal. Type a number and press **Enter** to skip directly there.
+- Under **Presenter**, set a time budget, pause or restart the timer and open **Timing by stop**. Review the previous run with the same stop list or export a local CSV. The projector stays on your current view while you browse.
 - The map button shows all frames at any time. The path button shows or hides the dotted story path. Labeled frame connections are visible in the overview and in zoom-out steps that include both endpoints.
 - Choose **Help** in the top bar for a plain-language guide to the editor, story, animations, presentation controls, and file handling.
 
@@ -99,7 +129,16 @@ The project menu exports an editable `.orbit.json` file with content, private no
 
 ## Deliver a presentation
 
-Write notes in the Stop tab. Open Present and select Presenter to see the timer, notes, next cue and separate audience window. Only share the audience window. Use the project menu for offline HTML playback, PDF or PowerPoint. PDF and PPTX contain one image per playable stop showing all objects. Text in these two exports is static. Notes stay in the editable JSON. Third-party export licenses are in assets/EXPORT-LICENSES.txt.
+Choose **Export → Video** to render an HD WebM in a browser with VP8 WebCodecs support. Camera moves and reveals use the deck’s timings. Choose how many seconds to hold each view. Audio and video objects are represented by their posters. A single optional soundtrack (up to 50 MB for a film up to ten minutes) runs from the beginning and is trimmed or padded to fit. This file is used only for the current export. For live clips and interactive navigation, use **Offline presentation**. Long video exports can use several GiB of memory. Select smaller ranges of stops on devices with limited memory. Compressed video and audio packets are capped at 512 MiB. Some Chromium players can report up to 7 ms of additional playback time for Opus soundtracks.
+
+Write notes in the Stop tab. Open Present and select Presenter to see the timer, notes, next cue and separate audience window. Only share the audience window. Choose **Export** or **Project menu → Export options** to preview a download. Notes stay in the editable JSON.
+
+- Use **Offline presentation** for motion, interactive links and embedded media.
+- Pick **PDF** or **PowerPoint slides** for pictures of the finished views. Select **Editable PowerPoint** to keep supported text, pictures, shapes and contiguous groups editable. Complex artwork stays in a picture. Check fonts and wrapping in the destination app.
+- In any of these static documents, save all stops, one stop or a list like `4, 1-3`. Turn on **Add a slide for each reveal** to include the starting view and each subsequent change.
+- Use **PNG image** for a single moment in HD, Full HD or 4K. Use the preview arrows to choose a stop and the moment menu to capture a reveal.
+
+Third-party export licenses are in assets/EXPORT-LICENSES.txt.
 
 ## Verify
 
@@ -110,6 +149,18 @@ python3 tests/smoke.py http://localhost:3000/
 python3 tests/presenter.py http://localhost:3000/
 python3 tests/free_canvas.py http://localhost:3000/
 python3 tests/studio.py http://localhost:3000/
+python3 tests/movie.py http://localhost:3000/
+python3 tests/video_show.py http://localhost:3000/
+python3 tests/headings.py http://localhost:3000/
+python3 tests/photo.py http://localhost:3000/
+python3 tests/storyboard.py http://localhost:3000/
+python3 tests/trails.py http://localhost:3000/
+python3 tests/connections.py http://localhost:3000/
+python3 tests/presenter_ink.py http://localhost:3000/
+python3 tests/camera_flight.py http://localhost:3000/
+python3 tests/media_trim.py http://localhost:3000/
+python3 tests/backdrop.py http://localhost:3000/
+python3 tests/background_exports.py http://localhost:3000/ --engine chromium --rounds 3
 python3 tests/richtext.py http://localhost:3000/
 python3 tests/charts.py http://localhost:3000/
 python3 tests/workspace.py http://localhost:3000/
@@ -122,8 +173,9 @@ python3 tests/drawing.py http://localhost:3000/
 python3 tests/media.py http://localhost:3000/
 python3 tests/powerpoint.py http://localhost:3000/
 python3 tests/library_e2e.py http://localhost:3000/
+python3 tests/versions.py http://localhost:3000/
 node tests/frame_selection.mjs
-for scenario in first_flight frame_sets choreography presenter_tools stage_focus story_safety library_organize multiseries media_controls
+for scenario in bloom finder checks layers gestures navigator pace publish editable_slides first_flight frame_sets choreography presenter_tools stage_focus story_safety library_organize multiseries media_controls
 do
   python3 "tests/$scenario.py" http://localhost:3000/ || exit 1
 done
@@ -133,3 +185,11 @@ python3 tests/sharing_e2e.py http://localhost:3002/
 ```
 
 Read [the product research brief](RESEARCH.md) for the Prezi workflows and open-source projects that informed Orbit’s design. See [LICENSE](LICENSE) for reuse terms.
+
+### Extended export checks
+
+With Playwright installed, run `python3 tests/publish.py file:///absolute/path/to/Orbit.html firefox`. Change the last argument to `chromium` or `webkit` to test another engine. Run `python3 tests/editable_slides.py` for OOXML and reimport checks. If LibreOffice is on your path, `python3 tests/office_compare.py Orbit.html --rounds 4` renders the exported slides and compares them with the picture-based PDF. That optional test also uses PyMuPDF, NumPy and Pillow. Use `python3 tests/endurance.py Orbit.html --seconds 3600 --interval 32` to check repeated local saves, undo, reopening and note-free audience exports with an isolated, disconnected Chromium profile.
+
+Run `python3 tests/path_workflow.py Orbit.html --engine webkit --rounds 7` for randomized checks of custom motion paths. The test edits the points, duplicates a visit, undoes and redoes it, reopens the editor, exports both formats and verifies each point in the HTML player. Firefox and Chromium are also supported. Use `python3 tests/continuous_show.py file:///absolute/path/to/Orbit.html --interval 10 --loops 2 --ink` for a timed two-window rehearsal with presenter ink.
+
+For a normal-speed rehearsal, export **Bloom** to an offline presentation and run `python3 tests/bloom_rehearsal.py Bloom.html --engine firefox --loops 4`. This exercises the moving illustration, interrupted cues, resize handling, zoom-out and replay links at four screen sizes.

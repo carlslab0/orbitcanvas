@@ -6,11 +6,11 @@ import json
 import re
 import secrets
 
-from collab import APIError, audience_deck
+from collab import APIError, audience_deck, identifier
 from .views import walk
 
 _MIB = 1024 * 1024
-_FORMATS = frozenset({"png", "html", "pdf", "pptx"})
+_FORMATS = frozenset({"png", "html", "pdf", "pptx", "pptx-editable", "webm"})
 _RENDER_LOCK = asyncio.Lock()
 _EDITOR = "https://orbit.invalid/"
 _IMAGE = r"image/(?:jpeg|png|gif|webp)"
@@ -42,7 +42,7 @@ def _donut(value):
     return bool(_DONUT.fullmatch(svg))
 
 
-def _payload(deck: dict) -> bytes:
+def _payload(deck: dict, *, groups=False) -> bytes:
     frames = deck["frames"]
     if len(frames) > 160 or sum(len(frame.get("items", [])) for frame in frames) > 2000:
         raise RenderError("Render up to 160 frames and 2,000 objects at a time.")
@@ -55,6 +55,15 @@ def _payload(deck: dict) -> bytes:
         raise RenderError("Orbit could not open this deck. Re-export it from the editor and try again.") from None
     if sum(1 for _ in walk(public["story"])) > 500:
         raise RenderError("Render up to 500 story entries at a time.")
+
+    if groups:
+        # Keep grouping in the editable file without publishing editor IDs.
+        for source, target in zip(frames, public["frames"], strict=True):
+            aliases = {}
+            for raw, item in zip(source.get("items", []), target["items"], strict=True):
+                key = raw.get("groupId")
+                if identifier(key):
+                    item["groupId"] = aliases.setdefault(key, f"group-{len(aliases) + 1}")
 
     for frame in public["frames"]:
         for item in frame.get("items", []):
@@ -138,19 +147,29 @@ async def _export(browser, editor, data, format, stop):
                 raise RenderError("Choose a stop within the playable story, starting at 1.")
             return await page.locator("#orbit-preview").screenshot(type="png", animations="disabled")
 
-        if format in ("pdf", "pptx"):
-            # staticSlides builds a world per stop in memory. Bound that expansion too.
+        if format in ("pdf", "pptx", "pptx-editable", "webm"):
+            # Limit total rendering work for multi-page and animated exports.
             count, size = await page.evaluate("""async () => {
                 const {audienceSnapshot} = await import('orbit/app');
                 const {steps, html} = audienceSnapshot();
                 return [steps.length, html.length];
             }""")
             if count > 100 or count * size > 96 * _MIB:
-                raise RenderError("Split this deck into smaller parts before exporting static slides.")
+                raise RenderError("Split this deck into smaller parts before exporting.")
 
-        async with page.expect_download(timeout=30000) as event:
-            await page.click("#file-toggle")
-            await page.click("#export-" + format)
+        if format == "webm":
+            await page.click("#open-export")
+            await page.select_option("#export-format", "webm")
+            await page.wait_for_function("""() => !document.querySelector('#export-save').disabled ||
+                document.querySelector('#export-message').classList.contains('out-error')""")
+            if await page.is_disabled('#export-save'):
+                raise RenderError("This Chromium build does not support WebM video export.")
+        async with page.expect_download(timeout=150000 if format == "webm" else 30000) as event:
+            if format == "webm":
+                await page.click("#export-save")
+            else:
+                await page.click("#file-toggle")
+                await page.click("#export-" + format)
         download = await event.value
         path = await download.path()
         if path.stat().st_size > 32 * _MIB:
@@ -181,17 +200,17 @@ async def _run(data, format, stop):
 
 
 async def render(deck: dict, format: str, *, stop: int = 1) -> bytes:
-    """Render a playable stop to PNG or all stops to HTML, PDF or PowerPoint, offline."""
+    """Render a playable stop to PNG or all stops to HTML, PDF, PowerPoint or WebM, offline."""
     if not isinstance(format, str) or format not in _FORMATS:
-        raise RenderError("Choose png, html, pdf or pptx.")
+        raise RenderError("Choose png, html, pdf, pptx, pptx-editable or webm.")
     if type(stop) is not int or stop < 1:
         raise RenderError("Stop numbers start at 1.")
     if _RENDER_LOCK.locked():
         raise RenderError("Another render is running. Try again when it finishes.")
     async with _RENDER_LOCK:
         try:
-            data = _payload(deck)
-            return await asyncio.wait_for(_run(data, format, stop), timeout=45)
+            data = _payload(deck, groups=format == "pptx-editable")
+            return await asyncio.wait_for(_run(data, format, stop), timeout=175 if format == "webm" else 45)
         except RenderError:
             raise
         except asyncio.TimeoutError:

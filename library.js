@@ -1,3 +1,4 @@
+import { listVersions, reclaimAutomatic, versionData, removeVersion, versionStore } from './revisions.js';
 import { createBlankDeck, parseDeck } from './model.js';
 
 function request(operation) {
@@ -57,7 +58,7 @@ async function transaction(db, work, mode = 'readwrite') {
   }
 
   try {
-    const result = await work({ projects, settings, read, write, writeSnapshot, activate });
+    const result = await work({ projects, settings, decks, request, read, write, writeSnapshot, activate });
     await completed;
     return result;
   } catch (error) {
@@ -127,7 +128,7 @@ function libraryDialog() {
   return dialog;
 }
 
-export async function setupLibrary({ initialDeck, replaceLocal, notify, onError }) {
+export async function setupLibrary({ initialDeck, replaceLocal, notify, onError, download }) {
   const db = await database();
   // A refresh can interrupt the final asynchronous transaction. Only journal
   // in-flight work, in this tab, and never overwrite a newer revision.
@@ -179,6 +180,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError 
   let view = 'decks';
   let rows = [], folders = [];
   let unsaved;
+  const archive = versionStore(work => transaction(db, work), notify);
   let pending = Promise.resolve();
   function queue(task) {
     pending = pending.then(task).catch(error => {
@@ -200,15 +202,27 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError 
     return queue(async () => {
       if (target.json === json && !unsaved) return true;
       if (target === active) unsaved = json;
-      const next = await transaction(db, async ({ projects, writeSnapshot }) => {
-        const row = await request(projects.get(target.id));
+      const commit = reclaim => transaction(db, async tx => {
+        const row = await request(tx.projects.get(target.id));
         if (!row || row.trashed || row.revision !== target.revision) {
           throw new Error('Another tab changed this deck. Open Library to save your copy.');
         }
-        return writeSnapshot(json, title, count, row);
+        if (reclaim) await reclaimAutomatic(tx, target.id);
+        return tx.writeSnapshot(json, title, count, row);
       });
+      let next, reclaimed = false;
+      try {
+        next = await commit(false);
+      } catch (error) {
+        if (error.name !== 'QuotaExceededError') throw error;
+        next = await commit(true);
+        reclaimed = true;
+        notify('Deck saved. Cleared automatic versions of this deck to free space.');
+      }
+      const previous = { ...target };
       Object.assign(target, next);
       if (target === active) unsaved = undefined;
+      if (!reclaimed) await archive.beforeEdit(previous);
       return true;
     }).then(ok => {
       if (ok && inFlight === ticket) inFlight = undefined;
@@ -530,5 +544,53 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError 
     if (matchMedia('(pointer: fine)').matches) search.focus();
     return queue(refresh);
   }
-  return { open, save, current, newProject };
+  // Serialize actions with autosaves and deck switches. Keep any panel
+  // error local instead of marking an otherwise saved project as unsaved.
+  function versionAction(work) {
+    const target = active;
+    const result = pending.then(async () => {
+      if (target !== active) throw new Error('You switched decks. Open version history again.');
+      try {
+        return await work(target);
+      } catch (error) {
+        if (error.name === 'QuotaExceededError') {
+          throw new Error('Storage is full. Download a copy or remove versions to make room.');
+        }
+        throw error;
+      }
+    });
+    pending = result.catch(() => {});
+    return result;
+  }
+
+  function requireSaved() {
+    if (unsaved) throw new Error('Save your unsaved changes as a copy from the deck library first.');
+  }
+
+  const versions = {
+    list: () => versionAction(target => transaction(db, tx => listVersions(tx, target.id), 'readonly')),
+    save: label => versionAction(target => {
+      requireSaved();
+      return archive.save(target, label || '');
+    }),
+    remove: key => versionAction(target => transaction(db, tx => removeVersion(tx, target.id, key))),
+    download: key => versionAction(async target => {
+      const { row, json } = await transaction(db, tx => versionData(tx, target.id, key), 'readonly');
+      const name = (row.label || row.title).replace(/[^\p{L}\p{N}-]+/gu, '-').slice(0, 100);
+      download(json, (name || 'Orbit') + '-v' + row.revision + '.orbit.json');
+    }),
+    copy: key => versionAction(async target => {
+      requireSaved();
+      const entry = await transaction(db, async tx => {
+        const owner = await request(tx.projects.get(target.id));
+        if (!owner || owner.trashed) throw new Error('Restore this deck from Trash before opening a copy.');
+        const { json } = await versionData(tx, target.id, key);
+        const snapshot = parseDeck(json);
+        snapshot.title = snapshot.title.slice(0, 149) + ' (restored)';
+        return tx.activate(await tx.write(snapshot, { folder: owner.folder }));
+      });
+      switchTo(entry);
+    }),
+  };
+  return { open, save, current, newProject, versions };
 }

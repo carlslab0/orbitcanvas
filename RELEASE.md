@@ -1,4 +1,4 @@
-# Orbit 0.12.0 · Motion and presenting
+# Orbit 0.30.0 · Bloom
 
 This release brings the offline editor, presenter, export tools and optional local MCP server together on the main branch. Orbit is free software under the MIT license.
 
@@ -10,7 +10,81 @@ This release brings the offline editor, presenter, export tools and optional loc
 4. Insert a bar or line chart. Paste a table with a header and two or three columns of values. Change the data after placing it. You can also use CSV and TSV files.
 5. In **Deck library**, star your deck, put it in a folder and find it by title. Export an editable JSON backup before moving between browsers.
 
-## Changes since 0.11
+## New in 0.30
+
+Choose **Templates → Bloom → Use**. Press Present to follow a bee, zoom into the surface of a strawberry and pull back to four connected frames. Every illustration is made of editable Orbit objects. The gallery previews the same camera curves and connecting arrows as the editor. Connector text gets a contrasting outline even when you change its color.
+
+The standalone player opens at `?demo=bloom` on a hosted or portable editor. It leaves local projects alone. For an editable file use `node examples/bloom.mjs` or the optional MCP command `create_from_template` with `bloom`.
+
+## New in 0.29
+
+Press **/** in the editor or tap the magnifier next to the zoom controls. Search for actions, named layers, titles, canvas text and stops. Use **This deck** to hide tool results. The list skips speaker notes and private file contents. Choosing a tool performs its existing action. Opening an object selects it for editing.
+
+## New in 0.28
+
+**Edit points** lets you drag, insert or remove individual points on a motion path. Select the path and use Page Up or Page Down to cycle through points. Shift plus an arrow moves farther. The storyboard follows the nearest stop above or below even across section breaks. In Layers, use Enter to select a focused row before Delete. Browsing with the arrow keys keeps the previous selection safe.
+
+## New in 0.27
+
+**Project menu → Check presentation** inspects the open deck locally. Use Fix for skipped stops and broken click actions, Review for unused effects and possible clipping, and Tips for image descriptions or website links. Open a finding to edit it. These checks are suggestions based on the current browser and screen fonts. They cannot verify that a clip will decode or that a website is reachable.
+
+## New in 0.26
+
+Draw an entrance or exit path for an object. Choose **Animate → Fade in** or **Fade out**, add the effect and pick **Draw path**. Drag, tap for a straight line or choose a preset. Use Preview and adjust the timing. The projector, HTML player and video follow the same route. Reduced-motion mode skips the live movement.
+
+## New in 0.25
+
+A client with editing access can place or replace photos from a folder you explicitly enable. The optional server checks both file revisions, rotates and scales the image, strips metadata, and embeds it inside the project. Open **MCP workspace → Client setup** for settings. Only include photos the client and audience may see. See [the image guide](MCP.md#place-a-photo-from-a-separate-folder) for supported formats and limits.
+
+## New in 0.24
+
+Press **B** in the editor or choose **Storyboard** in the project menu. See every stop on arrival or after its reveals. Drag stops across sections, repeat a visit, then apply the changes in one undo step. Only the visible previews and their neighbors are rendered. Use the arrow keys to select and Alt + Left or Right to rearrange.
+
+## New in 0.23
+
+Choose **Highlights → Pen** or press **P** while presenting. Draw on the slide with a mouse, stylus or finger. The second display follows your marks. Undo the last stroke or clear all. Each stop can hold up to 24 marks of 128 points each. Changing stops or leaving Pen clears them. Ink stays out of project files and saved shows.
+
+## New in 0.22
+
+Drag a line between frames into a curve. Use a two-way arrow to show an exchange, dotted lines for possible routes and color to highlight a relationship. A zoom-out step fits the curve and its label. Presentation mode hides a line when one of the frames is outside the step.
+
+## New in 0.21
+
+Double-click or double-tap a photo to position it by dragging, mask it with one of five shapes, change its colors or replace it without breaking the story. Mirroring keeps the same crop in view. The optional MCP server can edit the same settings. Photos in editable projects and HTML presentations still include the pixels you cropped out.
+
+## New in 0.20
+
+Double-tap the words in a frame title, subtitle or small heading to change the text or its layout. Each has independent position, typography, color and alignment. The Frame tab puts text and appearance first. Existing decks keep their original layout by default.
+
+## New in 0.19
+
+Choose **Export → Video** to make a WebM with camera motion and timed reveals. Set reading time per view, select stops and optionally add one audio track from this device. Orbit renders locally without screen recording. Videos show clip posters. Use HTML to retain interactive media. The optional MCP renderer accepts `webm` for silent video.
+
+## New in 0.18
+
+Use **Project menu → Version history** on a local deck to save a named version. Open an earlier version as a separate project, or download its editable file. Automatic versions preserve the state before an edit up to once every five minutes while storage allows. Local versions stay on this device.
+
+## New in 0.17
+
+Choose direct travel, a zoom out that shows both stops, a custom zoom amount or an instant cut. Speed curves, bend and time work in the editor, projector and HTML player. Trim audio or video playback by seconds. Editable decks and exported HTML still contain the entire media file.
+
+## New in 0.16
+
+Choose a canvas background or give several frames their own look together. Solid colors, two-color gradients and embedded photos work offline. Adjust the visible area and shading on a photo. Setting a custom fill hides the built-in illustration until you reset the background. Image export now uses the same layout at HD, Full HD and 4K, including on WebKit.
+
+## New in 0.15
+
+Press **G** during a talk to search by section, name or number, preview a reveal and jump there. Use the same finder to get back to your earlier position. Presenter view now tracks elapsed and remaining time, records time per stop and exports a spreadsheet report. Only the presenter sees rehearsal details. The stop finder works in the offline HTML player.
+
+## New in 0.14
+
+Find objects with **L**, even when other artwork covers them. Rename, move or lock groups from Layers. Right-click or long-press for quick actions and drag a copy with Ctrl or Cmd. The MCP editor can group, ungroup, translate and restack objects with the same revision checks as other edits.
+
+## New in 0.13
+
+Preview a stop, pick a sequence such as `3, 5-7, 1` and download the result. For PDF and PowerPoint, choose to add a separate page for each reveal. Save one stop as a PNG in HD, Full HD or 4K. The editable PowerPoint option keeps supported text, shapes, images and groups editable over a picture of the remaining artwork. Font metrics and wrapping vary between apps. Both PowerPoint modes and PNG are also available through local MCP.
+
+## New in 0.12
 
 - Groups of frames can be aligned, distributed and duplicated. Copies include the relevant story sections, internal links, connections, effects and notes. Links to unselected stops are omitted.
 - One click can trigger several reveals, with independent motion, delay and duration. Playback respects reduced motion and sends cues to the audience window.
@@ -23,10 +97,10 @@ This release brings the offline editor, presenter, export tools and optional loc
 
 Export projects as editable JSON first. A local project belongs to the browser and site where it was created. Service workers update the cached editor when you next connect. If you use a standalone HTML file, keep a backup before changing its location. For self-hosting, update all application files together.
 
-Editable decks stay at version 8. New timing and media fields are optional. Older editors can omit these settings when saving. Use 0.12 or newer to edit comparison charts. Folder and favorite choices live only in the local library. Speaker notes remain in the editable file. Share a player or static export when notes are private.
+Editable decks stay at version 8. All new fields are optional. Older editors can drop custom motion paths, photo settings, heading styles, connector styles and backgrounds on save. Keep a backup before editing with a different version. Folder and favorite choices live only in the local library. Speaker notes remain in the editable file. Share a player or static export when notes are private.
 
 ## Scope
 
-HTML keeps camera moves and interactions. PDF and PowerPoint exports are static images, one per playable stop. Importing complex slide masters, embedded charts or PowerPoint animations can lose detail. Mobile testing uses Chromium touch emulation. Real devices, Safari and every assistive technology combination have not been verified. Shared editing requires the optional server. Orbit does not provide hosted audience polling, viewer analytics or live webcam production.
+HTML keeps camera moves and interactions. PDF and the original PowerPoint option use a picture for each chosen view. Editable PowerPoint files preserve supported objects without animation. Importing complex slide masters, embedded charts or PowerPoint animations can lose detail. Mobile testing uses simulated touch. The export panel was also exercised in Firefox and WebKit. Real devices, Safari and every assistive technology combination have not been verified. Shared editing requires the optional server. Orbit does not provide hosted audience polling, viewer analytics or live webcam production.
 
 See [README](README.md) for running Orbit and the test commands. [ROADMAP](ROADMAP.md) records the release milestones.

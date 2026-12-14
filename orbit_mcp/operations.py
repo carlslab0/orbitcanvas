@@ -6,6 +6,8 @@ from copy import deepcopy
 from math import cos, radians, sin
 from typing import Annotated, Literal
 
+from collab import (ConnectionDash, ConnectionHeads, EffectKind, EffectMotion, Font,
+                    ImageFilter, ImageMask, embedded_photo)
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 
@@ -29,8 +31,6 @@ Size = Annotated[float, Field(ge=1, le=100_000)]
 Color = Annotated[str, Field(pattern=r"^#[a-fA-F0-9]{6}$")]
 Theme = Literal["violet", "aqua", "amber", "coral", "white"]
 Illustration = Literal["orbit", "globe", "signal", "spark"]
-Font = Literal["system-ui", "Georgia", "Verdana", "Arial", "Courier New",
-               "Trebuchet MS", "Times New Roman"]
 
 
 class Model(BaseModel):
@@ -80,6 +80,29 @@ class UpdateFrame(FrameFields):
     op: Literal["update_frame"]
 
 
+class HeadingStyle(Model):
+    """Set x, y and width in frame percentages and size in canvas pixels."""
+
+    x: int | None = Field(default=None, ge=0, le=98)
+    y: int | None = Field(default=None, ge=0, le=98)
+    width: int | None = Field(default=None, ge=2, le=100)
+    size: int | None = Field(default=None, ge=6, le=480)
+    color: Color | None = None
+    align: Literal["left", "center", "right"] | None = None
+    fontFamily: Font | None = None
+    bold: bool | None = None
+    italic: bool | None = None
+
+
+class SetHeading(Model):
+    """Replace one frame heading style. Clear it with null or {}. Change the text via update_frame."""
+
+    op: Literal["set_heading"]
+    frameId: Id
+    field: Literal["title", "subtitle", "eyebrow"]
+    value: HeadingStyle | None
+
+
 class TextRun(Model):
     """Non-overlapping UTF-16 range [start, end). Supply at least one mark or color."""
 
@@ -114,6 +137,30 @@ class ItemFields(Model):
     underline: bool | None = None
 
 
+class NewPhoto(Model):
+    """Place a new local picture in frame coordinates. Leave h out to keep its proportions."""
+
+    action: Literal["add"]
+    id: Id
+    frameId: Id
+    x: Position
+    y: Position
+    w: Size = 240
+    h: Size | None = None
+    alt: Text
+
+
+class ReplacePhoto(Model):
+    """Change one image and its alternative text while retaining style, story and crop."""
+
+    action: Literal["replace"]
+    id: Id
+    alt: Text
+
+
+PhotoTarget = Annotated[NewPhoto | ReplacePhoto, Field(discriminator="action")]
+
+
 class AddItem(ItemFields):
     """Use local coordinates inside a frame. Text needs text. Direction is for arrows."""
 
@@ -130,6 +177,132 @@ class UpdateItem(ItemFields):
     op: Literal["update_item"]
 
 
+Ink = Literal["auto", "dark", "light"]
+
+
+class Solid(Model):
+    kind: Literal["solid"]
+    color: Color
+    ink: Ink = "auto"
+
+
+class Gradient(Model):
+    kind: Literal["gradient"]
+    color: Color
+    color2: Color
+    angle: int = Field(default=135, ge=0, le=360)
+    ink: Ink = "auto"
+
+
+class Photo(Model):
+    """Use an existing, embedded image object from this deck."""
+
+    kind: Literal["photo"]
+    imageId: Id
+    x: int = Field(default=50, ge=0, le=100)
+    y: int = Field(default=50, ge=0, le=100)
+    shade: int = Field(default=35, ge=0, le=100)
+    ink: Ink = "auto"
+
+
+class SetBackground(Model):
+    """Set a frame background or omit frameId for the canvas. A null value removes the background."""
+
+    op: Literal["set_background"]
+    frameId: Id | None = None
+    value: Annotated[Solid | Gradient | Photo, Field(discriminator="kind")] | None
+    adaptText: bool = False
+
+
+def background_ink(value: dict) -> str:
+    """Choose ink by the same contrast rule used by backdropInk in model.js."""
+    light, dark = "#ffffff", "#16182e"
+    if value.get("ink") in ("light", "dark"):
+        return light if value["ink"] == "light" else dark
+    if value["kind"] == "photo":
+        return dark if value.get("shade", 35) < 25 else light
+
+    def channel(digits):
+        v = int(digits, 16) / 255
+        return v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
+
+    def luminance(rgb):
+        r, g, b = [channel(rgb[i:i+2]) for i in (1, 3, 5)]
+        return .2126 * r + .7152 * g + .0722 * b
+
+    values = [luminance(value["color"]), luminance(value.get("color2", value["color"]))]
+    return light if 1.05 / (.05 + max(values)) > (.05 + min(values)) / .06 else dark
+
+
+class GroupItems(Model):
+    """Combine two or more ungrouped objects in one frame. Their paint order stays intact."""
+
+    op: Literal["group_items"]
+    groupId: Id
+    ids: list[Id] = Field(min_length=2, max_length=500, json_schema_extra={"uniqueItems": True})
+
+
+class UngroupItems(Model):
+    """Release every member of an ordinary group by supplying a member object ID."""
+
+    op: Literal["ungroup_items"]
+    id: Id
+
+
+class TranslateItems(Model):
+    """Move objects by a relative offset. Include one or more member IDs to move an entire group once."""
+
+    op: Literal["translate_items"]
+    ids: list[Id] = Field(min_length=1, max_length=500, json_schema_extra={"uniqueItems": True})
+    dx: Position
+    dy: Position
+
+
+class MoveLayer(Model):
+    """Move an object or group to the back, to the front, or immediately above another object."""
+
+    op: Literal["move_layer"]
+    id: Id
+    position: Literal["back", "front", "above"]
+    aboveId: Id | None = None
+
+    @model_validator(mode="after")
+    def check_anchor(self):
+        if (self.position == "above") != (self.aboveId is not None):
+            raise ValueError("Provide aboveId only for an above move.")
+        return self
+
+
+class SetImage(Model):
+    """Style an existing unlocked image without changing its source or dimensions.
+    Omit settings to keep them, or set one to null to clear it. Reset clears all
+    image styles before applying any other settings in this operation.
+    """
+
+    model_config = ConfigDict(json_schema_extra={"minProperties": 3})
+    op: Literal["set_image"]
+    id: Id
+    reset: bool = False
+    zoom: float | None = Field(default=None, ge=100, le=600, description="Crop zoom in percent.")
+    cropX: float | None = Field(default=None, ge=0, le=100, description="Horizontal focal point in percent.")
+    cropY: float | None = Field(default=None, ge=0, le=100, description="Vertical focal point in percent.")
+    flipX: bool | None = None
+    flipY: bool | None = None
+    mask: ImageMask | None = None
+    filter: ImageFilter | None = None
+    brightness: int | None = Field(default=None, ge=0, le=200, description="Percent. 100 is neutral.")
+    contrast: int | None = Field(default=None, ge=0, le=200, description="Percent. 100 is neutral.")
+
+    @model_validator(mode="after")
+    def require_setting(self):
+        if not self.reset and not self.model_fields_set.difference({"op", "id", "reset"}):
+            raise ValueError("Provide at least one image setting or reset=true.")
+        return self
+
+
+_IMAGE_FIELDS = tuple(key for key in SetImage.model_fields if key not in ("op", "id", "reset"))
+
+
 class SetMedia(Model):
     """Set playback on an unlocked audio or video item. Specify at least one flag.
     Omitted flags stay unchanged. False restores the manual, unmuted, single-play defaults.
@@ -142,11 +315,15 @@ class SetMedia(Model):
         "Start when revealed at this frame or clip stop. Wider views use manual playback."))
     loop: bool = Field(default_factory=bool, description="Repeat until paused, hidden or the stop changes.")
     muted: bool = Field(default_factory=bool, description="Start with the sound off.")
+    clipStart: float | None = Field(default=None, ge=0, le=9_007_199_254_740,
+                                    description="Start in seconds. Null resets to the beginning.")
+    clipEnd: float | None = Field(default=None, gt=0, le=9_007_199_254_740,
+                                  description="End in seconds. Null restores the rest of the file.")
 
     @model_validator(mode="after")
     def require_setting(self):
         if not self.model_fields_set.difference({"op", "id"}):
-            raise ValueError("Provide playOnEntry, loop or muted.")
+            raise ValueError("Provide playOnEntry, loop, muted, clipStart or clipEnd.")
         return self
 
 
@@ -158,14 +335,43 @@ class LinkItem(Model):
     stopId: Id
 
 
-class AddConnection(Model):
+class ConnectionFields(Model):
+    id: Id
+    label: Annotated[str, Field(max_length=60), _browser_length(60)] = ""
+    color: Color | None = None
+    weight: int | None = Field(default=None, ge=1, le=16)
+    dash: ConnectionDash | None = None
+    heads: ConnectionHeads | None = None
+    bend: int | None = Field(default=None, ge=-100, le=100,
+                             description="Curve offset as a percentage of the distance between frame centers.")
+
+
+class AddConnection(ConnectionFields):
     """Draw a labeled, directed connector between distinct regular frames."""
 
     op: Literal["add_connection"]
-    id: Id
     source: Id = Field(alias="from")
     to: Id
-    label: Annotated[str, Field(max_length=60), _browser_length(60)] = ""
+
+
+class UpdateConnection(ConnectionFields):
+    """Change the label or styling. Omit settings to keep them, use null to clear a style or "" to clear the label."""
+
+    model_config = ConfigDict(json_schema_extra={"minProperties": 3})
+    op: Literal["update_connection"]
+
+    @model_validator(mode="after")
+    def require_setting(self):
+        if not self.model_fields_set.difference({"op", "id"}):
+            raise ValueError("Provide a connection label or at least one style setting.")
+        return self
+
+
+class DeleteConnection(Model):
+    """Remove a connector while keeping both frames and their story stops."""
+
+    op: Literal["delete_connection"]
+    id: Id
 
 
 class FrameTarget(Model):
@@ -210,6 +416,10 @@ Target = Annotated[
 class Transition(Model):
     """Incoming camera move. Duration is in milliseconds."""
 
+    travel: Literal["direct", "wide", "custom", "cut"] | None = None
+    easing: Literal["classic", "smooth", "linear"] | None = None
+    pullback: int | None = Field(default=None, ge=0, le=95,
+                                description="Reduction in scale at midpoint, percent. Only for custom travel.")
     bend: float | None = Field(default=None, ge=-2000, le=2000)
     duration: int | None = Field(default=None, ge=100, le=4000)
 
@@ -261,35 +471,74 @@ class ReorderStory(Model):
                           description="Every direct stop and section ID exactly once, in the desired order.")
 
 
+MotionOffset = Annotated[int, Field(ge=-100_000, le=100_000)]
+MotionPoint = Annotated[list[MotionOffset], Field(min_length=2, max_length=2)]
+
+
 class Timing(Model):
+    id: Id
+    stopId: Id
     start: Literal["click", "with", "after"] | None = None
-    motion: Literal["fade", "rise", "pop", "wipe"] | None = None
+    motion: EffectMotion | None = None
+    path: list[MotionPoint] | None = Field(default=None, min_length=1, max_length=64, description=(
+        "For path motion, give [x, y] offsets outward from the object's resting center. "
+        "The origin is implicit. Fade-out follows the route, fade-in reverses it."))
     duration: int | None = Field(default=None, ge=50, le=5000)
     delay: int | None = Field(default=None, ge=0, le=5000)
+
+    @model_validator(mode="after")
+    def check_path(self):
+        if self.motion == "path" and self.path is None:
+            raise ValueError("Provide path offsets with path motion.")
+        if self.path is not None:
+            if self.motion not in (None, "path"):
+                raise ValueError("Only path motion supports path offsets.")
+            if not any(x or y for x, y in self.path):
+                raise ValueError("Provide at least one nonzero path offset.")
+        return self
 
 
 class TimeEffect(Timing):
     """Adjust the start, motion or timing of an existing effect, in milliseconds."""
     op: Literal["time_effect"]
-    id: Id
-    stopId: Id
+
+
+class UpdateEffect(Timing):
+    """Patch one effect. Change motion to a preset or kind to appear to remove its path."""
+
+    model_config = ConfigDict(json_schema_extra={"minProperties": 4})
+    op: Literal["update_effect"]
+    kind: EffectKind | None = None
+
+    @model_validator(mode="after")
+    def check_changes(self):
+        if not self.model_fields_set.difference({"op", "id", "stopId"}):
+            raise ValueError("Provide at least one effect setting.")
+        if self.path is not None and self.kind == "appear":
+            raise ValueError("Use path motion with a fade-in or fade-out effect.")
+        return self
 
 
 class AddEffect(Timing):
     """Append an effect for an object visible at this stop."""
 
     op: Literal["add_effect"]
-    id: Id
-    stopId: Id
     itemId: Id
-    kind: Literal["appear", "fade-in", "fade-out"]
+    kind: EffectKind
     initiallyVisible: bool | None = None
+
+    @model_validator(mode="after")
+    def check_motion(self):
+        if self.path is not None and (self.motion != "path" or self.kind == "appear"):
+            raise ValueError("Use path motion with a fade-in or fade-out effect.")
+        return self
 
 
 Operation = Annotated[
-    SetTitle | AddCanvas | AddFrame | UpdateFrame | AddItem | UpdateItem |
-    SetMedia | LinkItem | AddConnection | AddSection | UpdateSection | AddStop |
-    UpdateStop | MoveStory | ReorderStory | AddEffect | TimeEffect,
+    SetTitle | AddCanvas | AddFrame | UpdateFrame | SetHeading | AddItem | UpdateItem |
+    GroupItems | UngroupItems | TranslateItems | MoveLayer | SetBackground |
+    SetImage | SetMedia | LinkItem | AddConnection | UpdateConnection | DeleteConnection |
+    AddSection | UpdateSection | AddStop | UpdateStop | MoveStory | ReorderStory | AddEffect | UpdateEffect | TimeEffect,
     Field(discriminator="op"),
 ]
 Batch = Annotated[list[Operation], Field(min_length=1, max_length=100)]
@@ -301,6 +550,7 @@ _SIZES = {"text": (200, 48), "shape": (120, 72), "circle": (72, 72),
 _TEXT_FIELDS = {"text", "runs", "fontFamily", "fontSize", "weight", "spacing",
                 "lineHeight", "align", "valign", "italic", "underline"}
 _DEFAULT_MOVE = {"bend": 0, "duration": 620}
+_CONNECTION_DEFAULTS = {"weight": 4, "dash": "solid", "heads": "end", "bend": 0}
 
 
 def _changes(op: Model, *extra_exclude: str) -> dict:
@@ -341,6 +591,25 @@ def _format_runs(text: str, runs: list[dict]) -> list[dict]:
             result.append({"start": start, "end": end, **style})
         previous_end, previous_style = end, style
     return result
+
+
+def _style_image(item: dict, op: SetImage) -> None:
+    if item["type"] != "image":
+        raise ValueError("Choose an image object for image settings.")
+    if item.get("locked"):
+        raise ValueError("Unlock the image in Orbit before editing it.")
+    group = item.get("groupId")
+    if isinstance(group, str) and group.startswith("chart-") and item["id"].startswith("plot-"):
+        raise ValueError("Use edit_chart to keep chart data and artwork in sync.")
+
+    for key in _IMAGE_FIELDS:
+        if not op.reset and key not in op.model_fields_set:
+            continue
+        value = getattr(op, key)
+        if value is None or value is False or (key in ("brightness", "contrast") and value == 100):
+            item.pop(key, None)
+        else:
+            item[key] = value
 
 
 def _item_patch(item: dict, patch: dict) -> None:
@@ -424,6 +693,7 @@ class _Editor:
         self.ids = set()
         self.frames: dict[str, dict] = {}
         self.items: dict[str, tuple[dict, dict]] = {}
+        self.connections: dict[str, dict] = {}
         self.story: dict[str, dict] = {}
         self.parents: dict[str, str | None] = {}
         self.edited_items = set()
@@ -437,6 +707,7 @@ class _Editor:
                 self.items[item["id"]] = frame, item
         for connection in deck.setdefault("connections", []):
             self.reserve(connection["id"])
+            self.connections[connection["id"]] = connection
         self.index_story(deck["story"])
 
     def reserve(self, key: str) -> None:
@@ -514,7 +785,11 @@ class _Editor:
         w, h = _SIZES[op.type]
         color = "#774ce0"
         if op.type == "text":
-            color = "#ffffff" if frame.get("theme") == "violet" else "#26233e"
+            surface = self.deck if frame.get("free") else frame
+            if surface.get("backdrop"):
+                color = background_ink(surface["backdrop"])
+            else:
+                color = "#ffffff" if frame.get("theme") == "violet" else "#26233e"
         item = {"id": op.id, "type": op.type, "text": "", "w": w, "h": h, "color": color}
         if op.type == "arrow":
             item["direction"] = "right"
@@ -522,6 +797,109 @@ class _Editor:
         self.items[op.id] = frame, item
         frame["items"].append(item)
         self.edited_items.add(op.id)
+
+    def set_background(self, op: SetBackground) -> None:
+        surface = self.deck if op.frameId is None else self.regular_frame(op.frameId)
+        if op.value is None:
+            surface.pop("backdrop", None)
+            return
+        value = op.value.model_dump()
+        if isinstance(op.value, Photo):
+            _, image = _lookup(self.items, value.pop("imageId"), "object")
+            if image["type"] != "image" or not embedded_photo(image.get("src")):
+                raise ValueError("Choose an embedded JPEG, PNG or WebP under 4.2 MB of encoded data.")
+            value["src"] = image["src"]
+        for key in ("color", "color2"):
+            if key in value:
+                value[key] = value[key].lower()
+        surface["backdrop"] = value
+        if op.adaptText:
+            owner = surface if op.frameId else next((f for f in self.frames.values() if f.get("free")), {})
+            ink = background_ink(value)
+            for item in owner.get("items", []):
+                if (item["type"] == "text" and not item.get("locked") and not item.get("runs")
+                        and not str(item.get("groupId", "")).startswith("chart-")):
+                    item["color"] = ink
+
+    def arrange_items(self, op: GroupItems | UngroupItems | TranslateItems | MoveLayer) -> None:
+        ids = op.ids if isinstance(op, (GroupItems, TranslateItems)) else [op.id]
+        chosen = set(ids)
+        if len(chosen) != len(ids):
+            raise ValueError("Include each object ID only once.")
+        pairs = [_lookup(self.items, key, "object") for key in ids]
+        frame = pairs[0][0]
+        if not isinstance(op, TranslateItems) and any(f is not frame for f, _ in pairs):
+            raise ValueError("Choose objects in a single frame.")
+        # Group IDs in old files can be reused in another frame. Always scope
+        # membership to the parent, including cross-frame translations.
+        groups = {(f["id"], obj["groupId"]) for f, obj in pairs if obj.get("groupId")}
+        members = [obj for f, obj in self.items.values() if
+                   obj["id"] in chosen or (f["id"], obj.get("groupId")) in groups]
+        if any(obj.get("locked") for obj in members):
+            raise ValueError("Unlock every affected object in Orbit before arranging it.")
+
+        if isinstance(op, GroupItems):
+            if groups:
+                raise ValueError("Ungroup existing members before creating a new group.")
+            if op.groupId.startswith("chart-") or any(o.get("groupId") == op.groupId for _, o in self.items.values()):
+                raise ValueError("Use a new group ID without the reserved chart- prefix.")
+            self.reserve(op.groupId)
+            for obj in members:
+                obj["groupId"] = op.groupId
+        elif isinstance(op, UngroupItems):
+            if not groups or any(group.startswith("chart-") for _, group in groups):
+                raise ValueError("Choose a member of an ordinary group. Charts must remain intact.")
+            for obj in members:
+                obj.pop("groupId", None)
+        elif isinstance(op, TranslateItems):
+            for obj in members:
+                for name, delta in (("x", op.dx), ("y", op.dy)):
+                    value = obj[name] + delta
+                    if not -10_000_000 <= value <= 10_000_000:
+                        raise ValueError("The translation would exceed the canvas limits.")
+                    obj[name] = value
+                self.edited_items.add(obj["id"])
+        else:
+            # Read the current paint order. The lookup index was built before
+            # this batch and may predate another layer move.
+            moving = {obj["id"] for obj in members}
+            block = [obj for obj in frame["items"] if obj["id"] in moving]
+            others = [obj for obj in frame["items"] if obj["id"] not in moving]
+            index = len(others) if op.position == "front" else 0
+            if op.aboveId is not None:
+                parent, anchor = _lookup(self.items, op.aboveId, "object")
+                if parent is not frame or op.aboveId in moving:
+                    raise ValueError("Choose a different layer in the same frame as the anchor.")
+                anchor_group = anchor.get("groupId")
+                index = max(i + 1 for i, obj in enumerate(others)
+                            if obj is anchor or (anchor_group and obj.get("groupId") == anchor_group))
+            others[index:index] = block
+            frame["items"] = others
+
+    def edit_connection(self, op: AddConnection | UpdateConnection | DeleteConnection) -> None:
+        if isinstance(op, AddConnection):
+            self.reserve(op.id)
+            self.regular_frame(op.source)
+            self.regular_frame(op.to)
+            if op.source == op.to:
+                raise ValueError("Connect two different frames.")
+            connection = {"id": op.id, "from": op.source, "to": op.to, "label": ""}
+            self.deck["connections"].append(connection)
+            self.connections[op.id] = connection
+        else:
+            connection = _lookup(self.connections, op.id, "connection")
+            if isinstance(op, DeleteConnection):
+                self.deck["connections"].remove(connection)
+                del self.connections[op.id]
+                self.ids.remove(op.id)
+                return
+
+        patch = op.model_dump(exclude_unset=True, exclude={"op", "id", "source", "to"})
+        for key, value in patch.items():
+            if value is None or value == _CONNECTION_DEFAULTS.get(key):
+                connection.pop(key, None)
+            else:
+                connection[key] = value.lower() if key == "color" else value
 
     def edit_stop(self, op: AddStop | UpdateStop) -> None:
         if op.target is not None:
@@ -562,31 +940,62 @@ class _Editor:
             frame = self.regular_frame(op.id)
             frame.update(_changes(op))
             self.edited_frames.add(op.id)
+        elif isinstance(op, SetHeading):
+            frame = self.regular_frame(op.frameId)
+            headings = {key: value for key, value in (frame.get("headings") or {}).items() if value}
+            style = op.value.model_dump(exclude_none=True) if op.value is not None else {}
+            if "color" in style:
+                style["color"] = style["color"].lower()
+            if style:
+                headings[op.field] = style
+            else:
+                headings.pop(op.field, None)
+            if headings:
+                frame["headings"] = headings
+            else:
+                frame.pop("headings", None)
+        elif isinstance(op, SetBackground):
+            self.set_background(op)
         elif isinstance(op, AddItem):
             self.add_item(op)
+        elif isinstance(op, SetImage):
+            _, item = _lookup(self.items, op.id, "object")
+            _style_image(item, op)
+            self.edited_items.add(op.id)
         elif isinstance(op, (UpdateItem, SetMedia)):
             _, item = _lookup(self.items, op.id, "object")
             if isinstance(op, SetMedia):
                 if item["type"] not in ("audio", "video"):
                     raise ValueError("Choose an audio or video object for playback settings.")
                 patch = op.model_dump(exclude_unset=True, exclude={"op", "id"})
+                for key in ("clipStart", "clipEnd"):
+                    if key not in patch:
+                        continue
+                    seconds = patch.pop(key)
+                    if seconds is None:
+                        item.pop(key, None)
+                        continue
+                    rounded = int(seconds * 1000 + .5) / 1000
+                    if not rounded and key == "clipStart":
+                        item.pop(key, None)
+                    else:
+                        item[key] = rounded
+                if "clipEnd" in item and item["clipEnd"] <= item.get("clipStart", 0):
+                    raise ValueError("The clip end must follow the start by at least one millisecond.")
             else:
                 patch = _changes(op)
             _item_patch(item, patch)
             self.edited_items.add(op.id)
+        elif isinstance(op, (GroupItems, UngroupItems, TranslateItems, MoveLayer)):
+            self.arrange_items(op)
         elif isinstance(op, LinkItem):
             _, item = _lookup(self.items, op.id, "object")
             if item["type"] in ("audio", "video") or item.get("href") or item.get("locked"):
                 raise ValueError("Choose an unlocked non-player object without an external link.")
             self.node(op.stopId, "stop")
             item["jumpId"] = op.stopId
-        elif isinstance(op, AddConnection):
-            self.reserve(op.id)
-            self.regular_frame(op.source)
-            self.regular_frame(op.to)
-            if op.source == op.to:
-                raise ValueError("Connect two different frames.")
-            self.deck["connections"].append({"id": op.id, **_changes(op)})
+        elif isinstance(op, (AddConnection, UpdateConnection, DeleteConnection)):
+            self.edit_connection(op)
         elif isinstance(op, AddSection):
             self.place(op, {"type": "section", "id": op.id, "title": op.title, "children": []})
         elif isinstance(op, UpdateSection):
@@ -600,12 +1009,19 @@ class _Editor:
             if len(op.ids) != len(siblings) or set(op.ids) != {node["id"] for node in siblings}:
                 raise ValueError("List every direct stop and section ID exactly once. Use move_story to change parents.")
             siblings[:] = [self.story[key] for key in op.ids]
-        elif isinstance(op, TimeEffect):
+        elif isinstance(op, (TimeEffect, UpdateEffect)):
             stop = self.node(op.stopId, "stop")
             target = next((e for e in stop.get("effects", []) if e["id"] == op.id), None)
             if not target:
                 raise ValueError("Choose an effect in the specified stop.")
-            target.update(_changes(op, "stopId"))
+            patch = _changes(op, "stopId")
+            target.update(patch)
+            if "path" in patch and (target.get("motion") != "path" or target["kind"] == "appear"):
+                raise ValueError("Use path motion with a fade-in or fade-out effect.")
+            if target["kind"] == "appear" and target.get("motion") == "path":
+                target.pop("motion")
+            if target.get("motion") != "path" and ("motion" in patch or "kind" in patch):
+                target.pop("path", None)
         elif isinstance(op, AddEffect):
             self.reserve(op.id)
             stop = self.node(op.stopId, "stop")
@@ -640,6 +1056,36 @@ class _Editor:
                         (pair and pair[0]["id"] in self.edited_frames)):
                     if pair is None or not in_view(*pair, node["target"]):
                         raise ValueError("An effect must target an object in its stop's view.")
+
+
+def place_photo(deck: dict, target: PhotoTarget, image: dict) -> dict:
+    """Use a decoded library image. Raw sources are never accepted as tool arguments."""
+    if type(deck.get("version")) is not int or deck["version"] not in (7, 8):
+        raise ValueError("Open the deck in Orbit and export version 7 or 8 before editing.")
+    try:
+        editor = _Editor(deepcopy(deck))
+        if isinstance(target, NewPhoto):
+            editor.reserve(target.id)
+            frame = _lookup(editor.frames, target.frameId, "frame")
+            h = target.h if target.h is not None else max(1, round(target.w * image["height"] / image["width"], 3))
+            if h > 100_000:
+                raise ValueError("The scaled image is too tall. Reduce the width or set h.")
+            item = {"id": target.id, "type": "image", "x": target.x, "y": target.y,
+                    "w": target.w, "h": h, "color": "#d8d1ee"}
+            frame["items"].append(item)
+            editor.items[target.id] = (frame, item)
+        else:
+            _, item = _lookup(editor.items, target.id, "object")
+            if item.get("type") != "image":
+                raise ValueError("Choose an image to replace.")
+            if item.get("locked") or (item.get("groupId") or "").startswith("chart-"):
+                raise ValueError("Choose an unlocked photo outside of a chart.")
+        item.update(src=image["src"], text=target.alt)
+        editor.edited_items.add(target.id)
+        editor.check_layout()
+        return editor.deck
+    except (KeyError, TypeError, AttributeError, RecursionError, OverflowError) as exc:
+        raise ValueError("Invalid source deck. Re-export it from Orbit before editing.") from exc
 
 
 def apply_operations(deck: dict, operations: list[Operation]) -> dict:

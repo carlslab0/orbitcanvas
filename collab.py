@@ -12,7 +12,20 @@ import re
 import secrets
 import sqlite3
 import time
+from typing import Literal, get_args
 from urllib.parse import parse_qs, urlsplit
+
+Font = Literal["system-ui", "Georgia", "Verdana", "Arial", "Courier New",
+               "Trebuchet MS", "Times New Roman"]
+
+ImageMask = Literal["round", "oval", "diamond", "hexagon", "arch"]
+ImageFilter = Literal["mono", "sepia", "vivid", "cool", "warm"]
+
+ConnectionDash = Literal["solid", "dashed", "dotted"]
+ConnectionHeads = Literal["end", "both", "none"]
+
+EffectKind = Literal["appear", "fade-in", "fade-out"]
+EffectMotion = Literal["fade", "rise", "pop", "wipe", "path"]
 
 MAX_BODY = 26 * 1024 * 1024
 SCHEMA = """
@@ -84,6 +97,129 @@ def identifier(value):
     return isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", value)
 
 
+def embedded_photo(source):
+    return (isinstance(source, str) and len(source) <= 4_200_000 and
+            re.fullmatch(r"data:image/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}", source) is not None)
+
+
+def project_background(source, target):
+    value = source.get("backdrop")
+    if value is None:
+        return
+    require(isinstance(value, dict))
+    kind = value.get("kind")
+    require(kind in ("solid", "gradient", "photo"))
+    ink = value.get("ink", "auto")
+    require(ink in ("auto", "light", "dark"))
+    clean = {"kind": kind, "ink": ink}
+
+    def number(key, default, high=100):
+        v = value.get(key, default)
+        require(type(v) is int and 0 <= v <= high)
+        clean[key] = v
+
+    if kind == "photo":
+        require(embedded_photo(value.get("src")), "Choose an embedded photo for the background.")
+        clean["src"] = value["src"]
+        number("x", 50)
+        number("y", 50)
+        number("shade", 35)
+    else:
+        for key in ["color", "color2"] if kind == "gradient" else ["color"]:
+            color = value.get(key)
+            require(isinstance(color, str) and re.fullmatch(r"#[a-fA-F0-9]{6}", color))
+            clean[key] = color
+        if kind == "gradient":
+            number("angle", 135, 360)
+    target["backdrop"] = clean
+
+
+def project_connection(source):
+    """Keep the original endpoints and label, plus only the supported drawing settings."""
+    public = pick(source, "id from to label")
+    if "color" in source:
+        color = source["color"]
+        require(isinstance(color, str) and re.fullmatch(r"#[a-fA-F0-9]{6}", color))
+        public["color"] = color.lower()
+    for key, low, high in (("weight", 1, 16), ("bend", -100, 100)):
+        if key in source:
+            require(type(source[key]) is int and low <= source[key] <= high)
+            public[key] = source[key]
+    for key, choices in (("dash", ConnectionDash), ("heads", ConnectionHeads)):
+        if key in source:
+            require(source[key] in get_args(choices))
+            public[key] = source[key]
+    return public
+
+
+def project_effect(effect):
+    """Only public animation settings and bounded numeric offsets may reach viewers."""
+    require(identifier(effect.get("itemId")) and effect.get("kind") in get_args(EffectKind))
+    require(effect.get("motion", "fade") in get_args(EffectMotion)
+            and effect.get("start", "click") in ("click", "with", "after"))
+    for key, low in (("duration", 50), ("delay", 0)):
+        if key in effect:
+            require(type(effect[key]) is int and low <= effect[key] <= 5000)
+    public = pick(effect, "id itemId kind motion start duration delay")
+    if effect.get("motion") == "path":
+        path = effect.get("path")
+        require(effect["kind"] != "appear" and isinstance(path, list) and 1 <= len(path) <= 64)
+        require(all(isinstance(pair, list) and len(pair) == 2 and
+                    all(type(value) is int and abs(value) <= 100_000 for value in pair)
+                    for pair in path))
+        require(any(x or y for x, y in path))
+        public["path"] = [[x, y] for x, y in path]
+    return public
+
+
+def project_image_style(source, target):
+    """Expose named effects and percentages only. Legacy crop fields are unchanged."""
+    for key, choices in (("mask", ImageMask), ("filter", ImageFilter)):
+        if key in source:
+            require(source[key] in get_args(choices))
+            target[key] = source[key]
+    for key in ("brightness", "contrast"):
+        if key in source:
+            value = source[key]
+            require(type(value) is int and 0 <= value <= 200)
+            target[key] = value
+
+
+def project_headings(source, target):
+    """Copy only typed, public layout fields for the three built-in frame headings."""
+    headings = source.get("headings")
+    if headings is None or source.get("free"):
+        return
+    require(isinstance(headings, dict))
+    clean = {}
+    for field in ("title", "subtitle", "eyebrow"):
+        if field not in headings:
+            continue
+        style = headings[field]
+        require(isinstance(style, dict))
+        public = {}
+        for key, low, high in (("x", 0, 98), ("y", 0, 98), ("width", 2, 100), ("size", 6, 480)):
+            if key in style:
+                require(type(style[key]) is int and low <= style[key] <= high)
+                public[key] = style[key]
+        for key, allowed in (("align", ("left", "center", "right")), ("fontFamily", get_args(Font))):
+            if key in style:
+                require(style[key] in allowed)
+                public[key] = style[key]
+        if "color" in style:
+            color = style["color"]
+            require(isinstance(color, str) and re.fullmatch(r"#[a-fA-F0-9]{6}", color))
+            public["color"] = color.lower()
+        for key in ("bold", "italic"):
+            if key in style:
+                require(type(style[key]) is bool)
+                public[key] = style[key]
+        if public:
+            clean[field] = public
+    if clean:
+        target["headings"] = clean
+
+
 def audience_deck(deck):
     """Validate structural invariants and produce a separate, note-free view."""
     require(isinstance(deck, dict) and deck.get("version") in (5, 6, 7, 8) and
@@ -123,26 +259,28 @@ def audience_deck(deck):
             require(isinstance(frame_ids, list) and all(map(identifier, frame_ids)))
             view["frameIds"] = frame_ids
         result["target"] = view
-        result["transition"] = pick(node.get("transition", {}), "bend duration")
+        move = pick(node.get("transition", {}), "bend duration travel easing pullback")
+        require(move.get("travel", "direct") in ("direct", "wide", "custom", "cut"))
+        require(move.get("easing", "classic") in ("classic", "linear", "smooth"))
+        if "pullback" in move:
+            require(type(move["pullback"]) is int and 0 <= move["pullback"] <= 95)
+        result["transition"] = move
         result["effects"] = []
         for effect in entries(node, "effects"):
             register(effect)
-            require(identifier(effect.get("itemId")) and
-                    effect.get("kind") in ("appear", "fade-in", "fade-out"))
-            require(effect.get("motion", "fade") in ("fade", "rise", "pop", "wipe")
-                    and effect.get("start", "click") in ("click", "with", "after"))
-            for key, low in (("duration", 50), ("delay", 0)):
-                if key in effect:
-                    require(type(effect[key]) is int and low <= effect[key] <= 5000)
-            result["effects"].append(pick(effect, "id itemId kind motion start duration delay"))
+            result["effects"].append(project_effect(effect))
         result["visibility"] = [pick(v, "itemId visible") for v in entries(node, "visibility")]
         return result
 
     public = pick(deck, "version title")
+    project_background(deck, public)
     public["frames"] = []
     for frame in entries(deck, "frames"):
         register(frame)
         out = pick(frame, "id title subtitle eyebrow theme illustration x y w h free")
+        if not out.get("free"):
+            project_background(frame, out)
+            project_headings(frame, out)
         out["items"] = []
         for item in entries(frame, "items"):
             register(item)
@@ -154,9 +292,17 @@ def audience_deck(deck):
                 fields += " src zoom cropX cropY flipX flipY"
             if kind in ("audio", "video"):
                 fields += " src poster"
+                for time_field in ("clipStart", "clipEnd"):
+                    if time_field in item:
+                        require(type(item[time_field]) in (int, float) and item[time_field] >= 0)
+                        fields += " " + time_field
+                if "clipEnd" in item:
+                    require(item["clipEnd"] > item.get("clipStart", 0))
             if kind == "drawing":
                 fields += " variant ink strokeWidth strokeColor"
             visible = pick(item, fields)
+            if kind == "image":
+                project_image_style(item, visible)
             if kind in ("audio", "video"):
                 for option in ("loop", "muted", "playOnEntry"):
                     if item.get(option) is True:
@@ -169,7 +315,7 @@ def audience_deck(deck):
     public["connections"] = []
     for connection in entries(deck, "connections"):
         register(connection)
-        public["connections"].append(pick(connection, "id from to label"))
+        public["connections"].append(project_connection(connection))
     public["story"] = [project(node) for node in entries(deck, "story")]
     return public
 

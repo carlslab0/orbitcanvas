@@ -1,5 +1,6 @@
 """Small public projections. Never serialize a whole deck into a tool response."""
-from collab import audience_deck, pick as public_fields
+from collab import (audience_deck, pick as public_fields, project_background,
+                    project_headings, project_image_style)
 from .operations import visible_bounds
 from .storage import Snapshot, WorkspaceError
 
@@ -37,11 +38,22 @@ def page(items, offset, limit):
             "entries": items[offset:offset + limit]}
 
 
+def _backdrop_info(source):
+    public = {}
+    project_background(source, public)
+    value = public["backdrop"]
+    value.pop("src", None)
+    return value
+
+
 def _frame_info(frame):
     info = pick(frame, "id free x y w h theme illustration")
     for key in ["title", "subtitle", "eyebrow"]:
         if key in frame:
             info[key] = _trim(frame[key], 500)
+    if frame.get("backdrop"):
+        info["backdrop"] = _backdrop_info(frame)
+    project_headings(frame, info)
     info["objects"] = len(frame.get("items", []))
     return info
 
@@ -50,7 +62,10 @@ def inspect_deck(snapshot, offset=0, limit=20):
     frames = snapshot.deck['frames']
     frame_page = page(frames, offset, limit)
     frame_page["entries"] = [_frame_info(f) for f in frame_page["entries"]]
-    return {**summary(snapshot), "frame_page": frame_page}
+    info = {**summary(snapshot), "frame_page": frame_page}
+    if snapshot.deck.get("backdrop"):
+        info["backdrop"] = _backdrop_info(snapshot.deck)
+    return info
 
 
 def inspect_frame(snapshot, frame_id, offset=0, limit=20):
@@ -62,8 +77,17 @@ def inspect_frame(snapshot, frame_id, offset=0, limit=20):
     for item in objects["entries"]:
         out = pick(item, "id type x y w h color direction align spacing fontSize weight rotation "
                          "opacity jumpId fontFamily italic underline lineHeight valign groupId locked "
-                         "zoom cropX cropY flipX flipY variant strokeWidth strokeColor")
+                         "variant strokeWidth strokeColor")
+        if item["type"] == "image":
+            for key in ("zoom", "cropX", "cropY"):
+                if type(item.get(key)) in (int, float):
+                    out[key] = item[key]
+            for key in ("flipX", "flipY"):
+                if type(item.get(key)) is bool:
+                    out[key] = item[key]
+            project_image_style(item, out)
         if item["type"] in ("audio", "video"):
+            out.update(pick(item, "clipStart clipEnd"))
             for flag in ("playOnEntry", "loop", "muted"):
                 out[flag] = item.get(flag) is True
         if "text" in item:
@@ -113,14 +137,14 @@ def inspect_story(snapshot, offset=0, limit=20):
             if len(info['target'].get('frameIds', [])) > 100:
                 info['target']['frameIds'] = info['target']['frameIds'][:100]
                 info['frameIds_truncated'] = True
-            info["transition"] = pick(node["transition"], "duration bend")
+            info["transition"] = pick(node["transition"], "duration bend travel easing pullback")
             info["effects"] = node["effects"][:32]
             info["visibility"] = [pick(v, "itemId visible") for v in node["visibility"][:32]]
             if max(len(node['effects']), len(node['visibility'])) > 32:
                 info['effects_truncated'] = True
         nodes.append(info)
     links = page(projection["connections"], offset, limit)
-    links['entries'] = [pick(link, "id from to label") for link in links['entries']]
+    links['entries'] = [pick(link, "id from to label color weight dash heads bend") for link in links['entries']]
     return {"deck_id": snapshot.name, "revision": snapshot.revision,
             "playable_stops": playable, "story": page(nodes, offset, limit), "connections": links}
 
