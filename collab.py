@@ -12,7 +12,11 @@ import re
 import secrets
 import sqlite3
 import time
+from typing import Literal, get_args
 from urllib.parse import parse_qs, urlsplit
+
+Font = Literal["system-ui", "Georgia", "Verdana", "Arial", "Courier New",
+               "Trebuchet MS", "Times New Roman"]
 
 MAX_BODY = 26 * 1024 * 1024
 SCHEMA = """
@@ -121,6 +125,41 @@ def project_background(source, target):
     target["backdrop"] = clean
 
 
+def project_headings(source, target):
+    """Copy only typed, public layout fields for the three built-in frame headings."""
+    headings = source.get("headings")
+    if headings is None or source.get("free"):
+        return
+    require(isinstance(headings, dict))
+    clean = {}
+    for field in ("title", "subtitle", "eyebrow"):
+        if field not in headings:
+            continue
+        style = headings[field]
+        require(isinstance(style, dict))
+        public = {}
+        for key, low, high in (("x", 0, 98), ("y", 0, 98), ("width", 2, 100), ("size", 6, 480)):
+            if key in style:
+                require(type(style[key]) is int and low <= style[key] <= high)
+                public[key] = style[key]
+        for key, allowed in (("align", ("left", "center", "right")), ("fontFamily", get_args(Font))):
+            if key in style:
+                require(style[key] in allowed)
+                public[key] = style[key]
+        if "color" in style:
+            color = style["color"]
+            require(isinstance(color, str) and re.fullmatch(r"#[a-fA-F0-9]{6}", color))
+            public["color"] = color.lower()
+        for key in ("bold", "italic"):
+            if key in style:
+                require(type(style[key]) is bool)
+                public[key] = style[key]
+        if public:
+            clean[field] = public
+    if clean:
+        target["headings"] = clean
+
+
 def audience_deck(deck):
     """Validate structural invariants and produce a separate, note-free view."""
     require(isinstance(deck, dict) and deck.get("version") in (5, 6, 7, 8) and
@@ -188,6 +227,7 @@ def audience_deck(deck):
         out = pick(frame, "id title subtitle eyebrow theme illustration x y w h free")
         if not out.get("free"):
             project_background(frame, out)
+            project_headings(frame, out)
         out["items"] = []
         for item in entries(frame, "items"):
             register(item)

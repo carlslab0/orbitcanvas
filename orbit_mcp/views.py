@@ -1,5 +1,5 @@
 """Small public projections. Never serialize a whole deck into a tool response."""
-from collab import audience_deck, pick as public_fields, project_background
+from collab import audience_deck, pick as public_fields, project_background, project_headings
 from .operations import visible_bounds
 from .storage import Snapshot, WorkspaceError
 
@@ -52,6 +52,7 @@ def _frame_info(frame):
             info[key] = _trim(frame[key], 500)
     if frame.get("backdrop"):
         info["backdrop"] = _backdrop_info(frame)
+    project_headings(frame, info)
     info["objects"] = len(frame.get("items", []))
     return info
 

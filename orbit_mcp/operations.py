@@ -6,7 +6,7 @@ from copy import deepcopy
 from math import cos, radians, sin
 from typing import Annotated, Literal
 
-from collab import embedded_photo
+from collab import Font, embedded_photo
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 
@@ -30,8 +30,6 @@ Size = Annotated[float, Field(ge=1, le=100_000)]
 Color = Annotated[str, Field(pattern=r"^#[a-fA-F0-9]{6}$")]
 Theme = Literal["violet", "aqua", "amber", "coral", "white"]
 Illustration = Literal["orbit", "globe", "signal", "spark"]
-Font = Literal["system-ui", "Georgia", "Verdana", "Arial", "Courier New",
-               "Trebuchet MS", "Times New Roman"]
 
 
 class Model(BaseModel):
@@ -79,6 +77,29 @@ class AddFrame(FrameFields):
 
 class UpdateFrame(FrameFields):
     op: Literal["update_frame"]
+
+
+class HeadingStyle(Model):
+    """Set x, y and width in frame percentages and size in canvas pixels."""
+
+    x: int | None = Field(default=None, ge=0, le=98)
+    y: int | None = Field(default=None, ge=0, le=98)
+    width: int | None = Field(default=None, ge=2, le=100)
+    size: int | None = Field(default=None, ge=6, le=480)
+    color: Color | None = None
+    align: Literal["left", "center", "right"] | None = None
+    fontFamily: Font | None = None
+    bold: bool | None = None
+    italic: bool | None = None
+
+
+class SetHeading(Model):
+    """Replace one frame heading style. Clear it with null or {}. Change the text via update_frame."""
+
+    op: Literal["set_heading"]
+    frameId: Id
+    field: Literal["title", "subtitle", "eyebrow"]
+    value: HeadingStyle | None
 
 
 class TextRun(Model):
@@ -392,7 +413,7 @@ class AddEffect(Timing):
 
 
 Operation = Annotated[
-    SetTitle | AddCanvas | AddFrame | UpdateFrame | AddItem | UpdateItem |
+    SetTitle | AddCanvas | AddFrame | UpdateFrame | SetHeading | AddItem | UpdateItem |
     GroupItems | UngroupItems | TranslateItems | MoveLayer | SetBackground |
     SetMedia | LinkItem | AddConnection | AddSection | UpdateSection | AddStop |
     UpdateStop | MoveStory | ReorderStory | AddEffect | TimeEffect,
@@ -750,6 +771,20 @@ class _Editor:
             frame = self.regular_frame(op.id)
             frame.update(_changes(op))
             self.edited_frames.add(op.id)
+        elif isinstance(op, SetHeading):
+            frame = self.regular_frame(op.frameId)
+            headings = {key: value for key, value in (frame.get("headings") or {}).items() if value}
+            style = op.value.model_dump(exclude_none=True) if op.value is not None else {}
+            if "color" in style:
+                style["color"] = style["color"].lower()
+            if style:
+                headings[op.field] = style
+            else:
+                headings.pop(op.field, None)
+            if headings:
+                frame["headings"] = headings
+            else:
+                frame.pop("headings", None)
         elif isinstance(op, SetBackground):
             self.set_background(op)
         elif isinstance(op, AddItem):

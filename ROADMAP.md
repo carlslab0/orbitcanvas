@@ -207,3 +207,7 @@ Check `tests/versions.py` for named and automatic records, retention, downloads,
 ## Video delivery · v0.19.0
 
 Check `tests/movie.py` for decoded colors, timing and audio. Run `tests/video_show.py --repeats 10` to verify longer exports and seeking. These checks use Chromium with WebCodecs, ffmpeg and ffprobe. The color test uses NumPy. Check `tests/mcp_e2e.py --render` for WebM through the MCP server. Video uses stills for embedded clips.
+
+## Movable frame headings · v0.20.0
+
+Check `tests/headings.py` for direct heading editing at phone and desktop sizes, preview drag, undo, reset and player rendering. `tests/test_heading_styles.py` covers the optional fields in the deck parser, MCP and viewer projection. Older editors can omit this formatting when saving.

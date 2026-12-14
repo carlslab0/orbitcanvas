@@ -201,6 +201,8 @@ async def exercise(folder, transport, render):
                   dict(op='add_stop', id='go', target=dict(type='frame',frameId='canvas'),
                        transition=dict(travel='wide',easing='smooth')),
                   dict(op='update_stop', id='go', transition=dict(travel='custom',pullback=60)),
+                  dict(op='set_heading', frameId='canvas', field='title',
+                       value=dict(x=0,y=14,width=68,size=42,fontFamily='Georgia',bold=False)),
                   dict(op='set_background', value=dict(kind='solid',color='#052227')),
                   dict(op='set_background', frameId='canvas', value=dict(kind='gradient',color='#165435',color2='#39d0cf')),
                   dict(op='group_items', ids=['marker','dot'], groupId='marks'),
@@ -211,6 +213,9 @@ async def exercise(folder, transport, render):
         assert [(o['id'],o['x']) for o in data['frames'][0]['items']] == [('base',30),('marker',10),('dot',70)]
         info = await call('inspect_deck', deck_id='layers')
         assert info['backdrop']['color'] == '#052227'
+        heading = (await call('inspect_frame',deck_id='layers',frame_id='canvas'))['frame']['headings']['title']
+        assert heading == dict(x=0,y=14,width=68,size=42,fontFamily='Georgia',bold=False)
+        print('PASS Heading layout and explicit style overrides')
         assert info['frame_page']['entries'][0]['backdrop']['color2'] == '#39d0cf'
         step = (await call('inspect_story', deck_id='layers'))['story']['entries'][0]
         assert step['transition'] == dict(bend=0,duration=620,travel='custom',pullback=60,easing='smooth')

@@ -129,6 +129,20 @@ export function backdropStyle(value) {
   return 'background:' + backdropFill(bg) + ';--frame-ink:' + ink + ';--frame-muted:' + ink + ';color:' + ink + ';';
 }
 
+// Only accept known typed fields. Imported text styles never contain CSS.
+export function normalizeHeading(value) {
+  const clean = {};
+  if (!isRecord(value)) return clean;
+  for (const [key,low,high] of [['x',0,98],['y',0,98],['width',2,100],['size',6,480]]) {
+    if (Number.isFinite(value[key])) clean[key] = Math.max(low,Math.min(high,Math.round(value[key])));
+  }
+  if (['left','center','right'].includes(value.align)) clean.align = value.align;
+  if (FONT_FAMILIES.includes(value.fontFamily)) clean.fontFamily = value.fontFamily;
+  if (colorOr(value.color)) clean.color = colorOr(value.color);
+  for (const key of ['bold','italic']) if (typeof value[key] === 'boolean') clean[key] = value[key];
+  return clean;
+}
+
 export function newFrame(properties = {}) {
   const { x, y, w, h, title, subtitle, theme, illustration, eyebrow } = properties;
   const frame = {
@@ -147,6 +161,12 @@ export function newFrame(properties = {}) {
   if (properties.free === true) Object.assign(frame, { free: true, x: 0, y: 0, w: 560, h: 320 });
   if (ILLUSTRATIONS.includes(illustration)) frame.illustration = illustration;
   if (typeof eyebrow === 'string') frame.eyebrow = eyebrow;
+  if (!properties.free && isRecord(properties.headings)) {
+    for (const field of ['title','subtitle','eyebrow']) {
+      const style = normalizeHeading(properties.headings[field]);
+      if (Object.keys(style).length) (frame.headings ??= {})[field] = style;
+    }
+  }
   return frame;
 }
 

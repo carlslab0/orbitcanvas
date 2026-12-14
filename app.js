@@ -1,4 +1,5 @@
 import { openVersions } from './versions.js';
+import { editHeadings, headingMarkup } from './headings.js';
 import { openBackdrop } from './backdrop.js';
 import { setupStyles, styleFontStack } from './stylesets.js';
 import { installLayers } from './layers.js';
@@ -110,7 +111,7 @@ const picking = () => tool === 'group' || tool === 'connect';
 
 const regularFrames = () => deck.frames.filter(frame => !frame.free);
 const freeLayer = () => deck.frames.find(frame => frame.free);
-let insertionPoint, lastBlankTap;
+let insertionPoint, lastBlankTap, lastHeadingTap;
 
 function startFreeCanvas(point) {
   setTool('select');
@@ -699,6 +700,23 @@ function renderConnections(scope, editing) {
   </svg>`;
 }
 
+function changeHeadings(frame, field = 'title') {
+  if (!frame || frame.free) return;
+  const source = world.querySelector('[data-frame-id="' + frame.id + '"]');
+  if (!source) return;
+  editHeadings({ source, frame, field, icon, apply(draft) {
+    if (!deck.frames.includes(frame)) return notify('This frame changed. Open the text editor again.');
+    mutate(() => {
+      frame.title = draft.title;
+      frame.subtitle = draft.subtitle;
+      if (draft.eyebrow) frame.eyebrow = draft.eyebrow;
+      else delete frame.eyebrow;
+      if (Object.keys(draft.headings).length) frame.headings = draft.headings;
+      else delete frame.headings;
+    });
+  } });
+}
+
 function editBackdrop(scope) {
   openMenu(false);
   const frames = frameSet.size ? frameSelection() :
@@ -792,9 +810,7 @@ function renderWorld(target, editing) {
       ${editing && !frame.free ? `<span class="frame-index" aria-hidden="true">${number}</span>` : ''}
       <div class="frame-content${editing && drag?.moving?.length && selected ? ' moving-items' : ''}">
         ${artMarkup(!frame.backdrop && frame.illustration)}
-        ${frame.eyebrow ? `<span class="frame-kicker">${escapeHtml(frame.eyebrow)}</span>` : ''}
-        <h2 class="frame-title">${escapeHtml(frame.title)}</h2>
-        ${frame.subtitle ? `<p class="frame-subtitle">${escapeHtml(frame.subtitle)}</p>` : ''}
+        ${headingMarkup(frame, escapeHtml)}
         ${frame.items.map((item) => itemMarkup(item, editing)).join('')}
       </div>
       ${selected && !frame.free && !item && !frameSet.size && tool === 'select' ? '<span class="resize-handle" data-resize aria-hidden="true"></span>' : ''}
@@ -1311,23 +1327,24 @@ function renderInspector() {
   }
   const connections = deck.connections.filter(({ from, to }) => from === frame.id || to === frame.id);
   inspector.innerHTML = `
-    ${motionFields(stop)}
-    <div class="field-group"><h3>New frame from layout</h3><div class="arrange">
-      <button class="secondary-button" id="compare">Compare</button>
-      <button class="secondary-button" id="process">Process</button>
-    </div>
-    ${remotePage ? '' : actionButton('save-to-collection', 'template', 'Save to collection')}</div>
     <div class="field-group"><h3>Content</h3>
       ${field('Title', 'frame-title', frame.title)}
       ${field('Subtitle', 'frame-subtitle', frame.subtitle, { multiline: true })}
+      ${actionButton('edit-headings', 'text', 'Move and style headings')}
     </div>
-    <div class="field-group"><h3>Position &amp; size</h3>${geometryFields(frame, 48)}</div>
     <div class="field-group"><h3>Appearance</h3>
       ${actionButton('frame-background', 'palette', frame.backdrop ? 'Edit background' : 'Background')}
       <span class="field-caption">Frame color</span>
       <div class="palette" aria-label="Frame color">${themes.map((theme) =>
         `<button class="swatch theme-${theme}${!frame.backdrop && theme === frame.theme ? ' selected' : ''}" title="${theme}" aria-label="${theme}" aria-pressed="${!frame.backdrop && theme === frame.theme}" data-theme="${theme}"></button>`).join('')}</div>
     </div>
+    ${motionFields(stop)}
+    <div class="field-group"><h3>Position &amp; size</h3>${geometryFields(frame, 48)}</div>
+    <div class="field-group"><h3>New frame from layout</h3><div class="arrange">
+      <button class="secondary-button" id="compare">Compare</button>
+      <button class="secondary-button" id="process">Process</button>
+    </div>
+    ${remotePage ? '' : actionButton('save-to-collection', 'template', 'Save to collection')}</div>
     ${storyOrderFields(stop, 'frame')}
     ${stop ? '' : `<div class="field-group">${actionButton('add-frame-stop', 'plus', 'Add frame stop')}</div>`}
     ${connections.length ? `<div class="field-group"><h3>Connections</h3><div class="connection-links">
@@ -1351,6 +1368,7 @@ function renderInspector() {
   bindField('frame-subtitle', frame, 'subtitle');
   bindGeometry(frame, 48);
   byId('frame-background').onclick = () => editBackdrop('frames');
+  byId('edit-headings').onclick = () => changeHeadings(frame);
   inspector.querySelectorAll('[data-theme]').forEach((button) => {
     button.onclick = () => {
       if (frame.backdrop || button.dataset.theme !== frame.theme) mutate(() => {
@@ -1562,7 +1580,8 @@ function quickActions(x, y, target) {
       ['shape', 'shape', 'Add rectangle', () => insert('shape')],
       ['arrow', 'arrow-right', 'Add arrow', () => insert('arrow')]);
     if (frame && !frame.free) {
-      commands.push(['stop', 'route', 'Add story stop', () => insertStop(newStop({ type: 'frame', frameId: frame.id }))],
+      commands.push(['headings', 'text', 'Edit headings', () => changeHeadings(frame)],
+        ['stop', 'route', 'Add story stop', () => insertStop(newStop({ type: 'frame', frameId: frame.id }))],
         ['duplicate', 'copy', 'Duplicate frame', duplicateFrame]);
     }
     commands.push(['background', 'palette', 'Background', () => editBackdrop(frame && !frame.free ? 'frames' : 'canvas')],
@@ -2949,6 +2968,8 @@ viewport.addEventListener('pointerdown', (event) => {
     single: member && !extend && !controls && selectedIds.size > 1 && targets.length !== selectedIds.size ? targets : undefined,
     quick, copyDrag: !pan && !controls && !resize && moving.length && !moving.some(({item}) => item.locked) &&
       moving.length === selection().length && (event.ctrlKey || event.metaKey),
+    heading: !pan && !itemId && !controls && !resize && tool === 'select'
+      ? event.target.closest('[data-heading]')?.dataset.heading : undefined,
     moving, toggle: extend && member ? targets : undefined, rotating, itemId,
     blocked: !pan && !bending && selectedFrame()?.items.find(item => item.id === itemId)?.locked,
     id: event.pointerId, pan, resize, target, moved: false,
@@ -3139,6 +3160,20 @@ function finishDrag(event) {
   lastBlankTap = undefined;
   const text = event.type === 'pointerup' && !drag.moved && !drag.pan && !drag.resize && !drag.rotating && !drag.normal
     ? selectedFrame()?.items.find(item => item.id === drag.itemId) : undefined;
+  const heading = drag.heading;
+  if (heading && !drag.moved && !drag.tappedFrame && event.type === 'pointerup') {
+    const frame = selectedFrame();
+    const twice = lastHeadingTap && lastHeadingTap.frame === frame && lastHeadingTap.field === heading &&
+      event.timeStamp - lastHeadingTap.time < 430 &&
+      Math.hypot(event.clientX - lastHeadingTap.x, event.clientY - lastHeadingTap.y) < 22;
+    lastHeadingTap = twice ? undefined :
+      { frame, field: heading, time: event.timeStamp, x: event.clientX, y: event.clientY };
+    if (twice) {
+      drag = lastTextTap = undefined;
+      changeHeadings(frame, heading);
+      return;
+    }
+  } else lastHeadingTap = undefined;
   if (drag.tappedFrame && !drag.moved && event.type === 'pointerup') {
     const id = drag.tappedFrame;
     drag = undefined;
