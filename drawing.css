@@ -3,6 +3,7 @@
   display: none;
 }
 #viewport.drawing-active, #viewport.drawing-active * { cursor: crosshair; }
+#viewport.drawing-active.pan-mode, #viewport.drawing-active.pan-mode * { cursor: grab; }
 #viewport.drawing-active .frame-item.selected, #viewport.drawing-active .frame.selected {
   outline: none;
 }

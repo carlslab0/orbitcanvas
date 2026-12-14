@@ -1,3 +1,14 @@
+# Orbit 0.32.0 · Editing and playback polish
+
+- Choose **File → Save a copy (.orbit.json)** or press **Ctrl/⌘ + S** to download an editable backup, including notes. On narrow screens the arrow beside the deck name opens the same menu. Use the arrow keys to move between commands and Escape to close the menu.
+- Local editing now shows **Editing…** while a text field holds a draft. Orbit finishes the active text edit when the page goes into the background or reloads, before recording pending library saves. Browser storage limits and abrupt crashes can still interrupt a save.
+- Type a title, subtitle or text label to see line breaks on the canvas. When a label is clipped, choose **Fit text** to reduce its font size without moving its box. One Undo restores the previous size.
+- On phones, **Story** and **Edit** switch between full-width panels. Short landscape windows use a side panel. The canvas keeps its center when a zoomed view changes size. The text field opens above Arrange.
+- In Draw, hold Space and drag to pan. Pen input takes priority over overlapping touch contacts. Tapered lines follow quick curves and the eraser follows the visible ink more closely. Hover a compatible pen or mouse to preview the eraser size.
+- During presentations, long marks keep their overall shape. The live ink controls fit smaller screens and handle keyboard navigation. Stray touches during a stroke no longer advance the show. Standalone HTML players include these fixes.
+
+The editable file format remains version 8. The local MCP package and offline assets use the same release number as the editor.
+
 # Orbit 0.31.0 · Pencil and ink
 
 Draw with a stylus, finger or mouse. On iPad, open the editor in Safari and tap Draw with Apple Pencil. The drawing view also opens directly at `?tool=draw`. Tablet side panels make room for a collapsible palette. A pen takes priority over an unfinished touch mark. Pencil only ignores single touches and keeps two-finger pan and zoom available between strokes.

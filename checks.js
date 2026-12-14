@@ -4,7 +4,7 @@ import { objectsInStop } from './animation.js';
 const labels = ['Fix', 'Review', 'Tips'];
 // Tight heading line heights leave a few pixels of glyph ink beyond a
 // complete line. Look for meaningful clipping, not this font overhang.
-function overflows(node) {
+export function overflows(node) {
   if (!node) return false;
   const tolerance = Math.max(2, parseFloat(getComputedStyle(node).fontSize)*.35);
   return node.scrollHeight > node.clientHeight + tolerance || node.scrollWidth > node.clientWidth + 2;

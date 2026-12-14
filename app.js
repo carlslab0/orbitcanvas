@@ -1,7 +1,7 @@
 import { openVersions } from './versions.js';
 import { editTrail } from './trail.js';
 import { openFinder } from './finder.js';
-import { openChecks } from './checks.js';
+import { openChecks, overflows } from './checks.js';
 import { openStoryboard } from './storyboard.js';
 import { editPhoto, photoMarkup } from './photo.js';
 import { editHeadings, headingMarkup } from './headings.js';
@@ -340,7 +340,11 @@ function addArrangeControls(frame) {
     group.insertAdjacentHTML('beforeend', actionButton('save-to-collection', 'template', 'Save to collection'));
     group.querySelector('#save-to-collection').onclick = () => collection.save();
   }
-  inspector.prepend(group);
+  // Put the editable content first, especially when the inspector is a
+  // shallow phone tray. Keep group and chart actions first for a selection.
+  const textControls = inspector.querySelector('.type-controls');
+  if (textControls) textControls.after(group);
+  else inspector.prepend(group);
 }
 
 function selectField(label, key, values, current) {
@@ -349,11 +353,46 @@ function selectField(label, key, values, current) {
   </select></label>`;
 }
 
+function updateTextFit() {
+  const hint = byId('text-overflow');
+  if (!hint) return;
+  const node = world.querySelector('.item-text.selected');
+  hint.hidden = !node?.textContent.trim() || !overflows(node);
+}
+
+function bindTextFit(item) {
+  const hint = document.createElement('div');
+  hint.className = 'text-overflow';
+  hint.id = 'text-overflow';
+  hint.hidden = true;
+  hint.innerHTML = '<span role="status">Text is clipped</span><button type="button" id="fit-text" title="Reduce the font size to fit this box">Fit text</button>';
+  byId('item-text').closest('label').after(hint);
+  byId('fit-text').onclick = () => {
+    const node = world.querySelector('.item-text.selected');
+    if (node?.dataset.itemId !== item.id || !overflows(node)) return;
+    // Measure the actual styled text, including rich spans, inside the box.
+    // Probe only on demand. A successful fit is a single undoable edit.
+    const original = node.style.fontSize;
+    let low = 6, high = Math.floor(parseFloat(getComputedStyle(node).fontSize)), best;
+    while (low <= high) {
+      const size = Math.floor((low + high) / 2);
+      node.style.fontSize = px(size);
+      if (overflows(node)) high = size - 1;
+      else { best = size; low = size + 1; }
+    }
+    node.style.fontSize = original;
+    if (!best) return notify('Make the box larger or shorten the text.');
+    mutate(() => { item.fontSize = best; });
+    byId('item-text')?.focus({ preventScroll: true });
+    notify('Text fitted at ' + best + ' px');
+  };
+}
+
 function addStyleControls(frame, item) {
   const text = item.type === 'text';
   if (!text && item.type !== 'image') return;
   const group = document.createElement('div');
-  group.className = 'field-group';
+  group.className = text ? 'field-group type-controls' : 'field-group';
   const fields = text ? [
     ['fontSize', 'Size (px)', Math.round(clamp(frame.w * .042, 12, 36)), 6, 500],
     ['weight', 'Weight', 680, 100, 900], ['spacing', 'Letter gap (px)', 0, -5, 50],
@@ -474,11 +513,46 @@ function notify(message) {
   toastTimer = setTimeout(() => { toast.hidden = true; }, 3500);
 }
 
+// The inspector commits on change and the inline editor commits on blur.
+// Finish the current text edit before the library captures in-flight saves
+// on pagehide, including when a tablet sends the browser to the background.
+let draftInput;
+let savedLabel = byId('save-status').querySelector('span').textContent;
+function draftStatus(input) {
+  draftInput = input;
+  const status = byId('save-status');
+  const editing = input?.isConnected && !status.classList.contains('save-error');
+  status.classList.toggle('editing', Boolean(editing));
+  const label = editing ? 'Editing…' : savedLabel;
+  if (status.querySelector('span').textContent !== label) status.querySelector('span').textContent = label;
+  if (!status.classList.contains('save-error')) status.title = label;
+}
+function flushEditorDraft() {
+  const input = draftInput;
+  if (!input || !input.isConnected) return;
+  input.blur();
+}
+if (!remotePage) {
+  document.addEventListener('input', event => {
+    if (event.target.matches('#deck-name,#inline-text,#inspector-content textarea,#inspector-content input[type=text]')) {
+      draftStatus(event.target);
+    }
+  }, true);
+  document.addEventListener('blur', event => {
+    if (event.target === draftInput) draftStatus(null);
+  }, true);
+  window.addEventListener('pagehide', flushEditorDraft, true);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushEditorDraft();
+  });
+}
+
 function saveStatus(message, failed = false) {
   const status = byId('save-status');
   status.classList.toggle('save-error', failed);
-  status.querySelector('span').textContent = message;
+  savedLabel = message;
   status.title = message;
+  draftStatus(draftInput);
 }
 
 function persist() {
@@ -502,9 +576,8 @@ function persist() {
   const message = savedDeck.error ? 'Autosave paused · saved deck needs recovery'
     : saveConflict ? 'Autosave paused · another tab saved a deck'
     : result.unavailable ? 'Local save unavailable' : 'Saved locally';
-  status.classList.toggle('save-error', Boolean(savedDeck.error || saveConflict || result.unavailable));
-  status.querySelector('span').textContent = message;
-  status.title = savedDeck.error ?? message;
+  saveStatus(message, Boolean(savedDeck.error || saveConflict || result.unavailable));
+  if (savedDeck.error) status.title = savedDeck.error;
   byId('recover-saved').hidden = !savedDeck.error;
   byId('download-saved').hidden = !savedDeck.error || savedDeck.raw === null;
 }
@@ -849,6 +922,27 @@ function geometryFields(target, sizing) {
     ${field('Y', 'field-y', Math.round(target.y), { type: 'number' })}
     ${field('W', 'field-w', Math.round(target.w), { type: 'number', min: sizing })}
     ${field('H', 'field-h', Math.round(target.h), { type: 'number', min: sizing })}</div>`;
+}
+
+// Preview the draft right on the canvas. Keep keystrokes out of undo
+// history and autosave until the field commits its complete value.
+function bindHeading(id, frame, key) {
+  bindField(id, frame, key);
+  const input = byId(id);
+  input.value = frame[key] ?? '';
+  input.addEventListener('input', () => {
+    const content = world.querySelector('.frame.selected .frame-content');
+    if (!content || selectedFrame() !== frame) return;
+    const target = content.querySelector('[data-heading="' + key + '"]');
+    if (target) {
+      target.textContent = input.value;
+    } else if (input.value) {
+      // A previously empty subtitle is absent from the saved markup.
+      const template = document.createElement('template');
+      template.innerHTML = headingMarkup({ ...frame, [key]: input.value }, escapeHtml);
+      content.querySelector('.frame-title').after(template.content.querySelector('[data-heading="' + key + '"]'));
+    }
+  });
 }
 
 function bindField(id, target, key, convert = (value) => value) {
@@ -1357,7 +1451,7 @@ function renderInspector() {
     const shapeTypes = ['shape', 'circle', 'line', 'arrow'];
     const shape = shapeTypes.includes(item.type);
     inspector.innerHTML = `<div class="field-group">
-      <h3>${itemLabels[item.type]}</h3>
+      ${item.type === 'text' ? '' : '<h3>' + itemLabels[item.type] + '</h3>'}
       ${item.type === 'text' ? field('Text', 'item-text', item.text, { multiline: true }) : ''}
       ${['video', 'audio'].includes(item.type) ? field('Media label', 'item-text', item.text) : item.type === 'image' ? field('Alt text', 'item-text', item.text) : field('Color', 'item-color', item.color, { type: 'color' })}
       ${shape ? `<label class="field-label" for="shape-kind"><span>Shape</span><select id="shape-kind">
@@ -1372,7 +1466,16 @@ function renderInspector() {
         ${field('Opacity (%)', 'item-opacity', item.opacity ?? 100, { type: 'number', min: 0 })}</div>
     </div>
     <div class="field-group action-grid">${actionButton('delete-element', 'trash', 'Delete element')}</div>`;
-    if (item.type === 'text') bindRichText({ item, input: byId('item-text'), mutate, notify });
+    if (item.type === 'text') bindRichText({
+      item, input: byId('item-text'), mutate, notify,
+      preview(draft) {
+        const node = world.querySelector('.item-text.selected');
+        if (node?.dataset.itemId === item.id && !node.querySelector('#inline-text')) {
+          node.innerHTML = textMarkup(draft);
+          updateTextFit();
+        }
+      },
+    });
     else if (byId('item-text')) bindField('item-text', item, 'text');
     if (byId('item-color')) bindField('item-color', item, 'color');
     if (item.type === 'arrow') bindField('arrow-direction', item, 'direction');
@@ -1392,6 +1495,7 @@ function renderInspector() {
     byId('item-opacity').max = 100;
     bindField('item-opacity', item, 'opacity', raw => clamp(Math.round(Number(raw)), 0, 100));
     bindField('item-rotation', item, 'rotation', raw => Math.round(Number(raw)) % 360);
+    if (item.type === 'text') bindTextFit(item);
     addStyleControls(frame, item);
     addLinkControls(item);
     if (['video', 'audio'].includes(item.type)) bindMediaInspector(item, inspector, mutate);
@@ -1449,8 +1553,8 @@ function renderInspector() {
   bindStoryOrder(stop, 'frame');
   for (const layout of ['compare', 'process']) byId(layout).onclick = () => addFrame(layout);
   if (!stop) byId('add-frame-stop').onclick = () => insertStop(newStop({ type: 'frame', frameId: frame.id }));
-  bindField('frame-title', frame, 'title');
-  bindField('frame-subtitle', frame, 'subtitle');
+  bindHeading('frame-title', frame, 'title');
+  bindHeading('frame-subtitle', frame, 'subtitle');
   bindGeometry(frame, 48);
   byId('frame-background').onclick = () => editBackdrop('frames');
   byId('edit-headings').onclick = () => changeHeadings(frame);
@@ -1517,6 +1621,7 @@ function render(inspect = true, appendedInk) {
   layers.render();
   if (!appendedInk || !appendInk(appendedInk)) renderWorld(world, true);
   if (inspect) renderInspector();
+  if (selectedItem()?.type === 'text') updateTextFit();
   renderMinimap();
 }
 
@@ -1540,7 +1645,11 @@ function fitView(target, rect, padding, maxScale) {
   };
 }
 
+// Remember which viewport this transform was computed for. A command may
+// already have re-centered after opening a panel before ResizeObserver fires.
+let cameraSize;
 function updateCamera() {
+  cameraSize = { width: viewport.clientWidth, height: viewport.clientHeight };
   transform(world, camera);
   world.querySelectorAll('.bend-handle, .transform-controls').forEach((handle) => {
     handle.style.setProperty('--handle-scale', 1 / camera.scale);
@@ -1706,6 +1815,7 @@ function addItem(type, properties = {}) {
   const offset = (frame.items.length % 6) * 24;
   const item = newItem(type, {
     x: Math.round(frame.w * 0.12) + offset, y: Math.round(frame.h * 0.55) + offset,
+    ...(type === 'text' ? { w: 264, h: 58, fontSize: Math.round(clamp(frame.w / 10, 12, 24)) } : {}),
     ...(type === 'text' && frame.backdrop ? { color: backdropInk(frame.backdrop) }
       : type === 'text' && frame.theme === 'violet' ? { color: '#ffffff' } : {}),
     ...properties,
@@ -1721,16 +1831,24 @@ function addItem(type, properties = {}) {
     selectedConnectionId = undefined;
     selectedItemId = item.id;
   });
+  const editText = type === 'text' && properties.x == null && properties.y == null;
+  if (editText) revealInspector();
   const left = (frame.x + item.x) * camera.scale + camera.x;
   const top = (frame.y + item.y) * camera.scale + camera.y;
   if (left < 0 || top < 0 || left + item.w * camera.scale > viewport.clientWidth ||
       top + item.h * camera.scale > viewport.clientHeight || camera.scale < 0.3) {
     focusFrame(frame, 1);
   }
-  if (type === 'text') {
-    byId('item-text')?.focus();
-    byId('item-text')?.select();
-  }
+  if (editText) focusTextField();
+}
+
+function focusTextField() {
+  const field = byId('item-text');
+  if (!field) return;
+  byId('inspector-panel').scrollTop = 0;
+  field.focus({ preventScroll: true });
+  field.select();
+  field.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 function duplicateFrame() {
@@ -1892,8 +2010,9 @@ function setTool(value) {
   tool = value;
   for (const name of ['select', 'multi', 'pan', 'path', 'group', 'connect']) {
     const button = byId(`${name}-tool`);
-    button.classList.toggle('selected', name === tool);
-    button.setAttribute('aria-pressed', name === tool);
+    const active = name === tool && !drawing.active();
+    button.classList.toggle('selected', active);
+    button.setAttribute('aria-pressed', active);
   }
   viewport.classList.toggle('pan-mode', tool === 'pan' || spaceHeld);
   viewport.classList.toggle('multi-mode', tool === 'multi');
@@ -2389,10 +2508,68 @@ byId('save-region').onpointerup = (event) => {
 };
 byId('cancel-region').onclick = () => setTool('select');
 
+const projectMenu = byId('file-menu');
+const fileToggle = byId('file-toggle');
 function openMenu(open) {
-  byId('file-menu').hidden = !open;
-  byId('file-toggle').setAttribute('aria-expanded', open);
+  if (open === !projectMenu.hidden) return;
+  if (open) drawing.cancel();
+  else if (projectMenu.contains(document.activeElement)) fileToggle.focus({ preventScroll: true });
+  projectMenu.hidden = !open;
+  fileToggle.setAttribute('aria-expanded', open);
+  if (open) projectMenu.scrollTop = 0;
 }
+
+// Keep normal Tab order. Arrows navigate the visible grid, including when
+// the menu changes from two columns to stacked groups on a phone.
+function projectKey(event) {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+  const { key } = event;
+  if (projectMenu.hidden && !['ArrowUp','ArrowDown'].includes(key)) return;
+  event.stopPropagation();
+  if (key === 'Escape') {
+    event.preventDefault();
+    openMenu(false);
+    fileToggle.focus();
+    return;
+  }
+  if (key === '/') {
+    event.preventDefault();
+    findTools();
+    return;
+  }
+  if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(key)) return;
+  event.preventDefault();
+  openMenu(true);
+  const items = [...projectMenu.querySelectorAll('button:enabled,a[href]')].filter(el => el.getClientRects().length);
+  const current = items.indexOf(event.target);
+  const back = ['ArrowUp','ArrowLeft'].includes(key);
+  if (key === 'Home' || key === 'End' || current < 0) {
+    items.at(key === 'End' || back ? -1 : 0)?.focus();
+    return;
+  }
+  const horizontal = key === 'ArrowLeft' || key === 'ArrowRight';
+  const position = el => {
+    const rect = el.getBoundingClientRect();
+    return [rect.left + rect.width / 2, rect.top + rect.height / 2];
+  };
+  const [x,y] = position(event.target);
+  let nearest, distance = Infinity;
+  for (const item of items) {
+    const [cx,cy] = position(item);
+    const along = horizontal ? cx-x : cy-y;
+    const across = horizontal ? cy-y : cx-x;
+    if ((back ? -along : along) < 2 || Math.abs(across) > Math.abs(along)) continue;
+    const score = Math.abs(along) + 2 * Math.abs(across);
+    if (score < distance) { nearest = item; distance = score; }
+  }
+  nearest?.focus();
+}
+fileToggle.addEventListener('keydown', projectKey);
+projectMenu.addEventListener('keydown', projectKey);
+document.addEventListener('focusin', event => {
+  if (!projectMenu.hidden && event.target !== fileToggle && !projectMenu.contains(event.target)) openMenu(false);
+});
+byId('menu-search').onclick = findTools;
 
 function loadProject(nextDeck, initial = true) {
   frameSet.clear();
@@ -2625,25 +2802,35 @@ byId('open-storyboard').onclick = byId('board-shortcut').onclick = showBoard;
 
 function openLayers() {
   openMenu(false);
-  const panel = byId('story-panel');
-  const style = getComputedStyle(panel);
-  if (style.display === 'none' || style.visibility === 'hidden') togglePanel('story-panel', 'toggle-story');
+  drawing.cancel();
+  if (!panelVisible('story')) togglePanel('story');
   layers.show();
   byId('layers-search')?.focus({ preventScroll: true });
 }
 byId('open-layers').onclick = openLayers;
 
-function togglePanel(panelId, buttonId) {
-  const panel = byId(panelId);
-  panel.classList.toggle('panel-toggled');
-  setPanelState(panelId, buttonId);
+// A phone has one tray, a wider workspace has two independent panels.
+// Keep the two layouts' choices separate when rotating a tablet.
+const compactPanels = matchMedia('(max-width: 760px), (max-width: 1024px) and (max-height: 500px)');
+function togglePanel(name) {
+  drawing.cancel();
+  const panel = byId(name + '-panel');
+  if (compactPanels.matches) {
+    const open = panel.classList.toggle('tray-open');
+    if (open) byId(name === 'story' ? 'inspector-panel' : 'story-panel').classList.remove('tray-open');
+  } else panel.classList.toggle('rail-hidden');
+  syncPanelButtons();
 }
-
-function setPanelState(panelId, buttonId) {
-  const style = getComputedStyle(byId(panelId));
-  const visible = style.display !== 'none' && style.visibility !== 'hidden';
-  byId(buttonId).setAttribute('aria-expanded', visible);
+function panelVisible(name) {
+  return getComputedStyle(byId(name + '-panel')).display !== 'none';
 }
+function syncPanelButtons() {
+  for (const name of ['story', 'inspector']) {
+    byId('toggle-' + name).setAttribute('aria-expanded', panelVisible(name));
+  }
+}
+compactPanels.addEventListener('change', syncPanelButtons);
+syncPanelButtons();
 
 byId('deck-name').addEventListener('change', (event) => {
   const title = event.target.value.trim() || 'Untitled presentation';
@@ -2654,10 +2841,21 @@ byId('deck-name').addEventListener('keydown', (event) => {
   if (event.key === 'Enter') event.target.blur();
 });
 
-byId('file-toggle').onclick = () => openMenu(byId('file-menu').hidden);
+fileToggle.onclick = () => openMenu(projectMenu.hidden);
 byId('new-deck').onclick = () => replaceDeck(createBlankDeck());
 byId('open-sample').onclick = () => replaceDeck(createSampleDeck());
 byId('export-deck').onclick = exportDeck;
+// Save an editable backup, even when an inline editor handles its own keys.
+// Blurring first commits the current draft before taking the snapshot.
+window.addEventListener('keydown', event => {
+  if (viewerOnly || event.isComposing || event.altKey || event.shiftKey ||
+      !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's' ||
+      document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  if (event.repeat || drag || fileToggle.disabled) return;
+  if (event.target.matches?.('input,textarea,select,[contenteditable]')) event.target.blur();
+  exportDeck();
+}, true);
 byId('import-deck').onclick = () => {
   openMenu(false);
   byId('import-file').click();
@@ -2780,7 +2978,7 @@ byId('multi-tool').onclick = () => {
   setTool(tool === 'multi' ? 'select' : 'multi');
   if (tool === 'multi') notify('Tap frames or objects to select several. Drag the selection to move it.');
 };
-byId('select-tool').onclick = () => setTool('select');
+byId('select-tool').onclick = () => { drawing.cancel(); setTool('select'); };
 byId('pan-tool').onclick = () => setTool('pan');
 byId('path-tool').onclick = () => setTool(tool === 'path' ? 'select' : 'path');
 byId('finish-path').onclick = () => setTool('select');
@@ -2788,8 +2986,8 @@ byId('group-tool').onclick = () => tool === 'group' ? setTool('select') : beginB
 byId('connect-tool').onclick = () => tool === 'connect' ? setTool('select') : beginBuilder('connect');
 byId('finish-builder').onclick = finishOverview;
 byId('cancel-builder').onclick = () => setTool('select');
-byId('toggle-story').onclick = () => togglePanel('story-panel', 'toggle-story');
-byId('toggle-inspector').onclick = () => togglePanel('inspector-panel', 'toggle-inspector');
+byId('toggle-story').onclick = () => togglePanel('story');
+byId('toggle-inspector').onclick = () => togglePanel('inspector');
 byId('show-shortcuts').onclick = () => byId('shortcuts-dialog').showModal();
 
 storyList.addEventListener('click', (event) => {
@@ -2870,7 +3068,7 @@ function insertDrawing(properties) {
 function selectInk(inside) {
   const groups = [];
   for (const frame of deck.frames) {
-    const strokes = frame.items.filter(item => !item.locked && item.type === 'drawing' &&
+    const strokes = frame.items.filter(item => !item.locked && item.opacity !== 0 && item.type === 'drawing' &&
       ['pen','marker'].includes(item.variant) &&
       inside({ x: frame.x + item.x + item.w / 2, y: frame.y + item.y + item.h / 2 }));
     if (strokes.length) groups.push({ frame, strokes });
@@ -3471,22 +3669,17 @@ viewport.addEventListener('pointercancel', finishDrag);
 viewport.addEventListener('lostpointercapture', finishDrag);
 
 function revealInspector() {
-  const style = getComputedStyle(byId('inspector-panel'));
-  if (style.display === 'none' || style.visibility === 'hidden') {
-    togglePanel('inspector-panel', 'toggle-inspector');
-  }
+  if (!panelVisible('inspector')) togglePanel('inspector');
 }
 
 function editSelectedText() {
   const groupId = selectedItem()?.groupId;
   if (groupId?.startsWith('chart-')) return charts.open(selectedFrame(), groupId);
   if (selectedFrame()?.free && selectedItem()) return editCanvasText(selectedItem());
-  const input = byId('item-text');
-  if (!input) return;
+  if (!byId('item-text')) return;
   revealInspector();
-  if (matchMedia('(max-width: 760px)').matches) focusFrame(selectedFrame(), 1);
-  input.focus({ preventScroll: true });
-  input.select();
+  if (compactPanels.matches) focusFrame(selectedFrame(), 1);
+  focusTextField();
 }
 
 byId('present').onclick = () => startPresentation();
@@ -3765,9 +3958,9 @@ document.addEventListener('keydown', (event) => {
     });
     return;
   }
-  if ((event.ctrlKey || event.metaKey) && key === 'z') {
+  if (modifier && !event.altKey && (key === 'z' || (key === 'y' && !event.shiftKey))) {
     event.preventDefault();
-    stepHistory(event.shiftKey ? 'redo' : 'undo');
+    stepHistory(event.shiftKey || key === 'y' ? 'redo' : 'undo');
     return;
   }
   if (modifier && key === 'd' && frameSet.size) {
@@ -3794,30 +3987,26 @@ document.addEventListener('keydown', (event) => {
   }
 });
 function releaseSpace() {
-  if (viewerOnly) return;
+  if (viewerOnly || !spaceHeld) return;
   spaceHeld = false;
-  setTool(tool);
+  viewport.classList.toggle('pan-mode', tool === 'pan');
 }
 document.addEventListener('keyup', (event) => {
   if (event.code === 'Space') releaseSpace();
 });
 window.addEventListener('blur', releaseSpace);
 
-let previousEditorSize;
 new ResizeObserver(() => {
-  if (viewerOnly) return;
-  setPanelState('story-panel', 'toggle-story');
-  setPanelState('inspector-panel', 'toggle-inspector');
-  const width = viewport.clientWidth, height = viewport.clientHeight;
-  const sketching = viewport.classList.contains('ink-mode');
+  if (viewerOnly || !viewport.clientWidth || !viewport.clientHeight) return;
+  syncPanelButtons();
   if (showContext) fitCanvas();
-  else if (previousEditorSize && (sketching || previousEditorSize.sketching)) {
-    // Removing the side panels or rotating an iPad should preserve the focal point.
-    camera.x += (width - previousEditorSize.width) / 2;
-    camera.y += (height - previousEditorSize.height) / 2;
+  else if (cameraSize) {
+    // Preserve the canvas point at the center when a panel opens, the pen
+    // palette takes over or the device rotates between landscape and portrait.
+    camera.x += (viewport.clientWidth - cameraSize.width) / 2;
+    camera.y += (viewport.clientHeight - cameraSize.height) / 2;
     updateCamera();
   } else renderMinimap();
-  previousEditorSize = { width, height, sketching };
 }).observe(viewport);
 new ResizeObserver(() => {
   if (presentation.open && (presentedSize[0] !== presentationViewport.clientWidth ||

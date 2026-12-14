@@ -52,7 +52,11 @@ async def http(command):
     process = subprocess.Popen([*command, '--transport', 'streamable-http', '--port', str(port)],
                                env={**os.environ, 'ORBIT_MCP_TOKEN': token})
     try:
-        async with httpx.AsyncClient(trust_env=False) as client:
+        # Chromium exports can legitimately take longer than HTTPX's default
+        # five seconds. Let the server report its bounded render timeout
+        # (175 seconds for video) while keeping connection checks short.
+        timeout = httpx.Timeout(5.0, read=185.0 if '--allow-render' in command else 5.0)
+        async with httpx.AsyncClient(trust_env=False, timeout=timeout) as client:
             for _ in range(100):
                 try:
                     response = await client.get(url)

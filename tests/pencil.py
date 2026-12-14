@@ -18,6 +18,120 @@ PEN = '#draw-pencil'
 TOOLS = '#drawing-controls'
 
 
+def palm_contacts(page, session, art):
+    """Interleave real browser touch events with pen contact on the canvas."""
+    def finger(selector=None):
+        points = []
+        if selector:
+            box = page.locator(selector).bounding_box()
+            points.append(dict(id=7, x=box['x'] + box['width']/2, y=box['y'] + box['height']/2))
+        session.send('Input.dispatchTouchEvent', dict(type='touchStart' if points else 'touchEnd',
+                                                      touchPoints=points))
+
+    def pen(event, x):
+        down = event != 'mouseReleased'
+        session.send('Input.dispatchMouseEvent', dict(type=event, x=x, y=520, button='left',
+            buttons=int(down), pointerType='pen', force=.7 if down else 0))
+
+    # A resting hand can precede the stylus or lift after it.
+    finger('#undo')
+    pen('mousePressed', 180)
+    pen('mouseMoved', 260)
+    finger()
+    for selector in ('#draw-eraser', '#draw-weight', '#undo'):
+        finger(selector)
+        finger()
+    finger('#drawing-done')
+    pen('mouseReleased', 420)
+    finger()
+    expect(art).to_have_count(2)
+    expect(page.locator('#draw-pen')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('#draw-weight')).to_have_value('26')
+    page.tap('#undo')
+    expect(art).to_have_count(1)
+    print('PASS overlapping palm touches cannot switch tools, change weight, undo or end drawing')
+
+
+def precision(page, mark, size, art):
+    page.tap('#file-toggle')
+    page.tap('#new-deck')
+    page.tap('#draw-tool')
+    page.tap('#draw-pen')
+    if page.locator('#draw-line').get_attribute('aria-pressed') == 'true':
+        page.tap('#draw-line')
+    size(48)
+    mark([(110,350,.04),(680,350,.99)])
+    expect(art).to_have_count(1)
+    page.tap('#draw-eraser')
+    size(32)
+    page.mouse.move(300,350)
+    tip = page.locator('.drawing-preview.eraser-tip')
+    expect(tip).to_be_visible()
+    box = tip.bounding_box()
+    assert box['width'] == 32 and abs(box['x'] + 16 - 300) < 1 and abs(box['y'] + 16 - 350) < 1
+    expect(art).to_be_visible()
+    page.mouse.move(300,40)
+    expect(tip).to_be_hidden()
+    size(2)
+    # Inside the stroke bounds, well clear of both the fine and broad tips.
+    page.mouse.click(130,368)
+    page.mouse.click(650,368)
+    expect(art).to_have_count(1)
+    page.mouse.click(650,363)
+    expect(art).to_have_count(0)
+    page.tap('#draw-pen')
+    size(10)
+    # A rapid three-sample arc used to fold its edges over one another.
+    # The middle of this quadratic is at (260,500).
+    mark([(110,350,.6),(260,550,.6),(410,350,.6)])
+    expect(art).to_have_count(1)
+    page.tap('#draw-eraser')
+    page.mouse.click(260,500)
+    expect(art).to_have_count(0)
+    print('PASS fine eraser follows a tapered outline and a sparse pressure curve')
+    page.tap('#undo')
+    page.tap('#draw-pen')
+    page.locator('#viewport').focus()
+    start = art.bounding_box()
+    page.keyboard.down('Space')
+    page.mouse.move(160,700)
+    page.mouse.down()
+    page.mouse.move(230,730,steps=4)
+    page.mouse.up()
+    page.keyboard.up('Space')
+    expect(art).to_have_count(1)
+    end = art.bounding_box()
+    assert abs(end['x'] - start['x'] - 70) < 1 and abs(end['y'] - start['y'] - 30) < 1
+    expect(page.locator('#draw-tool')).to_have_attribute('aria-pressed','true')
+    expect(page.locator('#select-tool')).to_have_attribute('aria-pressed','false')
+    mark([(110,660,.6),(180,690,.4)])
+    expect(art).to_have_count(2)
+    print('PASS Space+drag pans between strokes and immediately returns to Draw')
+
+    # A single sparse sweep enters through an empty part of the frame,
+    # crossing two clipped lines before it reaches the edge.
+    page.tap('#drawing-done')
+    pen = dict(type='drawing', variant='pen', strokeWidth=5)
+    frame = dict(id='trim', x=0, y=0, w=420, h=900, title='', theme='white', items=[
+        dict(pen, id='outside', x=-120, y=120, w=5, h=250, ink='50,0 50,100'),
+        dict(pen, id='partial', x=-100, y=160, w=260, h=220, ink='0,0 100,100')])
+    deck = dict(version=8, title='Clipped ink', frames=[frame], story=[])
+    page.set_input_files('#import-file', dict(name='trim.orbit.json', mimeType='application/json',
+                                              buffer=json.dumps(deck).encode()))
+    expect(page.locator('#deck-name')).to_have_value('Clipped ink')
+    page.tap('#draw-tool')
+    page.tap('#draw-eraser')
+    page.tap('#fit')
+    box = page.locator('#world [data-frame-id="trim"]').bounding_box()
+    x, y, scale = box['x'], box['y'], box['width']/420
+    mark([(x-150*scale,y+180*scale,.5),(x+60*scale,y+180*scale,.5)])
+    expect(art).to_have_count(2)
+    page.mouse.click(x+110*scale,y+337*scale)
+    expect(art).to_have_count(1)
+    expect(art).to_have_attribute('data-item-id','outside')
+    print('PASS fast sweeps ignore clipped portions of strokes')
+
+
 def tablet(page, engine, work):
     ctx = page.context
     session = ctx.new_cdp_session(page) if engine == 'chromium' else None
@@ -73,6 +187,8 @@ def tablet(page, engine, work):
     expect(art).to_have_count(1)
     page.screenshot(path=work/f'{engine}-pressure.png')
     print('PASS pressure outline, Pencil priority, ignored touch and cancellation')
+    if session:
+        palm_contacts(page, session, art)
     page.tap('#draw-pressure')
     mark([(150,540,.2),(440,550,.9),(510,572,.05)])
     expect(art).to_have_count(2)
@@ -182,6 +298,7 @@ def tablet(page, engine, work):
     expect(page.locator('#presentation-world .is-current .item-drawing')).to_have_count(4)
     page.tap('#exit-presentation')
     print('PASS frame-relative drawing, lasso grouping, protected artwork and playback')
+    precision(page, mark, size, art)
 
     page.goto(html.as_uri())
     expect(page.locator('.presentation .item-drawing path')).to_have_attribute('d',original)
@@ -228,5 +345,7 @@ if __name__=='__main__':
     args=parser.parse_args()
     with sync_playwright() as pw,tempfile.TemporaryDirectory() as work:
         browser=getattr(pw,args.engine).launch()
-        run(browser,args.url,args.engine,args.screens or Path(work))
+        screens = (args.screens or Path(work)).resolve()
+        screens.mkdir(parents=True, exist_ok=True)
+        run(browser,args.url,args.engine,screens)
         browser.close()

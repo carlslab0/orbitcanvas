@@ -41,17 +41,26 @@ ENCODE = """async ({frames, channels, seeks}) => {
   if (blob.type !== 'video/webm') throw Error('Missing WebM MIME type');
   const video = document.createElement('video');
   video.muted = true;
+  video.playsInline = true;
+  document.body.append(video);
+  // A detached, paused video can fire seeked while drawImage still reads
+  // the previous surface. Wait for the compositor to present each frame,
+  // including the initial frame, before measuring its actual pixel color.
+  const painted = () => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error('Timed out waiting for video frame')), 5000);
+    video.requestVideoFrameCallback(() => { clearTimeout(timer); resolve(); });
+  });
   const wait = event => new Promise((resolve, reject) => {
     const timer = setTimeout(()=>reject(Error('Timed out waiting for '+event)),5000);
     video.addEventListener(event, () => { clearTimeout(timer); resolve(); }, {once:true});
     video.onerror = () => reject(Error(video.error.message));
   });
-  const loading = wait('loadeddata');
+  const loading = Promise.all([wait('loadeddata'), painted()]);
   video.src = URL.createObjectURL(blob);
   await loading;
   const colors = [];
   for (const t of seeks) {
-    const done = wait('seeked');
+    const done = Promise.all([wait('seeked'), painted()]);
     video.currentTime = t;
     await done;
     context.drawImage(video,0,0);
@@ -61,6 +70,7 @@ ENCODE = """async ({frames, channels, seeks}) => {
   URL.revokeObjectURL(video.src);
   video.removeAttribute('src');
   video.load();
+  video.remove();
   const data = await new Promise(resolve => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result.split(',')[1]);

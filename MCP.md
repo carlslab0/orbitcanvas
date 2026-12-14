@@ -14,7 +14,7 @@ The release kit contains the editor, a Python wheel, an example deck folder and 
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install orbitcanvas_mcp-0.31.0-py3-none-any.whl
+.venv/bin/python -m pip install orbitcanvas_mcp-0.32.0-py3-none-any.whl
 .venv/bin/orbit-mcp --workspace decks --check
 .venv/bin/orbit-mcp --workspace decks --print-config
 ```
@@ -23,7 +23,7 @@ python3 -m venv .venv
 
 ```powershell
 py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.31.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.32.0-py3-none-any.whl
 .venv\Scripts\orbit-mcp.exe --workspace decks --check
 .venv\Scripts\orbit-mcp.exe --workspace decks --print-config
 ```
@@ -82,7 +82,7 @@ Open the printed .orbit.json file in Orbit. To use it with the server, move it d
 ## Optional capabilities
 
 - **Templates, styles and charts** use the editor's own layout code. Install Node.js 22.7+ on the client's PATH and restart the MCP client. No npm dependencies are needed for these tools. Without Node, inspection, regular edits and structured outlines still work.
-- **Previews and exports** require `--allow-render` and Chromium. Install in the same environment. Some Linux systems also need the operating-system libraries listed in the [Playwright installation guide](https://playwright.dev/python/docs/intro).
+- **Previews and exports** require `--allow-render` and Chromium. For HTTP clients, allow time for the response. The renderer can take up to 45 seconds for static exports or 175 seconds for WebM video. Install in the same environment. Some Linux systems also need the operating-system libraries listed in the [Playwright installation guide](https://playwright.dev/python/docs/intro).
 
 ```sh
 .venv/bin/python -m pip install playwright
@@ -315,6 +315,7 @@ For optional image placement, install Pillow as above. Run `python tests/image_m
 python -m unittest discover -s tests -v
 python tests/mcp_e2e.py
 python tests/mcp_e2e.py --http
+python tests/mcp_e2e.py --http --render
 python tests/mcp_e2e.py --render
 python tests/render_mcp.py
 python tests/mcp_soak.py --seconds 60 --interval 1
@@ -334,7 +335,7 @@ npm install --prefix ../orbit-apps-test --ignore-scripts @modelcontextprotocol/e
 python tests/apps_bridge.py ../orbit-apps-test
 python -m pip install setuptools wheel
 python tools/build_mcp.py --out-dir dist
-python tests/wheel_install.py dist/orbitcanvas_mcp-0.31.0-py3-none-any.whl
+python tests/wheel_install.py dist/orbitcanvas_mcp-0.32.0-py3-none-any.whl
 ```
 
 The packaged-server smoke test installs into an isolated environment with access to the test interpreter's packages. It runs outside the checkout. The wheel includes the editor and its third-party license files. No user presentations are bundled in the wheel.

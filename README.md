@@ -4,7 +4,7 @@ Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on
 
 ## Start in a minute
 
-Run `python3 serve.py` and open [the editor](http://localhost:3000/), or make a single offline file with `python3 portable.py Orbit.html`. No login is required. On a phone, open the served page in your browser. The menu beside the deck name contains the file tools. Save an editable **.orbit.json** to move work between devices.
+Run `python3 serve.py` and open [the editor](http://localhost:3000/), or make a single offline file with `python3 portable.py Orbit.html`. No login is required. On a phone, open the served page in your browser. Open **File** or the arrow beside the deck name. Choose **Save a copy (.orbit.json)** or press **Ctrl/⌘ + S** to move an editable presentation between devices.
 
 Try [Bloom](http://localhost:3000/?demo=bloom) for a six-stop tour with coordinated object motion, a close-up and a connected map. Choose **Templates → Bloom → Use** to edit your own copy. Run `node examples/bloom.mjs > bloom.orbit.json` for the same project as a file.
 
@@ -18,6 +18,9 @@ Open Orbit in Safari and tap **Draw** with Apple Pencil, or bookmark [the drawin
 - Wait for **Ready offline** on the hosted page before going offline. Save a JSON copy for backup, especially before changing devices or clearing Safari website data.
 
 ## Creative editing and presenting
+
+- The **Story** and **Edit** buttons on a phone switch between the path and the Inspector. Tap the same button again to hide the panel. Hold Space and drag to pan, including while drawing.
+- Preview a title, subtitle or selected text on the canvas as you type. Choose **Fit text** for a clipped label to try a smaller font size inside the same box. Undo restores the original size.
 
 - Press **/** or **Ctrl/Cmd + K** outside a text field. Type a tool like “arrow” or “zoom out”, or find a word anywhere on your canvas. On touchscreens tap the magnifier by the zoom controls.
 - Choose **Project menu → Check presentation** before a talk. Open a result to fix clipped text, review offline media, find broken jumps and inspect stops the player would skip.
@@ -95,6 +98,8 @@ Double-click empty space and type. Tap a spot before choosing Shape or Arrow. Dr
 
 ## Save and collaborate
 
+**Editing…** marks a text draft. Leave the field to save the edit. The local editor also finishes the active draft when the page is hidden or reloaded. Recovery from interrupted database saves uses this tab’s session storage when available. Keep backups for important work. Editable copies include notes.
+
 Choose **Project menu → Version history** to name a checkpoint, download its editable JSON or reopen it as an independent copy. The browser library stores versions separately from the deck. Sharing the current deck or exporting a player excludes version history. Downloads of editable versions include their own notes and original media.
 
 While editing, Orbit keeps the pre-edit state up to once per five minutes. Automatic history is bounded to 12 versions and 48 MiB per deck. When an edit runs out of storage, Orbit may reclaim that deck’s automatic history to make room. Manual versions remain until removed or browser storage is cleared or evicted. Keep important versions as files on disk. This feature requires IndexedDB and is available for local decks.
@@ -155,6 +160,9 @@ With the server running, use the Chromium smoke suite. The suite requires Python
 
 ```sh
 python3 tests/smoke.py http://localhost:3000/
+python3 tests/editor_polish.py http://localhost:3000/
+python3 tests/pencil.py http://localhost:3000/
+python3 tests/playback_highlights.py http://localhost:3000/
 python3 tests/presenter.py http://localhost:3000/
 python3 tests/free_canvas.py http://localhost:3000/
 python3 tests/studio.py http://localhost:3000/
@@ -194,6 +202,8 @@ python3 tests/sharing_e2e.py http://localhost:3002/
 ```
 
 Read [the product research brief](RESEARCH.md) for the Prezi workflows and open-source projects that informed Orbit’s design. See [LICENSE](LICENSE) for reuse terms.
+
+The editor polish, Pencil and highlight checks also accept a standalone file URL and `--engine webkit` or `--engine firefox`. Run `python3 tests/editor_accessibility.py http://localhost:3000/ /path/to/axe.min.js` with a local copy of axe-core 4.10.3 for optional desktop and mobile accessibility scans. Check stylus behavior on physical hardware and test assistive technologies separately.
 
 ### Extended export checks
 

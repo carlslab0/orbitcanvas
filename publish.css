@@ -57,7 +57,7 @@
 .out-nav, .out-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .out-nav > div { min-width: 0; text-align: center; }
 .out-nav strong, .out-nav small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.out-nav small { color: #706f8b; margin-top: 2px; font-size: 12px; }
+.out-nav small { color: #605e7c; margin-top: 2px; font-size: 12px; }
 .out-nav button, #export-save {
   display: inline-flex; flex: none; align-items: center; justify-content: center;
   gap: 7px; height: 36px; border: 1px solid #dedff1; color: #453b71;
@@ -86,8 +86,10 @@
 #export-message.out-error { color: #b43e5e; }
 #export-range[aria-invalid=true] { border-color: #b43e5e; }
 @media (max-width: 1100px) { #open-export span { display: none; } }
+@media (max-width: 379px) { .app-header #open-export { display: none; } }
 @media (max-width: 760px) {
-  .app-header #open-export { display: none; }
+  .app-header #open-export { min-width: 33px; border-color: transparent; padding-inline: 5px; }
+  .app-header #open-export .icon { width: 18px; height: 18px; }
   #export-dialog { width: min(520px, calc(100vw - 18px)); max-height: calc(100dvh - 16px); }
   #export-dialog .dialog-heading { padding: 10px 14px; }
   .out-body { display: block; }
