@@ -20,7 +20,7 @@ from .reuse import insert_layout
 from .storage import NAME, Workspace, WorkspaceError, encode
 
 
-VERSION = "0.30.0"
+VERSION = "0.30.1"
 DeckID = Annotated[str, Field(pattern=f"^{NAME}$", description="Bare ID without .orbit.json")]
 ObjectID = Annotated[str, Field(pattern="^[a-zA-Z0-9_-]{1,128}$")]
 Revision = Annotated[str, Field(pattern="^[a-f0-9]{64}$", description="Current revision from a fresh read")]

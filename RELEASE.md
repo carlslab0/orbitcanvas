@@ -1,3 +1,7 @@
+# Orbit 0.30.1 · Readable playback timing
+
+The interval control keeps a dark background and a visible chevron in mobile WebKit. The same appearance travels with the HTML player. The native menu remains available for touch, keyboard and forced colors.
+
 # Orbit 0.30.0 · Bloom
 
 This release brings the offline editor, presenter, export tools and optional local MCP server together on the main branch. Orbit is free software under the MIT license.

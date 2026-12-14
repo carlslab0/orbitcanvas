@@ -12,6 +12,14 @@ def play(page, url, screens=None):
     page.goto(url)
     progress=page.locator('#presentation-progress')
     expect(progress).to_have_text('1 / 6')
+    # A native WebKit select can supply a light backdrop under white timing text.
+    interval=page.locator('.playback-tools select:visible')
+    expect(interval).to_have_css('appearance','none')
+    expect(interval).to_have_css('color','rgb(255, 255, 255)')
+    expect(interval).to_have_css('background-color','rgb(65, 59, 97)')
+    interval.select_option('10')
+    expect(interval).to_have_value('10')
+
     count=0
     for target in [1,2,2,3,3,4,5,6]:
         if count:
