@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="./workspace.css">
   <link rel="stylesheet" href="./collection.css">
   <link rel="stylesheet" href="./stylesets.css">
+  <link rel="stylesheet" href="./storyboard.css">
   <link rel="stylesheet" href="./photo.css">
   <link rel="stylesheet" href="./headings.css">
   <link rel="stylesheet" href="./versions.css">
@@ -90,6 +91,7 @@
         <button id="history-open" hidden><svg class="icon"><use href="#i-undo"/></svg>Version history</button>
         <button id="canvas-background"><svg class="icon"><use href="#i-image"/></svg>Canvas background</button>
         <button id="deck-styles"><svg class="icon"><use href="#i-palette"/></svg>Deck styles</button>
+        <button id="open-storyboard"><svg class="icon"><use href="#i-template"/></svg>Storyboard</button>
         <button id="open-layers"><svg class="icon"><use href="#i-layers"/></svg>Object layers</button>
         <button id="collection"><svg class="icon"><use href="#i-template"/></svg>My collection</button>
         <button id="mcp-workspace"><svg class="icon"><use href="#i-folder"/></svg>MCP workspace</button>
@@ -157,7 +159,7 @@
     <aside id="story-panel" class="story-panel" aria-label="Story path">
       <div class="panel-heading"><h1>Story path</h1><span id="story-count" class="story-count"></span></div>
       <div id="story-list" class="story-list"></div>
-      <div class="story-footer"><button id="new-frame" class="secondary-button"><svg class="icon"><use href="#i-plus"/></svg> Add frame</button></div>
+      <div class="story-footer"><button id="new-frame" class="secondary-button"><svg class="icon"><use href="#i-plus"/></svg> Add frame</button><button id="board-shortcut" class="secondary-button" aria-label="Open storyboard" title="Storyboard (B)"><svg class="icon"><use href="#i-template"/></svg></button></div>
     </aside>
 
     <section class="editor-area" aria-label="Canvas editor">
@@ -204,7 +206,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.23.0</span>
+    <span class="build-version">v0.24.0</span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>
 
@@ -252,6 +254,7 @@
     <div><dt>Find a stop in Present</dt><dd>G or a stop number</dd></div>
     <div><dt>Quick actions</dt><dd>Right-click or Shift + F10</dd></div>
     <div><dt>Drag a copy</dt><dd>Ctrl / Cmd + drag</dd></div>
+    <div><dt>Open storyboard</dt><dd>B</dd></div>
     <div><dt>Find object layers</dt><dd>L</dd></div>
     <div><dt>Select all in layer</dt><dd>Ctrl + A</dd></div>
     <div><dt>Group / ungroup</dt><dd>Ctrl + G / Ctrl + Shift + G</dd></div>

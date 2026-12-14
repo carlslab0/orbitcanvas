@@ -1,4 +1,5 @@
 import { openVersions } from './versions.js';
+import { openStoryboard } from './storyboard.js';
 import { editPhoto, photoMarkup } from './photo.js';
 import { editHeadings, headingMarkup } from './headings.js';
 import { openBackdrop } from './backdrop.js';
@@ -997,15 +998,16 @@ function renderStoryInspector(node) {
   byId('retarget-stop').onclick = () => openStopDialog(node);
   byId('preview-overview').onclick = () => startPresentation(
     storySteps(deck).filter((entry) => viewForStop(deck, entry)).indexOf(node));
-  byId('duplicate-stop').onclick = () => {
-    const copy = newStop(structuredClone(node.target), {
-      title: `${storyTitle(node)} copy`, transition: node.transition,
-    });
-    copy.notes = node.notes;
-    copy.effects = node.effects.map(effect => newEffect(effect.itemId, effect.kind, effect));
-    copy.visibility = structuredClone(node.visibility);
-    insertStop(copy);
-  };
+  byId('duplicate-stop').onclick = () => insertStop(repeatStop(node));
+}
+
+function repeatStop(node) {
+  const copy = newStop(structuredClone(node.target), {
+    title: `${storyTitle(node).slice(0,155)} copy`, transition: node.transition, notes: node.notes,
+  });
+  copy.effects = node.effects.map(effect => newEffect(effect.itemId, effect.kind, effect));
+  copy.visibility = structuredClone(node.visibility);
+  return copy;
 }
 
 function effectOptions(kind) {
@@ -2494,6 +2496,38 @@ const layers = installLayers({
   },
 });
 
+function showBoard() {
+  openMenu(false);
+  if (!storySteps(deck).length) return notify('Add a story stop first.');
+  if (tool !== 'select') setTool('select');
+  const source = deck;
+  openStoryboard({
+    story:deck.story, active:selectedStoryId ?? activeStop()?.id,
+    snapshot:audienceSnapshot(), title:storyTitle, copy:repeatStop, icon, paint:paintView,
+    commit(story, open, before) {
+      if (source !== deck || JSON.stringify(deck.story) !== before) {
+        return 'The story changed. Close and reopen the storyboard.';
+      }
+      if (story) {
+        const size = new Blob([JSON.stringify({ ...deck, story }, null, 2)]).size;
+        if (size > 25 * 1024 * 1024) return 'That order exceeds the 25 MB file limit. Reset and try fewer copies.';
+        mutate(() => { deck.story = story; });
+      }
+      if (open) {
+        const entry = storyEntry(open);
+        if (!entry) return;
+        layers.hide();
+        entry.ancestors.forEach(id=>collapsedSections.delete(id));
+        selectStory(entry.node, true);
+        const view = viewForStop(deck,entry.node);
+        if (view) focusFrame(view.rect, view.maxScale);
+        storyList.querySelector('[data-id="' + open + '"]')?.scrollIntoView({block:'nearest'});
+      }
+    },
+  });
+}
+byId('open-storyboard').onclick = byId('board-shortcut').onclick = showBoard;
+
 function openLayers() {
   openMenu(false);
   const panel = byId('story-panel');
@@ -3579,7 +3613,7 @@ document.addEventListener('keydown', (event) => {
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const shortcuts = {
-    l: openLayers, d: () => drawing.open('draw'), s: () => drawing.open('shapes'),
+    b: showBoard, l: openLayers, d: () => drawing.open('draw'), s: () => drawing.open('shapes'),
     v: () => { drawing.cancel(); setTool('select'); }, h: () => setTool('pan'), f: addFrame,
     t: () => addItem('text'), p: startPresentation, '0': fitCanvas, delete: deleteSelection,
     ' ': () => { spaceHeld = true; setTool(tool); },

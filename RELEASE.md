@@ -1,4 +1,4 @@
-# Orbit 0.23.0 · Presenter pen
+# Orbit 0.24.0 · Visual storyboard
 
 This release brings the offline editor, presenter, export tools and optional local MCP server together on the main branch. Orbit is free software under the MIT license.
 
@@ -18,6 +18,10 @@ This release brings the offline editor, presenter, export tools and optional loc
 - Deleting a focused story row preserves its frame. Keyboard nudges can carry objects out to the free canvas without breaking their close-ups. Undo cancels a stale region draft. Offscreen links and media no longer pull the camera out of position when tabbing.
 - During offline playback, a frame outside the route opens as a temporary detail. Previous or Next returns to the same reveal.
 - The [MCP guide](MCP.md) covers typed timing, media and chart edits, the interactive story map and optional local rendering. No model or account is required to edit in the browser.
+
+## New in 0.24
+
+Press **B** in the editor or choose **Storyboard** in the project menu. See every stop on arrival or after its reveals. Drag stops across sections, repeat a visit, then apply the changes in one undo step. Only the visible previews and their neighbors are rendered. Use the arrow keys to select and Alt + Left or Right to rearrange.
 
 ## New in 0.23
 

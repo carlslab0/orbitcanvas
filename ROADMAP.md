@@ -223,3 +223,7 @@ Check `tests/connections.py` for gestures, style changes, reversal, duplication 
 ## Presenter pen · v0.23.0
 
 Check `tests/presenter_ink.py` and `tests/presenter_tools.py` for mark alignment across screens, undo and clear, touch, navigation, and private annotation data. The offline player embeds its own copy of these controls.
+
+## Visual storyboard · v0.24.0
+
+Check `tests/storyboard.py` for opening and closing reveal previews, lazy rendering, repeating visits, nested sections, drag and keyboard reordering, undo and cancel.
