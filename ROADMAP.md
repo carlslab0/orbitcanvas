@@ -227,3 +227,7 @@ Check `tests/presenter_ink.py` and `tests/presenter_tools.py` for mark alignment
 ## Visual storyboard · v0.24.0
 
 Check `tests/storyboard.py` for opening and closing reveal previews, lazy rendering, repeating visits, nested sections, drag and keyboard reordering, undo and cancel.
+
+## Local MCP photos · v0.25.0
+
+Check `tests/test_image_library.py` with Pillow installed. Start the server with a separate photo folder and write access to enable two additional tools. Run `tests/image_mcp.py --render` and `tests/image_mcp.py --http` for the official client tests. The default configuration only exposes Orbit decks.

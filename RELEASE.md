@@ -1,4 +1,4 @@
-# Orbit 0.24.0 · Visual storyboard
+# Orbit 0.25.0 · Local MCP photos
 
 This release brings the offline editor, presenter, export tools and optional local MCP server together on the main branch. Orbit is free software under the MIT license.
 
@@ -18,6 +18,10 @@ This release brings the offline editor, presenter, export tools and optional loc
 - Deleting a focused story row preserves its frame. Keyboard nudges can carry objects out to the free canvas without breaking their close-ups. Undo cancels a stale region draft. Offscreen links and media no longer pull the camera out of position when tabbing.
 - During offline playback, a frame outside the route opens as a temporary detail. Previous or Next returns to the same reveal.
 - The [MCP guide](MCP.md) covers typed timing, media and chart edits, the interactive story map and optional local rendering. No model or account is required to edit in the browser.
+
+## New in 0.25
+
+A client with editing access can place or replace photos from a folder you explicitly enable. The optional server checks both file revisions, rotates and scales the image, strips metadata, and embeds it inside the project. Open **MCP workspace → Client setup** for settings. Only include photos the client and audience may see. See [the image guide](MCP.md#place-a-photo-from-a-separate-folder) for supported formats and limits.
 
 ## New in 0.24
 

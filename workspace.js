@@ -232,7 +232,7 @@ async function mountStoryMap(panel, deck, signal) {
     if (event.source !== frame.contentWindow || event.origin !== 'null' || request?.jsonrpc !== '2.0') return;
     if (request.method === 'ui/initialize' && !initialized) {
       initialized = true;
-      send({id:request.id, result:{protocolVersion:'2026-01-26',hostInfo:{name:'Orbit',version:'0.24.0'},
+      send({id:request.id, result:{protocolVersion:'2026-01-26',hostInfo:{name:'Orbit',version:'0.25.0'},
         hostCapabilities:{}, hostContext:{}}});
     } else if (initialized && request.method === 'ui/notifications/initialized') {
       message.textContent = '';
@@ -327,7 +327,7 @@ function createDialog() {
         </ol>
         <div id="workspace-package-help" hidden>
           <p>Install the included wheel in a Python 3.11+ environment. Create a folder for shared decks, then enter the interpreter and folder paths below.</p>
-          <code>python -m pip install orbitcanvas_mcp-0.24.0-py3-none-any.whl</code>
+          <code>python -m pip install orbitcanvas_mcp-0.25.0-py3-none-any.whl</code>
           <p>Merge the configuration into your client settings. Restart the client and choose the same folder in Deck files.</p>
         </div>
         <p>For charts, templates and styles, install Node.js 22.7 or newer on the client’s PATH.</p>
@@ -341,8 +341,14 @@ function createDialog() {
           <label>Server script<input id="workspace-script" value="/absolute/path/to/orbit/orbit_mcp_server.py" aria-describedby="workspace-path-hint" spellcheck="false" autocomplete="off"></label>
           <label>Deck folder<input id="workspace-path" value="/absolute/path/to/orbit-decks" aria-describedby="workspace-path-hint" spellcheck="false" autocomplete="off"></label>
         </div>
-        <p id="workspace-path-hint" aria-live="polite"></p>
         <label class="ws-check"><input type="checkbox" id="workspace-write">Allow the MCP client to create and edit deck files</label>
+        <label class="ws-check"><input type="checkbox" id="workspace-images" disabled>Allow the client to list and place local images (requires editing)</label>
+        <div id="workspace-image-options" hidden>
+          <label class="ws-package">Image folder<input id="workspace-images-path" placeholder="/path/to/photos" aria-describedby="workspace-path-hint" spellcheck="false" autocomplete="off"></label>
+          <p>Use a separate folder with only the photos you want to share. Clients can see filenames and place PNG, JPEG or WebP images in public slides. Install the optional image tools in the server environment.</p>
+          <code>python -m pip install "Pillow&gt;=11.3,&lt;14"</code>
+        </div>
+        <p id="workspace-path-hint" aria-live="polite"></p>
         <label class="ws-check"><input type="checkbox" id="workspace-render">Enable slide previews and, with write access, exports</label>
         <p id="workspace-render-hint" hidden>Rendering also needs Playwright and Chromium. Run
           <code>python -m pip install playwright<br>python -m playwright install chromium</code>
@@ -666,16 +672,23 @@ export function setupWorkspace({ getDeck, replaceDeck, notify, openMenu }) {
     el('script').closest('label').hidden = installed;
     el('source-help').hidden = installed;
     el('package-help').hidden = !installed;
-    const fields = [el('python'), ...(installed?[]:[el('script')]), el('path')];
+    el('images').disabled = !el('write').checked;
+    if (el('images').disabled) el('images').checked = false;
+    const pictures = el('images').checked;
+    el('image-options').hidden = !pictures;
+    const fields = [el('python'), ...(installed?[]:[el('script')]), el('path'), ...(pictures?[el('images-path')]:[])];
     const paths = fields.map(input => input.value.trim());
-    const command = paths[0], folder = paths.at(-1);
+    const command = paths[0], folder = el('path').value.trim(), library = el('images-path').value.trim();
     const styles = paths.map(absolutePathStyle);
+    const normalize = path => styles[0] === 'windows'
+      ? path.toLowerCase().replaceAll('\\','/').replace(/\/+$/,'') : path.replace(/\/+$/,'');
+    const same = pictures && normalize(folder) === normalize(library);
     const invalid = styles.indexOf(null);
     const example = paths.some(value => value.startsWith('/absolute/path/'));
     // On Windows a POSIX-style /decks path depends on the current drive.
     const mixed = !example && invalid < 0 && styles.some(style => style !== styles[0]);
     fields.forEach((field, i) => {
-      field.setAttribute('aria-invalid', String(!styles[i] || (mixed && styles[i] !== styles[0])));
+      field.setAttribute('aria-invalid', String(!styles[i] || (mixed && styles[i] !== styles[0]) || (same && field === el('images-path'))));
     });
     let message = '';
     if (invalid >= 0) {
@@ -684,15 +697,18 @@ export function setupWorkspace({ getDeck, replaceDeck, notify, openMenu }) {
       message = 'Replace the sample paths with absolute paths on your computer to enable copying.';
     } else if (mixed) {
       message = 'Use the same path format for all fields. Enter Windows paths or macOS and Linux paths.';
+    } else if (same) {
+      message = 'Choose a separate folder for photos.';
     } else if (directory && folder.split(/[\\/]/).filter(Boolean).at(-1) !== directory.name) {
       message = 'Check the deck folder path. You chose “' + directory.name + '” in Deck files.';
     }
     if (el('path-hint').textContent !== message) el('path-hint').textContent = message;
-    el('copy').disabled = invalid >= 0 || mixed || example;
+    el('copy').disabled = invalid >= 0 || mixed || example || same;
     const launcher = installed ? ['-P', '-m', 'orbit_mcp'] : [paths[1]];
     const args = [...launcher, '--workspace', folder];
     if (el('write').checked) args.push('--allow-write');
     if (el('render').checked) args.push('--allow-render');
+    if (pictures) args.push('--image-library',library);
     el('render-hint').hidden = !el('render').checked;
     const format = el('format').value;
     // JSON string escaping is also valid for TOML basic strings, including
@@ -702,7 +718,7 @@ export function setupWorkspace({ getDeck, replaceDeck, notify, openMenu }) {
       ? { servers: { orbit: { type: 'stdio', command, args } } }
       : { mcpServers: { orbit: { command, args } } };
     const type = format === 'codex' ? 'TOML' : 'JSON';
-    el('config').value = invalid >= 0 || mixed ? '' : format === 'codex'
+    el('config').value = invalid >= 0 || mixed || same ? '' : format === 'codex'
       ? '[mcp_servers.orbit]\ncommand = ' + quote(command) + '\nargs = ' + quote(args)
       : JSON.stringify(client, null, 2);
     el('copy-label').textContent = 'Copy ' + type;

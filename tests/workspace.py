@@ -292,6 +292,7 @@ def fallback_and_setup(page, temp):
     expect(page.locator('#workspace-copy')).to_be_enabled()
     assert json.loads(config.input_value())['mcpServers']['orbit']['args'][-1] == r'\\office\shared\Travel'
     page.fill('#workspace-path', r'C:\Local decks\Travel')
+    expect(page.locator('#workspace-images')).to_be_disabled()
     page.check('#workspace-write')
     client = json.loads(config.input_value())['mcpServers']['orbit']
     assert client['args'][-1] == '--allow-write' and client['args'][-2] == r'C:\Local decks\Travel'
@@ -302,6 +303,21 @@ def fallback_and_setup(page, temp):
     page.click('#workspace-copy')
     expect(page.locator('#workspace-status')).to_have_text(
         re.compile('Copied configuration|Use your browser'))
+    page.check('#workspace-images')
+    expect(page.locator('#workspace-copy')).to_be_disabled()
+    page.fill('#workspace-images-path',r'c:/local decks/travel/')
+    expect(page.locator('#workspace-config')).to_have_value('')
+    expect(page.locator('#workspace-path-hint')).to_contain_text('separate folder')
+    page.fill('#workspace-images-path',r'C:\Local photos\For clients')
+    result=tomllib.loads(config.input_value())['mcp_servers']['orbit']
+    assert result['args']==client['args']+['--image-library',r'C:\Local photos\For clients']
+    expect(page.locator('#workspace-copy')).to_be_enabled()
+    page.uncheck('#workspace-write')
+    expect(page.locator('#workspace-images')).to_be_disabled()
+    expect(page.locator('#workspace-images')).not_to_be_checked()
+    assert '--image-library' not in config.input_value()
+    page.check('#workspace-write')
+    assert '--image-library' not in config.input_value()
     page.check('#workspace-render')
     expect(page.locator('#workspace-render-hint')).to_be_visible()
     page.select_option('#workspace-format', 'json')

@@ -14,7 +14,7 @@ The release kit contains the editor, a Python wheel, an example deck folder and 
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install orbitcanvas_mcp-0.24.0-py3-none-any.whl
+.venv/bin/python -m pip install orbitcanvas_mcp-0.25.0-py3-none-any.whl
 .venv/bin/orbit-mcp --workspace decks --check
 .venv/bin/orbit-mcp --workspace decks --print-config
 ```
@@ -23,7 +23,7 @@ python3 -m venv .venv
 
 ```powershell
 py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.24.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.25.0-py3-none-any.whl
 .venv\Scripts\orbit-mcp.exe --workspace decks --check
 .venv\Scripts\orbit-mcp.exe --workspace decks --print-config
 ```
@@ -93,6 +93,39 @@ Open the printed .orbit.json file in Orbit. To use it with the server, move it d
 
 The renderer loads an isolated portable editor with network requests blocked. It accepts embedded images and browser-supported clips. Replace online images with local files before rendering. HTML retains animation, links and playback. Use `format="pdf"` or `"pptx"` for one picture per stop. Use `"pptx-editable"` for supported native text, images, shapes and groups over a picture of complex artwork. Both PowerPoint formats create a .pptx file, so use different output IDs. PNG shows one stop with every object revealed. Use `format="webm"` to save a silent 1280 × 720 video with camera moves, group reveals and three seconds to read each view. Video export requires a Chromium build with VP8 WebCodecs. The browser editor can add a separate soundtrack. Audio and video are static outside HTML. Render up to 160 frames, 2,000 objects, 500 story entries and 500 connections. Static slide and video exports are limited to 100 story stops. Large or slow renders may reach a memory or time limit. Use a smaller deck or the editor's own export.
 
+### Place a photo from a separate folder
+
+The optional image library lets an MCP client put approved pictures into slides. Create a separate folder with only the photos a client may use. A client with this option can see filenames and place any eligible image into a deck. Anyone who receives the deck or HTML show can recover the full normalized image, including areas outside a crop.
+
+Use **MCP workspace → Client setup**, enable edits, then enable local images. Install Pillow in the server environment and enter the image folder. The equivalent source setup is
+
+```sh
+python -m pip install "Pillow>=11.3,<14"
+python orbit_mcp_server.py --workspace ../orbit-decks --allow-write --image-library ../slide-photos --check
+python orbit_mcp_server.py --workspace ../orbit-decks --allow-write --image-library ../slide-photos --print-config
+```
+
+With the installed wheel, replace `python orbit_mcp_server.py` with `orbit-mcp`. Restart the client after updating its local configuration. Omitting `--image-library` removes both image tools.
+
+1. Call `list_images` to see eligible file IDs, byte sizes and SHA-256 revisions. It lists direct, ordinary files of at most 10 MiB. Names use the same letters, digits, underscores and hyphens as deck IDs, plus .jpg, .jpeg, .png or .webp. Files with spaces, links and subdirectories are skipped.
+2. Use `inspect_deck` to get the current deck revision. Copy the two revision strings into a `place_image` request. Enter the frame ID, local position and alternative text. Leave out `h` to preserve the proportions.
+
+```json
+{
+  "deck_id":"trip",
+  "expected_revision":"REPLACE_WITH_DECK_REVISION",
+  "image_id":"cover.png",
+  "image_revision":"REPLACE_WITH_IMAGE_REVISION",
+  "mode":"validate",
+  "target":{"action":"add","id":"cover-photo","frameId":"intro","x":240,"y":32,"w":240,"alt":"A coast at sunrise"}
+}
+```
+
+3. Review the result. Repeat with `"mode":"commit"`. If the deck or photo changed, inspect it again first. To replace the picture, use `"target":{"action":"replace","id":"cover-photo","alt":"New description"}`. The current position, crop, links and styling remain intact.
+4. Use `edit_deck` with `set_image` to adjust the crop, mask and color. The saved project embeds the picture. The client can now disconnect from the folder.
+
+Placement validates the image bytes and rejects animation or images above 20 megapixels. It applies orientation, strips metadata, and re-encodes to JPEG or transparent PNG at up to 2048 pixels per side and 2 MiB. The folder listing checks names and sizes before decoding, so a listed file can still fail placement.
+
 ## Timing, media and chart data
 
 `edit_deck` supports these changes in the same revision-checked batch. Replace the sample IDs with values from `inspect_story` and `inspect_frame`. Only the first two operations create new IDs.
@@ -139,6 +172,8 @@ For `edit_chart`, pass a `spec` such as the following. Multi-series bar and line
 | `apply_style` | Validate or apply a frame palette and font across a deck | Write + Node |
 | `edit_chart` | Add a chart or replace an existing chart group using its group_id | Write + Node |
 | `preview_stop` | Return an image of a 1-based playable stop | Render |
+| `list_images` | List image IDs and revisions in the chosen folder | Image library + write |
+| `place_image` | Validate or embed a local image, or replace a photo in place | Image library + write |
 | `preview_edit` | Render a batch of proposed edits as a PNG without saving changes | Render + write |
 | `export_deck` | Save HTML, PDF, picture or editable PPTX, PNG or WebM | Render + write |
 
@@ -264,6 +299,8 @@ Connect to `http://127.0.0.1:8765/mcp` and supply the same secret as `Authorizat
 
 Use the activated Python environment from the repository root. Tests use temporary files.
 
+For optional image placement, install Pillow as above. Run `python tests/image_mcp.py --http` to check the client, the server and revision handling. Add `python tests/image_mcp.py --render` with Chromium installed to verify the embedded picture in the offline show.
+
 ```sh
 python -m unittest discover -s tests -v
 python tests/mcp_e2e.py
@@ -287,7 +324,7 @@ npm install --prefix ../orbit-apps-test --ignore-scripts @modelcontextprotocol/e
 python tests/apps_bridge.py ../orbit-apps-test
 python -m pip install setuptools wheel
 python tools/build_mcp.py --out-dir dist
-python tests/wheel_install.py dist/orbitcanvas_mcp-0.24.0-py3-none-any.whl
+python tests/wheel_install.py dist/orbitcanvas_mcp-0.25.0-py3-none-any.whl
 ```
 
 The packaged-server smoke test installs into an isolated environment with access to the test interpreter's packages. It runs outside the checkout. The wheel includes the editor and its third-party license files. No user presentations are bundled in the wheel.

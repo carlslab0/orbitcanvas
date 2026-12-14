@@ -136,6 +136,30 @@ class ItemFields(Model):
     underline: bool | None = None
 
 
+class NewPhoto(Model):
+    """Place a new local picture in frame coordinates. Leave h out to keep its proportions."""
+
+    action: Literal["add"]
+    id: Id
+    frameId: Id
+    x: Position
+    y: Position
+    w: Size = 240
+    h: Size | None = None
+    alt: Text
+
+
+class ReplacePhoto(Model):
+    """Change one image and its alternative text while retaining style, story and crop."""
+
+    action: Literal["replace"]
+    id: Id
+    alt: Text
+
+
+PhotoTarget = Annotated[NewPhoto | ReplacePhoto, Field(discriminator="action")]
+
+
 class AddItem(ItemFields):
     """Use local coordinates inside a frame. Text needs text. Direction is for arrows."""
 
@@ -986,6 +1010,36 @@ class _Editor:
                         (pair and pair[0]["id"] in self.edited_frames)):
                     if pair is None or not in_view(*pair, node["target"]):
                         raise ValueError("An effect must target an object in its stop's view.")
+
+
+def place_photo(deck: dict, target: PhotoTarget, image: dict) -> dict:
+    """Use a decoded library image. Raw sources are never accepted as tool arguments."""
+    if type(deck.get("version")) is not int or deck["version"] not in (7, 8):
+        raise ValueError("Open the deck in Orbit and export version 7 or 8 before editing.")
+    try:
+        editor = _Editor(deepcopy(deck))
+        if isinstance(target, NewPhoto):
+            editor.reserve(target.id)
+            frame = _lookup(editor.frames, target.frameId, "frame")
+            h = target.h if target.h is not None else max(1, round(target.w * image["height"] / image["width"], 3))
+            if h > 100_000:
+                raise ValueError("The scaled image is too tall. Reduce the width or set h.")
+            item = {"id": target.id, "type": "image", "x": target.x, "y": target.y,
+                    "w": target.w, "h": h, "color": "#d8d1ee"}
+            frame["items"].append(item)
+            editor.items[target.id] = (frame, item)
+        else:
+            _, item = _lookup(editor.items, target.id, "object")
+            if item.get("type") != "image":
+                raise ValueError("Choose an image to replace.")
+            if item.get("locked") or (item.get("groupId") or "").startswith("chart-"):
+                raise ValueError("Choose an unlocked photo outside of a chart.")
+        item.update(src=image["src"], text=target.alt)
+        editor.edited_items.add(target.id)
+        editor.check_layout()
+        return editor.deck
+    except (KeyError, TypeError, AttributeError, RecursionError, OverflowError) as exc:
+        raise ValueError("Invalid source deck. Re-export it from Orbit before editing.") from exc
 
 
 def apply_operations(deck: dict, operations: list[Operation]) -> dict:

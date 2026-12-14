@@ -15,12 +15,12 @@ from .audit import audit
 from .charts import ChartSpec, build_chart, chart_available, read_chart
 from .native import Style, Template, build_template, style_deck
 from .outline import Outline, build_outline
-from .operations import Batch, apply_operations, operations_adapter
+from .operations import Batch, PhotoTarget, apply_operations, operations_adapter, place_photo
 from .reuse import insert_layout
 from .storage import NAME, Workspace, WorkspaceError, encode
 
 
-VERSION = "0.24.0"
+VERSION = "0.25.0"
 DeckID = Annotated[str, Field(pattern=f"^{NAME}$", description="Bare ID without .orbit.json")]
 ObjectID = Annotated[str, Field(pattern="^[a-zA-Z0-9_-]{1,128}$")]
 Revision = Annotated[str, Field(pattern="^[a-f0-9]{64}$", description="Current revision from a fresh read")]
@@ -95,7 +95,7 @@ def changes(store, deck_id, candidate, mode, expected=None):
     return {"saved": True, **views.summary(saved)}
 
 
-def make_server(store: Workspace, *, port=8765):
+def make_server(store: Workspace, *, port=8765, library=None):
     """Build only the tools authorized for this server process."""
     # Resolve SDK lifespan annotations before pydantic-settings inspects them.
     Settings.model_rebuild()
@@ -191,6 +191,27 @@ def make_server(store: Workspace, *, port=8765):
             return {"deck_id": deck_id, "revision": snapshot.revision, **read_chart(snapshot.deck, group_id)}
 
     if store.writable:
+        if library is not None:
+            @server.tool(annotations=READ)
+            def list_images(offset: Offset = 0, limit: Limit = 20) -> dict[str, Any]:
+                """List image IDs, byte sizes and revisions from the explicitly enabled photo folder."""
+                return library.catalog(offset, limit)
+
+            @server.tool(annotations=EDIT)
+            def place_image(deck_id: DeckID, expected_revision: Revision,
+                            image_id: Annotated[str, Field(min_length=5, max_length=69)],
+                            image_revision: Revision, target: PhotoTarget, mode: Mode) -> dict[str, Any]:
+                """Embed a still image from list_images. Choose add with frameId, x, y or replace with an image object ID.
+                Use alt for the description or an empty string for decoration. Validate first, then commit with both
+                original revisions. Pixels become public slide content. A replaced image keeps its crop and story links.
+                """
+                destination = check_revision(store, deck_id, expected_revision)
+                image = library.load(image_id, image_revision)
+                candidate = place_photo(destination.deck, target, image)
+                result = changes(store, deck_id, candidate, mode, expected_revision)
+                result.update(item_id=target.id, pixels={"width": image["width"], "height": image["height"]})
+                return result
+
         @server.tool(annotations=CREATE)
         def create_deck(deck_id: DeckID, title: Title) -> dict[str, Any]:
             """Create a new blank file, never overwrite. Then use edit_deck to add frames and stops."""

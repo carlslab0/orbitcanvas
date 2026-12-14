@@ -184,3 +184,8 @@
 #workspace-dialog .ws-package select { margin-top:4px; }
 #workspace-package-help:not([hidden]) { display:grid; gap:7px; margin-top:12px; }
 #workspace-package-help code { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+#workspace-dialog #workspace-image-options[hidden] { display:none; }
+#workspace-image-options { border-radius:10px; padding:2px 12px 12px; background:#f6f7fc; margin:9px 0; }
+#workspace-image-options input { display:block; font-size:14px; width:100%; min-width:0; margin-top:5px; }
+#workspace-image-options p { margin:8px 0; font-size:12px; }

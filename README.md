@@ -23,6 +23,8 @@ Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on
 - Search, sort, star and file local decks in folders. The organization stays in the browser. The optional [MCP server](MCP.md) can edit timings, playback flags and series data.
 - The [release notes](RELEASE.md) cover compatibility and known limits. The in-app Help has step-by-step instructions.
 
+The [MCP guide](MCP.md#place-a-photo-from-a-separate-folder) explains how to let a local client place images from a separate folder. This option requires Pillow, edit access and a folder explicitly selected for sharing. It is off by default.
+
 ## Orbit 0.11 · Interactive MCP
 
 - Open **Project menu → MCP workspace → Story map** for an offline preview of the route in the current project. In a connected client, call `show_story` for the same interactive map of a workspace file. Clients without MCP Apps get a text outline.

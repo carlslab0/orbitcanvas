@@ -85,6 +85,7 @@ async def exercise(folder, transport, render):
         print('PASS MCP handshake', handshake.protocolVersion, handshake.serverInfo.version)
         tools = {t.name: t for t in (await client.list_tools()).tools}
         assert tools['edit_deck'].annotations.destructiveHint
+        assert 'list_images' not in tools and 'place_image' not in tools
         assert 'operations' in tools['edit_deck'].inputSchema['properties']
         assert 'preview_stop' in tools if render else 'preview_stop' not in tools
         assert len((await client.list_resource_templates()).resourceTemplates) >= 3
