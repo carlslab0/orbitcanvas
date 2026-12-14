@@ -37,6 +37,9 @@ def variety(page, seed):
         frame = dict(id='frame' + suffix, theme=theme, x=i*1500, y=rng.randint(-350, 350), w=960,
                      h=540, title=rng.choice(['New ideas', 'Summer • 2026', 'Where next?', 'The team']),
                      eyebrow=f'Case {seed} / {i+1}', items=[])
+        frame['headings'] = {'title': dict(x=6+(seed%5),y=18,width=70,size=44+(seed%12),
+                                          align=['left','center','right'][(seed+i)%3],
+                                          bold=bool(seed%2),italic=bool((seed+i)%2))}
         frames.append(frame)
         story.append(dict(type='stop', id='go'+suffix, target=dict(type='frame', frameId=frame['id']),
                           notes='PRIVATE NOTES'))
@@ -56,7 +59,10 @@ def variety(page, seed):
         add('line', 450, 413, 125, rng.randrange(3, 9), rotation=rng.randrange(-30,31))
         add('drawing', 613, 366, 90, 90, variant=marks[(seed*5+i)%len(marks)], strokeWidth=rng.randint(1,6))
         add('image', 735, 235, 138, 195, src=photo['src'], cropX=rng.randint(0,100), zoom=rng.randint(100,155),
-            flipX=bool(seed%2), rotation=rng.randrange(-15,16))
+            flipX=bool(seed%2), flipY=bool(seed%3), rotation=rng.randrange(-15,16),
+            mask=['round','oval','diamond','hexagon','arch'][(seed+i)%5],
+            filter=['mono','sepia','vivid','warm','cool'][(seed+2*i)%5],
+            brightness=75+seed%51,contrast=60+seed%75,cropY=rng.randint(0,100))
     story.append(dict(id='wide', type='stop', target=dict(type='wide', frameIds=[f['id'] for f in frames])))
     story.append(dict(id='zoom', type='stop', target=dict(type='object', frameId='frame-1',itemId='item-2-1')))
     return dict(title='Comparison '+str(seed), version=8, frames=frames, story=story)

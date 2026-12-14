@@ -1,4 +1,4 @@
-# Orbit 0.20.0 · Movable frame headings
+# Orbit 0.21.0 · Photo editing
 
 This release brings the offline editor, presenter, export tools and optional local MCP server together on the main branch. Orbit is free software under the MIT license.
 
@@ -18,6 +18,10 @@ This release brings the offline editor, presenter, export tools and optional loc
 - Deleting a focused story row preserves its frame. Keyboard nudges can carry objects out to the free canvas without breaking their close-ups. Undo cancels a stale region draft. Offscreen links and media no longer pull the camera out of position when tabbing.
 - During offline playback, a frame outside the route opens as a temporary detail. Previous or Next returns to the same reveal.
 - The [MCP guide](MCP.md) covers typed timing, media and chart edits, the interactive story map and optional local rendering. No model or account is required to edit in the browser.
+
+## New in 0.21
+
+Double-click or double-tap a photo to position it by dragging, mask it with one of five shapes, change its colors or replace it without breaking the story. Mirroring keeps the same crop in view. The optional MCP server can edit the same settings. Photos in editable projects and HTML presentations still include the pixels you cropped out.
 
 ## New in 0.20
 

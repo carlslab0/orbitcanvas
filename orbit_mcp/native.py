@@ -14,7 +14,7 @@ Template = Literal["mind-map", "portfolio", "roadmap", "lesson", "report", "work
 
 _ROOT = Path(__file__).resolve().parents[1]
 _MODULES = ("orbit_mcp/native.mjs", "charts.js", "flightpath.js", "templates.js", "model.js", "story.js",
-            "richtext.js", "drawing.js", "animation.js", "stylesets.js")
+            "richtext.js", "drawing.js", "photo.js", "animation.js", "stylesets.js")
 
 
 @lru_cache(maxsize=1)

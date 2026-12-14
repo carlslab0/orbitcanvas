@@ -1,3 +1,5 @@
+import { clipPicture } from './photo.js';
+
 // Export only the painted public stop. The editable project and private notes
 // never enter this module. CSS pixels at 96 dpi map 1280 × 720 to LAYOUT_WIDE.
 const inch = px => px / 96;
@@ -73,15 +75,24 @@ function picture(img, box, transparency) {
   const fit = css.objectFit === 'cover' ? Math.max : Math.min;
   const scale = fit(w / img.naturalWidth, h / img.naturalHeight) * zoom;
   const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
-  const [sx, sy = sx] = css.scale.split(' ').map(Number);
+  const mask = img.parentElement.dataset.photoMask;
+  const [sx, sy = sx] = getComputedStyle(img.parentElement).scale.split(' ').map(Number);
   const density = Math.min(1.5, Math.sqrt(1000000 / (w * h)));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(w * density));
   canvas.height = Math.max(1, Math.round(h * density));
   const ctx = canvas.getContext('2d');
   ctx.scale(canvas.width / w, canvas.height / h);
-  ctx.translate(u * w, v * h);
+  if (css.filter !== 'none') {
+    // Older engines leave filtered images in the public slide raster.
+    if (!('filter' in ctx)) return;
+    ctx.filter = css.filter;
+  }
+  if (mask === 'round' && !ctx.roundRect) return;
+  clipPicture(ctx, mask, w, h);
+  ctx.translate(sx < 0 ? w : 0, sy < 0 ? h : 0);
   ctx.scale(sx < 0 ? -1 : 1, sy < 0 ? -1 : 1);
+  ctx.translate(u * w, v * h);
   ctx.drawImage(img, -u * dw, -v * dh, dw, dh);
   const data = canvas.toDataURL('image/png');
   const altText = clean(img.alt) || 'Orbit picture';

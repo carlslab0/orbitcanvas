@@ -1,5 +1,6 @@
 """Small public projections. Never serialize a whole deck into a tool response."""
-from collab import audience_deck, pick as public_fields, project_background, project_headings
+from collab import (audience_deck, pick as public_fields, project_background,
+                    project_headings, project_image_style)
 from .operations import visible_bounds
 from .storage import Snapshot, WorkspaceError
 
@@ -76,7 +77,15 @@ def inspect_frame(snapshot, frame_id, offset=0, limit=20):
     for item in objects["entries"]:
         out = pick(item, "id type x y w h color direction align spacing fontSize weight rotation "
                          "opacity jumpId fontFamily italic underline lineHeight valign groupId locked "
-                         "zoom cropX cropY flipX flipY variant strokeWidth strokeColor")
+                         "variant strokeWidth strokeColor")
+        if item["type"] == "image":
+            for key in ("zoom", "cropX", "cropY"):
+                if type(item.get(key)) in (int, float):
+                    out[key] = item[key]
+            for key in ("flipX", "flipY"):
+                if type(item.get(key)) is bool:
+                    out[key] = item[key]
+            project_image_style(item, out)
         if item["type"] in ("audio", "video"):
             out.update(pick(item, "clipStart clipEnd"))
             for flag in ("playOnEntry", "loop", "muted"):

@@ -211,3 +211,7 @@ Check `tests/movie.py` for decoded colors, timing and audio. Run `tests/video_sh
 ## Movable frame headings · v0.20.0
 
 Check `tests/headings.py` for direct heading editing at phone and desktop sizes, preview drag, undo, reset and player rendering. `tests/test_heading_styles.py` covers the optional fields in the deck parser, MCP and viewer projection. Older editors can omit this formatting when saving.
+
+## Photo editing · v0.21.0
+
+Check `tests/photo.py` for gestures, mirrored crop, masks, filtered PowerPoint pictures, replacement and file safety. Run `tests/test_image_styles.py` with unittest to check the MCP round trip. The original image is preserved in editable and HTML files.

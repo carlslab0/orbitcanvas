@@ -14,7 +14,7 @@ The release kit contains the editor, a Python wheel, an example deck folder and 
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install orbitcanvas_mcp-0.20.0-py3-none-any.whl
+.venv/bin/python -m pip install orbitcanvas_mcp-0.21.0-py3-none-any.whl
 .venv/bin/orbit-mcp --workspace decks --check
 .venv/bin/orbit-mcp --workspace decks --print-config
 ```
@@ -23,7 +23,7 @@ python3 -m venv .venv
 
 ```powershell
 py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.20.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.21.0-py3-none-any.whl
 .venv\Scripts\orbit-mcp.exe --workspace decks --check
 .venv\Scripts\orbit-mcp.exe --workspace decks --print-config
 ```
@@ -287,7 +287,17 @@ npm install --prefix ../orbit-apps-test --ignore-scripts @modelcontextprotocol/e
 python tests/apps_bridge.py ../orbit-apps-test
 python -m pip install setuptools wheel
 python tools/build_mcp.py --out-dir dist
-python tests/wheel_install.py dist/orbitcanvas_mcp-0.20.0-py3-none-any.whl
+python tests/wheel_install.py dist/orbitcanvas_mcp-0.21.0-py3-none-any.whl
 ```
 
 The packaged-server smoke test installs into an isolated environment with access to the test interpreter's packages. It runs outside the checkout. The wheel includes the editor and its third-party license files. No user presentations are bundled in the wheel.
+
+## Edit existing photos
+
+Use `set_image` with an image object ID from `inspect_frame`. Keep the same picture, object identity, alt text and story links. For example, set a crop, shape and a warmer tone in one operation.
+
+```json
+{"op":"set_image","id":"portrait","zoom":155,"cropX":34,"cropY":60,"mask":"arch","filter":"warm","brightness":105,"contrast":95}
+```
+
+Zoom from 100 to 600 percent. Place the focal point with `cropX` and `cropY` from 0 to 100, measured before `flipX` and `flipY`. The shape can be `round`, `oval`, `diamond`, `hexagon` or `arch`. Filters are `mono`, `sepia`, `vivid`, `cool` and `warm`. Brightness and contrast accept integers from 0 to 200. Omit a setting to keep it. Pass null to clear a setting or `"reset":true` to clear all edits before applying new ones. To fit the full picture, clear all three crop values. HTML and project files retain the full original image.

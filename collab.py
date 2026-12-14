@@ -18,6 +18,9 @@ from urllib.parse import parse_qs, urlsplit
 Font = Literal["system-ui", "Georgia", "Verdana", "Arial", "Courier New",
                "Trebuchet MS", "Times New Roman"]
 
+ImageMask = Literal["round", "oval", "diamond", "hexagon", "arch"]
+ImageFilter = Literal["mono", "sepia", "vivid", "cool", "warm"]
+
 MAX_BODY = 26 * 1024 * 1024
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS decks(
@@ -123,6 +126,19 @@ def project_background(source, target):
         if kind == "gradient":
             number("angle", 135, 360)
     target["backdrop"] = clean
+
+
+def project_image_style(source, target):
+    """Expose named effects and percentages only. Legacy crop fields are unchanged."""
+    for key, choices in (("mask", ImageMask), ("filter", ImageFilter)):
+        if key in source:
+            require(source[key] in get_args(choices))
+            target[key] = source[key]
+    for key in ("brightness", "contrast"):
+        if key in source:
+            value = source[key]
+            require(type(value) is int and 0 <= value <= 200)
+            target[key] = value
 
 
 def project_headings(source, target):
@@ -248,6 +264,8 @@ def audience_deck(deck):
             if kind == "drawing":
                 fields += " variant ink strokeWidth strokeColor"
             visible = pick(item, fields)
+            if kind == "image":
+                project_image_style(item, visible)
             if kind in ("audio", "video"):
                 for option in ("loop", "muted", "playOnEntry"):
                     if item.get(option) is True:

@@ -1,3 +1,4 @@
+import { photoEffects } from './photo.js';
 import { normalizeRuns } from './richtext.js';
 import { normalizeDrawing } from './drawing.js';
 import { DEFAULT_MOVE } from './story.js';
@@ -218,6 +219,7 @@ export function newItem(type, properties = {}) {
     if (['top', 'middle', 'bottom'].includes(properties.valign)) item.valign = properties.valign;
   }
   if (type === 'image') {
+    Object.assign(item, photoEffects(properties));
     if (properties.flipX === true) item.flipX = true;
     if (properties.flipY === true) item.flipY = true;
   }

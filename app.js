@@ -1,4 +1,5 @@
 import { openVersions } from './versions.js';
+import { editPhoto, photoMarkup } from './photo.js';
 import { editHeadings, headingMarkup } from './headings.js';
 import { openBackdrop } from './backdrop.js';
 import { setupStyles, styleFontStack } from './stylesets.js';
@@ -357,7 +358,7 @@ function addStyleControls(frame, item) {
   ];
   const toggles = text ? { italic: 'Italic', underline: 'Underline' } : { flipX: 'Flip across', flipY: 'Flip vertically' };
   group.innerHTML = '<h3>' + (text ? 'Typography' : 'Crop image') + '</h3>' +
-    (text ? selectField('Font', 'fontFamily', FONT_FAMILIES, item.fontFamily) : '') +
+    (text ? selectField('Font', 'fontFamily', FONT_FAMILIES, item.fontFamily) : actionButton('edit-photo', 'image', 'Crop, shape and color')) +
     '<div class="geometry-grid">' + fields.map(([key, label, initial, min]) =>
       field(label, key, item[key] ?? initial, { type: 'number', min })).join('') +
     (text ? selectField('Alignment', 'align', ['left', 'center', 'right'], item.align) +
@@ -389,6 +390,7 @@ function addStyleControls(frame, item) {
     };
     byId('paste-style').onclick = () => mutate(() => Object.assign(item, copiedStyle));
   } else {
+    byId('edit-photo').onclick = () => changePhoto(item);
     byId('reset-crop').onclick = () => mutate(() => {
       for (const key of ['zoom', 'cropX', 'cropY', 'flipX', 'flipY']) delete item[key];
     });
@@ -625,27 +627,23 @@ function itemMarkup(item, editing) {
     (item.fontSize ? 'font-size:' + px(item.fontSize) + ';' : '') +
     (item.weight ? 'font-weight:' + item.weight + ';' : '') +
     'letter-spacing:' + px(item.spacing ?? 0) + ';text-align:' + (item.align ?? 'left');
-  const focus = (item.cropX ?? 50) + '% ' + (item.cropY ?? 50) + '%';
-  const crop = item.zoom || item.cropX != null || item.cropY != null
-    ? 'object-fit:cover;object-position:' + focus + ';transform-origin:' + focus + ';transform:scale(' + ((item.zoom ?? 100) / 100) + ')' : '';
   const color = item.type === 'text' ? 'color' : item.type === 'arrow' ? '--arrow-color' :
     item.type === 'drawing' ? '--drawing-fill' : 'background-color';
   const geometry = (item.rotation ? 'transform:rotate(' + item.rotation + 'deg);' : '') +
     (item.opacity != null ? '--item-opacity:' + item.opacity / 100 + ';' : '');
-  const flip = item.flipX || item.flipY ? ';scale:' + (item.flipX ? -1 : 1) + ' ' + (item.flipY ? -1 : 1) : '';
   const link = item.jumpId ? 'data-jump-id="' + escapeHtml(item.jumpId) + '"' :
     item.href ? 'data-link="' + escapeHtml(item.href) + '"' : '';
   const accessible = link && !editing ? 'role="link" tabindex="0" aria-label="' +
     escapeHtml(item.text || (item.href ? 'Open website' : 'Jump to story stop')) + '"' : '';
   const content = item.type === 'image' && item.src
-    ? `<img style="${crop}${flip}" src="${escapeHtml(item.src)}" alt="${escapeHtml(item.text)}" draggable="false" referrerpolicy="no-referrer">`
+    ? photoMarkup(item, escapeHtml)
     : item.type === 'drawing' ? drawingMarkup(item)
     : item.type === 'audio' || item.type === 'video' ? mediaMarkup(item, editing)
     : item.type === 'text' ? textMarkup(item) : '';
   return `<div class="frame-item item-${item.type}${selected ? ' selected' : ''}" data-item-id="${item.id}" ${item.groupId ? 'data-group-id="' + escapeHtml(item.groupId) + '"' : ''} ${link} ${accessible}
     ${item.type === 'drawing' ? `data-variant="${escapeHtml(item.variant || '')}"` : ''}
     ${item.type === 'arrow' ? `data-direction="${item.direction}"` : ''}
-    style="left:${px(item.x)};top:${px(item.y)};width:${px(item.w)};height:${px(item.h)};${color}:${item.color};${geometry}${typography}">${content}</div>`;
+    style="left:${px(item.x)};top:${px(item.y)};width:${px(item.w)};height:${px(item.h)};${color}:${item.type === 'image' && item.src ? 'transparent' : item.color};${geometry}${typography}">${content}</div>`;
 }
 
 function pathMarkup() {
@@ -698,6 +696,24 @@ function renderConnections(scope, editing) {
       markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L12 6 L0 12 Z"/></marker></defs>
     ${connections}
   </svg>`;
+}
+
+function changePhoto(item) {
+  if (!item || item.locked) return;
+  editPhoto(item, icon, (keys, patch) => {
+    if (!deck.frames.some(frame => frame.items.includes(item))) {
+      return 'This project changed. Open the image editor again.';
+    }
+    const size = new Blob([JSON.stringify(deck, null, 2)]).size;
+    const added = (patch.src?.length || 0) - (item.src?.length || 0);
+    if (added > 0 && size + added + 512 > 25 * 1024 * 1024) {
+      return 'That replacement would exceed the 25 MB project limit. Choose a smaller image.';
+    }
+    mutate(() => {
+      for (const key of keys) delete item[key];
+      Object.assign(item, patch);
+    });
+  });
 }
 
 function changeHeadings(frame, field = 'title') {
@@ -1550,6 +1566,8 @@ function quickActions(x, y, target) {
         commands.push(['edit', 'chart', 'Edit chart', () => charts.open(frame, item.groupId)]);
       } else if (items.length === 1 && item.type === 'text') {
         commands.push(['edit', 'text', 'Edit text', () => editCanvasText(item)]);
+      } else if (items.length === 1 && item.type === 'image') {
+        commands.push(['edit', 'image', 'Edit image', () => changePhoto(item)]);
       }
       action('zoom', 'fit', 'Add zoom stop');
       action('duplicate', 'copy', 'Duplicate', 'Ctrl D');
@@ -3206,13 +3224,14 @@ function finishDrag(event) {
     render();
   }
   drag = undefined;
-  if (text?.type !== 'text') {
+  if (!['text', 'image'].includes(text?.type)) {
     lastTextTap = undefined;
     return;
   }
   if (lastTextTap?.id === text.id && event.timeStamp - lastTextTap.time < 400) {
     lastTextTap = undefined;
-    editSelectedText();
+    if (text.type === 'image') changePhoto(text);
+    else editSelectedText();
   } else {
     lastTextTap = { id: text.id, time: event.timeStamp };
   }

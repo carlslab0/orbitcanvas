@@ -6,7 +6,7 @@ from copy import deepcopy
 from math import cos, radians, sin
 from typing import Annotated, Literal
 
-from collab import Font, embedded_photo
+from collab import Font, ImageFilter, ImageMask, embedded_photo
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 
@@ -248,6 +248,36 @@ class MoveLayer(Model):
         return self
 
 
+class SetImage(Model):
+    """Style an existing unlocked image without changing its source or dimensions.
+    Omit settings to keep them, or set one to null to clear it. Reset clears all
+    image styles before applying any other settings in this operation.
+    """
+
+    model_config = ConfigDict(json_schema_extra={"minProperties": 3})
+    op: Literal["set_image"]
+    id: Id
+    reset: bool = False
+    zoom: float | None = Field(default=None, ge=100, le=600, description="Crop zoom in percent.")
+    cropX: float | None = Field(default=None, ge=0, le=100, description="Horizontal focal point in percent.")
+    cropY: float | None = Field(default=None, ge=0, le=100, description="Vertical focal point in percent.")
+    flipX: bool | None = None
+    flipY: bool | None = None
+    mask: ImageMask | None = None
+    filter: ImageFilter | None = None
+    brightness: int | None = Field(default=None, ge=0, le=200, description="Percent. 100 is neutral.")
+    contrast: int | None = Field(default=None, ge=0, le=200, description="Percent. 100 is neutral.")
+
+    @model_validator(mode="after")
+    def require_setting(self):
+        if not self.reset and not self.model_fields_set.difference({"op", "id", "reset"}):
+            raise ValueError("Provide at least one image setting or reset=true.")
+        return self
+
+
+_IMAGE_FIELDS = tuple(key for key in SetImage.model_fields if key not in ("op", "id", "reset"))
+
+
 class SetMedia(Model):
     """Set playback on an unlocked audio or video item. Specify at least one flag.
     Omitted flags stay unchanged. False restores the manual, unmuted, single-play defaults.
@@ -415,7 +445,7 @@ class AddEffect(Timing):
 Operation = Annotated[
     SetTitle | AddCanvas | AddFrame | UpdateFrame | SetHeading | AddItem | UpdateItem |
     GroupItems | UngroupItems | TranslateItems | MoveLayer | SetBackground |
-    SetMedia | LinkItem | AddConnection | AddSection | UpdateSection | AddStop |
+    SetImage | SetMedia | LinkItem | AddConnection | AddSection | UpdateSection | AddStop |
     UpdateStop | MoveStory | ReorderStory | AddEffect | TimeEffect,
     Field(discriminator="op"),
 ]
@@ -468,6 +498,25 @@ def _format_runs(text: str, runs: list[dict]) -> list[dict]:
             result.append({"start": start, "end": end, **style})
         previous_end, previous_style = end, style
     return result
+
+
+def _style_image(item: dict, op: SetImage) -> None:
+    if item["type"] != "image":
+        raise ValueError("Choose an image object for image settings.")
+    if item.get("locked"):
+        raise ValueError("Unlock the image in Orbit before editing it.")
+    group = item.get("groupId")
+    if isinstance(group, str) and group.startswith("chart-") and item["id"].startswith("plot-"):
+        raise ValueError("Use edit_chart to keep chart data and artwork in sync.")
+
+    for key in _IMAGE_FIELDS:
+        if not op.reset and key not in op.model_fields_set:
+            continue
+        value = getattr(op, key)
+        if value is None or value is False or (key in ("brightness", "contrast") and value == 100):
+            item.pop(key, None)
+        else:
+            item[key] = value
 
 
 def _item_patch(item: dict, patch: dict) -> None:
@@ -789,6 +838,10 @@ class _Editor:
             self.set_background(op)
         elif isinstance(op, AddItem):
             self.add_item(op)
+        elif isinstance(op, SetImage):
+            _, item = _lookup(self.items, op.id, "object")
+            _style_image(item, op)
+            self.edited_items.add(op.id)
         elif isinstance(op, (UpdateItem, SetMedia)):
             _, item = _lookup(self.items, op.id, "object")
             if isinstance(op, SetMedia):
