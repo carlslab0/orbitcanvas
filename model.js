@@ -302,8 +302,16 @@ export function newSection(title = 'Untitled section') {
   return { type: 'section', id: makeId('section'), title, children: [] };
 }
 
-export function newConnection(from, to, label = '') {
-  return { id: makeId('connection'), from, to, label };
+export function newConnection(from, to, label = '', style = {}) {
+  const edge = { id: makeId('connection'), from, to, label };
+  if (typeof style.color === 'string' && /^#[a-f\d]{6}$/i.test(style.color)) edge.color = style.color;
+  if (['both','none'].includes(style.heads)) edge.heads = style.heads;
+  if (['dashed','dotted'].includes(style.dash)) edge.dash = style.dash;
+  if (Number.isInteger(style.weight) && style.weight >= 1 && style.weight <= 16 && style.weight !== 4) {
+    edge.weight = style.weight;
+  }
+  if (Number.isInteger(style.bend) && style.bend && Math.abs(style.bend) <= 100) edge.bend = style.bend;
+  return edge;
 }
 
 function normalizeMove(value) {
@@ -367,7 +375,7 @@ export function parseDeck(text) {
   const connections = [];
   for (const source of Array.isArray(document.connections) ? document.connections : []) {
     if (!isRecord(source) || source.from === source.to || !frameIds.has(source.from) || !frameIds.has(source.to)) continue;
-    const connection = newConnection(source.from, source.to, stringOr(source.label).slice(0, 60));
+    const connection = newConnection(source.from, source.to, stringOr(source.label).slice(0, 60), source);
     connection.id = reserveId(source.id, connection.id, ids);
     connections.push(connection);
   }

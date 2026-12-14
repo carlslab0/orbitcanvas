@@ -59,6 +59,7 @@ export function paintView(stage, view, cursor, width, height, revealAll = false,
   const x = width / 2 - (rect.x + rect.w / 2) * scale;
   const y = height / 2 - (rect.y + rect.h / 2) * scale;
   const world = stage.querySelector('.world');
+  world.style.setProperty('--edge-font', 13 / scale + 'px');
   world.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
   stage.classList.toggle('is-group', wide && !view.overview);
   stage.classList.toggle('is-overview', !!view.overview);

@@ -28,7 +28,7 @@ import {
   loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
 } from './model.js';
 import {
-  DEFAULT_MOVE, cameraFlight, boundsForFrames, canvasBoxes, frameStop, motionCurve, pointOnCurve,
+  DEFAULT_MOVE, cameraFlight, boundsForFrames, connectedBounds, connectionRoute, connectionLabelSize, canvasBoxes, frameStop, motionCurve, pointOnCurve,
   storyEntries, storySteps, viewForStop, visualBox,
 } from './story.js';
 import { EFFECT_LABELS, objectsInStop, timelineForStop, visibilityAt } from './animation.js';
@@ -656,46 +656,35 @@ function pathMarkup() {
   }).join('');
 }
 
-function connectionLine(from, to) {
-  const a = { x: from.x + from.w / 2, y: from.y + from.h / 2 };
-  const b = { x: to.x + to.w / 2, y: to.y + to.h / 2 };
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const length = Math.hypot(dx, dy);
-  const fromFraction = Math.min(from.w / (2 * Math.abs(dx)), from.h / (2 * Math.abs(dy)));
-  const toFraction = Math.min(to.w / (2 * Math.abs(dx)), to.h / (2 * Math.abs(dy)));
-  if (length * (1 - fromFraction - toFraction) > 16) {
-    const spacing = 3 / length;
-    const start = { x: a.x + dx * (fromFraction + spacing), y: a.y + dy * (fromFraction + spacing) };
-    const end = { x: b.x - dx * (toFraction + spacing), y: b.y - dy * (toFraction + spacing) };
-    return { d: `M${start.x} ${start.y} L${end.x} ${end.y}`, x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
-  }
-  const height = Math.min(from.y, to.y) - 65;
-  const x = (a.x + b.x) / 2;
-  const startX = a.x - Math.min(20, from.w / 4);
-  const endX = b.x + Math.min(20, to.w / 4);
-  const middle = pointOnCurve({
-    start: { x: startX, y: from.y - 3 }, end: { x: endX, y: to.y - 3 }, control: { x, y: height },
-  }, 0.5);
-  return { d: `M${startX} ${from.y - 3} Q${x} ${height} ${endX} ${to.y - 3}`, ...middle };
+function connectionTip(pt, control, weight) {
+  const size = 8 + weight;
+  const angle = Math.atan2(pt.y - control.y,pt.x - control.x) * 180 / Math.PI;
+  return `<path class="connection-tip" fill="currentColor"
+    transform="translate(${pt.x} ${pt.y}) rotate(${angle})" d="M1 0 L-${size} ${size*.6} L-${size} -${size*.6} Z"/>`;
 }
 
-function renderConnections(scope, editing) {
+function renderConnections(editing) {
   const frames = new Map(deck.frames.map((frame) => [frame.id, frame]));
   const connections = deck.connections.map((connection) => {
-    const { d, x, y } = connectionLine(frames.get(connection.from), frames.get(connection.to));
+    const { start, control, end, x, y, length } = connectionRoute(frames.get(connection.from), frames.get(connection.to), connection.bend);
+    const d = `M${start.x} ${start.y} Q${control.x} ${control.y} ${end.x} ${end.y}`;
     const active = editing && connection.id === selectedConnectionId;
-    return `<g class="connection${active ? ' selected' : ''}" data-connection-id="${connection.id}" data-from="${connection.from}" data-to="${connection.to}">
-      <path class="connection-line" d="${d}" marker-end="url(#arrowhead-${scope})"/>
+    const weight = connection.weight ?? 4;
+    const dash = connection.dash === 'dotted' ? 'stroke-linecap="round" stroke-dasharray="0 ' + (weight*2.7) + '"'
+      : connection.dash === 'dashed' ? 'stroke-dasharray="' + (weight*3.5) + ' ' + (weight*2) + '"' : '';
+    const ink = connection.color ? 'style="color:' + connection.color + '"' : '';
+    return `<g class="connection${active ? ' selected' : ''}" data-connection-id="${connection.id}" data-from="${connection.from}" data-to="${connection.to}" ${ink}>
+      <path class="connection-line" d="${d}" style="stroke-width:${weight}" ${dash}/>
+      ${connection.heads !== 'none' ? connectionTip(end,control,weight) : ''}
+      ${connection.heads === 'both' ? connectionTip(start,control,weight) : ''}
       ${editing ? `<path class="connection-hit" d="${d}"/>` : ''}
-      ${connection.label ? `<text x="${x}" y="${y - 10}" text-anchor="middle">${escapeHtml(connection.label)}</text>` : ''}
+      ${connection.label ? `<text x="${x}" y="${y - weight/2}" dy="-.72em" text-anchor="middle" style="--label-max:${connectionLabelSize(length,connection.label)}px">${escapeHtml(connection.label)}</text>` : ''}
+      ${active && tool === 'select' ? `<g class="connection-grip" transform="translate(${x} ${y}) scale(${1/camera.scale})">
+        <circle r="16" fill="transparent"/><circle r="7" stroke-width="2.5" stroke="currentColor" fill="white"/>
+        <circle r="3" fill="currentColor"/></g>` : ''}
     </g>`;
   }).join('');
-  return `<svg class="connection-layer${editing ? ' editable' : ''}" aria-hidden="true" width="1" height="1">
-    <defs><marker id="arrowhead-${scope}" markerWidth="12" markerHeight="12" refX="10" refY="6"
-      markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L12 6 L0 12 Z"/></marker></defs>
-    ${connections}
-  </svg>`;
+  return `<svg class="connection-layer${editing ? ' editable' : ''}" aria-hidden="true" width="1" height="1">${connections}</svg>`;
 }
 
 function changePhoto(item) {
@@ -812,7 +801,7 @@ function renderWorld(target, editing) {
   if (region) {
     handle += `<div class="region-outline" aria-hidden="true" style="left:${px(region.x)};top:${px(region.y)};width:${px(region.w)};height:${px(region.h)}"></div>`;
   }
-  target.innerHTML = route + renderConnections(target.id, editing) + deck.frames.map((frame) => {
+  target.innerHTML = route + renderConnections(editing) + deck.frames.map((frame) => {
     const selected = editing && !selectedStoryId && !selectedConnectionId && (frame.id === selectedFrameId || frameSet.has(frame.id));
     const item = selected ? selectedItem() : undefined;
     const picked = editing && (tool === 'path'
@@ -1172,18 +1161,61 @@ function bindEffectRow(stop, row, effect, index) {
 
 function renderConnectionInspector(connection) {
   const title = (id) => escapeHtml(deck.frames.find((frame) => frame.id === id)?.title || 'Untitled frame');
+  const direction = connection.heads === 'both' ? '↔' : connection.heads === 'none' ? '–' : '→';
+  const select = (name, key, values, active) => `<label class="field-label"><span>${name}</span>
+    <select id="connection-${key}">${Object.entries(values).map(([v,label]) =>
+      `<option value="${v}"${active === v ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
   inspector.innerHTML = `<div class="field-group">
     <h3>Frame connection</h3>
-    <p class="connection-endpoints">${title(connection.from)} → ${title(connection.to)}</p>
+    <p class="connection-endpoints">${title(connection.from)} ${direction} ${title(connection.to)}</p>
     ${field('Label', 'connection-label', connection.label, { maxLength: 60 })}
+    <div class="geometry-grid">
+      ${select('Arrows','heads',{ end:'One way', both:'Both ways', none:'None' },connection.heads)}
+      ${select('Line','dash',{ solid:'Solid',dashed:'Dashed',dotted:'Dotted' },connection.dash)}
+      ${field('Thickness', 'connection-weight', connection.weight ?? 4, {type:'number',min:1})}
+      ${field('Bend (%)', 'connection-bend', connection.bend ?? 0, {type:'number',min:-100})}
+    </div>
+    <p class="inspector-hint">Drag the dot on the line to bend it. Set Bend to 0 to straighten it.</p>
+    <div class="geometry-grid">
+      ${field('Color', 'connection-color', connection.color || '#6848ce', {type:'color'})}
+      <button class="secondary-button" id="connection-auto" aria-pressed="${!connection.color}">Auto color</button>
+    </div>
+  </div><div class="field-group">
     <div class="action-grid">
       ${actionButton('reverse-connection', 'arrow-left', 'Reverse arrow')}
       ${actionButton('delete-connection', 'trash', 'Delete arrow')}
     </div>
   </div>`;
   bindField('connection-label', connection, 'label');
+  const settings = { heads:'end', dash:'solid', weight:4, bend:0 };
+  for (const [key,initial] of Object.entries(settings)) {
+    const input = byId('connection-' + key);
+    if (input.type === 'number') input.max = key === 'weight' ? 16 : 100;
+    input.onchange = () => {
+      const current = connection[key] ?? initial;
+      const value = input.type === 'number' ? (input.value ? Math.round(clamp(+input.value, +input.min, +input.max)) : current) : input.value;
+      input.value = value;
+      if (value !== current) mutate(() => {
+        if (value === initial) delete connection[key];
+        else connection[key] = value;
+        if (key === 'heads') {
+          const line = inspector.querySelector('.connection-endpoints');
+          line.innerHTML = title(connection.from) + ({end:' → ',both:' ↔ ',none:' – '})[value] + title(connection.to);
+        }
+      }, false);
+    };
+  }
+  byId('connection-color').onchange = e => {
+    const color = e.target.value;
+    if (color !== connection.color) mutate(() => { connection.color = color; }, false);
+    byId('connection-auto').setAttribute('aria-pressed','false');
+  };
+  byId('connection-auto').onclick = () => {
+    if (connection.color) mutate(() => { delete connection.color; });
+  };
   byId('reverse-connection').onclick = () => mutate(() => {
     [connection.from, connection.to] = [connection.to, connection.from];
+    if (connection.bend) connection.bend *= -1;
   });
   byId('delete-connection').onclick = deleteSelection;
 }
@@ -1437,6 +1469,7 @@ function render(inspect = true) {
 }
 
 function transform(target, view) {
+  target.style.setProperty('--edge-font', px(13 / view.scale));
   target.style.transform = `translate(${px(view.x)}, ${px(view.y)}) scale(${view.scale})`;
 }
 
@@ -1458,13 +1491,15 @@ function updateCamera() {
   world.querySelectorAll('.bend-handle, .transform-controls').forEach((handle) => {
     handle.style.setProperty('--handle-scale', 1 / camera.scale);
   });
+  const grip = world.querySelector('.connection-grip');
+  if (grip) grip.setAttribute('transform',grip.getAttribute('transform').replace(/scale\([^)]+\)/,'scale(' + 1/camera.scale + ')'));
   byId('zoom-level').textContent = `${Math.round(camera.scale * 100)}%`;
   renderMinimap();
 }
 
 function fitCanvas() {
   showContext = true;
-  camera = fitView(viewport, boundsForFrames(deck.frames), 40, 0.95);
+  camera = fitView(viewport, connectedBounds(deck), 40, 0.95);
   if (!deck.frames.length) camera.scale = 1;
   updateCamera();
 }
@@ -2942,7 +2977,15 @@ viewport.addEventListener('pointerdown', (event) => {
     return;
   }
   if (!hand && tool === 'select' && connectionId) {
-    selectConnection(connectionId);
+    if (connectionId === selectedConnectionId && event.target.closest('.connection-grip')) {
+      const connection = selectedConnection();
+      const from = deck.frames.find(f => f.id === connection.from);
+      const to = deck.frames.find(f => f.id === connection.to);
+      const {normal, length} = connectionRoute(from, to, connection.bend);
+      drag = { id:event.pointerId, startX:event.clientX, startY:event.clientY, connection, normal,
+        length, moving:[], bend:connection.bend ?? 0 };
+      viewport.setPointerCapture(event.pointerId);
+    } else selectConnection(connectionId);
     return;
   }
   if (tool === 'path' && !pan && !bending) {
@@ -3093,7 +3136,12 @@ viewport.addEventListener('pointermove', (event) => {
     else drag.transform.resize(worldPoint(event), event.shiftKey);
   } else if (drag.normal) {
     const displacement = (dx * drag.normal.x + dy * drag.normal.y) / camera.scale;
-    drag.target.transition.bend = Math.round(clamp(drag.bend + displacement, -2000, 2000));
+    if (drag.connection) {
+      const bend = Math.round(clamp(drag.bend + displacement * 100 / drag.length, -100, 100));
+      if (bend) drag.connection.bend = bend;
+      else delete drag.connection.bend;
+      if (byId('connection-bend')) byId('connection-bend').value = bend;
+    } else drag.target.transition.bend = Math.round(clamp(drag.bend + displacement, -2000, 2000));
   } else if (drag.resize) {
     drag.target.w = Math.round(clamp(drag.w + dx / camera.scale, item ? 1 : 48,
       item && !frame.free ? Math.max(1, frame.w - item.x) : 100000));

@@ -215,3 +215,7 @@ Check `tests/headings.py` for direct heading editing at phone and desktop sizes,
 ## Photo editing · v0.21.0
 
 Check `tests/photo.py` for gestures, mirrored crop, masks, filtered PowerPoint pictures, replacement and file safety. Run `tests/test_image_styles.py` with unittest to check the MCP round trip. The original image is preserved in editable and HTML files.
+
+## Curved frame connections · v0.22.0
+
+Check `tests/connections.py` for gestures, style changes, reversal, duplication and narrow-screen playback. Run `node tests/frame_selection.mjs` to verify wide view geometry across 432 combinations of position, size and curvature. `tests/test_connections.py` covers the MCP editor and viewer projection.

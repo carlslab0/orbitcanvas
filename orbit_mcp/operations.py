@@ -6,7 +6,7 @@ from copy import deepcopy
 from math import cos, radians, sin
 from typing import Annotated, Literal
 
-from collab import Font, ImageFilter, ImageMask, embedded_photo
+from collab import ConnectionDash, ConnectionHeads, Font, ImageFilter, ImageMask, embedded_photo
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 
@@ -310,14 +310,43 @@ class LinkItem(Model):
     stopId: Id
 
 
-class AddConnection(Model):
+class ConnectionFields(Model):
+    id: Id
+    label: Annotated[str, Field(max_length=60), _browser_length(60)] = ""
+    color: Color | None = None
+    weight: int | None = Field(default=None, ge=1, le=16)
+    dash: ConnectionDash | None = None
+    heads: ConnectionHeads | None = None
+    bend: int | None = Field(default=None, ge=-100, le=100,
+                             description="Curve offset as a percentage of the distance between frame centers.")
+
+
+class AddConnection(ConnectionFields):
     """Draw a labeled, directed connector between distinct regular frames."""
 
     op: Literal["add_connection"]
-    id: Id
     source: Id = Field(alias="from")
     to: Id
-    label: Annotated[str, Field(max_length=60), _browser_length(60)] = ""
+
+
+class UpdateConnection(ConnectionFields):
+    """Change the label or styling. Omit settings to keep them, use null to clear a style or "" to clear the label."""
+
+    model_config = ConfigDict(json_schema_extra={"minProperties": 3})
+    op: Literal["update_connection"]
+
+    @model_validator(mode="after")
+    def require_setting(self):
+        if not self.model_fields_set.difference({"op", "id"}):
+            raise ValueError("Provide a connection label or at least one style setting.")
+        return self
+
+
+class DeleteConnection(Model):
+    """Remove a connector while keeping both frames and their story stops."""
+
+    op: Literal["delete_connection"]
+    id: Id
 
 
 class FrameTarget(Model):
@@ -445,8 +474,8 @@ class AddEffect(Timing):
 Operation = Annotated[
     SetTitle | AddCanvas | AddFrame | UpdateFrame | SetHeading | AddItem | UpdateItem |
     GroupItems | UngroupItems | TranslateItems | MoveLayer | SetBackground |
-    SetImage | SetMedia | LinkItem | AddConnection | AddSection | UpdateSection | AddStop |
-    UpdateStop | MoveStory | ReorderStory | AddEffect | TimeEffect,
+    SetImage | SetMedia | LinkItem | AddConnection | UpdateConnection | DeleteConnection |
+    AddSection | UpdateSection | AddStop | UpdateStop | MoveStory | ReorderStory | AddEffect | TimeEffect,
     Field(discriminator="op"),
 ]
 Batch = Annotated[list[Operation], Field(min_length=1, max_length=100)]
@@ -458,6 +487,7 @@ _SIZES = {"text": (200, 48), "shape": (120, 72), "circle": (72, 72),
 _TEXT_FIELDS = {"text", "runs", "fontFamily", "fontSize", "weight", "spacing",
                 "lineHeight", "align", "valign", "italic", "underline"}
 _DEFAULT_MOVE = {"bend": 0, "duration": 620}
+_CONNECTION_DEFAULTS = {"weight": 4, "dash": "solid", "heads": "end", "bend": 0}
 
 
 def _changes(op: Model, *extra_exclude: str) -> dict:
@@ -600,6 +630,7 @@ class _Editor:
         self.ids = set()
         self.frames: dict[str, dict] = {}
         self.items: dict[str, tuple[dict, dict]] = {}
+        self.connections: dict[str, dict] = {}
         self.story: dict[str, dict] = {}
         self.parents: dict[str, str | None] = {}
         self.edited_items = set()
@@ -613,6 +644,7 @@ class _Editor:
                 self.items[item["id"]] = frame, item
         for connection in deck.setdefault("connections", []):
             self.reserve(connection["id"])
+            self.connections[connection["id"]] = connection
         self.index_story(deck["story"])
 
     def reserve(self, key: str) -> None:
@@ -781,6 +813,31 @@ class _Editor:
             others[index:index] = block
             frame["items"] = others
 
+    def edit_connection(self, op: AddConnection | UpdateConnection | DeleteConnection) -> None:
+        if isinstance(op, AddConnection):
+            self.reserve(op.id)
+            self.regular_frame(op.source)
+            self.regular_frame(op.to)
+            if op.source == op.to:
+                raise ValueError("Connect two different frames.")
+            connection = {"id": op.id, "from": op.source, "to": op.to, "label": ""}
+            self.deck["connections"].append(connection)
+            self.connections[op.id] = connection
+        else:
+            connection = _lookup(self.connections, op.id, "connection")
+            if isinstance(op, DeleteConnection):
+                self.deck["connections"].remove(connection)
+                del self.connections[op.id]
+                self.ids.remove(op.id)
+                return
+
+        patch = op.model_dump(exclude_unset=True, exclude={"op", "id", "source", "to"})
+        for key, value in patch.items():
+            if value is None or value == _CONNECTION_DEFAULTS.get(key):
+                connection.pop(key, None)
+            else:
+                connection[key] = value.lower() if key == "color" else value
+
     def edit_stop(self, op: AddStop | UpdateStop) -> None:
         if op.target is not None:
             self.check_target(op.target)
@@ -874,13 +931,8 @@ class _Editor:
                 raise ValueError("Choose an unlocked non-player object without an external link.")
             self.node(op.stopId, "stop")
             item["jumpId"] = op.stopId
-        elif isinstance(op, AddConnection):
-            self.reserve(op.id)
-            self.regular_frame(op.source)
-            self.regular_frame(op.to)
-            if op.source == op.to:
-                raise ValueError("Connect two different frames.")
-            self.deck["connections"].append({"id": op.id, **_changes(op)})
+        elif isinstance(op, (AddConnection, UpdateConnection, DeleteConnection)):
+            self.edit_connection(op)
         elif isinstance(op, AddSection):
             self.place(op, {"type": "section", "id": op.id, "title": op.title, "children": []})
         elif isinstance(op, UpdateSection):

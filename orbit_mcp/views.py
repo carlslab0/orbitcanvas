@@ -144,7 +144,7 @@ def inspect_story(snapshot, offset=0, limit=20):
                 info['effects_truncated'] = True
         nodes.append(info)
     links = page(projection["connections"], offset, limit)
-    links['entries'] = [pick(link, "id from to label") for link in links['entries']]
+    links['entries'] = [pick(link, "id from to label color weight dash heads bend") for link in links['entries']]
     return {"deck_id": snapshot.name, "revision": snapshot.revision,
             "playable_stops": playable, "story": page(nodes, offset, limit), "connections": links}
 

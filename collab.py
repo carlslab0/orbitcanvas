@@ -21,6 +21,9 @@ Font = Literal["system-ui", "Georgia", "Verdana", "Arial", "Courier New",
 ImageMask = Literal["round", "oval", "diamond", "hexagon", "arch"]
 ImageFilter = Literal["mono", "sepia", "vivid", "cool", "warm"]
 
+ConnectionDash = Literal["solid", "dashed", "dotted"]
+ConnectionHeads = Literal["end", "both", "none"]
+
 MAX_BODY = 26 * 1024 * 1024
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS decks(
@@ -126,6 +129,24 @@ def project_background(source, target):
         if kind == "gradient":
             number("angle", 135, 360)
     target["backdrop"] = clean
+
+
+def project_connection(source):
+    """Keep the original endpoints and label, plus only the supported drawing settings."""
+    public = pick(source, "id from to label")
+    if "color" in source:
+        color = source["color"]
+        require(isinstance(color, str) and re.fullmatch(r"#[a-fA-F0-9]{6}", color))
+        public["color"] = color.lower()
+    for key, low, high in (("weight", 1, 16), ("bend", -100, 100)):
+        if key in source:
+            require(type(source[key]) is int and low <= source[key] <= high)
+            public[key] = source[key]
+    for key, choices in (("dash", ConnectionDash), ("heads", ConnectionHeads)):
+        if key in source:
+            require(source[key] in get_args(choices))
+            public[key] = source[key]
+    return public
 
 
 def project_image_style(source, target):
@@ -278,7 +299,7 @@ def audience_deck(deck):
     public["connections"] = []
     for connection in entries(deck, "connections"):
         register(connection)
-        public["connections"].append(pick(connection, "id from to label"))
+        public["connections"].append(project_connection(connection))
     public["story"] = [project(node) for node in entries(deck, "story")]
     return public
 

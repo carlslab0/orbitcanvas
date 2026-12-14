@@ -14,7 +14,7 @@ The release kit contains the editor, a Python wheel, an example deck folder and 
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install orbitcanvas_mcp-0.21.0-py3-none-any.whl
+.venv/bin/python -m pip install orbitcanvas_mcp-0.22.0-py3-none-any.whl
 .venv/bin/orbit-mcp --workspace decks --check
 .venv/bin/orbit-mcp --workspace decks --print-config
 ```
@@ -23,7 +23,7 @@ python3 -m venv .venv
 
 ```powershell
 py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.21.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.22.0-py3-none-any.whl
 .venv\Scripts\orbit-mcp.exe --workspace decks --check
 .venv\Scripts\orbit-mcp.exe --workspace decks --print-config
 ```
@@ -287,7 +287,7 @@ npm install --prefix ../orbit-apps-test --ignore-scripts @modelcontextprotocol/e
 python tests/apps_bridge.py ../orbit-apps-test
 python -m pip install setuptools wheel
 python tools/build_mcp.py --out-dir dist
-python tests/wheel_install.py dist/orbitcanvas_mcp-0.21.0-py3-none-any.whl
+python tests/wheel_install.py dist/orbitcanvas_mcp-0.22.0-py3-none-any.whl
 ```
 
 The packaged-server smoke test installs into an isolated environment with access to the test interpreter's packages. It runs outside the checkout. The wheel includes the editor and its third-party license files. No user presentations are bundled in the wheel.
@@ -301,3 +301,16 @@ Use `set_image` with an image object ID from `inspect_frame`. Keep the same pict
 ```
 
 Zoom from 100 to 600 percent. Place the focal point with `cropX` and `cropY` from 0 to 100, measured before `flipX` and `flipY`. The shape can be `round`, `oval`, `diamond`, `hexagon` or `arch`. Filters are `mono`, `sepia`, `vivid`, `cool` and `warm`. Brightness and contrast accept integers from 0 to 200. Omit a setting to keep it. Pass null to clear a setting or `"reset":true` to clear all edits before applying new ones. To fit the full picture, clear all three crop values. HTML and project files retain the full original image.
+
+## Show how frames relate
+
+Draw a connector between two existing frames, change its style or remove it by ID. To show the relationship, include both frames in a `wide` stop. Read the connection IDs and styles with `inspect_story`.
+
+```json
+[
+  {"op":"add_connection","id":"feedback","from":"try","to":"learn","label":"Review","color":"#17acde","weight":6,"dash":"dashed","heads":"both","bend":-35},
+  {"op":"update_connection","id":"feedback","weight":8,"color":null}
+]
+```
+
+Arrows (`heads`) can be `end`, `both` or `none`. Use `solid`, `dashed` or `dotted` for `dash`. Set `weight` from 1 to 16. The signed `bend` is a whole percentage of the center-to-center distance, from −100 to 100. Set a style to null to restore the default. Use an empty string to remove a label. To remove the whole connection send `{"op":"delete_connection","id":"feedback"}`.

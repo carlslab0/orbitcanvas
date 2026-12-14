@@ -196,6 +196,9 @@ async def exercise(folder, transport, render):
             print('PASS Create and restyle a native chart via MCP without duplicating frames')
         layers = await call('create_deck', deck_id='layers', title='Layers')
         layout = [dict(op='add_frame', id='canvas', x=0, y=0),
+                  dict(op='add_frame', id='next', x=1400, y=0),
+                  {'op':'add_connection','id':'route','from':'canvas','to':'next','weight':5,'bend':-50},
+                  dict(op='update_connection', id='route', heads='both', dash='dashed', bend=-40),
                   *[dict(op='add_item', type='shape', id=name, frameId='canvas', x=30*i, y=80)
                     for i, name in enumerate(['marker', 'base', 'dot'])],
                   dict(op='add_stop', id='go', target=dict(type='frame',frameId='canvas'),
@@ -217,7 +220,11 @@ async def exercise(folder, transport, render):
         assert heading == dict(x=0,y=14,width=68,size=42,fontFamily='Georgia',bold=False)
         print('PASS Heading layout and explicit style overrides')
         assert info['frame_page']['entries'][0]['backdrop']['color2'] == '#39d0cf'
-        step = (await call('inspect_story', deck_id='layers'))['story']['entries'][0]
+        route = await call('inspect_story', deck_id='layers')
+        edge = route['connections']['entries'][0]
+        assert edge['weight']==5 and edge['bend']==-40 and edge['heads']=='both' and edge['dash']=='dashed'
+        print('PASS Curved frame relationship and line styles')
+        step = route['story']['entries'][0]
         assert step['transition'] == dict(bend=0,duration=620,travel='custom',pullback=60,easing='smooth')
         print('PASS Custom camera travel with retained speed curve')
         print('PASS Custom backgrounds and grouped, translated and restacked editable artwork')

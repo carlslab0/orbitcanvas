@@ -1,4 +1,4 @@
-# Orbit 0.21.0 · Photo editing
+# Orbit 0.22.0 · Curved frame connections
 
 This release brings the offline editor, presenter, export tools and optional local MCP server together on the main branch. Orbit is free software under the MIT license.
 
@@ -18,6 +18,10 @@ This release brings the offline editor, presenter, export tools and optional loc
 - Deleting a focused story row preserves its frame. Keyboard nudges can carry objects out to the free canvas without breaking their close-ups. Undo cancels a stale region draft. Offscreen links and media no longer pull the camera out of position when tabbing.
 - During offline playback, a frame outside the route opens as a temporary detail. Previous or Next returns to the same reveal.
 - The [MCP guide](MCP.md) covers typed timing, media and chart edits, the interactive story map and optional local rendering. No model or account is required to edit in the browser.
+
+## New in 0.22
+
+Drag a line between frames into a curve. Use a two-way arrow to show an exchange, dotted lines for possible routes and color to highlight a relationship. A zoom-out step fits the curve and its label. Presentation mode hides a line when one of the frames is outside the step.
 
 ## New in 0.21
 

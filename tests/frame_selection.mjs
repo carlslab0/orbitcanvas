@@ -185,3 +185,40 @@ test('duplicated charts stay editable and automatic placement clears existing ar
   assert.notEqual(copy.items[0].groupId, a.items[0].groupId);
   assert.deepEqual(parseDeck(JSON.stringify(deck)), deck);
 });
+
+test('curved relationships stay in the wide camera when moved, resized and reversed', async () => {
+  const {connectionRoute,connectedBounds,pointOnCurve} = await import('../story.js');
+  const deck = createBlankDeck();
+  const a = newFrame({x:0,y:0,w:460,h:200}), b = newFrame({x:0,y:0,w:180,h:310});
+  deck.frames.push(a,b);
+  const link = newConnection(a.id,b.id,'follows',{heads:'both',color:'#173344',weight:5,dash:'dotted'});
+  deck.connections.push(link);
+  assert.deepEqual(parseDeck(JSON.stringify(deck)).connections,[link]);
+  const check = () => {
+    const curve = connectionRoute(a,b,link.bend);
+    const reverse = connectionRoute(b,a,-link.bend);
+    const bounds = connectedBounds(deck);
+    const near = (x,y) => Math.abs(x-y)<1e-5;
+    for (let i=0; i<=100; ++i) {
+      const p = pointOnCurve(curve,i/100), q = pointOnCurve(reverse,1-i/100);
+      assert(near(p.x,q.x) && near(p.y,q.y));
+      assert(p.x >= bounds.x-.01 && p.x <= bounds.x+bounds.w+.01);
+      assert(p.y >= bounds.y-.01 && p.y <= bounds.y+bounds.h+.01);
+    }
+    const outside = (p,f) => p.x<f.x || p.x>f.x+f.w || p.y<f.y || p.y>f.y+f.h;
+    assert(outside(curve.start,a) && outside(curve.end,b));
+  };
+  for (let k=0;k<48;++k) {
+    b.x=Math.round(2000*Math.cos(k)); b.y=Math.round(1200*Math.sin(k));
+    a.w = 100+10*k;
+    b.h = 50+8*k;
+    for (const bend of [-100,-65,-20,-1,0,1,16,75,100]) {
+      link.bend=bend;
+      check();
+    }
+  }
+  const twin = {...a,id:b.id};
+  const overlap = connectionRoute(a,twin);
+  assert.notDeepEqual(overlap.start,overlap.end);
+  assert(Number.isFinite(overlap.x+overlap.y));
+});

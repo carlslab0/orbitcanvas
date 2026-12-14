@@ -1219,21 +1219,26 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
 .story-thumb.overview-thumb { display: grid; place-items: center; color: #6148d4; background: #eee9ff; }
 .story-thumb.overview-thumb svg { width: 19px; height: 19px; }
 .overview-members { margin: 3px 0 7px; padding-left: 19px; font-size: 12px; }
+#connection-auto { align-self:end; min-height:34px; }
+#connection-auto[aria-pressed=true] { border-color:#9388ee; background:var(--accent-soft); color:var(--accent-dark); }
 .connection-endpoints { margin: 0 0 8px; font-size: 12px; color: #594f7a; }
 .connection-links { display: grid; gap: 5px; }
 .connection-links button { justify-content: flex-start; text-align: left; }
 .connection-layer { position: absolute; inset: 0; overflow: visible; pointer-events: none; color: #6848ce; }
-.connection-layer marker path { fill: currentColor; }
+.connection-grip { pointer-events:all; cursor:grab; }
+.connection-grip:active { cursor:grabbing; }
+.connection-grip:hover circle:nth-child(2) { stroke:#5545ed; fill:#eeebff; }
+#viewport:is(.picking-mode,.pan-mode,.path-mode) .connection-grip { display:none; }
 .connection-line { fill: none; stroke: currentColor; stroke-width: 4; }
 .connection-hit { fill: none; stroke: transparent; stroke-width: 27; }
 #viewport:not(.picking-mode, .pan-mode, .path-mode) .connection-hit { cursor: pointer; pointer-events: stroke; }
 #viewport:not(.picking-mode, .pan-mode, .path-mode) .connection text { cursor: pointer; pointer-events: auto; }
-.connection.selected .connection-line { stroke-width: 6; }
 .connection-layer text {
   fill: currentColor;
   font: 700 18px var(--font);
+  font-size:clamp(18px, var(--edge-font,18px), var(--label-max,48px));
   stroke: #f3f0fc;
-  stroke-width: 5;
+  stroke-width: .24em;
   stroke-linejoin: round;
   paint-order: stroke;
 }
