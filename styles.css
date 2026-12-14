@@ -1476,9 +1476,20 @@ main.presentation > .playback-tools { position:absolute; z-index:2; right:14px; 
   cursor:pointer; border-radius:6px; min-width:30px;
 }
 .playback-tools button { display:grid; place-items:center }
+/* Mobile WebKit can paint a light native button underneath white text. */
+.presentation .playback-tools select {
+  -webkit-appearance:none; appearance:none; color:#fff; background-color:#413b61;
+  background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+  background-position:right 9px center,right 5px center; background-size:4px 4px; background-repeat:no-repeat;
+  text-align:center;
+}
+.presentation .playback-tools select:hover { background-color:#554d7f; }
+@media (forced-colors:active) {
+  .presentation .playback-tools select { appearance:auto; background-image:none; }
+}
 .playback-tools .repeat-toggle { font-size:18px }
 .playback-tools option { color:#231e44 }
-.playback-tools :is(button,select):hover { background:#ffffff22 }
+.playback-tools button:hover { background:#ffffff22 }
 .playback-tools [aria-pressed=true] { background:#6753da; color:#fff }
 .presentation-header #presenter-toggle { margin-left:0; flex:none }
 .presentation-header #exit-presentation { flex:none }
@@ -1541,3 +1552,5 @@ main.presentation > .playback-tools { position:absolute; z-index:2; right:14px; 
 .effect-times input, .effect-timing select { width:100%; min-width:0; }
 .effect-list li { min-width:0; }
 .effect-list li .field-label span { overflow-wrap:anywhere; }
+
+.presentation .playback-tools select { padding-right:17px; }
