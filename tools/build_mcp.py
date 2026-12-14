@@ -21,7 +21,7 @@ SCRIPTS = """app model story animation library sharing playback exports editable
              media templates creative powerpoint workspace richtext charts collection stylesets flightpath frameset focus presenter publish layers pace navigator backdrop versions revisions film webm headings photo storyboard trail checks finder bloom"""
 STYLES = """styles library sharing polish topics templates creative drawing media
             workspace richtext charts collection stylesets presenter publish layers pace navigator backdrop versions headings photo storyboard trail checks finder"""
-ASSETS = """jszip.min.js pptxgen.min.js media-pdf.js media-pdf-worker.js
+ASSETS = """orbit-connect.py jszip.min.js pptxgen.min.js media-pdf.js media-pdf-worker.js
             EXPORT-LICENSES.txt media-LICENSE.txt"""
 
 

@@ -59,6 +59,12 @@ The [MCP guide](MCP.md#place-a-photo-from-a-separate-folder) explains how to let
 - Select a frame or objects and choose **Save to collection**. In another local project, open **Project menu → My collection** to place a fresh, editable copy. Collections live in this browser. Move projects between devices with JSON.
 - MCP clients can preview unsaved changes as an image, reuse a frame across files and reorder a section in one operation. See the [tool reference](MCP.md#tools).
 
+## Orbit 0.33 · Connect Codex or Claude
+
+Choose **File → MCP workspace → Client setup**. Select **Codex**, **Claude Code** or **Claude Desktop**. Use the one-command setup or download the Claude Desktop extension. Read-only access is the default. Save a copy to **Orbit Decks** in your home folder and ask your client to list your decks.
+
+See the [setup guide](MCP.md#connect-codex-or-claude) for Python and uv commands, editing permissions, removal and self-hosting. The [static site build](MCP.md#self-host-the-setup-page) provides the installer to visitors without running a public MCP server.
+
 ## Orbit 0.9 · MCP workspace
 
 Open **Project menu → MCP workspace** to exchange files with a local Model Context Protocol client. The optional [Orbit MCP server](MCP.md) inspects and audits decks, turns supplied outlines into linked presentations, edits objects and camera stops, and can render previews and exports. The server has no model or generation API, runs separately from the web editor and starts read-only.

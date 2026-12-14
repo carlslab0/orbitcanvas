@@ -232,7 +232,7 @@ async function mountStoryMap(panel, deck, signal) {
     if (event.source !== frame.contentWindow || event.origin !== 'null' || request?.jsonrpc !== '2.0') return;
     if (request.method === 'ui/initialize' && !initialized) {
       initialized = true;
-      send({id:request.id, result:{protocolVersion:'2026-01-26',hostInfo:{name:'Orbit',version:'0.32.0'},
+      send({id:request.id, result:{protocolVersion:'2026-01-26',hostInfo:{name:'Orbit',version:'0.33.0'},
         hostCapabilities:{}, hostContext:{}}});
     } else if (initialized && request.method === 'ui/notifications/initialized') {
       message.textContent = '';
@@ -246,6 +246,119 @@ async function mountStoryMap(panel, deck, signal) {
   signal.addEventListener('abort', ()=>frame.remove(), {once:true});
   frame.srcdoc = html;
   panel.querySelector('.map-preview').append(frame);
+}
+
+// Download the same extension in the standalone editor and on static hosts.
+// A shared link can select instructions, never grant access or run anything.
+function setupQuickConnect(dialog, el, status) {
+  const clients = [...dialog.querySelectorAll('[data-client]')];
+  const embedded = document.getElementById('portable-connect');
+  const installer = embedded ? null : new URL('./assets/orbit-connect.py', location.href);
+  const local = ['127.0.0.1', 'localhost'].includes(installer?.hostname);
+  // Only print an argument that is safe as a single word in POSIX shells and
+  // PowerShell. A Cloud preview URL needs an authenticated browser session.
+  const byURL = !embedded && (installer.protocol === 'https:' || local) &&
+    !installer.hostname.endsWith('.preview.chatgpt.site') &&
+    !installer.hostname.endsWith('--preview.chatgpt.site') &&
+    /^https?:\/\/[a-z0-9.-]+(:\d+)?\/[A-Za-z0-9._/-]+$/.test(installer.href);
+  const method = el('method');
+  if (!byURL) {
+    method.querySelector('[value="uv"]').remove();
+    method.value = /^Win/i.test(navigator.platform) ? 'py' : 'python3';
+  }
+  let target = clients[0];
+  let useTerminal = false;
+  function refresh() {
+    const client = target.dataset.client;
+    const write = el('edit-access').checked;
+    const desktop = client === 'claude-desktop';
+    const extension = desktop && !useTerminal && !write;
+    const hosted = method.value === 'uv';
+    clients.forEach(button => button.setAttribute('aria-pressed', String(button === target)));
+    el('client-name').textContent = target.textContent;
+    el('extension').hidden = !extension;
+    el('terminal').hidden = extension;
+    el('other-method').hidden = !desktop || write;
+    el('other-method').textContent = extension ? 'Use a terminal instead' : 'Use the desktop extension';
+    const runner = hosted ? 'uv run --no-project ' + installer.href
+      : method.value === 'local-uv' ? 'uv run --no-project Orbit-Connect.py' : method.value + ' -I Orbit-Connect.py';
+    el('command').textContent = runner + ' ' + client + (write ? ' --allow-write' : '');
+    el('installer').hidden = hosted;
+    el('command-copy').classList.toggle('ws-main', hosted);
+    const prerequisite = desktop ? 'Quit Claude Desktop first. ' : client === 'claude-code' ? 'Install Claude Code first. ' : '';
+    el('command-help').textContent = prerequisite + (hosted
+      ? 'Run this in a terminal with uv installed. Only run code from a site you trust.'
+      : 'Download the installer, then run this in the folder containing Orbit-Connect.py.');
+    el('quick-note').textContent = (write ? 'Editing enabled. ' : 'Read only. ') +
+      'First setup needs internet.' + (desktop && write ? ' Remove any Orbit extension before using this command.' : '');
+  }
+
+  function choose(button) {
+    target = button;
+    useTerminal = false;
+    el('edit-access').checked = false;
+    status();
+    refresh();
+  }
+  clients.forEach(button => button.onclick = () => choose(button));
+  method.onchange = () => { status(); refresh(); };
+  el('edit-access').onchange = () => { status(); refresh(); };
+  el('other-method').onclick = () => {
+    useTerminal = !useTerminal;
+    refresh();
+    el(useTerminal ? 'method' : 'mcpb').focus();
+  };
+  el('jump-files').onclick = () => {
+    el('files').click();
+    el('files').focus();
+  };
+  async function copy(key) {
+    const node = el(key);
+    try {
+      await navigator.clipboard.writeText(node.textContent);
+      status(key === 'command' ? 'Command copied. Run it on the computer with your client.' : 'Prompt copied.');
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      status('Use Copy on the selected text.');
+    }
+  }
+  el('command-copy').onclick = () => copy('command');
+  el('prompt-copy').onclick = () => copy('prompt');
+
+  async function download(desktop) {
+    const button = el(desktop ? 'mcpb' : 'installer');
+    button.disabled = true;
+    try {
+      let source;
+      if (embedded) {
+        source = Uint8Array.from(atob(embedded.content.textContent), ch => ch.charCodeAt(0));
+      } else {
+        const response = await fetch(installer, { mode: 'same-origin', redirect: 'error' });
+        if (!response.ok) throw Error();
+        source = new Uint8Array(await response.arrayBuffer());
+      }
+      const text = new TextDecoder().decode(source);
+      const data = text.match(/\nPAYLOAD = """\r?\n([a-zA-Z0-9+/=\r\n]+)\r?\n"""/);
+      if (!data || !text.startsWith('#!/usr/bin/env python3')) throw Error();
+      const bytes = desktop ? Uint8Array.from(atob(data[1]), ch => ch.charCodeAt(0)) : source;
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(new Blob([bytes], {type:'application/octet-stream'}));
+      link.download = desktop ? 'Orbit.mcpb' : 'Orbit-Connect.py';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      status(desktop ? 'Open Orbit.mcpb in Claude Desktop.' : 'Run the command from your download folder.');
+    } catch {
+      status('Installer unavailable. Check that the host serves assets/orbit-connect.py, or use the standalone editor.', true);
+    } finally { button.disabled = false; }
+  }
+  el('installer').onclick = () => download(false);
+  el('mcpb').onclick = () => download(true);
+  refresh();
+  return name => choose(clients.find(button => button.dataset.client === name) || clients[0]);
 }
 
 function createDialog() {
@@ -265,7 +378,8 @@ function createDialog() {
     </div>
     <div class="ws-content">
       <section id="workspace-file-panel">
-        <p>Exchange editable decks with a local MCP server. Only save files you want to make available to connected clients.</p>
+        <p>Only save files you want your client to see.</p>
+        <button type="button" class="ws-shortcut" id="workspace-connect">Connect Codex or Claude →</button>
         <div class="ws-folder">
           <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 19V5a1 1 0 0 1 1-1h5l2 3h8a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/><path d="M3 10h18"/>
@@ -315,7 +429,58 @@ function createDialog() {
         <p>In a compatible client, enable rendering on the server to preview actual slides and try deck styles.</p>
       </section>
       <section id="workspace-setup-panel" hidden>
-        <h3>Connect a local MCP client</h3>
+        <div class="ws-quick">
+          <h3>Connect to Orbit</h3>
+          <p>Choose the app on your computer. It will start Orbit’s local server when needed.</p>
+          <div class="ws-clients" role="group" aria-label="Choose a client">
+            <button type="button" data-client="codex" aria-pressed="true">Codex</button>
+            <button type="button" data-client="claude-code" aria-pressed="false">Claude Code</button>
+            <button type="button" data-client="claude-desktop" aria-pressed="false">Claude Desktop</button>
+          </div>
+          <div class="ws-steps">
+            <div class="ws-step">
+              <h4>Set up on your computer</h4>
+              <div id="workspace-extension" hidden>
+                <p>Open this unsigned extension in Claude Desktop. Review it before installing. If your app blocks local extensions or lacks MCPB 0.4 with uv, use the terminal option below.</p>
+                <button type="button" class="ws-main" id="workspace-mcpb">Download Orbit.mcpb</button>
+              </div>
+              <div id="workspace-terminal">
+                <label for="workspace-method">Setup method</label>
+                <select id="workspace-method">
+                  <option value="uv">One command with uv</option>
+                  <option value="local-uv">Download and run with uv</option>
+                  <option value="python3">Python 3.11+ · macOS or Linux</option>
+                  <option value="py">Python 3.11+ · Windows</option>
+                </select>
+                <p id="workspace-command-help"></p>
+                <div class="ws-command">
+                  <code id="workspace-command" tabindex="0"></code>
+                  <div class="ws-group">
+                    <button class="ws-main" type="button" id="workspace-installer">Download installer</button>
+                    <button type="button" id="workspace-command-copy">Copy command</button>
+                  </div>
+                </div>
+              </div>
+              <label class="ws-check"><input type="checkbox" id="workspace-edit-access">Allow creating and editing decks in Orbit Decks</label>
+              <p id="workspace-quick-note"></p>
+              <button type="button" id="workspace-other-method" hidden>Use a terminal instead</button>
+            </div>
+            <div class="ws-step">
+              <h4>Share a copy</h4>
+              <p>Restart your client. Save a copy to <strong>Orbit Decks</strong> in your home folder. Only files in this folder are available to the client. Copies saved here omit private notes by default.</p>
+              <button type="button" id="workspace-jump-files">Go to Deck files</button>
+            </div>
+            <div class="ws-step">
+              <h4>Try this in <span id="workspace-client-name">Codex</span></h4>
+              <p id="workspace-prompt">Use Orbit to list my decks and show the story map for the first one.</p>
+              <button type="button" id="workspace-prompt-copy">Copy prompt</button>
+            </div>
+          </div>
+          <p>Already connected? After a client edit, use <strong>Deck files → Review</strong> to bring the changes back. On iPad, transfer a downloaded copy to your computer.</p>
+        </div>
+        <details class="ws-manual" id="workspace-manual">
+          <summary>Advanced setup · paths, rendering and other clients</summary>
+          <p>To change an existing Orbit connection, review its settings before running the new command with <code>--replace</code> at the end. Without the Codex CLI, edit an existing entry in Codex settings instead.</p>
         <p>Run the server on the same computer as your MCP client. The editor exchanges files through a folder.</p>
         <label class="ws-package">Installation
           <select id="workspace-install"><option value="source">Orbit source folder</option><option value="wheel">Installed Python package</option></select>
@@ -327,7 +492,7 @@ function createDialog() {
         </ol>
         <div id="workspace-package-help" hidden>
           <p>Install the included wheel in a Python 3.11+ environment. Create a folder for shared decks, then enter the interpreter and folder paths below.</p>
-          <code>python -m pip install orbitcanvas_mcp-0.32.0-py3-none-any.whl</code>
+          <code>python -m pip install orbitcanvas_mcp-0.33.0-py3-none-any.whl</code>
           <p>Merge the configuration into your client settings. Restart the client and choose the same folder in Deck files.</p>
         </div>
         <p>For charts, templates and styles, install Node.js 22.7 or newer on the client’s PATH.</p>
@@ -359,6 +524,7 @@ function createDialog() {
         </div>
         <textarea id="workspace-config" readonly aria-label="Client configuration JSON" placeholder="Enter absolute paths above to preview the configuration." spellcheck="false"></textarea>
         <p>Read-only by default. Settings take effect when installed in your client. Disconnecting this tab leaves the server running.</p>
+        </details>
       </section>
     </div>
     <p id="workspace-status" role="status" aria-live="polite"></p>`;
@@ -724,7 +890,7 @@ export function setupWorkspace({ getDeck, replaceDeck, notify, openMenu }) {
     el('copy-label').textContent = 'Copy ' + type;
     el('config').setAttribute('aria-label', 'Client configuration ' + type);
   }
-  el('setup-panel').oninput = () => { status(); config(); };
+  el('manual').oninput = () => { status(); config(); };
   el('copy').onclick = async () => {
     try {
       await navigator.clipboard.writeText(el('config').value);
@@ -736,6 +902,7 @@ export function setupWorkspace({ getDeck, replaceDeck, notify, openMenu }) {
     }
   };
 
+  const chooseClient = setupQuickConnect(dialog, el, status);
   let mapSession;
   function select(setup, map = false) {
     if (busy) return;
@@ -757,6 +924,7 @@ export function setupWorkspace({ getDeck, replaceDeck, notify, openMenu }) {
   el('files').onclick = () => select(false);
   el('map').onclick = () => select(false, true);
   el('setup').onclick = () => select(true);
+  el('connect').onclick = () => { select(true); el('setup').focus(); };
   el('close').onclick = () => { if (!busy) dialog.close(); };
   dialog.oncancel = event => { if (busy) event.preventDefault(); };
   dialog.onclose = () => {
@@ -766,13 +934,16 @@ export function setupWorkspace({ getDeck, replaceDeck, notify, openMenu }) {
     list.replaceChildren();
     schedule();
   };
-  workspace.onclick = () => {
+  function openWorkspace(client) {
     clearTimeout(timer);
     openMenu(false);
     filename.value = nameFor(getDeck().title);
     el('notes').checked = false;
     folderInfo();
-    select(false);
+    if (client) chooseClient(client);
+    select(Boolean(client));
     dialog.showModal();
-  };
+  }
+  workspace.onclick = () => openWorkspace();
+  return openWorkspace;
 }

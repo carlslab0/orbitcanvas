@@ -4047,7 +4047,7 @@ if (demo) {
   byId('open-help').onclick = event => { event.currentTarget.target = '_blank'; };
 } else {
   setupStyles({ getDeck: () => deck, apply: operation => mutate(operation), closeMenu: () => openMenu(false), notify });
-  setupWorkspace({ getDeck: () => deck, replaceDeck, notify, openMenu });
+  const openWorkspace = setupWorkspace({ getDeck: () => deck, replaceDeck, notify, openMenu });
   if (!savedDeck.error) {
     document.body.inert = true;
     try {
@@ -4071,7 +4071,14 @@ if (demo) {
   if (!savedDeck.error) {
     const url = new URL(location.href);
     const template = url.searchParams.get('template');
-    if (template) {
+    const client = url.searchParams.get('connect');
+    if (['codex', 'claude', 'claude-code', 'claude-desktop'].includes(client)) {
+      openWorkspace(client === 'claude' ? 'claude-desktop' : client);
+      if (!portable) {
+        url.searchParams.delete('connect');
+        window.history.replaceState(window.history.state, '', url);
+      }
+    } else if (template) {
       // Preview only. The visitor chooses whether to create a project.
       await showTemplates(template);
       if (!portable) {

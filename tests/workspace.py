@@ -257,6 +257,7 @@ def fallback_and_setup(page, temp):
     expect(page.locator('#deck-name')).to_have_value(data['title'])
     workspace(page)
     page.click('#workspace-setup')
+    page.click('#workspace-manual summary')
     config = page.locator('#workspace-config')
     client = json.loads(config.input_value())['mcpServers']['orbit']
     assert '--allow-write' not in client['args'] and '--allow-render' not in client['args']

@@ -1,3 +1,10 @@
+# Orbit 0.33.0 · Connect Codex and Claude
+
+- Open **File → MCP workspace → Client setup** and choose a client. Copy a single command for Codex or Claude Code, or open the read-only extension in compatible versions of Claude Desktop. A downloaded installer works with Python 3.11+ or uv.
+- The local setup checks the server and makes a dedicated **Orbit Decks** folder. The client sees copies shared there. Writing requires an explicit option. The server runs locally over stdio.
+- Previous setup options are under **Advanced setup**. The standalone editor includes both downloads. First-time setup needs internet for dependencies.
+- For hosting, the static site archive includes the installer and extension. Deep links open the setup instructions without changing settings. See [the setup guide](MCP.md#connect-codex-or-claude).
+
 # Orbit 0.32.0 · Editing and playback polish
 
 - Choose **File → Save a copy (.orbit.json)** or press **Ctrl/⌘ + S** to download an editable backup, including notes. On narrow screens the arrow beside the deck name opens the same menu. Use the arrow keys to move between commands and Escape to close the menu.

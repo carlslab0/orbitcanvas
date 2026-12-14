@@ -189,3 +189,39 @@
 #workspace-image-options { border-radius:10px; padding:2px 12px 12px; background:#f6f7fc; margin:9px 0; }
 #workspace-image-options input { display:block; font-size:14px; width:100%; min-width:0; margin-top:5px; }
 #workspace-image-options p { margin:8px 0; font-size:12px; }
+
+#workspace-dialog .ws-shortcut { color:var(--accent-dark); margin-top:9px; }
+#workspace-dialog .ws-quick h3 { font-size:19px; letter-spacing:-.4px; }
+#workspace-dialog .ws-clients {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px;
+  margin:16px 0; padding:4px; background:#f0f1f8; border-radius:12px;
+}
+#workspace-dialog .ws-clients button { border-color:transparent; min-height:40px; padding:6px; background:transparent; }
+#workspace-dialog .ws-clients button[aria-pressed=true] {
+  color:var(--accent-dark); background:white; box-shadow:0 1px 5px #302c641a; border-color:#ddd9fc;
+}
+#workspace-dialog .ws-steps { counter-reset:step; margin:17px 0; }
+#workspace-dialog .ws-step { padding-left:36px; position:relative; margin-bottom:18px; }
+#workspace-dialog .ws-step::before {
+  counter-increment:step; content:counter(step); position:absolute; inset:0 auto auto 0;
+  display:grid; place-items:center; width:25px; height:25px; border-radius:50%;
+  font-size:12px; font-weight:700; color:#4939b9; background:#eeebff;
+}
+#workspace-dialog .ws-step h4 { font-size:14px; margin:0 0 6px; line-height:25px; }
+#workspace-dialog .ws-step :is(p,select) { margin:6px 0 9px; }
+#workspace-dialog .ws-step strong { color:var(--ink); }
+#workspace-dialog .ws-step label { color:#454961; font-size:12px; }
+#workspace-dialog .ws-command { padding:12px; background:#f5f4fe; border-radius:10px; }
+#workspace-dialog .ws-command code { padding:0; margin:0 0 11px; user-select:all; line-height:1.55; }
+#workspace-dialog #workspace-quick-note { font-size:12px; }
+#workspace-dialog .ws-manual { padding-top:14px; border-top:1px solid var(--rule); margin-top:17px; }
+#workspace-dialog .ws-manual summary { cursor:pointer; font-weight:650; color:var(--accent-dark); }
+#workspace-dialog .ws-manual[open] summary { margin-bottom:12px; }
+#workspace-dialog .ws-quick [hidden] { display:none !important; }
+@media (max-width:480px) {
+  #workspace-dialog .ws-step { padding-left:0; }
+  #workspace-dialog .ws-step h4 { padding-left:32px; }
+  #workspace-dialog .ws-clients { gap:3px; }
+  #workspace-dialog .ws-clients button { padding:6px 2px; min-height:44px; }
+  #workspace-dialog .ws-command .ws-group button { flex:1 1 105px; }
+}

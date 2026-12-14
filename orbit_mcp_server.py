@@ -101,6 +101,9 @@ def main():
     parser.add_argument("--port", type=int, default=8765, help="Local Streamable HTTP port (default 8765)")
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--print-config", action="store_true", help="Print stdio settings and exit")
+    actions.add_argument("--connect", choices=["codex", "claude-code", "claude-desktop"],
+                         help="Register this local server with the selected client and exit")
+    parser.add_argument("--replace", action="store_true", help="Replace a different Orbit entry with --connect")
     actions.add_argument("--check", action="store_true", help="Check local prerequisites without modifying deck files")
     parser.add_argument("--client", choices=["standard", "vscode", "codex"], help="Output format for --print-config")
     args = parser.parse_args()
@@ -125,11 +128,13 @@ def main():
             parser.error("Use a separate directory for images and Orbit decks.")
     if args.client and not args.print_config:
         parser.error("--client is for --print-config only.")
+    if args.replace and not args.connect:
+        parser.error("--replace requires --connect.")
     if args.check:
         raise SystemExit(diagnose(store, library))
-    if args.print_config:
+    if args.print_config or args.connect:
         if args.transport != "stdio":
-            parser.error("--print-config emits stdio settings only.")
+            parser.error("--print-config and --connect support stdio only.")
         command = [str(Path(__file__).resolve()), "--workspace", str(store.root)]
         if store.writable:
             command.append("--allow-write")
@@ -137,7 +142,17 @@ def main():
             command.append("--allow-render")
         if library is not None:
             command.extend(["--image-library", str(library.root)])
-        print(client_config(args.client, command))
+        if args.connect:
+            from orbit_mcp.connect import connect
+            if importlib.util.find_spec("mcp") is None:
+                parser.error("Install the MCP dependencies first.")
+            try:
+                print(connect(args.connect, [sys.executable, *command], replace=args.replace))
+            except (ValueError, OSError) as exc:
+                parser.error(str(exc))
+            print("Deck folder:", store.root)
+        else:
+            print(client_config(args.client, command))
         return
     if importlib.util.find_spec("mcp") is None:
         parser.error("Install the optional server with python -m pip install -r requirements-mcp.txt.")
