@@ -4,6 +4,7 @@ Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on
 
 ## Creative editing and presenting
 
+- Select a story stop and choose **Travel → Zoom out to fit both** to show where it sits relative to the preceding stop. Use an instant cut to skip motion. Select a video or sound clip and trim its playback times without changing the source file.
 - Choose **Project menu → Canvas background** or select frames and choose **Background**. Start with a solid color or two-color gradient. Add an embedded photo, adjust its focal point and darken it for contrast.
 - Use **Layers** to name, arrange and lock objects. Ctrl-drag or Cmd-drag to make a copy. During a talk, press **G** to find any stop, including a particular reveal. The private presenter can also time each stop.
 - In **Export**, pick individual stops and reveal steps for the PDF or PowerPoint. Use editable PowerPoint for common shapes, text and photos. Complex artwork can be flattened. Save PNG images up to 4K.
@@ -126,6 +127,8 @@ python3 tests/smoke.py http://localhost:3000/
 python3 tests/presenter.py http://localhost:3000/
 python3 tests/free_canvas.py http://localhost:3000/
 python3 tests/studio.py http://localhost:3000/
+python3 tests/camera_flight.py http://localhost:3000/
+python3 tests/media_trim.py http://localhost:3000/
 python3 tests/backdrop.py http://localhost:3000/
 python3 tests/background_exports.py http://localhost:3000/ --engine chromium --rounds 3
 python3 tests/richtext.py http://localhost:3000/

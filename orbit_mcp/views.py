@@ -77,6 +77,7 @@ def inspect_frame(snapshot, frame_id, offset=0, limit=20):
                          "opacity jumpId fontFamily italic underline lineHeight valign groupId locked "
                          "zoom cropX cropY flipX flipY variant strokeWidth strokeColor")
         if item["type"] in ("audio", "video"):
+            out.update(pick(item, "clipStart clipEnd"))
             for flag in ("playOnEntry", "loop", "muted"):
                 out[flag] = item.get(flag) is True
         if "text" in item:
@@ -126,7 +127,7 @@ def inspect_story(snapshot, offset=0, limit=20):
             if len(info['target'].get('frameIds', [])) > 100:
                 info['target']['frameIds'] = info['target']['frameIds'][:100]
                 info['frameIds_truncated'] = True
-            info["transition"] = pick(node["transition"], "duration bend")
+            info["transition"] = pick(node["transition"], "duration bend travel easing pullback")
             info["effects"] = node["effects"][:32]
             info["visibility"] = [pick(v, "itemId visible") for v in node["visibility"][:32]]
             if max(len(node['effects']), len(node['visibility'])) > 32:

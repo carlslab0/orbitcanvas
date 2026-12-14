@@ -160,7 +160,12 @@ def audience_deck(deck):
             require(isinstance(frame_ids, list) and all(map(identifier, frame_ids)))
             view["frameIds"] = frame_ids
         result["target"] = view
-        result["transition"] = pick(node.get("transition", {}), "bend duration")
+        move = pick(node.get("transition", {}), "bend duration travel easing pullback")
+        require(move.get("travel", "direct") in ("direct", "wide", "custom", "cut"))
+        require(move.get("easing", "classic") in ("classic", "linear", "smooth"))
+        if "pullback" in move:
+            require(type(move["pullback"]) is int and 0 <= move["pullback"] <= 95)
+        result["transition"] = move
         result["effects"] = []
         for effect in entries(node, "effects"):
             register(effect)
@@ -194,6 +199,12 @@ def audience_deck(deck):
                 fields += " src zoom cropX cropY flipX flipY"
             if kind in ("audio", "video"):
                 fields += " src poster"
+                for time_field in ("clipStart", "clipEnd"):
+                    if time_field in item:
+                        require(type(item[time_field]) in (int, float) and item[time_field] >= 0)
+                        fields += " " + time_field
+                if "clipEnd" in item:
+                    require(item["clipEnd"] > item.get("clipStart", 0))
             if kind == "drawing":
                 fields += " variant ink strokeWidth strokeColor"
             visible = pick(item, fields)

@@ -25,7 +25,7 @@ import {
   loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
 } from './model.js';
 import {
-  DEFAULT_MOVE, boundsForFrames, canvasBoxes, frameStop, motionCurve, pointOnCurve,
+  DEFAULT_MOVE, cameraFlight, boundsForFrames, canvasBoxes, frameStop, motionCurve, pointOnCurve,
   storyEntries, storySteps, viewForStop, visualBox,
 } from './story.js';
 import { EFFECT_LABELS, objectsInStop, timelineForStop, visibilityAt } from './animation.js';
@@ -849,10 +849,22 @@ function motionFields(stop) {
   const playable = storySteps(deck).filter((entry) => viewForStop(deck, entry));
   if (!stop || playable.indexOf(stop) === -1) return '';
   const label = playable.indexOf(stop) === 0 ? 'Camera move from overview' : 'Camera move into this stop';
+  const move = stop.transition;
+  const select = (label, key, values) => `<label class="field-label"><span>${label}</span>
+    <select id="motion-${key}">${Object.entries(values).map(([id, name]) =>
+      `<option value="${id}"${move[key] === id ? ' selected' : ''}>${name}</option>`).join('')}</select></label>`;
   return `<div class="field-group motion-fields"><h3>${label}</h3>
-    <div class="geometry-grid">
-      ${field('Bend', 'motion-bend', stop.transition.bend, { type: 'number' })}
-      ${field('Time (ms)', 'motion-duration', stop.transition.duration, { type: 'number', min: 100 })}
+    ${select('Travel', 'travel', {direct: 'Direct', wide: 'Zoom out to fit both', custom: 'Custom zoom out', cut: 'Instant cut'})}
+    <div id="motion-options" class="motion-options"${move.travel === 'cut' ? ' hidden' : ''}>
+      <div id="motion-pullback-row"${move.travel === 'custom' ? '' : ' hidden'}>
+        <label class="field-label"><span>Zoom out by <output id="motion-amount">${move.pullback ?? 50}%</output></span>
+          <input id="motion-pullback" type="range" min="0" max="95" step="1" value="${move.pullback ?? 50}"></label>
+      </div>
+      ${select('Speed curve', 'easing', {classic: 'Fast start', smooth: 'Gentle start and end', linear: 'Steady'})}
+      <div class="geometry-grid">
+        ${field('Bend', 'motion-bend', move.bend, { type: 'number' })}
+        ${field('Time (ms)', 'motion-duration', move.duration, { type: 'number', min: 100 })}
+      </div>
     </div>
     ${actionButton('preview-move', 'play', 'Preview move')}
   </div>`;
@@ -860,7 +872,16 @@ function motionFields(stop) {
 
 function bindMotionFields(stop) {
   if (!byId('motion-bend')) return;
-  for (const [key, min, max] of [['bend', -2000, 2000], ['duration', 100, 4000]]) {
+  bindField('motion-travel', stop.transition, 'travel');
+  byId('motion-travel').addEventListener('change', ({target}) => {
+    byId('motion-options').hidden = target.value === 'cut';
+    byId('motion-pullback-row').hidden = target.value !== 'custom';
+  });
+  bindField('motion-easing', stop.transition, 'easing');
+  byId('motion-pullback').oninput = ({target}) => {
+    byId('motion-amount').value = target.value + '%';
+  };
+  for (const [key, min, max] of [['bend', -2000, 2000], ['duration', 100, 4000], ['pullback', 0, 95]]) {
     bindField(`motion-${key}`, stop.transition, key, (raw, fallback) =>
       raw.trim() && Number.isFinite(Number(raw)) ? Math.round(clamp(Number(raw), min, max)) : fallback);
   }
@@ -1858,26 +1879,10 @@ function animateCamera(from, to, destination, settings, reverse) {
   const width = presentationViewport.clientWidth;
   const height = presentationViewport.clientHeight;
   const rendered = new DOMMatrixReadOnly(getComputedStyle(presentationWorld).transform);
-  const initialScale = rendered.a;
-  const start = { x: (width / 2 - rendered.e) / initialScale, y: (height / 2 - rendered.f) / initialScale };
-  const expected = { x: from.rect.x + from.rect.w / 2, y: from.rect.y + from.rect.h / 2 };
-  const interrupted = Math.hypot(expected.x - start.x, expected.y - start.y) > 0.1;
-  let curve = reverse
-    ? motionCurve(to.rect, from.rect, settings.bend)
-    : motionCurve(from.rect, to.rect, settings.bend);
-  if (reverse) curve = { ...curve, start: curve.end, end: curve.start };
-  if (interrupted) curve = motionCurve({ ...start, w: 0, h: 0 }, to.rect, reverse ? -settings.bend : settings.bend);
   cameraAnimation?.cancel();
   transform(presentationWorld, destination);
-  const keyframes = Array.from({ length: 25 }, (_, index) => {
-    const progress = index / 24;
-    const center = pointOnCurve(curve, progress);
-    const scale = initialScale * (destination.scale / initialScale) ** progress;
-    return { transform: `translate(${px(width / 2 - center.x * scale)}, ${px(height / 2 - center.y * scale)}) scale(${scale})` };
-  });
-  cameraAnimation = presentationWorld.animate(keyframes, {
-    duration: settings.duration, easing: 'cubic-bezier(.27, .73, .26, 1)',
-  });
+  cameraAnimation = presentationWorld.animate(...cameraFlight(
+    from.rect, to.rect, rendered, destination.scale, width, height, settings, reverse));
 }
 
 function movePresentation(index, { frame, immediate = false, resize = false, atEnd = false, cursor = 0 } = {}) {
@@ -1902,7 +1907,7 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
   const destination = fitView(presentationViewport, view.rect, view.wide ? 90 : 75, view.maxScale);
   const reverse = !wasTemporary && !frame && previous === presentationIndex + 1;
   const settings = (reverse ? presentationSteps[previous]?.transition : step?.transition) ?? DEFAULT_MOVE;
-  const animate = currentPresentationView && !immediate && !resize &&
+  const animate = settings.travel !== 'cut' && currentPresentationView && !immediate && !resize &&
     (previous !== presentationIndex || wasTemporary || frame) && !reducedMotion.matches;
   presentationWorld.style.transition = 'none';
   if (animate) animateCamera(currentPresentationView, view, destination, settings, reverse);
@@ -1962,6 +1967,7 @@ function publicView(stop) {
   return {
     rect: { x, y, w, h }, frameIds, wide, maxScale, overview: !stop, id: stop?.id,
     bend: stop?.transition?.bend ?? 0, duration: stop?.transition?.duration ?? 620,
+    travel: stop?.transition?.travel, easing: stop?.transition?.easing, pullback: stop?.transition?.pullback,
     frameId: stop?.target.type === 'frame' ? stop.target.frameId : undefined,
     target: stop && { type: stop.target.type, frameId: stop.target.frameId, itemId: stop.target.itemId },
     initial: [...initial], effects: cues,

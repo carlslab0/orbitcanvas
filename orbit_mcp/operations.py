@@ -239,11 +239,15 @@ class SetMedia(Model):
         "Start when revealed at this frame or clip stop. Wider views use manual playback."))
     loop: bool = Field(default_factory=bool, description="Repeat until paused, hidden or the stop changes.")
     muted: bool = Field(default_factory=bool, description="Start with the sound off.")
+    clipStart: float | None = Field(default=None, ge=0, le=9_007_199_254_740,
+                                    description="Start in seconds. Null resets to the beginning.")
+    clipEnd: float | None = Field(default=None, gt=0, le=9_007_199_254_740,
+                                  description="End in seconds. Null restores the rest of the file.")
 
     @model_validator(mode="after")
     def require_setting(self):
         if not self.model_fields_set.difference({"op", "id"}):
-            raise ValueError("Provide playOnEntry, loop or muted.")
+            raise ValueError("Provide playOnEntry, loop, muted, clipStart or clipEnd.")
         return self
 
 
@@ -307,6 +311,10 @@ Target = Annotated[
 class Transition(Model):
     """Incoming camera move. Duration is in milliseconds."""
 
+    travel: Literal["direct", "wide", "custom", "cut"] | None = None
+    easing: Literal["classic", "smooth", "linear"] | None = None
+    pullback: int | None = Field(default=None, ge=0, le=95,
+                                description="Reduction in scale at midpoint, percent. Only for custom travel.")
     bend: float | None = Field(default=None, ge=-2000, le=2000)
     duration: int | None = Field(default=None, ge=100, le=4000)
 
@@ -752,6 +760,20 @@ class _Editor:
                 if item["type"] not in ("audio", "video"):
                     raise ValueError("Choose an audio or video object for playback settings.")
                 patch = op.model_dump(exclude_unset=True, exclude={"op", "id"})
+                for key in ("clipStart", "clipEnd"):
+                    if key not in patch:
+                        continue
+                    seconds = patch.pop(key)
+                    if seconds is None:
+                        item.pop(key, None)
+                        continue
+                    rounded = int(seconds * 1000 + .5) / 1000
+                    if not rounded and key == "clipStart":
+                        item.pop(key, None)
+                    else:
+                        item[key] = rounded
+                if "clipEnd" in item and item["clipEnd"] <= item.get("clipStart", 0):
+                    raise ValueError("The clip end must follow the start by at least one millisecond.")
             else:
                 patch = _changes(op)
             _item_patch(item, patch)

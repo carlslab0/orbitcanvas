@@ -1,8 +1,8 @@
 import { setupNavigator } from './navigator.js';
 import { setupStageFocus } from './focus.js';
-import { syncMedia } from './media.js';
+import { bindClipRange, syncMedia } from './media.js';
 import { setupPresenterTools, paintPresenterTools, mapPresenterPoint } from './presenter.js';
-import { motionCurve, pointOnCurve } from './story.js';
+import { cameraFlight, motionCurve, pointOnCurve } from './story.js';
 
 // These functions are also embedded in the offline HTML file. Keep them self-contained.
 // The editor, live audience and offline reader share the same rendering rules.
@@ -364,17 +364,11 @@ export function startReader(data, live = false, localSession) {
       if (lastView && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         const reverse = lastIndex === index + 1;
         const settings = reverse ? lastView : view;
-        const origin = { x: (innerWidth / 2 - initial.e) / initial.a,
-          y: (innerHeight / 2 - initial.f) / initial.a, w: 0, h: 0 };
-        const curve = motionCurve(origin, view.rect, reverse ? -settings.bend : settings.bend);
-        const destination = new DOMMatrixReadOnly(world.style.transform);
-        const keys = Array.from({ length: 25 }, (_, i) => {
-          const point = pointOnCurve(curve, i / 24);
-          const scale = initial.a * (destination.a / initial.a) ** (i / 24);
-          const x = innerWidth / 2 - point.x * scale, y = innerHeight / 2 - point.y * scale;
-          return { transform: 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')' };
-        });
-        motion = world.animate(keys, { duration: settings.duration, easing: 'cubic-bezier(.27,.73,.26,1)' });
+        if (settings.travel !== 'cut') {
+          const destination = new DOMMatrixReadOnly(world.style.transform);
+          motion = world.animate(...cameraFlight(lastView.rect, view.rect, initial,
+            destination.a, innerWidth, innerHeight, settings, reverse));
+        }
       }
     }
     if (live) paintExploration(world, liveZoom);
@@ -534,7 +528,7 @@ export async function embedPictures(snapshot) {
 }
 
 export function readerScript() {
-  return [setupNavigator, motionCurve, pointOnCurve, paintEffects, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, syncMedia, mapPresenterPoint, paintPresenterTools, setupPresenterTools, startReader].join('\n');
+  return [setupNavigator, motionCurve, pointOnCurve, cameraFlight, paintEffects, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, bindClipRange, syncMedia, mapPresenterPoint, paintPresenterTools, setupPresenterTools, startReader].join('\n');
 }
 
 export function offlineFile(data, css) {

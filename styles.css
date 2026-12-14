@@ -1167,6 +1167,9 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
 }
 .item-resize::after { width: 10px; height: 10px; }
 .path-mode .route-lines path { stroke-width: 3; opacity: .8; }
+.motion-options { display:grid; gap:9px; }
+.motion-options output { color:var(--purple, #5749e9); font-variant-numeric:tabular-nums; }
+.motion-options input[type=range] { width:100%; min-width:0; accent-color:var(--purple, #5749e9); }
 .motion-fields .inspector-action { justify-self: start; }
 
 @media (max-width: 350px) {

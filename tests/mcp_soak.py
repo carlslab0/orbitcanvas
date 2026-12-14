@@ -40,6 +40,8 @@ async def rehearsal(folder, seconds, interval):
         path = folder / 'live.orbit.json'
         fixture = json.loads(path.read_text())
         fixture["story"][1]["notes"] = "PRIVATE-NOTES"
+        fixture["frames"][0]["items"].append(dict(id="voice", type="audio", x=8, y=18,
+            w=180, h=90, text="Intro", src="data:audio/wav;base64,UklGRg=="))
         path.write_text(json.dumps(fixture), encoding="utf-8")
         # Keep the HTTP server running and reconnect the stdio peer periodically.
         remote = await connect(stack, http, command)
@@ -51,8 +53,18 @@ async def rehearsal(folder, seconds, interval):
                     before = await tool(local, "inspect_deck", deck_id="live")
                     assert before["revision"] not in revisions
                     revisions.add(before["revision"])
+                    # Distinct competing edits touch four separate parts of the
+                    # document. Any partial write will mix the clients' markers.
+                    colors = ["#320476", "#3364ab"]
+                    photos = [dict(kind="solid", color=color) for color in colors]
                     proposals = [{"deck_id": "live", "mode": "commit", "expected_revision": before["revision"],
-                                  "operations": [{"op": "set_title", "title": f"Round {count} by {i}"}]}
+                                  "operations": [
+                                      {"op": "set_title", "title": f"Round {count} by {i}"},
+                                      dict(op="set_background", value=photos[i]),
+                                      dict(op="update_stop", id=fixture["story"][1]["id"],
+                                           transition=dict(travel="custom", pullback=20+30*i)),
+                                      dict(op="set_media", id="voice", clipStart=1.5+i,
+                                           clipEnd=4.5+i, playOnEntry=not i)]}
                                  for i in range(2)]
                     responses = await asyncio.gather(local.call_tool("edit_deck", proposals[0]),
                                                      remote.call_tool("edit_deck", proposals[1]))
@@ -62,8 +74,15 @@ async def rehearsal(folder, seconds, interval):
                     assert any(word in loser.content[0].text.lower() for word in ("busy", "conflict")), loser.content[0].text
                     current = await tool(remote, "inspect_deck", deck_id="live")
                     assert current['revision'] == winners[0].structuredContent['revision']
-                    assert current['title'] == json.loads(path.read_text())['title']
-                    assert 'PRIVATE-NOTES' in path.read_text()
+                    committed = json.loads(path.read_text())
+                    winner = responses.index(winners[0])
+                    assert current['title'] == committed['title'] == f"Round {count} by {winner}"
+                    assert committed["backdrop"]["color"] == colors[winner]
+                    assert committed["story"][1]["transition"]["pullback"] == 20+30*winner
+                    clip = committed["frames"][0]["items"][-1]
+                    assert (clip["clipStart"],clip["clipEnd"]) == (1.5+winner,4.5+winner)
+                    assert clip.get("playOnEntry",False) == (winner==0)
+                    assert committed["story"][1]["notes"] == "PRIVATE-NOTES"
                     story = await tool(local, "inspect_story", deck_id="live")
                     assert 'PRIVATE-NOTES' not in str(story)
                     assert story["story"]["total"] == 3 and story["connections"]["total"] == 1

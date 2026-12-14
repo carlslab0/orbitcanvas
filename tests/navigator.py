@@ -30,11 +30,11 @@ def fixture(count=14):
     return dict(title='New horizons', version=8, frames=frames, story=[section,second])
 
 
-def prepare(page,url):
+def prepare(page,url,deck=None):
     page.goto(url)
     expect(page.locator('#deck-name')).to_be_enabled()
     page.set_input_files('#import-file', dict(name='talk.orbit.json',mimeType='application/json',
-                                               buffer=json.dumps(fixture()).encode()))
+                                               buffer=json.dumps(deck or fixture()).encode()))
     expect(page.locator('#deck-name')).to_have_value('New horizons')
 
 

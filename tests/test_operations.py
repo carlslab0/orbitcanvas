@@ -123,7 +123,7 @@ class OperationTests(unittest.TestCase):
             dict(op="add_connection", id="line", **{"from": "intro"}, to="end", label="Then"),
             dict(op="add_section", id="act", title="Act"),
             dict(op="add_stop", id="map", target=dict(type="canvas")),
-            {**OPEN, "parentId": "act", "transition": dict(duration=1500, bend=45)},
+            {**OPEN, "parentId": "act", "transition": dict(duration=1500, bend=45, travel="custom", pullback=70, easing="smooth")},
             dict(op="add_stop", id="detail", parentId="act",
                  target=dict(type="object", frameId="end", itemId="dot")),
             dict(op="add_stop", id="both", target=dict(type="wide", frameIds=["intro", "end"])),
@@ -144,7 +144,8 @@ class OperationTests(unittest.TestCase):
         self.assertEqual(BLANK["frames"], [])
         self.assertEqual(deck["story"][0]["id"], "map")
         start = deck["story"][1]["children"][0]
-        self.assertEqual(start["transition"], {"duration": 900, "bend": 45})
+        self.assertEqual(start["transition"], {"duration": 900, "bend": 45, "travel": "custom",
+                                               "pullback": 70, "easing": "smooth"})
         self.assertEqual(start["visibility"], [{"itemId": "label", "visible": False}])
         self.assertEqual(deck["frames"][0]["items"][0]["jumpId"], "detail")
         self.assertEqual(deck["connections"][0]["from"], "intro")
@@ -222,7 +223,10 @@ class OperationTests(unittest.TestCase):
             {**OPEN, "title": "🌳" * 81},
             {**INTRO, "x": "2"}, {**INTRO, "x": True}, {**INTRO, "w": 0},
             {**INTRO, "x": float("nan")}, {**LABEL, "opacity": -2},
-            {**OPEN, "transition": {"duration": 4100}}, {**EFFECT, "kind": "unknown"},
+            {**OPEN, "transition": {"duration": 4100}},
+            {**OPEN, "transition": {"travel": "jump"}},
+            {**OPEN, "transition": {"pullback": 100}},
+            {**OPEN, "transition": {"easing": "foo"}}, {**EFFECT, "kind": "unknown"},
             dict(op="reorder_story", ids=["one"]),
             dict(op="reorder_story", ids=["one", "two"], notes="private text"),
             dict(op="reorder_story", ids=["one", "not/valid"]),

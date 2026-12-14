@@ -198,6 +198,9 @@ async def exercise(folder, transport, render):
         layout = [dict(op='add_frame', id='canvas', x=0, y=0),
                   *[dict(op='add_item', type='shape', id=name, frameId='canvas', x=30*i, y=80)
                     for i, name in enumerate(['marker', 'base', 'dot'])],
+                  dict(op='add_stop', id='go', target=dict(type='frame',frameId='canvas'),
+                       transition=dict(travel='wide',easing='smooth')),
+                  dict(op='update_stop', id='go', transition=dict(travel='custom',pullback=60)),
                   dict(op='set_background', value=dict(kind='solid',color='#052227')),
                   dict(op='set_background', frameId='canvas', value=dict(kind='gradient',color='#165435',color2='#39d0cf')),
                   dict(op='group_items', ids=['marker','dot'], groupId='marks'),
@@ -209,6 +212,9 @@ async def exercise(folder, transport, render):
         info = await call('inspect_deck', deck_id='layers')
         assert info['backdrop']['color'] == '#052227'
         assert info['frame_page']['entries'][0]['backdrop']['color2'] == '#39d0cf'
+        step = (await call('inspect_story', deck_id='layers'))['story']['entries'][0]
+        assert step['transition'] == dict(bend=0,duration=620,travel='custom',pullback=60,easing='smooth')
+        print('PASS Custom camera travel with retained speed curve')
         print('PASS Custom backgrounds and grouped, translated and restacked editable artwork')
         if render:
             result = await client.call_tool('preview_stop', {'deck_id': 'trip', 'stop': 2})

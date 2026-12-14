@@ -107,3 +107,26 @@
 }
 .clip-hint { color: var(--muted); font-size: 12px; line-height: 1.45; margin: 3px 0 0; }
 .clip-settings .clip-options label:first-child { width: 100%; }
+.clip-range {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+.clip-range h4 { margin: 0; }
+.clip-range-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.clip-range-fields label { display: grid; align-content: start; gap: 3px; min-width: 0; font-size: 11px; font-weight: 650; }
+.clip-range-fields input { min-width: 0; }
+.clip-range-fields input[aria-invalid="true"] { border-color: #b93b62; }
+.clip-range .clip-hint { margin: 0; }
+.clip-range #clip-range-status:empty { display: none; }
+.clip-range .clip-range-error { color: #a42549; }
+.clip-range-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.inspector-panel .clip-range-actions button { min-height: 34px; border-color: var(--rule); font-size: 11px; }
+.inspector-panel #clip-apply-range:enabled { color: var(--accent-dark); background: var(--accent-soft); }
+@media (max-width: 500px), (pointer: coarse) {
+  .clip-range-fields input { min-height: 36px; }
+  .inspector-panel .clip-range-actions button { min-height: 38px; }
+}

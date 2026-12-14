@@ -150,6 +150,20 @@ export function newFrame(properties = {}) {
   return frame;
 }
 
+export function normalizeClipRange({ clipStart, clipEnd } = {}) {
+  const seconds = value => {
+    if (!Number.isFinite(value) || value <= 0) return 0;
+    const milliseconds = Math.round(value * 1000);
+    return Number.isSafeInteger(milliseconds) ? milliseconds / 1000 : 0;
+  };
+  const start = seconds(clipStart);
+  const end = seconds(clipEnd);
+  const range = {};
+  if (start) range.clipStart = start;
+  if (end > start) range.clipEnd = end;
+  return range;
+}
+
 export function newItem(type, properties = {}) {
   if (!Object.hasOwn(ITEM_DEFAULTS, type)) throw new Error('Unsupported element type.');
   const defaults = ITEM_DEFAULTS[type];
@@ -189,6 +203,7 @@ export function newItem(type, properties = {}) {
   }
   if (type === 'audio' || type === 'video') {
     for (const flag of ['playOnEntry', 'loop', 'muted']) if (properties[flag] === true) item[flag] = true;
+    Object.assign(item, normalizeClipRange(properties));
     const src = properties.src;
     const valid = type === 'audio'
       ? /^data:audio\/(mpeg|mp4|wav|webm|ogg|aac|flac);base64,[a-z0-9+/]+={0,2}$/i
@@ -271,6 +286,9 @@ export function newConnection(from, to, label = '') {
 
 function normalizeMove(value) {
   return {
+    ...(['wide', 'custom', 'cut'].includes(value?.travel) ? { travel: value.travel } : {}),
+    ...(['smooth', 'linear'].includes(value?.easing) ? { easing: value.easing } : {}),
+    ...(Number.isFinite(value?.pullback) ? { pullback: Math.round(Math.max(0, Math.min(95, value.pullback))) } : {}),
     bend: Number.isFinite(value?.bend) ? Math.min(2000, Math.max(-2000, value.bend)) : DEFAULT_MOVE.bend,
     duration: Number.isFinite(value?.duration) ? Math.min(4000, Math.max(100, value.duration)) : DEFAULT_MOVE.duration,
   };

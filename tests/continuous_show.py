@@ -8,7 +8,7 @@ import csv
 from io import StringIO
 import time
 from playwright.sync_api import sync_playwright, expect
-from navigator import SECRET, HIDDEN, prepare, stage_at
+from navigator import SECRET, HIDDEN, fixture, prepare, stage_at
 
 
 def seconds(text):
@@ -38,6 +38,35 @@ def report(page):
     return list(csv.reader(StringIO(text)))[1:]
 
 
+def moving_deck():
+    deck = fixture()
+    def moves(steps):
+        for stop in steps:
+            if stop["type"] == "section":
+                moves(stop["children"])
+                continue
+            index = int(stop["id"].split("-")[1])
+            stop["transition"] = {
+                "travel": ["direct", "custom", "cut", "wide"][index % 4],
+                "duration": 800 + index * 33, "bend": (-1)**index * 40 * index,
+                "pullback": 20 + 4 * index, "easing": ["smooth", "linear", "classic"][index % 3],
+            }
+    moves(deck["story"])
+    return deck
+
+
+def check_landing(stage):
+    # The reveal occurs one complete timer interval after the move.
+    # Verify a centered landing in screen coordinates after zoom and resize.
+    x,y = stage.evaluate("""world => {
+        const area = world.parentElement.getBoundingClientRect();
+        const frame = world.querySelector('.frame.is-current').getBoundingClientRect();
+        return [frame.left + frame.width/2 - area.left - area.width/2,
+                frame.top + frame.height/2 - area.top - area.height/2];
+    }""")
+    assert max(abs(x),abs(y)) < 1, (x,y)
+
+
 def show(browser,url,loops,interval):
     errors = []
     ctx = browser.new_context(viewport=dict(width=1480,height=900))
@@ -47,7 +76,7 @@ def show(browser,url,loops,interval):
     if url.startswith('file:'):
         ctx.route('http://**/*',lambda route:route.abort())
         ctx.route('https://**/*',lambda route:route.abort())
-    prepare(page,url)
+    prepare(page,url,moving_deck())
     page.click('#present')
     page.click('#presenter-toggle')
     page.fill('#pace-minutes','1')
@@ -76,7 +105,10 @@ def show(browser,url,loops,interval):
             gap = now-measurements[-1]
             assert .55*interval < gap < interval+4, (step,gap)
         measurements.append(now)
-        if not visible:
+        if visible:
+            check_landing(page.locator('#presentation-world'))
+            check_landing(display.locator('body > .presentation > .viewport > .world'))
+        else:
             visits += 1
             expect(page.locator('#presentation-progress')).to_have_text(f'{stop} / 14')
             expect(page.locator('#private-notes')).to_have_text(SECRET)

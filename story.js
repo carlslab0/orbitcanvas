@@ -111,3 +111,40 @@ export function pointOnCurve({ start, end, control }, progress) {
     y: remaining ** 2 * start.y + 2 * remaining * progress * control.y + progress ** 2 * end.y,
   };
 }
+
+/** Identical camera path for the editor, projector and portable player.
+ * The rendered start can differ from 'from' if the last move was interrupted. */
+export function cameraFlight(from, to, start, endScale, width, height, move, reverse) {
+  const x = (width / 2 - start.e) / start.a, y = (height / 2 - start.f) / start.a;
+  const curve = motionCurve({x, y, w: 0, h: 0}, to, reverse ? -move.bend : move.bend);
+  const mid = pointOnCurve(curve, .5);
+  const natural = Math.sqrt(start.a * endScale);
+  let middle = natural;
+  if (move.travel === 'wide') {
+    // At halfway, both stops must fit around the bent path's actual center.
+    const radiusX = Math.max(Math.abs(x - mid.x) + from.w / 2,
+      Math.abs(curve.end.x - mid.x) + to.w / 2);
+    const radiusY = Math.max(Math.abs(y - mid.y) + from.h / 2,
+      Math.abs(curve.end.y - mid.y) + to.h / 2);
+    middle = Math.min(start.a, endScale, .44 * width / radiusX, .44 * height / radiusY);
+  } else if (move.travel === 'custom') {
+    middle *= 1 - (move.pullback ?? 50) / 100;
+  }
+  const keyframes = Array.from({length: 49}, (_, index) => {
+    const t = index / 48, center = pointOnCurve(curve, t);
+    let scale = start.a * (endScale / start.a) ** t;
+    if (move.travel === 'wide') {
+      // Meet at the widest scale with no snap or overshoot near a small stop.
+      const distance = Math.abs(t * 2 - 1);
+      const endpoint = t < .5 ? start.a : endScale;
+      scale = middle * (endpoint / middle) ** (distance * distance * (2 - distance));
+    } else if (move.travel === 'custom') {
+      scale *= (middle / natural) ** (4 * t * (1 - t));
+    }
+    const tx = width / 2 - center.x * scale, ty = height / 2 - center.y * scale;
+    return { transform: 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')' };
+  });
+  const easing = move.easing === 'linear' ? 'linear' : move.easing === 'smooth'
+    ? 'ease-in-out' : 'cubic-bezier(.27,.73,.26,1)';
+  return [keyframes, { duration: move.duration, easing }];
+}

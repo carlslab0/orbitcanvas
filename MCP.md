@@ -14,7 +14,7 @@ The release kit contains the editor, a Python wheel, an example deck folder and 
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install orbitcanvas_mcp-0.16.0-py3-none-any.whl
+.venv/bin/python -m pip install orbitcanvas_mcp-0.17.0-py3-none-any.whl
 .venv/bin/orbit-mcp --workspace decks --check
 .venv/bin/orbit-mcp --workspace decks --print-config
 ```
@@ -23,7 +23,7 @@ python3 -m venv .venv
 
 ```powershell
 py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.16.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.17.0-py3-none-any.whl
 .venv\Scripts\orbit-mcp.exe --workspace decks --check
 .venv\Scripts\orbit-mcp.exe --workspace decks --print-config
 ```
@@ -102,11 +102,14 @@ The renderer loads an isolated portable editor with network requests blocked. It
   {"op":"add_effect","id":"heading-in","stopId":"intro","itemId":"heading","kind":"fade-in","motion":"rise","duration":450},
   {"op":"add_effect","id":"icon-in","stopId":"intro","itemId":"icon","kind":"fade-in","start":"with","motion":"pop","delay":150},
   {"op":"time_effect","id":"icon-in","stopId":"intro","delay":200},
-  {"op":"set_media","id":"voice","playOnEntry":true,"loop":false,"muted":false}
+  {"op":"set_media","id":"voice","playOnEntry":true,"loop":false,"muted":false,"clipStart":2.5,"clipEnd":12},
+  {"op":"update_stop","id":"intro","transition":{"travel":"custom","pullback":60,"easing":"smooth"}}
 ]
 ```
 
-Effect starts are `click`, `with` or `after`. The latter two join the preceding click, either together or after its current sequence. Each object gets at most one effect per click. Motions are `fade`, `rise`, `wipe` or `pop`. Delay is 0–5000 ms, duration 50–5000 ms. Appear is instantaneous after its delay. Media settings apply to existing audio and video. Omitted flags stay unchanged. The inspector reports flags without exposing media bytes.
+Effect starts are `click`, `with` or `after`. The latter two join the preceding click, either together or after its current sequence. Each object gets at most one effect per click. Motions are `fade`, `rise`, `wipe` or `pop`. Delay is 0–5000 ms, duration 50–5000 ms. Appear is instantaneous after its delay. Media settings apply to existing audio and video. Omitted flags stay unchanged. The inspector reports flags and trim times without exposing media bytes. Provide clip times in seconds. Use `null` to clear either boundary. Trimming changes playback only. Exported players and editable decks still contain the original media.
+
+For `add_stop` and `update_stop`, choose `travel` from `direct`, `wide`, `custom` and `cut`. Wide fits both stops at the midpoint. Custom scales the view down by `pullback` percent (0–95, default 50). Choose `classic`, `smooth` or `linear` for `easing`. Instant cuts and reduced motion skip the movement.
 
 For `edit_chart`, pass a `spec` such as the following. Multi-series bar and line charts take 2–3 distinct series names and 2–10 rows. Each row has a number for every series in order. Single-series and donut charts use a scalar `value` and omit `series`.
 
@@ -276,7 +279,7 @@ npm install --prefix ../orbit-apps-test --ignore-scripts @modelcontextprotocol/e
 python tests/apps_bridge.py ../orbit-apps-test
 python -m pip install setuptools wheel
 python tools/build_mcp.py --out-dir dist
-python tests/wheel_install.py dist/orbitcanvas_mcp-0.16.0-py3-none-any.whl
+python tests/wheel_install.py dist/orbitcanvas_mcp-0.17.0-py3-none-any.whl
 ```
 
 The packaged-server smoke test installs into an isolated environment with access to the test interpreter's packages. It runs outside the checkout. The wheel includes the editor and its third-party license files. No user presentations are bundled in the wheel.

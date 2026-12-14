@@ -195,3 +195,7 @@ Check `tests/navigator.py` against the hosted editor and portable build, includi
 ## Custom backgrounds · v0.16.0
 
 Check `tests/backdrop.py` for canvas and frame selection, undo, local photos and mobile layout. Use `tests/background_exports.py OrbitURL --engine webkit --rounds 3` for HD, Full HD and 4K PNG with pixel comparisons across PDF, both PowerPoint modes and HTML. The test needs Pillow and PyMuPDF. Check MCP operations with `tests/test_background.py`.
+
+## Camera paths and playback ranges · v0.17.0
+
+Check `tests/camera_flight.py` for bent paths, reverse playback, cuts, mobile and reduced motion. The longer `tests/continuous_show.py` exercise checks centering on two screens and projector reconnection. Run `tests/media_trim.py` and `tests/test_media_options.py` for playback boundaries. Cropping playback retains the original file.
