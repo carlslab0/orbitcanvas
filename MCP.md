@@ -14,7 +14,7 @@ The release kit contains the editor, a Python wheel, an example deck folder and 
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install orbitcanvas_mcp-0.29.0-py3-none-any.whl
+.venv/bin/python -m pip install orbitcanvas_mcp-0.30.0-py3-none-any.whl
 .venv/bin/orbit-mcp --workspace decks --check
 .venv/bin/orbit-mcp --workspace decks --print-config
 ```
@@ -23,7 +23,7 @@ python3 -m venv .venv
 
 ```powershell
 py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.29.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.30.0-py3-none-any.whl
 .venv\Scripts\orbit-mcp.exe --workspace decks --check
 .venv\Scripts\orbit-mcp.exe --workspace decks --print-config
 ```
@@ -165,7 +165,7 @@ For `edit_chart`, pass a `spec` such as the following. Multi-series bar and line
 | `inspect_chart` | Read an editable chart's data and colors | Read + Node |
 | `create_deck` | Create an empty editable presentation | Write |
 | `create_from_outline` | Arrange supplied titles, text and optional subtopics into a linked deck | Write |
-| `create_from_template` | Start with mind-map, portfolio, roadmap, lesson, report, workshop or first-flight | Write + Node |
+| `create_from_template` | Start with mind-map, portfolio, roadmap, lesson, report, workshop, first-flight or bloom | Write + Node |
 | `copy_deck` | Make a new working copy without speaker notes | Write |
 | `edit_deck` | Apply an ordered batch of 1–100 validated changes | Write |
 | `reuse_frame` | Copy an editable frame and its first whole-frame animation into another deck or the same deck | Write |
@@ -334,7 +334,7 @@ npm install --prefix ../orbit-apps-test --ignore-scripts @modelcontextprotocol/e
 python tests/apps_bridge.py ../orbit-apps-test
 python -m pip install setuptools wheel
 python tools/build_mcp.py --out-dir dist
-python tests/wheel_install.py dist/orbitcanvas_mcp-0.29.0-py3-none-any.whl
+python tests/wheel_install.py dist/orbitcanvas_mcp-0.30.0-py3-none-any.whl
 ```
 
 The packaged-server smoke test installs into an isolated environment with access to the test interpreter's packages. It runs outside the checkout. The wheel includes the editor and its third-party license files. No user presentations are bundled in the wheel.

@@ -57,7 +57,8 @@ const px = (value) => `${value}px`;
 
 const portable = !!byId('portable-styles');
 // The public example is a player, isolated from the browser's local projects.
-const demo = !location.hash && new URLSearchParams(location.search).get('demo') === 'first-flight';
+const demoName = new URLSearchParams(location.search).get('demo');
+const demo = !location.hash && ['first-flight','bloom'].includes(demoName);
 const remotePage = demo || (!portable && location.hash.startsWith('#share='));
 let viewerOnly = false, updateReader;
 let library, sharing, pendingSave, saveNumber = 0;
@@ -667,22 +668,24 @@ function connectionTip(pt, control, weight) {
     transform="translate(${pt.x} ${pt.y}) rotate(${angle})" d="M1 0 L-${size} ${size*.6} L-${size} -${size*.6} Z"/>`;
 }
 
-function renderConnections(editing) {
-  const frames = new Map(deck.frames.map((frame) => [frame.id, frame]));
-  const connections = deck.connections.map((connection) => {
+function renderConnections(editing, source=deck) {
+  const frames = new Map(source.frames.map((frame) => [frame.id, frame]));
+  const connections = source.connections.map((connection) => {
     const { start, control, end, x, y, length } = connectionRoute(frames.get(connection.from), frames.get(connection.to), connection.bend);
     const d = `M${start.x} ${start.y} Q${control.x} ${control.y} ${end.x} ${end.y}`;
     const active = editing && connection.id === selectedConnectionId;
     const weight = connection.weight ?? 4;
     const dash = connection.dash === 'dotted' ? 'stroke-linecap="round" stroke-dasharray="0 ' + (weight*2.7) + '"'
       : connection.dash === 'dashed' ? 'stroke-dasharray="' + (weight*3.5) + ' ' + (weight*2) + '"' : '';
-    const ink = connection.color ? 'style="color:' + connection.color + '"' : '';
+    const color = connection.color || (source.backdrop ? backdropInk(source.backdrop) : null);
+    const ink = color ? 'style="color:' + color + '"' : '';
+    const outline = color ? ';stroke:' + backdropInk({kind:'solid',color}) : '';
     return `<g class="connection${active ? ' selected' : ''}" data-connection-id="${connection.id}" data-from="${connection.from}" data-to="${connection.to}" ${ink}>
       <path class="connection-line" d="${d}" style="stroke-width:${weight}" ${dash}/>
       ${connection.heads !== 'none' ? connectionTip(end,control,weight) : ''}
       ${connection.heads === 'both' ? connectionTip(start,control,weight) : ''}
       ${editing ? `<path class="connection-hit" d="${d}"/>` : ''}
-      ${connection.label ? `<text x="${x}" y="${y - weight/2}" dy="-.72em" text-anchor="middle" style="--label-max:${connectionLabelSize(length,connection.label)}px">${escapeHtml(connection.label)}</text>` : ''}
+      ${connection.label ? `<text x="${x}" y="${y - weight/2}" dy="-.72em" text-anchor="middle" style="--label-max:${connectionLabelSize(length,connection.label)}px${outline}">${escapeHtml(connection.label)}</text>` : ''}
       ${active && tool === 'select' ? `<g class="connection-grip" transform="translate(${x} ${y}) scale(${1/camera.scale})">
         <circle r="16" fill="transparent"/><circle r="7" stroke-width="2.5" stroke="currentColor" fill="white"/>
         <circle r="3" fill="currentColor"/></g>` : ''}
@@ -2991,7 +2994,7 @@ if (!remotePage) {
     drawing.cancel();
     try {
       const { setupTemplates } = await import('./templates.js');
-      openTemplates ??= setupTemplates({ createProject: replaceDeck, notify, itemMarkup });
+      openTemplates ??= setupTemplates({ createProject: replaceDeck, notify, itemMarkup, renderConnections });
       openTemplates();
     } catch (error) {
       notify('Could not open templates. ' + error.message);
@@ -3768,8 +3771,8 @@ byId('history-open').onclick = () => {
 byId('open-library').onclick = () => { openMenu(false); library.open(); };
 if (demo) {
   viewerOnly = true;
-  const { firstFlight } = await import('./flightpath.js');
-  deck = firstFlight();
+  const { starterDeck } = await import('./templates.js');
+  deck = starterDeck(demoName);
   startReader(audienceSnapshot());
 } else if (remotePage) {
   for (const id of ['templates', 'new-template', 'new-deck', 'open-library', 'open-sample', 'import-deck', 'mcp-workspace', 'collection', 'deck-styles']) byId(id).hidden = true;

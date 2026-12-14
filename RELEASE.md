@@ -1,4 +1,4 @@
-# Orbit 0.29.0 · Find tools and content
+# Orbit 0.30.0 · Bloom
 
 This release brings the offline editor, presenter, export tools and optional local MCP server together on the main branch. Orbit is free software under the MIT license.
 
@@ -10,14 +10,11 @@ This release brings the offline editor, presenter, export tools and optional loc
 4. Insert a bar or line chart. Paste a table with a header and two or three columns of values. Change the data after placing it. You can also use CSV and TSV files.
 5. In **Deck library**, star your deck, put it in a folder and find it by title. Export an editable JSON backup before moving between browsers.
 
-## Changes since 0.11
+## New in 0.30
 
-- Groups of frames can be aligned, distributed and duplicated. Copies include the relevant story sections, internal links, connections, effects and notes. Links to unselected stops are omitted.
-- One click can trigger several reveals, with independent motion, delay and duration. Playback respects reduced motion and sends cues to the audience window.
-- Local sound and video can loop, start muted or start on entry and after a reveal. Browsers can require a manual Play gesture. Overview, zoom-out and region views leave playback manual.
-- Deleting a focused story row preserves its frame. Keyboard nudges can carry objects out to the free canvas without breaking their close-ups. Undo cancels a stale region draft. Offscreen links and media no longer pull the camera out of position when tabbing.
-- During offline playback, a frame outside the route opens as a temporary detail. Previous or Next returns to the same reveal.
-- The [MCP guide](MCP.md) covers typed timing, media and chart edits, the interactive story map and optional local rendering. No model or account is required to edit in the browser.
+Choose **Templates → Bloom → Use**. Press Present to follow a bee, zoom into the surface of a strawberry and pull back to four connected frames. Every illustration is made of editable Orbit objects. The gallery previews the same camera curves and connecting arrows as the editor. Connector text gets a contrasting outline even when you change its color.
+
+The standalone player opens at `?demo=bloom` on a hosted or portable editor. It leaves local projects alone. For an editable file use `node examples/bloom.mjs` or the optional MCP command `create_from_template` with `bloom`.
 
 ## New in 0.29
 
@@ -87,11 +84,20 @@ Find objects with **L**, even when other artwork covers them. Rename, move or lo
 
 Preview a stop, pick a sequence such as `3, 5-7, 1` and download the result. For PDF and PowerPoint, choose to add a separate page for each reveal. Save one stop as a PNG in HD, Full HD or 4K. The editable PowerPoint option keeps supported text, shapes, images and groups editable over a picture of the remaining artwork. Font metrics and wrapping vary between apps. Both PowerPoint modes and PNG are also available through local MCP.
 
+## New in 0.12
+
+- Groups of frames can be aligned, distributed and duplicated. Copies include the relevant story sections, internal links, connections, effects and notes. Links to unselected stops are omitted.
+- One click can trigger several reveals, with independent motion, delay and duration. Playback respects reduced motion and sends cues to the audience window.
+- Local sound and video can loop, start muted or start on entry and after a reveal. Browsers can require a manual Play gesture. Overview, zoom-out and region views leave playback manual.
+- Deleting a focused story row preserves its frame. Keyboard nudges can carry objects out to the free canvas without breaking their close-ups. Undo cancels a stale region draft. Offscreen links and media no longer pull the camera out of position when tabbing.
+- During offline playback, a frame outside the route opens as a temporary detail. Previous or Next returns to the same reveal.
+- The [MCP guide](MCP.md) covers typed timing, media and chart edits, the interactive story map and optional local rendering. No model or account is required to edit in the browser.
+
 ## Upgrading
 
 Export projects as editable JSON first. A local project belongs to the browser and site where it was created. Service workers update the cached editor when you next connect. If you use a standalone HTML file, keep a backup before changing its location. For self-hosting, update all application files together.
 
-Editable decks stay at version 8. New timing and media fields are optional. Older editors can omit these settings when saving. Use 0.12 or newer to edit comparison charts. Folder and favorite choices live only in the local library. Speaker notes remain in the editable file. Share a player or static export when notes are private.
+Editable decks stay at version 8. All new fields are optional. Older editors can drop custom motion paths, photo settings, heading styles, connector styles and backgrounds on save. Keep a backup before editing with a different version. Folder and favorite choices live only in the local library. Speaker notes remain in the editable file. Share a player or static export when notes are private.
 
 ## Scope
 

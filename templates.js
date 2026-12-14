@@ -1,6 +1,7 @@
+import { bloom } from './bloom.js';
 import { firstFlight } from './flightpath.js';
-import { createBlankDeck, makeId, newConnection, newEffect, newFrame, newItem, newSection, newStop } from './model.js';
-import { motionCurve, pointOnCurve, storySteps, viewForStop } from './story.js';
+import { backdropFill, createBlankDeck, makeId, newConnection, newEffect, newFrame, newItem, newSection, newStop } from './model.js';
+import { cameraFlight, storySteps, viewForStop } from './story.js';
 
 // Recipes generate ordinary, independent Orbit objects each time a deck is created.
 // Nothing in a saved deck depends on the gallery or on a remote image or typeface.
@@ -338,6 +339,7 @@ const designs = [
   { recipe: harvest, category: 'Report', description: 'Zoom from a headline number into the bars of a chart.' },
   { recipe: retro, category: 'Workshop', description: 'Lead a discussion and reveal the votes on each idea.' },
   { recipe: firstFlight, category: 'First flight', description: 'Follow a night patrol in this fictional island story. Use Present to reveal the lights and compare the two roads.' },
+  { recipe: bloom, category: 'Bloom', description: 'Bring in a bee on a curved path, zoom in on a strawberry and return to the whole map.' },
 ];
 
 // Shared by the gallery and the optional MCP server. Return a fresh editable deck.
@@ -353,7 +355,7 @@ function icon(name) {
 
 // The preview uses the same item renderer and camera targets as the editor.
 // It stays inert, including jump links, and never modifies the open project.
-function preview(container, deck, itemMarkup) {
+function preview(container, deck, itemMarkup, renderConnections) {
   const stage = document.createElement('span');
   stage.className = 'tpl-stage';
   stage.inert = true;
@@ -366,16 +368,8 @@ function preview(container, deck, itemMarkup) {
     layer.innerHTML = frame.items.map(item => itemMarkup(item, false)).join('');
     stage.append(layer);
   }
-  for (const { from, to } of deck.connections) {
-    const a = deck.frames.find(frame => frame.id === from);
-    const b = deck.frames.find(frame => frame.id === to);
-    const arrow = document.createElement('span');
-    arrow.className = 'tpl-arrow';
-    Object.assign(arrow.style, { left: a.x + a.w + 'px', top: (a.y + a.h / 2 - 22) + 'px',
-      width: (b.x - a.x - a.w) + 'px' });
-    arrow.textContent = '→';
-    stage.append(arrow);
-  }
+  if (deck.backdrop) container.style.background = backdropFill(deck.backdrop);
+  if (deck.connections.length) stage.insertAdjacentHTML('afterbegin',renderConnections(false,deck));
   container.append(stage);
   const steps = storySteps(deck);
   let current = 0, flight;
@@ -390,20 +384,16 @@ function preview(container, deck, itemMarkup) {
     const transform = (x, y, scale) =>
       `translate(${width / 2 - x * scale}px,${height / 2 - y * scale}px) scale(${scale})`;
     const destination = fit(target);
+    const initial = new DOMMatrixReadOnly(getComputedStyle(stage).transform);
     flight?.cancel();
     stage.style.transform = transform(target.x + target.w / 2, target.y + target.h / 2, destination);
     if (!animate || index === previous || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const source = viewForStop(deck, steps[previous]).rect;
-    const start = fit(source);
     const reverse = previous > index;
     const transition = steps[reverse ? previous : index].transition;
-    const curve = motionCurve(source, target, transition.bend * (reverse ? -1 : 1));
-    const keyframes = Array.from({ length: 17 }, (_, n) => {
-      const t = n / 16;
-      const { x, y } = pointOnCurve(curve, t);
-      return { transform: transform(x, y, start * (destination / start) ** t) };
-    });
-    flight = stage.animate(keyframes, { duration: transition.duration, easing: 'cubic-bezier(.27,.73,.26,1)' });
+    if (transition.travel !== 'cut') {
+      flight = stage.animate(...cameraFlight(source,target,initial,destination,width,height,transition,reverse));
+    }
   }
   const resize = new ResizeObserver(() => show(current, false));
   resize.observe(container);
@@ -411,7 +401,7 @@ function preview(container, deck, itemMarkup) {
   return { show, close() { resize.disconnect(); flight?.cancel(); } };
 }
 
-export function setupTemplates({ createProject, notify, itemMarkup }) {
+export function setupTemplates({ createProject, notify, itemMarkup, renderConnections }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog';
   dialog.id = 'template-dialog';
@@ -486,7 +476,7 @@ export function setupTemplates({ createProject, notify, itemMarkup }) {
       use.setAttribute('aria-label', 'Use ' + deck.title);
       use.onclick = () => create(i);
       grid.append(card);
-      previews.push(preview(card.querySelector('.tpl-screen'), deck, itemMarkup));
+      previews.push(preview(card.querySelector('.tpl-screen'), deck, itemMarkup, renderConnections));
     });
     const covers = grid.querySelectorAll('.tpl-preview');
     covers[focusIndex].focus();
@@ -514,7 +504,7 @@ export function setupTemplates({ createProject, notify, itemMarkup }) {
       </div>`;
     content.querySelector('p').textContent = designs[i].description;
     dialog.append(content);
-    const player = preview(content.querySelector('.tpl-screen'), deck, itemMarkup);
+    const player = preview(content.querySelector('.tpl-screen'), deck, itemMarkup, renderConnections);
     previews.push(player);
     const steps = storySteps(deck);
     let cursor = 0;

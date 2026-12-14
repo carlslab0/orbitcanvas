@@ -64,7 +64,6 @@
 }
 .tpl-stage { inset: 0 auto auto 0; width: 960px; height: 540px; }
 .tpl-card-frame { border-radius: 21px; overflow: hidden; }
-.tpl-arrow { position: absolute; text-align: center; color: #6754b5; font-size: 38px; line-height: 44px; }
 .tpl-hover {
   position: absolute;
   display: flex;

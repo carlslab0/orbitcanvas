@@ -1,6 +1,6 @@
 """Install a local Orbit wheel and exercise it outside the checkout.
 
-    python tests/wheel_install.py dist/orbitcanvas_mcp-0.29.0-py3-none-any.whl
+    python tests/wheel_install.py dist/orbitcanvas_mcp-0.30.0-py3-none-any.whl
 
 Requires the MCP dependencies, Node 22.7+, Python Playwright and its Chromium
 browser. No downloads. A disposable venv inherits the test environment.
@@ -75,6 +75,13 @@ async def exercise():
         view = (await call("show_story")).meta["orbitStory"]
         assert len(view["steps"]) == created["stops"] and view["cards"]
         print("PASS Native template, story map tool and embedded app")
+        demo = await client.call_tool("create_from_template", {"deck_id": "garden", "template": "bloom"})
+        assert not demo.isError and demo.structuredContent["stops"] == 6
+        garden = json.loads((workspace / "garden.orbit.json").read_text())
+        effects = garden["story"][1]["children"][0]["effects"]
+        assert len(effects) == 9 and all(effect["path"] == effects[0]["path"] for effect in effects)
+        assert len(garden["connections"]) == 3
+        print("PASS Bloom template and coordinated motion in installed package")
         preview = await call("preview_stop", stop=1)
         assert base64.b64decode(preview.content[0].data).startswith(b"\x89PNG")
         exported = (await call("export_deck", output_id="sample", format="html",

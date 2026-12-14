@@ -2,6 +2,12 @@
 
 Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on a shared canvas, put them in story order, and present by moving the camera from frame to frame. The included **Beyond the Horizon** deck demonstrates the workflow.
 
+## Start in a minute
+
+Run `python3 serve.py` and open [the editor](http://localhost:3000/), or make a single offline file with `python3 portable.py Orbit.html`. No login is required. On a phone, open the served page in your browser. The menu beside the deck name contains the file tools. Save an editable **.orbit.json** to move work between devices.
+
+Try [Bloom](http://localhost:3000/?demo=bloom) for a six-stop tour with coordinated object motion, a close-up and a connected map. Choose **Templates → Bloom → Use** to edit your own copy. Run `node examples/bloom.mjs > bloom.orbit.json` for the same project as a file.
+
 ## Creative editing and presenting
 
 - Press **/** or **Ctrl/Cmd + K** outside a text field. Type a tool like “arrow” or “zoom out”, or find a word anywhere on your canvas. On touchscreens tap the magnifier by the zoom controls.
@@ -52,7 +58,7 @@ Open **Project menu → MCP workspace** to exchange files with a local Model Con
 
 ## Creative Studio
 
-- Preview seven editable templates, sketch directly on the canvas or create a branching **Topic** map. Each topic includes a map stop, cards with links and a return path.
+- Preview eight editable templates, sketch directly on the canvas or create a branching **Topic** map. Each topic includes a map stop, cards with links and a return path.
 - Group, rotate, resize, snap, nudge and align objects within a layer. Alt-click selects a single group member. Change typography, opacity and image orientation. Link objects to a stop or a web page.
 - Use **Media** for browser-playable video or audio up to 10 MB per clip and PDFs up to 25 MB. Up to 24 PDF pages become images per import. PDF.js and its worker are bundled under the Apache 2.0 license in assets/media-LICENSE.txt.
 - Use **Project menu → Insert PowerPoint slides** for up to 24 slides at a time from a .pptx file up to 25 MB. Editable text, solid shapes, grouped artwork and embedded pictures are supported. Nested groups are flattened. Charts, gradients, animations, font metrics and complex master layouts may differ or be missing. For visual fidelity, use a PDF.
@@ -169,7 +175,7 @@ python3 tests/powerpoint.py http://localhost:3000/
 python3 tests/library_e2e.py http://localhost:3000/
 python3 tests/versions.py http://localhost:3000/
 node tests/frame_selection.mjs
-for scenario in first_flight frame_sets choreography presenter_tools stage_focus story_safety library_organize multiseries media_controls
+for scenario in bloom finder checks layers gestures navigator pace publish editable_slides first_flight frame_sets choreography presenter_tools stage_focus story_safety library_organize multiseries media_controls
 do
   python3 "tests/$scenario.py" http://localhost:3000/ || exit 1
 done
@@ -183,3 +189,7 @@ Read [the product research brief](RESEARCH.md) for the Prezi workflows and open-
 ### Extended export checks
 
 With Playwright installed, run `python3 tests/publish.py file:///absolute/path/to/Orbit.html firefox`. Change the last argument to `chromium` or `webkit` to test another engine. Run `python3 tests/editable_slides.py` for OOXML and reimport checks. If LibreOffice is on your path, `python3 tests/office_compare.py Orbit.html --rounds 4` renders the exported slides and compares them with the picture-based PDF. That optional test also uses PyMuPDF, NumPy and Pillow. Use `python3 tests/endurance.py Orbit.html --seconds 3600 --interval 32` to check repeated local saves, undo, reopening and note-free audience exports with an isolated, disconnected Chromium profile.
+
+Run `python3 tests/path_workflow.py Orbit.html --engine webkit --rounds 7` for randomized checks of custom motion paths. The test edits the points, duplicates a visit, undoes and redoes it, reopens the editor, exports both formats and verifies each point in the HTML player. Firefox and Chromium are also supported. Use `python3 tests/continuous_show.py file:///absolute/path/to/Orbit.html --interval 10 --loops 2 --ink` for a timed two-window rehearsal with presenter ink.
+
+For a normal-speed rehearsal, export **Bloom** to an offline presentation and run `python3 tests/bloom_rehearsal.py Bloom.html --engine firefox --loops 4`. This exercises the moving illustration, interrupted cues, resize handling, zoom-out and replay links at four screen sizes.

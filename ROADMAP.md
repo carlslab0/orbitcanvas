@@ -247,3 +247,9 @@ Check `tests/trails.py` for coordinate entry, point dragging, keyboard changes, 
 ## Find tools and content · v0.29.0
 
 Check `tests/finder.py` with a 54-stop deck on desktop and a 320-pixel screen. This search belongs to the editor. The audience and presenter stop finder remains on G during playback.
+
+## Bloom · v0.30.0
+
+Check `tests/bloom.py` against the server and portable editor. Verify that opening the example does not change the active project, that the grouped motion cues stay in step and that the wide view includes all three arrows. The gallery contains eight editable templates. The latest tagged local source and GitHub release branch should have identical tree IDs. The local bundle preserves the intermediate tags.
+
+To resume, start at v0.30.0 or the corresponding merge on main. Build the portable file again with `python3 portable.py Orbit.html`. Run the test commands in README and the optional MCP checks in MCP.md. Keep the existing browser data format and the offline player working when adding features.
