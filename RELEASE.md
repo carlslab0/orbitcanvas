@@ -1,4 +1,4 @@
-# Orbit 0.26.0 · Custom object motion
+# Orbit 0.27.0 · Check presentation
 
 This release brings the offline editor, presenter, export tools and optional local MCP server together on the main branch. Orbit is free software under the MIT license.
 
@@ -18,6 +18,10 @@ This release brings the offline editor, presenter, export tools and optional loc
 - Deleting a focused story row preserves its frame. Keyboard nudges can carry objects out to the free canvas without breaking their close-ups. Undo cancels a stale region draft. Offscreen links and media no longer pull the camera out of position when tabbing.
 - During offline playback, a frame outside the route opens as a temporary detail. Previous or Next returns to the same reveal.
 - The [MCP guide](MCP.md) covers typed timing, media and chart edits, the interactive story map and optional local rendering. No model or account is required to edit in the browser.
+
+## New in 0.27
+
+**Project menu → Check presentation** inspects the open deck locally. Use Fix for skipped stops and broken click actions, Review for unused effects and possible clipping, and Tips for image descriptions or website links. Open a finding to edit it. These checks are suggestions based on the current browser and screen fonts. They cannot verify that a clip will decode or that a website is reachable.
 
 ## New in 0.26
 

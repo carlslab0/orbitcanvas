@@ -1,5 +1,6 @@
 import { openVersions } from './versions.js';
 import { editTrail } from './trail.js';
+import { openChecks } from './checks.js';
 import { openStoryboard } from './storyboard.js';
 import { editPhoto, photoMarkup } from './photo.js';
 import { editHeadings, headingMarkup } from './headings.js';
@@ -2525,6 +2526,34 @@ const layers = installLayers({
     });
   },
 });
+
+byId('open-checks').onclick = () => {
+  openMenu(false);
+  openChecks({deck, world, title:storyTitle, icon, inspect({frame, item, stop, field, tab}) {
+    if (tool !== 'select') setTool('select');
+    layers.hide();
+    if (stop) {
+      const entry = storyEntry(stop.id);
+      if (!entry || entry.node !== stop) return notify('The story changed. Check again.');
+      entry.ancestors.forEach(id=>collapsedSections.delete(id));
+      frameSet.clear();
+      selectStory(stop, true, tab);
+      const view = viewForStop(deck, stop);
+      if (view) focusFrame(view.rect, view.maxScale);
+      restoreStoryFocus(stop.id);
+      return;
+    }
+    if (!deck.frames.includes(frame) || (item && !frame.items.includes(item))) {
+      return notify('The content changed. Check again.');
+    }
+    setSelection(frame.id, item?.id);
+    revealInspector();
+    focusFrame(frame.free && item ? visualBox(item) : frame);
+    const input = byId(field || 'elements-tab') || byId('elements-tab');
+    input?.focus({preventScroll:true});
+    input?.scrollIntoView({block:'nearest'});
+  }});
+};
 
 function showBoard() {
   openMenu(false);

@@ -235,3 +235,7 @@ Check `tests/test_image_library.py` with Pillow installed. Start the server with
 ## Custom object motion · v0.26.0
 
 Check `tests/trails.py` for freehand touches, offsets, entrance and exit timing, repeat playback and reduced motion. `tests/movie.py` samples the drawn trajectories after decoding the actual video. Run `tests/test_motion_paths.py` with unittest to check validation, patches and privacy.
+
+## Check presentation · v0.27.0
+
+Run `tests/checks.py` on a local URL or portable editor. Check filters, select a skipped stop, repair a clipped text box and rerun. Browser measurements use the installed fonts. The command doesn't fetch remote files or test network links.
