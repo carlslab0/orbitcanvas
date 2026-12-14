@@ -251,3 +251,14 @@
 @media (forced-colors: active) {
   .presenter-ink-dot { forced-color-adjust: none; }
 }
+
+.presenter-highlights-panel .presenter-ink-options .presenter-pencil[aria-pressed=true] {
+  background: #52438a;
+  border-color: #b6aafb;
+}
+.presenter-pencil[aria-pressed=true]::before { content: '✓'; }
+[data-presenter-tool="pen"] .presenter-tool-layer {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}

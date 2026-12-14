@@ -1,3 +1,15 @@
+# Orbit 0.31.0 · Pencil and ink
+
+Draw with a stylus, finger or mouse. On iPad, open the editor in Safari and tap Draw with Apple Pencil. The drawing view also opens directly at `?tool=draw`. Tablet side panels make room for a collapsible palette. A pen takes priority over an unfinished touch mark. Pencil only ignores single touches and keeps two-finger pan and zoom available between strokes.
+
+Choose Templates → Coastlines → Use to open a practice sheet with an editable drawing and space for your own strokes. A link ending in `?template=coastlines` opens its preview.
+
+Pressure-sensitive pen strokes are editable vectors. A two-digit hex value per point travels with the original centerline in the optional `pressure` field. Older editors can display the line at a uniform width and can discard pressure when saving. Highlighters and live presenter ink deliberately use a fixed width. The presenter pen has its own Pencil only toggle for local and exported presentations.
+
+Draw inside a frame to keep the stroke with that frame. Use Lasso within a single layer. The eraser removes entire unlocked strokes in one undoable gesture. A stop focused on erased ink falls back to its frame or the whole canvas, retaining its notes and timing.
+
+Test input with `python3 tests/pencil.py http://localhost:3000/`. Repeat with the standalone file URL and `--engine webkit` or `--engine firefox`. Chromium injects pen and multi-touch events through the browser. The other engines simulate pen events in the DOM. Check actual stylus pressure, palm contact and scrolling on physical iPad hardware before relying on a particular model.
+
 # Orbit 0.30.1 · Readable playback timing
 
 The interval control keeps a dark background and a visible chevron in mobile WebKit. The same appearance travels with the HTML player. The native menu remains available for touch, keyboard and forced colors.

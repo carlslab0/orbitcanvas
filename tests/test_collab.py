@@ -105,6 +105,15 @@ class CollaborationTest(unittest.TestCase):
         self.assertEqual(viewer["story"][0]["children"][0]["transition"],move)
         self.assertEqual(viewer["frames"][0]["items"][-1],clip)
 
+    def test_ink_pressure_is_bounded_and_matches_points(self):
+        for i, sample in enumerate(["1d93ff", "missing", "11ff", 123, "a" * 8194]):
+            self.deck["frames"][0]["items"].append(dict(id=f"pen{i}", type="drawing", variant="pen",
+                                                         ink="0,10 50,50 100,0", pressure=sample))
+        self.call("PUT", "deck", self.owner, {"revision":1,"deck":self.deck})
+        viewer = self.call("GET", "deck", self.view["token"])["deck"]
+        marks = viewer["frames"][0]["items"][1:]
+        self.assertEqual([mark.get("pressure") for mark in marks], ["1d93ff", None, None, None, None])
+
     def test_expired_session(self):
         token = self.call("POST", "session", self.owner)["token"]
         db = sqlite3.connect(self.path)

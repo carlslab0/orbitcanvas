@@ -121,3 +121,152 @@
   #drawing-controls #drawing-done { padding-inline: 8px; }
   .drawing-tip { font-size: 10px; }
 }
+
+/* Ink tools stay under the hand while the canvas moves independently. */
+#viewport.ink-mode { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#viewport.ink-mode .erasing-ink { visibility: hidden; }
+#viewport.ink-mode .eraser-tip {
+  background: #ffffffa6;
+  border: 1.5px solid #443fa7;
+  box-shadow: 0 0 0 2px #ffffffbb;
+  border-radius: 50%;
+}
+#drawing-controls.ink-palette {
+  width: min(674px, calc(100% - 20px));
+  padding: 6px 8px;
+  max-height: calc(100% - 20px);
+  border-radius: 17px;
+  box-shadow: 0 1px 3px #2418580a, 0 6px 24px #2c23621a;
+  overflow: auto;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+#drawing-controls.ink-palette button {
+  min-height: 41px;
+  gap: 5px;
+  padding-inline: 8px;
+  border-radius: 10px;
+  letter-spacing: -.015em;
+  font-size: 12px;
+}
+#drawing-controls.ink-palette .icon { width: 18px; height: 18px; }
+#drawing-controls.ink-palette button[aria-pressed=true]:not([data-tone]) {
+  background: #eeebff;
+  color: #5034cb;
+  box-shadow: inset 0 0 0 1px #ddd6ff;
+}
+#drawing-controls.ink-palette #drawing-done { padding-inline: 14px; }
+.ink-palette .drawing-main { gap: 6px; justify-content: space-between; }
+.ink-palette .drawing-choices { gap: 1px; }
+.ink-palette .drawing-options {
+  padding-top: 4px;
+  margin-top: 5px;
+  border-top: 1px solid #ecebf5;
+  gap: 10px;
+}
+.ink-palette .ink-swatches {
+  display: flex;
+  align-items: center;
+}
+#drawing-controls .ink-swatches button {
+  width: 33px;
+  padding: 0;
+  background: none;
+}
+#drawing-controls .ink-swatches button::before {
+  content: '';
+  border-radius: 50%;
+  width: 21px;
+  height: 21px;
+  box-shadow: inset 0 0 0 1px #1912391f;
+  background: var(--ink-swatch);
+}
+#drawing-controls .ink-swatches button[aria-pressed=true]::before {
+  outline: 2px solid #5342d7;
+  outline-offset: 2px;
+}
+.ink-palette .drawing-color {
+  width: 34px;
+  height: 38px;
+  flex-basis: auto;
+  border-radius: 50%;
+  background: conic-gradient(#f06a80,#ffcc4a,#70cc66,#37bec8,#675af2,#ce65d5,#f06a80) center / 26px 26px no-repeat;
+  clip-path: circle(13px);
+}
+.ink-palette .drawing-color input {
+  width: 34px;
+  height: 38px;
+  border: none;
+  padding: 10px 8px;
+}
+.ink-palette .drawing-color input:focus-visible { outline: 2px solid #24125b; outline-offset: -10px; }
+.ink-palette .drawing-thickness { gap: 6px; }
+.ink-palette .drawing-thickness input { height: 38px; touch-action: pan-y; }
+.ink-palette .ink-sample {
+  display: grid;
+  place-items: center;
+  flex: 0 0 28px;
+  height: 28px;
+}
+.ink-palette .ink-sample::before {
+  content: '';
+  width: var(--ink-size);
+  height: var(--ink-size);
+  background: var(--ink-color);
+  box-shadow: 0 0 0 1px #1e13482b;
+  border-radius: 50%;
+}
+.ink-palette .erase-tip { padding-inline: 8px; color: #595674; }
+@media (pointer: coarse), (max-width: 1299px) {
+  /* Restore the exact previous side panel choices on Done. */
+  .app-layout:has(#viewport.ink-mode) { grid-template-columns: minmax(0, 1fr); }
+  .app-layout:has(#viewport.ink-mode) :is(.story-panel,.inspector-panel,.minimap) { display:none; }
+  .app-layout:has(#viewport.ink-mode) .editor-area { grid-area: 1 / 1 / -1 / -1; }
+}
+@container canvas (max-width: 565px) {
+  .ink-palette .drawing-choices button span, .ink-palette #draw-pressure span { display:none; }
+  #drawing-controls.ink-palette button { padding-inline: 5px; min-width: 39px; }
+  #drawing-controls.ink-palette #drawing-done { padding-inline: 9px; }
+  .ink-palette .drawing-options { gap: 5px; }
+  #drawing-controls .ink-swatches button { min-width: 30px; width: 30px; }
+  #drawing-controls .ink-swatches button::before { width: 18px; height: 18px; }
+  .ink-palette .ink-sample { display:none; }
+  .ink-palette .drawing-main { gap: 3px; }
+  .ink-palette .drawing-thickness { gap: 2px; }
+}
+@container canvas (max-width: 426px) {
+  #drawing-controls .ink-swatches button:nth-child(5),
+  #drawing-controls .ink-swatches button:nth-child(6) { display:none; }
+  .ink-palette .erase-tip { font-size:11px; max-width: 49%; }
+}
+@container canvas (max-width: 363px) {
+  #drawing-controls.ink-palette button { min-width: 34px; }
+  #drawing-controls.ink-palette #draw-pencil { font-size:11px; }
+  .ink-palette #draw-pencil .icon, #drawing-controls .ink-swatches button:nth-child(4) { display:none; }
+}
+#drawing-controls #draw-fold { min-width: 34px; padding-inline: 5px; }
+#drawing-controls #draw-fold[aria-expanded=true] { color: #595674; background: transparent; }
+#drawing-controls #draw-fold[aria-expanded=false] .icon { transform:rotate(180deg); }
+#drawing-controls.ink-palette.folded { width: min(350px, calc(100% - 20px)); }
+#drawing-controls.folded :is(.drawing-options, #draw-pencil, .drawing-choices span) { display:none; }
+#drawing-controls.folded .drawing-choices button { width: 40px; }
+#drawing-controls.folded .drawing-choices button[aria-pressed=true]:not(#draw-line) {
+  box-shadow: inset 0 -3px var(--ink-color), inset 0 0 0 1px #ddd6ff;
+}
+@container canvas (max-width: 699px) {
+  .ink-palette .drawing-choices button span { display:none; }
+  .ink-palette .drawing-choices button { width:42px; }
+}
+@container canvas (max-width: 399px) {
+  #drawing-controls.ink-palette .drawing-choices button { width:34px; min-width:32px; }
+  #drawing-controls.ink-palette #draw-pencil .icon { display:none; }
+  #drawing-controls.ink-palette #draw-pencil { font-size:11px; padding-inline:3px; }
+}
+.lasso-tip { width:100%; min-height:38px; display:grid; place-items:center; text-align:center; color:#595674; }
+@container canvas (max-width: 365px) {
+  #drawing-controls.ink-palette #draw-pencil span { display:none; }
+  #drawing-controls.ink-palette #draw-pencil .icon { display:block; }
+  #drawing-controls.ink-palette .drawing-choices button { width:31px; min-width:30px; }
+  #drawing-controls.ink-palette #draw-fold { min-width:27px; }
+}

@@ -58,29 +58,136 @@ export function normalizeDrawing(properties = {}) {
     strokeWidth: rounded(clamp(width, brush ? .1 : 0, 4096)),
     strokeColor: hex(properties.strokeColor, '#31295a'),
   };
-  if (brush) result.ink = validInk(properties.ink) ? properties.ink : '50,50';
+  if (brush) {
+    const valid = validInk(properties.ink);
+    result.ink = valid ? properties.ink : '50,50';
+    // Two hex digits per point. Older editors can still read the centerline.
+    const pressure = properties.pressure;
+    if (valid && typeof pressure === 'string' && pressure.length === result.ink.split(' ').length * 2 &&
+        /^[0-9a-f]+$/.test(pressure)) result.pressure = pressure;
+  }
   return result;
 }
 
-function inkPath(ink, x, y) {
-  const points = ink.split(' ').map(pair => {
+function inkPoints(ink, pressure, x, y) {
+  return ink.split(' ').map((pair, i) => {
     const [u, v] = pair.split(',');
-    return [x(Number(u)), y(Number(v))];
+    const force = pressure ? parseInt(pressure.slice(2 * i, 2 * i + 2), 16) / 255 : 1;
+    return { x: x(Number(u)), y: y(Number(v)), force };
   });
-  const first = points[0];
-  if (points.length === 1) return 'M' + first + ' l0,0';
-  // Quadratics meet at successive midpoints. Both endpoints stay under the nib.
-  let path = 'M' + first;
+}
+
+// Use identical midpoint smoothing for the centerline and the edges of a nib.
+// A continuous filled outline avoids seams between translucent or scaled samples.
+const xy = p => rounded(p.x) + ',' + rounded(p.y);
+function curve(points) {
+  let path = '';
   for (let i = 1; i < points.length - 1; i++) {
-    const [ax, ay] = points[i];
-    const [bx, by] = points[i + 1];
-    path += ' Q' + points[i] + ' ' + rounded((ax + bx) / 2) + ',' + rounded((ay + by) / 2);
+    const a = points[i], b = points[i + 1];
+    path += ' Q' + xy(a) + ' ' + xy({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
   }
-  return path + ' L' + points.at(-1);
+  return path + ' L' + xy(points.at(-1));
+}
+function inkPath(points) {
+  return 'M' + xy(points[0]) + (points.length === 1 ? ' l0,0' : curve(points));
+}
+const radius = (width, force) => width * (.2 + .8 * force) / 2;
+function nibPath(points, width) {
+  const left = [], right = [];
+  let nx = 0, ny = 1, force = points[0].force;
+  const arc = r => ' A' + rounded(r) + ',' + rounded(r) + ' 0 0 0 ';
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i], a = points[i - 1] ?? p, b = points[i + 1] ?? p;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const length = Math.hypot(dx, dy);
+    if (length) { nx = -dy / length; ny = dx / length; }
+    force += (p.force - force) * .55;
+    const r = radius(width, force);
+    left.push({ x: p.x + nx * r, y: p.y + ny * r });
+    right.push({ x: p.x - nx * r, y: p.y - ny * r });
+  }
+  right.reverse();
+  return 'M' + xy(left[0]) + curve(left) + arc(radius(width, force)) + xy(right[0]) +
+    curve(right) + arc(radius(width, points[0].force)) + xy(left[0]) + 'Z';
+}
+
+// Test against the actual ink, including rotated objects. Sweep between input
+// samples so a fast eraser crossing a thin line cannot skip over it.
+function distanceToLine(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const t = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+}
+function crosses(a, b, c, d, r) {
+  const side = (u, v, p) => (v.x - u.x) * (p.y - u.y) - (v.y - u.y) * (p.x - u.x);
+  return (side(a,b,c) * side(a,b,d) < 0 && side(c,d,a) * side(c,d,b) < 0) ||
+    distanceToLine(a,c,d) <= r || distanceToLine(b,c,d) <= r ||
+    distanceToLine(c,a,b) <= r || distanceToLine(d,a,b) <= r;
+}
+// Subdivide the same quadratic segments used in the SVG. Long gaps between
+// samples otherwise make a sparse curve erasable only along its control polygon.
+function flattenStroke(points) {
+  const result = [points[0]];
+  const mid = (a,b) => ({x: (a.x+b.x)/2, y: (a.y+b.y)/2, radius: (a.radius+b.radius)/2});
+  const split = (a,b,c,depth) => {
+    if (!depth || distanceToLine(b,a,c) <= .6) { result.push(c); return; }
+    const l = mid(a,b), r = mid(b,c), m = mid(l,r);
+    split(a,l,m,depth-1);
+    split(m,r,c,depth-1);
+  };
+  for (let i=1; i<points.length-1; i++) {
+    split(result.at(-1), points[i], mid(points[i],points[i+1]), 5);
+  }
+  result.push(points.at(-1));
+  return result;
+}
+
+function enclosed(point, polygon) {
+  let inside = false;
+  for (let i=0, j=polygon.length-1; i<polygon.length; j=i++) {
+    const a=polygon[i], b=polygon[j];
+    if ((a.y > point.y) !== (b.y > point.y) &&
+        point.x < a.x + (b.x-a.x) * (point.y-a.y) / (b.y-a.y)) inside = !inside;
+  }
+  return inside;
+}
+
+function eraserTargets(viewport, items) {
+  const targets = [];
+  for (const node of viewport.querySelectorAll('.item-drawing[data-variant="pen"],.item-drawing[data-variant="marker"]')) {
+    const item = items.get(node.dataset.itemId);
+    if (!item || item.locked || item.opacity === 0) continue;
+    const svg = node.querySelector('svg');
+    const matrix = svg.getScreenCTM();
+    if (!matrix) continue;
+    const bounds = node.getBoundingClientRect();
+    const clip = node.closest('.frame:not(.free-layer)')?.getBoundingClientRect();
+    const width = Math.min(item.strokeWidth, item.w, item.h);
+    const scale = Math.hypot(matrix.a, matrix.b);
+    const map = size => u => width / 2 + u * (size - width) / 100;
+    let points;
+    const hit = (a,b,r) => {
+      const minX = Math.min(a.x,b.x) - r, maxX = Math.max(a.x,b.x) + r;
+      const minY = Math.min(a.y,b.y) - r, maxY = Math.max(a.y,b.y) + r;
+      const outside = rect => rect.right < minX || rect.left > maxX || rect.bottom < minY || rect.top > maxY;
+      if (outside(bounds) || (clip && outside(clip))) return false;
+      points ??= flattenStroke(inkPoints(item.ink, item.variant === 'pen' && item.pressure, map(item.w), map(item.h))
+        .map(p => {
+          const point = new DOMPoint(p.x, p.y).matrixTransform(matrix);
+          return { x: point.x, y: point.y, radius: radius(width * scale, p.force) };
+        }));
+      return points.some((p,i) => {
+        const q = points[i-1] ?? p;
+        return crosses(a,b,p,q,r + Math.max(p.radius, q.radius));
+      });
+    };
+    targets.push({ node, id: item.id, hit });
+  }
+  return targets;
 }
 
 export function drawingMarkup(item) {
-  const { variant, ink, strokeWidth, strokeColor } = normalizeDrawing(item);
+  const { variant, ink, pressure, strokeWidth, strokeColor } = normalizeDrawing(item);
   const brush = isBrush(variant);
   const w = Number.isFinite(item.w) ? clamp(item.w, .1, 100000) : 100;
   const h = Number.isFinite(item.h) ? clamp(item.h, .1, 100000) : 100;
@@ -88,8 +195,13 @@ export function drawingMarkup(item) {
   const width = Math.min(strokeWidth, w, h);
   const x = u => rounded(width / 2 + u * (w - width) / 100);
   const y = v => rounded(width / 2 + v * (h - width) / 100);
-  const path = brush ? inkPath(ink, x, y) :
+  const points = brush && inkPoints(ink, pressure, x, y);
+  const variable = pressure && variant === 'pen';
+  const path = variable ? nibPath(points, width) : brush ? inkPath(points) :
     symbols[variant][1].replace(/(-?\d+),(-?\d+)/g, (_, u, v) => x(u) + ',' + y(v));
+  if (variable) return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"
+    viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="display:block;pointer-events:none" aria-hidden="true">
+    <path d="${path}" fill="${color}" fill-rule="nonzero"/></svg>`;
   // Inline attributes preserve the exact same art in a standalone presentation
   // and in the foreignObject renderer used for static downloads.
   return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 ${w} ${h}"
@@ -142,7 +254,7 @@ export function bindDrawingInspector(item, container, mutate) {
   };
 }
 
-export function setupDrawing({ viewport, worldPoint, getCamera, getScale, setTool, insert }) {
+export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, erase, getInk, selectInk, navigate, notify }) {
   const drawButton = document.getElementById('draw-tool');
   const shapesButton = document.getElementById('shapes-tool');
   if (!viewport.hasAttribute('tabindex')) viewport.tabIndex = -1;
@@ -158,6 +270,7 @@ export function setupDrawing({ viewport, worldPoint, getCamera, getScale, setToo
   const settings = {
     pen: { color: '#302854', size: 4 },
     marker: { color: '#ffcb35', size: 18 },
+    eraser: { color: '#9691ae', size: 22 },
     shapes: { color: '#624ae3', size: 0 },
   };
   let mode, gesture, pending;
@@ -165,23 +278,60 @@ export function setupDrawing({ viewport, worldPoint, getCamera, getScale, setToo
   const active = () => Boolean(mode);
   const current = () => settings[mode === 'shapes' ? mode : brush];
 
-  function discard() {
+  // A fast pinch can suppress the very next compatibility click. Commit taps
+  // on lift and eat only their matching native click, even if a tool switch
+  // replaced the button. Keyboard activation and color/range inputs stay native.
+  let tap, lifted;
+  document.addEventListener('pointerdown', event => {
+    lifted = tap = undefined;
+    if (mode !== 'draw' || !event.isPrimary || event.pointerType !== 'touch') return;
+    const button = event.target.closest('button');
+    if (button && panel.contains(button)) {
+      tap = { id:event.pointerId, button, x:event.clientX, y:event.clientY };
+    }
+  }, true);
+  panel.addEventListener('pointercancel', () => { tap = undefined; });
+  panel.addEventListener('pointerup', event => {
+    const start = tap;
+    tap = undefined;
+    if (start?.id !== event.pointerId ||
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) > 10 ||
+        !start.button.contains(document.elementFromPoint(event.clientX, event.clientY))) return;
+    lifted = { x:event.clientX, y:event.clientY, time:event.timeStamp };
+    start.button.click();
+  });
+  document.addEventListener('click', event => {
+    if (!lifted || !event.detail || event.timeStamp - lifted.time > 600 ||
+        Math.hypot(event.clientX - lifted.x, event.clientY - lifted.y) > 12) return;
+    lifted = undefined;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+
+  function discard(keepCapture = false) {
     cancelAnimationFrame(pending);
     pending = undefined;
     preview.hidden = true;
+    preview.classList.remove('eraser-tip');
     preview.replaceChildren();
+    if (gesture?.erased) {
+      for (const { node } of gesture.targets) node.classList.remove('erasing-ink');
+    }
     if (!gesture) return;
     const { pointerId } = gesture;
     gesture = undefined;
-    if (viewport.hasPointerCapture(pointerId)) viewport.releasePointerCapture(pointerId);
+    if (!keepCapture && pointerId != null && viewport.hasPointerCapture(pointerId)) viewport.releasePointerCapture(pointerId);
   }
   function cancel() {
     if (!mode) return;
     discard();
+    resetTouches();
     mode = undefined;
+    if (brush === 'lasso') brush = 'pen';
     panel.hidden = true;
+    panel.classList.remove('folded');
     panel.replaceChildren();
-    viewport.classList.remove('drawing-active');
+    viewport.classList.remove('drawing-active', 'ink-mode');
     for (const button of [drawButton, shapesButton]) button.setAttribute('aria-pressed', 'false');
     const selectButton = document.getElementById('select-tool');
     selectButton?.classList.add('selected');
@@ -193,6 +343,7 @@ export function setupDrawing({ viewport, worldPoint, getCamera, getScale, setToo
     mode = next;
     panel.hidden = false;
     viewport.classList.add('drawing-active');
+    viewport.classList.toggle('ink-mode', next === 'draw');
     drawButton.setAttribute('aria-pressed', String(mode === 'draw'));
     shapesButton.setAttribute('aria-pressed', String(mode === 'shapes'));
     const selectButton = document.getElementById('select-tool');
@@ -207,69 +358,184 @@ export function setupDrawing({ viewport, worldPoint, getCamera, getScale, setToo
     button.setAttribute('aria-pressed', 'false');
   }
 
+  // Preferences belong to this browser, never to the shared presentation.
+  const key = 'orbit.drawing.v1';
+  let preferences;
+  try { preferences = JSON.parse(localStorage.getItem(key)); } catch {}
+  for (const name of ['pen', 'marker', 'eraser']) {
+    const saved = preferences?.[name];
+    const setting = settings[name];
+    setting.color = hex(saved?.color, setting.color);
+    if (Number.isInteger(saved?.size)) setting.size = clamp(saved.size, 1, 48);
+  }
+  let pencilOnly = preferences?.pencilOnly === true;
+  let autoPencil = typeof preferences?.pencilOnly !== 'boolean';
+  let pressure = preferences?.pressure !== false;
+  let straight = false;
+  function saveSettings() {
+    try {
+      localStorage.setItem(key, JSON.stringify({ pen: settings.pen, marker: settings.marker,
+        eraser: settings.eraser, pressure, pencilOnly: autoPencil ? undefined : pencilOnly }));
+    } catch {}
+  }
+  function detectPencil() {
+    if (!autoPencil) return;
+    autoPencil = false;
+    pencilOnly = true;
+    panel.querySelector('#draw-pencil')?.setAttribute('aria-pressed', 'true');
+    saveSettings();
+  }
+  // Arm before the first stroke if the user opens Draw with the Pencil.
+  drawButton.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'pen') detectPencil();
+  });
+  function drawControls() {
+    const erasing = brush === 'eraser', lasso = brush === 'lasso';
+    const { color, size } = lasso ? settings.pen : current();
+    const colorNames = brush === 'marker' ? ['Yellow','Pink','Orange','Mint','Sky','Lilac']
+      : ['Navy','Violet','Blue','Teal','Red','White'];
+    const tones = brush === 'marker'
+      ? ['#ffcb35','#ff718b','#fca15c','#37d6b4','#5cb7ff','#b599ff']
+      : ['#302854','#6250e6','#1979e1','#09876f','#eb484b','#ffffff'];
+    const symbol = path => '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="' + path + '"/></svg>';
+    const tool = (id, label, icon, pressed, title = label) =>
+      `<button id="draw-${id}" type="button" aria-label="${label}" title="${title}" aria-pressed="${pressed}">
+        ${symbol(icon)}<span>${label}</span></button>`;
+    panel.innerHTML = `<div class="drawing-row drawing-main">
+      <div class="drawing-choices">
+        ${tool('pen','Pen','M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4M5 15l4 4',brush === 'pen')}
+        ${tool('marker','Highlighter','M10 17l-5-5 10-10 5 5zM6 13l-3 5h5l2-1M3 21h17',brush === 'marker')}
+        ${tool('eraser','Eraser','M8 20l-5-5 11-12 7 7-10 10H8zm0-10 7 7m-4 3h10',erasing,'Erase whole strokes')}
+        ${tool('lasso','Lasso','M6 17c-8-4-3-14 6-14 13 0 12 14 0 14H9M9 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0zm-2 2c1 3 6 3 7 0',lasso,'Circle ink to select it')}
+        ${tool('line','Line','M5 19 19 5M3 17l4 4m10-18 4 4',straight && !erasing && !lasso,'Straight lines (Shift)')}
+      </div>
+      ${tool('pencil','Pencil only','M8 14l-2 5 5-2L21 7l-3-3zM8 14l3 3M5 5l-2-2m6 1V2M4 9H2',pencilOnly,'Ignore single-finger touches. Pinch or pan with two fingers.')}
+      <button id="draw-fold" aria-controls="draw-options" aria-label="Collapse palette" title="Collapse palette">
+        ${symbol('M6 15l6-6 6 6')}</button>
+      <button id="drawing-done" title="Exit drawing (Esc)">Done</button>
+    </div>
+    <div class="drawing-row drawing-options" id="draw-options">
+      ${lasso ? '<span class="lasso-tip">Circle the centers of strokes in one frame or on the canvas.</span>' : `
+      ${erasing ? '<span class="erase-tip">Swipe over ink to erase strokes</span>' :
+        `<div class="ink-swatches" role="group" aria-label="Ink colors">
+          ${tones.map((tone,i) => `<button type="button" data-tone="${tone}" aria-label="${colorNames[i]} ink" title="${colorNames[i]}"
+            style="--ink-swatch:${tone}" aria-pressed="${tone === color}"></button>`).join('')}
+          <label class="drawing-color" title="Custom ink color"><input type="color" id="draw-color" value="${color}" aria-label="Ink color"></label>
+        </div>`}
+      <label class="drawing-thickness">
+        <span class="ink-sample" aria-hidden="true"></span>
+        <input type="range" id="draw-weight" min="1" max="48" value="${size}" aria-label="${erasing ? 'Eraser size' : 'Brush size'}">
+        <output for="draw-weight">${size}px</output>
+      </label>
+      ${brush === 'pen' ? tool('pressure','Pressure','M2 16q5-13 9-5t11-1M2 16q5-5 9 0t11-6',pressure,'Vary width with Pencil pressure') : ''}`}
+    </div>`;
+    const field = id => panel.querySelector('#' + id);
+    const refresh = () => {
+      for (const button of panel.querySelectorAll('[data-tone]')) {
+        button.setAttribute('aria-pressed', String(current().color === button.dataset.tone));
+      }
+      if (lasso) {
+        panel.style.setProperty('--ink-color', '#6250e6');
+        return;
+      }
+      panel.style.setProperty('--ink-color', erasing ? '#9691ae' : current().color);
+      panel.style.setProperty('--ink-size', Math.max(2, current().size * .55) + 'px');
+      panel.querySelector('output').value = current().size + 'px';
+      saveSettings();
+    };
+    for (const name of ['pen', 'marker', 'eraser', 'lasso']) {
+      field('draw-' + name).onclick = () => {
+        brush = name;
+        renderControls();
+        field('draw-' + name).focus({ preventScroll: true });
+      };
+    }
+    field('draw-line').onclick = () => {
+      straight = erasing || lasso || !straight;
+      if (erasing || lasso) brush = 'pen';
+      renderControls();
+      field('draw-line').focus({ preventScroll: true });
+    };
+    function setFolded(folded) {
+      panel.classList.toggle('folded', folded);
+      const button = field('draw-fold');
+      button.setAttribute('aria-expanded', String(!folded));
+      button.title = folded ? 'Expand palette' : 'Collapse palette';
+      button.setAttribute('aria-label', button.title);
+    }
+    setFolded(panel.classList.contains('folded'));
+    field('draw-fold').onclick = () => setFolded(!panel.classList.contains('folded'));
+    field('draw-pencil').onclick = () => {
+      autoPencil = false;
+      pencilOnly = !pencilOnly;
+      field('draw-pencil').setAttribute('aria-pressed', String(pencilOnly));
+      saveSettings();
+      notify(pencilOnly ? 'Pencil only · Use two fingers to move and zoom' : 'Finger drawing enabled');
+    };
+    if (field('draw-pressure')) field('draw-pressure').onclick = () => {
+      pressure = !pressure;
+      field('draw-pressure').setAttribute('aria-pressed', String(pressure));
+      saveSettings();
+    };
+    if (!erasing && !lasso) {
+      field('draw-color').oninput = event => { current().color = event.target.value; refresh(); };
+      for (const button of panel.querySelectorAll('[data-tone]')) button.onclick = () => {
+        field('draw-color').value = current().color = button.dataset.tone;
+        refresh();
+      };
+    }
+    if (!lasso) field('draw-weight').oninput = event => { current().size = event.target.valueAsNumber; refresh(); };
+    field('drawing-done').onclick = close;
+    refresh();
+  }
+  function close() {
+    cancel();
+    viewport.focus({ preventScroll: true });
+  }
   function renderControls(expanded = false) {
-    const shapes = mode === 'shapes';
+    panel.classList.toggle('ink-palette', mode === 'draw');
+    if (mode === 'draw') return drawControls();
     const { color, size } = current();
     const glyph = name => drawingMarkup({ variant: name, w: 36, h: 36, color: '#5844c8' });
-    const nib = '<svg class="icon" aria-hidden="true"><use href="#i-draw"/></svg>';
-    const marker = '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M11 17 7 13 16 4l4 4zM7 13l-3 5h5l2-1M3 21h17"/></svg>';
-    const picker = shapes
-      ? `<button id="shape-choice" aria-expanded="${expanded}" aria-controls="shape-grid" title="Choose a shape">
-          <span class="draw-symbol">${glyph(shape)}</span>${DRAW_SHAPES[shape]}
-          <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>`
-      : `<button id="draw-pen" aria-pressed="${brush === 'pen'}" title="Pen" aria-label="Pen">${nib}<span>Pen</span></button>
-         <button id="draw-marker" aria-pressed="${brush === 'marker'}" title="Highlighter" aria-label="Highlighter">${marker}<span>Highlight</span></button>`;
     panel.innerHTML = `<div class="drawing-row">
-      <div class="drawing-choices">${picker}</div>
-      <label class="drawing-color" title="${shapes ? 'Fill' : 'Ink'} color">
-        <input type="color" id="draw-color" value="${color}" aria-label="${shapes ? 'Fill' : 'Ink'} color">
+      <button id="shape-choice" aria-expanded="${expanded}" aria-controls="shape-grid" title="Choose a shape">
+        <span class="draw-symbol">${glyph(shape)}</span>${DRAW_SHAPES[shape]}
+        <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+      </button>
+      <label class="drawing-color" title="Fill color">
+        <input type="color" id="draw-color" value="${color}" aria-label="Fill color">
       </label>
-      <label class="drawing-thickness" title="${shapes ? 'Outline width' : 'Brush size'}">
-        <input type="range" id="draw-weight" min="${shapes ? 0 : 1}" max="${shapes ? 16 : 32}" value="${size}"
-          aria-label="${shapes ? 'Outline width' : 'Brush size'}">
+      <label class="drawing-thickness" title="Outline width">
+        <input type="range" id="draw-weight" min="0" max="16" value="${size}" aria-label="Outline width">
         <output for="draw-weight">${size}px</output>
       </label>
       <button id="drawing-done" title="Exit drawing (Esc)">Done</button>
     </div>
-    ${shapes ? `<div id="shape-grid" role="group" aria-label="Shape library" ${expanded ? '' : 'hidden'}>
+    <div id="shape-grid" role="group" aria-label="Shape library" ${expanded ? '' : 'hidden'}>
       ${Object.entries(DRAW_SHAPES).map(([name, label]) =>
         `<button data-draw-shape="${name}" title="${label}" aria-label="${label}" aria-pressed="${shape === name}">
           <span class="draw-symbol">${glyph(name)}</span></button>`).join('')}
-    </div>` : ''}
-    <div class="drawing-tip">${shapes ? 'Click to place or drag to size. Hold Shift for a square.' :
-      'Drag to draw. Hold Shift for a straight line.'}</div>`;
+    </div>
+    <div class="drawing-tip">Click to place or drag to size. Hold Shift for a square.</div>`;
     const field = id => panel.querySelector('#' + id);
-    if (shapes) {
-      field('shape-choice').onclick = () => {
-        const grid = field('shape-grid');
-        grid.hidden = !grid.hidden;
-        field('shape-choice').setAttribute('aria-expanded', String(!grid.hidden));
+    field('shape-choice').onclick = () => {
+      const grid = field('shape-grid');
+      grid.hidden = !grid.hidden;
+      field('shape-choice').setAttribute('aria-expanded', String(!grid.hidden));
+    };
+    for (const button of panel.querySelectorAll('[data-draw-shape]')) {
+      button.onclick = () => {
+        shape = button.dataset.drawShape;
+        renderControls();
+        viewport.focus({ preventScroll: true });
       };
-      for (const button of panel.querySelectorAll('[data-draw-shape]')) {
-        button.onclick = () => {
-          shape = button.dataset.drawShape;
-          renderControls();
-          viewport.focus({ preventScroll: true });
-        };
-      }
-    } else {
-      for (const name of Object.keys(brushes)) {
-        field('draw-' + name).onclick = () => {
-          brush = name;
-          renderControls();
-          field('draw-' + name).focus({ preventScroll: true });
-        };
-      }
     }
     field('draw-color').oninput = event => { current().color = event.target.value; };
     field('draw-weight').oninput = event => {
       current().size = event.target.valueAsNumber;
       panel.querySelector('output').value = event.target.value + 'px';
     };
-    field('drawing-done').onclick = () => {
-      cancel();
-      viewport.focus({ preventScroll: true });
-    };
+    field('drawing-done').onclick = close;
   }
 
   function onKey(event) {
@@ -293,41 +559,89 @@ export function setupDrawing({ viewport, worldPoint, getCamera, getScale, setToo
       begin({ clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height / 2 });
       finish(true);
     }
-    if (panel.contains(event.target)) event.stopImmediatePropagation();
+    if (panel.contains(event.target)) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+        event.preventDefault();
+        document.getElementById(event.shiftKey ? 'redo' : 'undo').click();
+      }
+      event.stopImmediatePropagation();
+    }
   }
   document.addEventListener('keydown', onKey, true);
   document.addEventListener('pointerdown', event => {
+    if (gesture?.pointerType === 'pen' && event.pointerType === 'touch' && !viewport.contains(event.target)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
     if (!mode || viewport.contains(event.target) || panel.contains(event.target) ||
         event.target.closest('#draw-tool,#shapes-tool,#undo,#redo,.canvas-tools,#minimap')) return;
     cancel();
   }, true);
-  window.addEventListener('blur', discard);
+  window.addEventListener('blur', () => { discard(); resetTouches(); });
 
+  // Touch navigation has its own pointer set. A Pencil can take over from a
+  // tentative finger mark, and fingers never take capture away from a pen.
+  const fingers = new Map();
+  let pinch;
+  function resetTouches() {
+    for (const id of fingers.keys()) {
+      if (viewport.hasPointerCapture(id)) viewport.releasePointerCapture(id);
+    }
+    fingers.clear();
+    pinch = undefined;
+  }
+  function span() {
+    const [a, b] = fingers.values();
+    const rect = viewport.getBoundingClientRect();
+    return { x: (a.clientX + b.clientX) / 2 - rect.left, y: (a.clientY + b.clientY) / 2 - rect.top,
+      distance: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) };
+  }
   function localPoint(event) {
-    return { x: event.clientX - gesture.bounds.left, y: event.clientY - gesture.bounds.top };
+    const previous = gesture.end?.force;
+    const value = gesture.variable && event.pressure > 0 ? clamp(event.pressure, 0, 1) : previous ?? .5;
+    return { x: event.clientX - gesture.bounds.left, y: event.clientY - gesture.bounds.top,
+      force: Math.round(value * 255) / 255 };
   }
   function begin(event) {
     const bounds = viewport.getBoundingClientRect();
     const scale = getScale();
-    const camera = getCamera?.();
-    const origin = camera ? { x: -camera.x / scale, y: -camera.y / scale }
-      : worldPoint({ clientX: bounds.left, clientY: bounds.top });
+    const camera = getCamera();
+    const origin = { x: -camera.x / scale, y: -camera.y / scale };
+    const variant = mode === 'shapes' ? shape : brush;
     gesture = {
-      pointerId: event.pointerId, bounds, scale, origin, ...current(),
-      variant: mode === 'shapes' ? shape : brush, stride: 1.5,
+      pointerId: event.pointerId, pointerType: event.pointerType, bounds, scale, origin, ...current(),
+      variant, stride: event.pointerType === 'pen' ? .65 : 1.5,
+      shift: event.shiftKey || (mode === 'draw' && straight),
+      variable: variant === 'pen' && event.pointerType === 'pen' && pressure,
     };
-    const first = localPoint(event);
-    gesture.points = [first];
-    gesture.end = first;
-    gesture.first = first;
+    gesture.end = gesture.first = localPoint(event);
+    gesture.points = [gesture.first];
+    gesture.hasForce = Math.abs(gesture.first.force - .5) > .005;
+    if (variant === 'eraser') {
+      gesture.targets = eraserTargets(viewport, getInk());
+      gesture.erased = new Set();
+      eraseAt(event);
+    }
+  }
+  function eraseAt(event) {
+    const { targets, erased, size, lastErase } = gesture;
+    const point = { x: event.clientX, y: event.clientY };
+    for (const target of targets) {
+      if (erased.has(target.id) || !target.hit(lastErase ?? point, point, size / 2)) continue;
+      erased.add(target.id);
+      target.node.classList.add('erasing-ink');
+    }
+    gesture.lastErase = point;
   }
   function record(event, final = false) {
     const { points, stride } = gesture;
     const point = localPoint(event);
     gesture.end = point;
-    gesture.shift = event.shiftKey;
+    gesture.shift = event.shiftKey || (mode === 'draw' && straight);
     gesture.alt = event.altKey;
     if (mode === 'shapes') return;
+    if (gesture.erased) return eraseAt(event);
     const last = points.at(-1);
     if (Math.hypot(last.x - point.x, last.y - point.y) < (final ? .1 : stride)) return;
     if (points.length >= maxPoints) {
@@ -335,19 +649,61 @@ export function setupDrawing({ viewport, worldPoint, getCamera, getScale, setToo
       gesture.stride *= 1.5;
     }
     gesture.points.push(point);
+    if (Math.abs(point.force - .5) > .005) gesture.hasForce = true;
   }
   function refreshPreview() {
     pending = undefined;
     if (!gesture) return;
-    const item = drawGeometry(gesture);
     preview.hidden = false;
-    preview.style.cssText = `left:${item.x}px;top:${item.y}px;width:${item.w}px;height:${item.h}px`;
-    preview.innerHTML = drawingMarkup(item);
+    const { variant, color, size, points, first, end, shift } = gesture;
+    const variable = gesture.variable && gesture.hasForce;
+    if (gesture.erased) {
+      preview.classList.add('eraser-tip');
+      preview.style.cssText = `left:${end.x - size / 2}px;top:${end.y - size / 2}px;width:${size}px;height:${size}px`;
+    } else if (variant === 'lasso') {
+      if (!preview.firstChild) {
+        preview.style.cssText = 'inset:0';
+        preview.innerHTML = '<svg width="100%" height="100%"><path fill="#6250e6" fill-opacity=".09" ' +
+          'stroke="#5841e2" stroke-width="2" stroke-dasharray="6 4" stroke-linejoin="round"/></svg>';
+      }
+      preview.firstChild.firstChild.setAttribute('d', 'M' + points.map(xy).join(' L') + 'Z');
+    } else if (mode === 'draw') {
+      // Draw directly in screen coordinates. No SVG reparse, layout reads or
+      // deck serialization while the pen moves, even with coalesced samples.
+      if (!preview.firstChild || variable !== gesture.previewForce) {
+        gesture.previewForce = variable;
+        preview.style.cssText = 'inset:0';
+        preview.innerHTML = `<svg width="100%" height="100%"><path fill="${variable ? color : 'none'}"
+          stroke="${variable ? 'none' : color}" stroke-width="${size}" stroke-linecap="round"
+          stroke-linejoin="round" opacity="${variant === 'marker' ? '.46' : '1'}"/></svg>`;
+      }
+      const samples = shift ? [first, end] : points;
+      preview.firstChild.firstChild.setAttribute('d', variable ? nibPath(samples, size) : inkPath(samples));
+    } else {
+      const item = drawGeometry(gesture);
+      preview.style.cssText = `left:${item.x}px;top:${item.y}px;width:${item.w}px;height:${item.h}px`;
+      preview.innerHTML = drawingMarkup(item);
+    }
   }
   function finish(commit) {
     if (!gesture) return;
     if (!commit) return discard();
-    const { scale, origin } = gesture;
+    const { scale, origin, erased } = gesture;
+    if (erased) {
+      discard();
+      if (erased.size) erase(erased);
+      return;
+    }
+    if (gesture.variant === 'lasso') {
+      const polygon = gesture.points.map(p => ({x: origin.x + p.x / scale, y: origin.y + p.y / scale}));
+      discard();
+      const items = selectInk(point => enclosed(point, polygon));
+      if (items) {
+        cancel();
+        notify(items === 1 ? 'One stroke selected' : items + ' strokes selected · Drag to move together');
+      } else notify('Circle unlocked ink in a single frame or on the canvas');
+      return;
+    }
     const item = drawGeometry(gesture);
     item.x = rounded(origin.x + item.x / scale);
     item.y = rounded(origin.y + item.y / scale);
@@ -364,9 +720,26 @@ export function setupDrawing({ viewport, worldPoint, getCamera, getScale, setToo
     if (!gesture && event.button !== 0) return; // Right-drag can still pan.
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (gesture || !event.isPrimary) return;
+    const id = event.pointerId;
+    if (mode === 'draw' && event.pointerType === 'pen') {
+      if (gesture?.pointerType === 'touch') discard();
+      resetTouches();
+      detectPencil();
+    }
+    if (mode === 'draw' && event.pointerType === 'touch') {
+      if (gesture && gesture.pointerType !== 'touch') return;
+      viewport.setPointerCapture(id);
+      fingers.set(id, event);
+      if (fingers.size === 2) {
+        // Keep capture of the first finger when cancelling its pending ink.
+        discard(true);
+        pinch = { ...span(), camera: { ...getCamera() } };
+      }
+      if (fingers.size > 1 || pencilOnly) return;
+    }
+    if (gesture || pinch || (!event.isPrimary && event.pointerType !== 'pen')) return;
     viewport.focus({ preventScroll: true });
-    viewport.setPointerCapture(event.pointerId);
+    viewport.setPointerCapture(id);
     if (mode === 'shapes') {
       panel.querySelector('#shape-grid').hidden = true;
       panel.querySelector('#shape-choice').setAttribute('aria-expanded', 'false');
@@ -375,6 +748,15 @@ export function setupDrawing({ viewport, worldPoint, getCamera, getScale, setToo
     refreshPreview();
   }, true);
   viewport.addEventListener('pointermove', event => {
+    if (fingers.has(event.pointerId)) {
+      fingers.set(event.pointerId, event);
+      if (pinch) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        navigate(pinch, span());
+        return;
+      }
+    }
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -386,6 +768,10 @@ export function setupDrawing({ viewport, worldPoint, getCamera, getScale, setToo
   }, true);
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
     viewport.addEventListener(type, event => {
+      if (fingers.delete(event.pointerId)) {
+        pinch = fingers.size >= 2 ? { ...span(), camera: { ...getCamera() } } : undefined;
+        event.stopImmediatePropagation();
+      }
       if (!gesture || event.pointerId !== gesture.pointerId) return;
       event.stopImmediatePropagation();
       if (type === 'pointerup') record(event, true);
@@ -393,7 +779,7 @@ export function setupDrawing({ viewport, worldPoint, getCamera, getScale, setToo
     }, true);
   }
   viewport.addEventListener('wheel', event => {
-    if (!gesture) return;
+    if (!gesture && !pinch) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   }, { capture: true, passive: false });
@@ -402,7 +788,7 @@ export function setupDrawing({ viewport, worldPoint, getCamera, getScale, setToo
 
 // Measure in viewport pixels while dragging. Convert once on commit so the
 // preview and stored stroke behave the same across zoom levels.
-function drawGeometry({ variant, color, size, first, end, points, shift, alt }) {
+function drawGeometry({ variant, color, size, first, end, points, shift, alt, variable }) {
   const item = { variant, color, strokeWidth: size };
   if (!isBrush(variant)) {
     const dx = end.x - first.x;
@@ -437,6 +823,9 @@ function drawGeometry({ variant, color, size, first, end, points, shift, alt }) 
   item.y = top - size / 2;
   item.w = w + size;
   item.h = h + size;
+  if (variable && samples.some(p => Math.abs(p.force - .5) > .005)) {
+    item.pressure = samples.map(p => Math.round(p.force * 255).toString(16).padStart(2, '0')).join('');
+  }
   item.ink = samples.map(p =>
     (w ? rounded(100 * (p.x - left) / w) : 50) + ',' +
     (h ? rounded(100 * (p.y - top) / h) : 50)).join(' ');
