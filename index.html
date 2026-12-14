@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="./workspace.css">
   <link rel="stylesheet" href="./collection.css">
   <link rel="stylesheet" href="./stylesets.css">
+  <link rel="stylesheet" href="./finder.css">
   <link rel="stylesheet" href="./checks.css">
   <link rel="stylesheet" href="./trail.css">
   <link rel="stylesheet" href="./storyboard.css">
@@ -47,6 +48,7 @@
     <symbol id="i-orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-40 12 12)"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
     <symbol id="i-select" viewBox="0 0 24 24"><path d="m5 3 14 9-7 1-3 7z"/></symbol>
@@ -195,6 +197,7 @@
         <button id="zoom-level" class="zoom-level" title="Reset zoom to 100%">100%</button>
         <button id="zoom-in" class="icon-button" aria-label="Zoom in" title="Zoom in"><svg class="icon"><use href="#i-plus"/></svg></button>
         <span class="toolbar-divider"></span>
+        <button id="find-tools" class="icon-button" aria-label="Find tools and content" title="Find tools and content (/)"><svg class="icon"><use href="#i-search"/></svg></button>
         <button id="fit" class="icon-button" aria-label="Fit canvas" title="Fit canvas (0)"><svg class="icon"><use href="#i-fit"/></svg></button>
       </div>
       <button id="minimap" class="minimap" aria-label="Fit canvas from minimap" title="Fit canvas"></button>
@@ -209,7 +212,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.28.0</span>
+    <span class="build-version">v0.29.0</span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>
 
@@ -257,6 +260,7 @@
     <div><dt>Find a stop in Present</dt><dd>G or a stop number</dd></div>
     <div><dt>Quick actions</dt><dd>Right-click or Shift + F10</dd></div>
     <div><dt>Drag a copy</dt><dd>Ctrl / Cmd + drag</dd></div>
+    <div><dt>Find tools and content</dt><dd>/</dd></div>
     <div><dt>Open storyboard</dt><dd>B</dd></div>
     <div><dt>Find object layers</dt><dd>L</dd></div>
     <div><dt>Select all in layer</dt><dd>Ctrl + A</dd></div>

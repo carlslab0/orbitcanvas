@@ -1,4 +1,4 @@
-# Orbit 0.28.0 · Finer motion controls
+# Orbit 0.29.0 · Find tools and content
 
 This release brings the offline editor, presenter, export tools and optional local MCP server together on the main branch. Orbit is free software under the MIT license.
 
@@ -18,6 +18,10 @@ This release brings the offline editor, presenter, export tools and optional loc
 - Deleting a focused story row preserves its frame. Keyboard nudges can carry objects out to the free canvas without breaking their close-ups. Undo cancels a stale region draft. Offscreen links and media no longer pull the camera out of position when tabbing.
 - During offline playback, a frame outside the route opens as a temporary detail. Previous or Next returns to the same reveal.
 - The [MCP guide](MCP.md) covers typed timing, media and chart edits, the interactive story map and optional local rendering. No model or account is required to edit in the browser.
+
+## New in 0.29
+
+Press **/** in the editor or tap the magnifier next to the zoom controls. Search for actions, named layers, titles, canvas text and stops. Use **This deck** to hide tool results. The list skips speaker notes and private file contents. Choosing a tool performs its existing action. Opening an object selects it for editing.
 
 ## New in 0.28
 

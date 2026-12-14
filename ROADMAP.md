@@ -243,3 +243,7 @@ Run `tests/checks.py` on a local URL or portable editor. Check filters, select a
 ## Finer motion controls · v0.28.0
 
 Check `tests/trails.py` for coordinate entry, point dragging, keyboard changes, undo and playback. Use `tests/layers.py` to verify Delete after navigating away from a selection. Use `tests/storyboard.py` to verify keyboard navigation across uneven sections.
+
+## Find tools and content · v0.29.0
+
+Check `tests/finder.py` with a 54-stop deck on desktop and a 320-pixel screen. This search belongs to the editor. The audience and presenter stop finder remains on G during playback.

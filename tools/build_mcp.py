@@ -18,9 +18,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # Keep the wheel limited to the editor inputs used by portable.py. Do not copy
 # local decks, secrets, exports or other files from a developer's checkout.
 SCRIPTS = """app model story animation library sharing playback exports editable topics drawing
-             media templates creative powerpoint workspace richtext charts collection stylesets flightpath frameset focus presenter publish layers pace navigator backdrop versions revisions film webm headings photo storyboard trail checks"""
+             media templates creative powerpoint workspace richtext charts collection stylesets flightpath frameset focus presenter publish layers pace navigator backdrop versions revisions film webm headings photo storyboard trail checks finder"""
 STYLES = """styles library sharing polish topics templates creative drawing media
-            workspace richtext charts collection stylesets presenter publish layers pace navigator backdrop versions headings photo storyboard trail checks"""
+            workspace richtext charts collection stylesets presenter publish layers pace navigator backdrop versions headings photo storyboard trail checks finder"""
 ASSETS = """jszip.min.js pptxgen.min.js media-pdf.js media-pdf-worker.js
             EXPORT-LICENSES.txt media-LICENSE.txt"""
 
