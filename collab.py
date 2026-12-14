@@ -24,6 +24,9 @@ ImageFilter = Literal["mono", "sepia", "vivid", "cool", "warm"]
 ConnectionDash = Literal["solid", "dashed", "dotted"]
 ConnectionHeads = Literal["end", "both", "none"]
 
+EffectKind = Literal["appear", "fade-in", "fade-out"]
+EffectMotion = Literal["fade", "rise", "pop", "wipe", "path"]
+
 MAX_BODY = 26 * 1024 * 1024
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS decks(
@@ -149,6 +152,26 @@ def project_connection(source):
     return public
 
 
+def project_effect(effect):
+    """Only public animation settings and bounded numeric offsets may reach viewers."""
+    require(identifier(effect.get("itemId")) and effect.get("kind") in get_args(EffectKind))
+    require(effect.get("motion", "fade") in get_args(EffectMotion)
+            and effect.get("start", "click") in ("click", "with", "after"))
+    for key, low in (("duration", 50), ("delay", 0)):
+        if key in effect:
+            require(type(effect[key]) is int and low <= effect[key] <= 5000)
+    public = pick(effect, "id itemId kind motion start duration delay")
+    if effect.get("motion") == "path":
+        path = effect.get("path")
+        require(effect["kind"] != "appear" and isinstance(path, list) and 1 <= len(path) <= 64)
+        require(all(isinstance(pair, list) and len(pair) == 2 and
+                    all(type(value) is int and abs(value) <= 100_000 for value in pair)
+                    for pair in path))
+        require(any(x or y for x, y in path))
+        public["path"] = [[x, y] for x, y in path]
+    return public
+
+
 def project_image_style(source, target):
     """Expose named effects and percentages only. Legacy crop fields are unchanged."""
     for key, choices in (("mask", ImageMask), ("filter", ImageFilter)):
@@ -245,14 +268,7 @@ def audience_deck(deck):
         result["effects"] = []
         for effect in entries(node, "effects"):
             register(effect)
-            require(identifier(effect.get("itemId")) and
-                    effect.get("kind") in ("appear", "fade-in", "fade-out"))
-            require(effect.get("motion", "fade") in ("fade", "rise", "pop", "wipe")
-                    and effect.get("start", "click") in ("click", "with", "after"))
-            for key, low in (("duration", 50), ("delay", 0)):
-                if key in effect:
-                    require(type(effect[key]) is int and low <= effect[key] <= 5000)
-            result["effects"].append(pick(effect, "id itemId kind motion start duration delay"))
+            result["effects"].append(project_effect(effect))
         result["visibility"] = [pick(v, "itemId visible") for v in entries(node, "visibility")]
         return result
 

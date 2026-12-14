@@ -132,8 +132,29 @@ def test(browser,url,work):
         path=export(page,work,'cut.webm')
         frames=inspect(path,False,3)
         assert np.max(np.abs(frames[10,45,80]-[237,198,55]))<19
-        assert not errors,errors[:2]
         print('PASS Cancel, failed soundtrack recovery, private notes, phone layout and silent single stop')
+        page.set_viewport_size(dict(width=1420,height=920))
+        deck=fixture()
+        deck.update(title='Trails',frames=deck['frames'][:1],story=deck['story'][:1])
+        deck['frames'][0]['items'][0].update(x=440,y=230,w=80,h=80)
+        deck['story'][0]['effects']=[
+            dict(kind='fade-in',itemId='box',id='arrive',motion='path',path=[[180,-150],[360,0]],duration=1000),
+            dict(kind='fade-out',itemId='box',id='leave',motion='path',path=[[-180,150],[-360,0]],duration=1000)]
+        page.set_input_files('#import-file',dict(name='moves.orbit.json',mimeType='application/json',
+                                                buffer=json.dumps(deck).encode()))
+        expect(page.locator('#deck-name')).to_have_value('Trails')
+        page.click('#open-export')
+        page.select_option('#export-format','webm')
+        page.select_option('#export-seconds','1')
+        path=export(page,work,'path.webm')
+        frames=inspect(path,False,5)
+        for t,expected in [(1.5,(104,25)),(2.5,(80,45)),(3.5,(56,65))]:
+            frame=frames[round(t*20)]
+            y,x=np.where((frame[:,:,1]>155)&(frame[:,:,0]<86))
+            assert len(x)>35 and abs(x.mean()-expected[0])<4 and abs(y.mean()-expected[1])<4,(
+                t,len(x),x.mean(),y.mean())
+        assert not errors,errors[:2]
+        print('PASS Video contains the entrance and exit paths at the expected positions')
 
 
 if __name__=='__main__':

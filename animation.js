@@ -45,7 +45,9 @@ export function effectCues(effects) {
     const duration = effect.kind === 'appear' ? 0 : (effect.duration ?? 300);
     const wait = offset + (effect.delay ?? 0);
     end = Math.max(end, wait + duration);
-    cues.at(-1).push({ itemId:effect.itemId, kind:effect.kind, motion:effect.motion || 'fade', duration, wait });
+    const cue = { itemId:effect.itemId, kind:effect.kind, motion:effect.motion || 'fade', duration, wait };
+    if (effect.motion === 'path' && effect.path) cue.path = effect.path;
+    cues.at(-1).push(cue);
   }
   return cues;
 }

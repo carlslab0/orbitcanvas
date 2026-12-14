@@ -4,6 +4,7 @@ Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on
 
 ## Creative editing and presenting
 
+- Select an object and choose **Animate → Fade in → Add effect → Draw path**. Draw a curve, tap for a straight line or try a loop. The object can arrive or leave along your path in Present, HTML and video.
 - Press **B** in the editor for **Storyboard**. Compare each stop on arrival and after the reveals. Drag stops to rearrange them, move them to another section or repeat a visit with its own cues. Apply the whole edit at once.
 - Select **Connect frames**, then pick two frames. Drag the middle of the selected line to bend it. Choose one arrow, two or none, and set a color, thickness or dash pattern. Add a **Zoom-out step** to show both frames, the curve and its label together.
 - Double-tap an image to drag its crop, mirror it, add a mask, adjust color or replace it in place. The original source stays in editable and HTML files. Use pre-redacted photos for sensitive material.
@@ -145,6 +146,7 @@ python3 tests/video_show.py http://localhost:3000/
 python3 tests/headings.py http://localhost:3000/
 python3 tests/photo.py http://localhost:3000/
 python3 tests/storyboard.py http://localhost:3000/
+python3 tests/trails.py http://localhost:3000/
 python3 tests/connections.py http://localhost:3000/
 python3 tests/presenter_ink.py http://localhost:3000/
 python3 tests/camera_flight.py http://localhost:3000/

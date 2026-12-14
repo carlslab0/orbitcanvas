@@ -53,7 +53,7 @@ async def rehearsal(folder, seconds, interval):
                     before = await tool(local, "inspect_deck", deck_id="live")
                     assert before["revision"] not in revisions
                     revisions.add(before["revision"])
-                    # Distinct competing edits touch four separate parts of the
+                    # Distinct competing edits touch seven separate parts of the
                     # document. Any partial write will mix the clients' markers.
                     colors = ["#320476", "#3364ab"]
                     photos = [dict(kind="solid", color=color) for color in colors]
@@ -61,6 +61,10 @@ async def rehearsal(folder, seconds, interval):
                                   "operations": [
                                       {"op": "set_title", "title": f"Round {count} by {i}"},
                                       dict(op="set_background", value=photos[i]),
+                                      dict(op="set_heading",frameId="intro",field="title",value=dict(x=16+i,size=50+i)),
+                                      dict(op="update_connection",id="path",bend=40+i,heads="both",weight=6+i),
+                                      dict(op="update_effect",id="reveal",stopId="detail",motion="path",
+                                           path=[[20+i,-30-i],[50+i,-5-i]]),
                                       dict(op="update_stop", id=fixture["story"][1]["id"],
                                            transition=dict(travel="custom", pullback=20+30*i)),
                                       dict(op="set_media", id="voice", clipStart=1.5+i,
@@ -78,6 +82,9 @@ async def rehearsal(folder, seconds, interval):
                     winner = responses.index(winners[0])
                     assert current['title'] == committed['title'] == f"Round {count} by {winner}"
                     assert committed["backdrop"]["color"] == colors[winner]
+                    assert committed["frames"][0]["headings"]["title"]["size"]==50+winner
+                    assert committed["connections"][0]["bend"]==40+winner
+                    assert committed["story"][2]["effects"][0]["path"]==[[20+winner,-30-winner],[50+winner,-5-winner]]
                     assert committed["story"][1]["transition"]["pullback"] == 20+30*winner
                     clip = committed["frames"][0]["items"][-1]
                     assert (clip["clipStart"],clip["clipEnd"]) == (1.5+winner,4.5+winner)

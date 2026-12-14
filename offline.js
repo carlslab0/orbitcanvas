@@ -1,12 +1,12 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.25.0-images';
+const version = prefix + '0.26.0-motion-paths';
 const assets = [
   './', './index.html', './help.html', './orbit_mcp/story_map.html', './audience.html', './app.js', './model.js',
   './story.js', './animation.js', './playback.js', './library.js', './sharing.js',
   './styles.css', './library.css', './sharing.css', './exports.js', './editable.js',
-  './flightpath.js', './focus.js', './frameset.js', './presenter.js', './storyboard.js', './photo.js', './headings.js', './webm.js', './film.js', './revisions.js', './versions.js', './backdrop.js', './navigator.js', './pace.js', './layers.js', './publish.js', './presenter.css', './storyboard.css', './photo.css', './headings.css', './versions.css', './backdrop.css', './navigator.css', './pace.css', './layers.css', './publish.css', './stylesets.js', './stylesets.css', './collection.js', './collection.css', './workspace.js', './workspace.css', './charts.js', './charts.css', './richtext.js', './richtext.css',
+  './flightpath.js', './focus.js', './frameset.js', './presenter.js', './trail.js', './storyboard.js', './photo.js', './headings.js', './webm.js', './film.js', './revisions.js', './versions.js', './backdrop.js', './navigator.js', './pace.js', './layers.js', './publish.js', './presenter.css', './trail.css', './storyboard.css', './photo.css', './headings.css', './versions.css', './backdrop.css', './navigator.css', './pace.css', './layers.css', './publish.css', './stylesets.js', './stylesets.css', './collection.js', './collection.css', './workspace.js', './workspace.css', './charts.js', './charts.css', './richtext.js', './richtext.css',
   './powerpoint.js', './topics.js', './topics.css', './creative.js', './creative.css', './polish.css',
   './templates.js', './templates.css', './media.js', './media.css', './drawing.js', './drawing.css',
   './assets/media-pdf.js', './assets/media-pdf-worker.js',

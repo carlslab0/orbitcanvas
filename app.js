@@ -1,4 +1,5 @@
 import { openVersions } from './versions.js';
+import { editTrail } from './trail.js';
 import { openStoryboard } from './storyboard.js';
 import { editPhoto, photoMarkup } from './photo.js';
 import { editHeadings, headingMarkup } from './headings.js';
@@ -1053,13 +1054,15 @@ function renderAnimationInspector(stop) {
           <option value="click">On click</option><option value="with">With previous</option><option value="after">After previous</option>
         </select></label>
         ${['with', 'after'].includes(effect.start) && index && cueNumbers[index] && cueNumbers[index-1] && cueNumbers[index] !== cueNumbers[index-1] ? '<p class="inspector-hint">This object already has an effect in the previous click. It gets a separate click.</p>' : ''}
-        ${effect.kind === 'appear' ? '' : '<label class="field-label">Motion<select data-timing="motion"><option value="fade">Fade</option><option value="rise">Rise</option><option value="pop">Pop</option><option value="wipe">Wipe</option></select></label>'}
+        ${effect.kind === 'appear' ? '' : '<label class="field-label">Motion<select data-timing="motion"><option value="fade">Fade</option><option value="rise">Rise</option><option value="pop">Pop</option><option value="wipe">Wipe</option><option value="path">Custom path</option></select></label>'}
         <div class="effect-times">
           ${effect.kind === 'appear' ? '' : '<label class="field-label">Time (ms)<input data-timing="duration" type="number" min="50" max="5000" step="50"></label>'}
           <label class="field-label">Delay (ms)<input data-timing="delay" type="number" min="0" max="5000" step="50"></label>
         </div>
       </details>
       <div class="effect-actions">
+        ${effect.kind === 'appear' ? '' : `<button class="secondary-button effect-path" data-edit-path ${!labels.has(effect.itemId) ? 'disabled' : ''}>
+          ${icon('route')} ${effect.motion === 'path' ? 'Edit path' : 'Draw path'}</button>`}
         <button class="icon-button" data-effect-command="earlier" aria-label="Move effect ${index + 1} earlier" ${index === 0 ? 'disabled' : ''}>${icon('arrow-up')}</button>
         <button class="icon-button" data-effect-command="later" aria-label="Move effect ${index + 1} later" ${index === stop.effects.length - 1 ? 'disabled' : ''}>${icon('arrow-down')}</button>
         <button class="icon-button" data-effect-command="remove" aria-label="Remove effect ${index + 1}">${icon('trash')}</button>
@@ -1124,9 +1127,29 @@ function bindEffectRow(stop, row, effect, index) {
       const entry = stop.visibility.find(e => e.itemId === effect.itemId);
       if (first === effect && entry && entry.visible === (effect.kind === 'fade-out')) entry.visible = next === 'fade-out';
       effect.kind = next;
+      if (next === 'appear' && effect.motion === 'path') {
+        delete effect.motion;
+        delete effect.path;
+      }
     });
     refreshTiming();
   };
+  function drawPath() {
+    editTrail({effect, step:stop, snapshot:audienceSnapshot(), icon, notify,
+      apply(path,duration) {
+        if (!storySteps(deck).includes(stop) || !stop.effects.includes(effect)) {
+          return 'The story changed. Close this window and select the effect again.';
+        }
+        mutate(() => {
+          effect.motion = 'path';
+          effect.path = path;
+          effect.duration = duration;
+        });
+      }
+    });
+  }
+  const pathButton = row.querySelector('[data-edit-path]');
+  if (pathButton) pathButton.onclick = drawPath;
   const defaults = { start:'click', motion:'fade', duration:300, delay:0 };
   for (const input of row.querySelectorAll('[data-timing]')) {
     const key = input.dataset.timing;
@@ -1134,12 +1157,19 @@ function bindEffectRow(stop, row, effect, index) {
     input.onchange = () => {
       const value = input.type === 'number' ? (input.value ? Math.round(clamp(Number(input.value), Number(input.min), 5000)) : defaults[key]) : input.value;
       input.value = value;
+      if (key === 'motion' && value === 'path') {
+        input.value = effect.motion || 'fade';
+        drawPath();
+        return;
+      }
       if (value === (effect[key] ?? defaults[key])) return;
+      const leavingPath = key === 'motion' && effect.motion === 'path';
       mutate(() => {
+        if (leavingPath) delete effect.path;
         if (value === defaults[key]) delete effect[key];
         else effect[key] = value;
-      }, key === 'start');
-      if (key === 'start') refreshTiming(key);
+      }, key === 'start' || leavingPath);
+      if (key === 'start' || leavingPath) refreshTiming(key);
     };
   }
   row.querySelectorAll('[data-effect-command]').forEach((button) => {

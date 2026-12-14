@@ -225,6 +225,13 @@ async def exercise(folder, transport, render):
         edge = route['connections']['entries'][0]
         assert edge['weight']==5 and edge['bend']==-40 and edge['heads']=='both' and edge['dash']=='dashed'
         print('PASS Curved frame relationship and line styles')
+        moved = await call('edit_deck', deck_id='layers', mode='commit',expected_revision=info['revision'],
+                           operations=[dict(op='add_effect',stopId='go',itemId='base',kind='fade-in',id='curve',
+                                            motion='path',path=[[34,8],[66,38]]),
+                                       dict(op='update_effect',stopId='go',id='curve',path=[[38,-17],[-60,-21]])])
+        path_data = json.loads((folder/'layers.orbit.json').read_text())['story'][0]['effects'][0]
+        assert moved['saved'] and path_data['path']==[[38,-17],[-60,-21]]
+        print('PASS Add and update a custom object motion path')
         step = route['story']['entries'][0]
         assert step['transition'] == dict(bend=0,duration=620,travel='custom',pullback=60,easing='smooth')
         print('PASS Custom camera travel with retained speed curve')

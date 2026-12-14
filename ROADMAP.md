@@ -231,3 +231,7 @@ Check `tests/storyboard.py` for opening and closing reveal previews, lazy render
 ## Local MCP photos · v0.25.0
 
 Check `tests/test_image_library.py` with Pillow installed. Start the server with a separate photo folder and write access to enable two additional tools. Run `tests/image_mcp.py --render` and `tests/image_mcp.py --http` for the official client tests. The default configuration only exposes Orbit decks.
+
+## Custom object motion · v0.26.0
+
+Check `tests/trails.py` for freehand touches, offsets, entrance and exit timing, repeat playback and reduced motion. `tests/movie.py` samples the drawn trajectories after decoding the actual video. Run `tests/test_motion_paths.py` with unittest to check validation, patches and privacy.

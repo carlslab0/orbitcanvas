@@ -4,6 +4,39 @@ import { bindClipRange, syncMedia } from './media.js';
 import { setupPresenterTools, paintPresenterTools, mapPresenterPoint, presenterInkConfig } from './presenter.js';
 import { cameraFlight, motionCurve, pointOnCurve } from './story.js';
 
+// Distances, not pointer sampling frequency, determine progress along a
+// hand-drawn path. Keep the object opaque until the outer fifth of the move.
+// Reverse these exact positions for an entrance. WebM uses the same samples.
+export function trailPoints(path, exit, opacity) {
+  const points = [{x:0,y:0,offset:0}];
+  let total = 0;
+  for (const [x,y] of path) {
+    const last = points.at(-1);
+    const distance = Math.hypot(x-last.x,y-last.y);
+    if (!distance) continue;
+    total += distance;
+    points.push({x,y,offset:total});
+  }
+  if (!total) return [];
+  for (const pt of points) pt.offset /= total;
+  const index = points.findIndex(pt=>pt.offset >= .8);
+  const a = points[index-1], b = points[index];
+  if (b.offset > .8) {
+    const t = (.8 - a.offset) / (b.offset - a.offset);
+    points.splice(index,0,{x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t, offset:.8});
+  }
+  for (const pt of points) {
+    pt.opacity = opacity * Math.min(1,5*(1-pt.offset));
+    if (!exit) pt.offset = 1-pt.offset;
+  }
+  return exit ? points : points.reverse();
+}
+
+export function trailKeyframes(path,exit,opacity) {
+  return trailPoints(path,exit,opacity).map(({offset,x,y,opacity}) =>
+    ({offset,translate:x + 'px ' + y + 'px',opacity}));
+}
+
 // These functions are also embedded in the offline HTML file. Keep them self-contained.
 // The editor, live audience and offline reader share the same rendering rules.
 // Settle to the previous cue before advancing so a quick double click cannot
@@ -36,7 +69,9 @@ export function paintEffects(world, visible, cue, overview = false) {
       off.clipPath = 'inset(0 100% 0 0)';
       on.clipPath = 'inset(0 0 0 0)';
     }
-    const animation = item.animate(hidden ? [on, off] : [off, on], {
+    const keys = effect.motion === 'path' && effect.path
+      ? trailKeyframes(effect.path,hidden,on.opacity) : [];
+    const animation = item.animate(keys.length ? keys : hidden ? [on, off] : [off, on], {
       duration: effect.duration, delay: effect.wait, easing: 'ease-in-out', fill: 'backwards',
     });
     item.orbitEffect = animation;
@@ -534,7 +569,7 @@ export async function embedPictures(snapshot) {
 }
 
 export function readerScript() {
-  return [setupNavigator, motionCurve, pointOnCurve, cameraFlight, paintEffects, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, bindClipRange, syncMedia, mapPresenterPoint, presenterInkConfig, paintPresenterTools, setupPresenterTools, startReader].join('\n');
+  return [setupNavigator, motionCurve, pointOnCurve, cameraFlight, trailPoints, trailKeyframes, paintEffects, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, bindClipRange, syncMedia, mapPresenterPoint, presenterInkConfig, paintPresenterTools, setupPresenterTools, startReader].join('\n');
 }
 
 export function offlineFile(data, css) {

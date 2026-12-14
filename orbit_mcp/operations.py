@@ -6,7 +6,8 @@ from copy import deepcopy
 from math import cos, radians, sin
 from typing import Annotated, Literal
 
-from collab import ConnectionDash, ConnectionHeads, Font, ImageFilter, ImageMask, embedded_photo
+from collab import (ConnectionDash, ConnectionHeads, EffectKind, EffectMotion, Font,
+                    ImageFilter, ImageMask, embedded_photo)
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 
@@ -470,36 +471,74 @@ class ReorderStory(Model):
                           description="Every direct stop and section ID exactly once, in the desired order.")
 
 
+MotionOffset = Annotated[int, Field(ge=-100_000, le=100_000)]
+MotionPoint = Annotated[list[MotionOffset], Field(min_length=2, max_length=2)]
+
+
 class Timing(Model):
+    id: Id
+    stopId: Id
     start: Literal["click", "with", "after"] | None = None
-    motion: Literal["fade", "rise", "pop", "wipe"] | None = None
+    motion: EffectMotion | None = None
+    path: list[MotionPoint] | None = Field(default=None, min_length=1, max_length=64, description=(
+        "For path motion, give [x, y] offsets outward from the object's resting center. "
+        "The origin is implicit. Fade-out follows the route, fade-in reverses it."))
     duration: int | None = Field(default=None, ge=50, le=5000)
     delay: int | None = Field(default=None, ge=0, le=5000)
+
+    @model_validator(mode="after")
+    def check_path(self):
+        if self.motion == "path" and self.path is None:
+            raise ValueError("Provide path offsets with path motion.")
+        if self.path is not None:
+            if self.motion not in (None, "path"):
+                raise ValueError("Only path motion supports path offsets.")
+            if not any(x or y for x, y in self.path):
+                raise ValueError("Provide at least one nonzero path offset.")
+        return self
 
 
 class TimeEffect(Timing):
     """Adjust the start, motion or timing of an existing effect, in milliseconds."""
     op: Literal["time_effect"]
-    id: Id
-    stopId: Id
+
+
+class UpdateEffect(Timing):
+    """Patch one effect. Change motion to a preset or kind to appear to remove its path."""
+
+    model_config = ConfigDict(json_schema_extra={"minProperties": 4})
+    op: Literal["update_effect"]
+    kind: EffectKind | None = None
+
+    @model_validator(mode="after")
+    def check_changes(self):
+        if not self.model_fields_set.difference({"op", "id", "stopId"}):
+            raise ValueError("Provide at least one effect setting.")
+        if self.path is not None and self.kind == "appear":
+            raise ValueError("Use path motion with a fade-in or fade-out effect.")
+        return self
 
 
 class AddEffect(Timing):
     """Append an effect for an object visible at this stop."""
 
     op: Literal["add_effect"]
-    id: Id
-    stopId: Id
     itemId: Id
-    kind: Literal["appear", "fade-in", "fade-out"]
+    kind: EffectKind
     initiallyVisible: bool | None = None
+
+    @model_validator(mode="after")
+    def check_motion(self):
+        if self.path is not None and (self.motion != "path" or self.kind == "appear"):
+            raise ValueError("Use path motion with a fade-in or fade-out effect.")
+        return self
 
 
 Operation = Annotated[
     SetTitle | AddCanvas | AddFrame | UpdateFrame | SetHeading | AddItem | UpdateItem |
     GroupItems | UngroupItems | TranslateItems | MoveLayer | SetBackground |
     SetImage | SetMedia | LinkItem | AddConnection | UpdateConnection | DeleteConnection |
-    AddSection | UpdateSection | AddStop | UpdateStop | MoveStory | ReorderStory | AddEffect | TimeEffect,
+    AddSection | UpdateSection | AddStop | UpdateStop | MoveStory | ReorderStory | AddEffect | UpdateEffect | TimeEffect,
     Field(discriminator="op"),
 ]
 Batch = Annotated[list[Operation], Field(min_length=1, max_length=100)]
@@ -970,12 +1009,19 @@ class _Editor:
             if len(op.ids) != len(siblings) or set(op.ids) != {node["id"] for node in siblings}:
                 raise ValueError("List every direct stop and section ID exactly once. Use move_story to change parents.")
             siblings[:] = [self.story[key] for key in op.ids]
-        elif isinstance(op, TimeEffect):
+        elif isinstance(op, (TimeEffect, UpdateEffect)):
             stop = self.node(op.stopId, "stop")
             target = next((e for e in stop.get("effects", []) if e["id"] == op.id), None)
             if not target:
                 raise ValueError("Choose an effect in the specified stop.")
-            target.update(_changes(op, "stopId"))
+            patch = _changes(op, "stopId")
+            target.update(patch)
+            if "path" in patch and (target.get("motion") != "path" or target["kind"] == "appear"):
+                raise ValueError("Use path motion with a fade-in or fade-out effect.")
+            if target["kind"] == "appear" and target.get("motion") == "path":
+                target.pop("motion")
+            if target.get("motion") != "path" and ("motion" in patch or "kind" in patch):
+                target.pop("path", None)
         elif isinstance(op, AddEffect):
             self.reserve(op.id)
             stop = self.node(op.stopId, "stop")

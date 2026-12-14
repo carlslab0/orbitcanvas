@@ -1,4 +1,4 @@
-# Orbit 0.25.0 · Local MCP photos
+# Orbit 0.26.0 · Custom object motion
 
 This release brings the offline editor, presenter, export tools and optional local MCP server together on the main branch. Orbit is free software under the MIT license.
 
@@ -18,6 +18,10 @@ This release brings the offline editor, presenter, export tools and optional loc
 - Deleting a focused story row preserves its frame. Keyboard nudges can carry objects out to the free canvas without breaking their close-ups. Undo cancels a stale region draft. Offscreen links and media no longer pull the camera out of position when tabbing.
 - During offline playback, a frame outside the route opens as a temporary detail. Previous or Next returns to the same reveal.
 - The [MCP guide](MCP.md) covers typed timing, media and chart edits, the interactive story map and optional local rendering. No model or account is required to edit in the browser.
+
+## New in 0.26
+
+Draw an entrance or exit path for an object. Choose **Animate → Fade in** or **Fade out**, add the effect and pick **Draw path**. Drag, tap for a straight line or choose a preset. Use Preview and adjust the timing. The projector, HTML player and video follow the same route. Reduced-motion mode skips the live movement.
 
 ## New in 0.25
 

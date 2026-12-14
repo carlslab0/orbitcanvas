@@ -1,6 +1,6 @@
 """Install a local Orbit wheel and exercise it outside the checkout.
 
-    python tests/wheel_install.py dist/orbitcanvas_mcp-0.25.0-py3-none-any.whl
+    python tests/wheel_install.py dist/orbitcanvas_mcp-0.26.0-py3-none-any.whl
 
 Requires the MCP dependencies, Node 22.7+, Python Playwright and its Chromium
 browser. No downloads. A disposable venv inherits the test environment.

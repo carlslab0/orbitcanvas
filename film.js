@@ -1,5 +1,5 @@
 import { cameraFlight } from './story.js';
-import { paintView } from './playback.js';
+import { paintView, trailPoints } from './playback.js';
 import { rasterStage, slideStyles } from './exports.js';
 
 const width = 1280, height = 720, fps = 24;
@@ -78,11 +78,15 @@ function effectSampler(world, group) {
   const targets = [];
   for (const item of world.querySelectorAll('.frame-item')) {
     const effect = effects.get(item.dataset.itemId);
-    if (effect) targets.push({item,effect,original:item.style.cssText,
-      opacity:Number(item.style.getPropertyValue('--item-opacity') || '1')});
+    if (effect) {
+      const opacity = Number(item.style.getPropertyValue('--item-opacity') || '1');
+      const path = effect.motion === 'path' && effect.path
+        ? trailPoints(effect.path,effect.kind==='fade-out',opacity) : [];
+      targets.push({item,effect,original:item.style.cssText,opacity,path});
+    }
   }
   return ms => {
-    for (const {item, effect, original, opacity} of targets) {
+    for (const {item, effect, original, opacity, path} of targets) {
       const elapsed = ms - effect.wait;
       item.style.cssText = original;
       if (elapsed >= effect.duration) continue;
@@ -90,6 +94,13 @@ function effectSampler(world, group) {
       const exit = effect.kind === 'fade-out';
       const level = exit ? 1 - t : t;
       item.style.opacity = String(opacity * level);
+      if (path.length) {
+        const index = Math.max(1,path.findIndex(pt=>pt.offset>=t));
+        const a = path[index-1], b = path[index];
+        const u = (t-a.offset)/(b.offset-a.offset);
+        item.style.translate = (a.x+(b.x-a.x)*u) + 'px ' + (a.y+(b.y-a.y)*u) + 'px';
+        item.style.opacity = String(a.opacity+(b.opacity-a.opacity)*u);
+      }
       if (effect.motion === 'rise') item.style.translate = '0 ' + (exit ? -24 : 24) * (1 - level) + 'px';
       if (effect.motion === 'pop') item.style.scale = String(.72 + .28 * level);
       if (effect.motion === 'wipe') item.style.clipPath = 'inset(0 ' + (1-level)*100 + '% 0 0)';

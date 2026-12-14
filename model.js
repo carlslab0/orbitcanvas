@@ -293,6 +293,14 @@ export function newEffect(itemId, kind, options = {}) {
   const result = { id: makeId('effect'), itemId, kind };
   if (['with', 'after'].includes(options.start)) result.start = options.start;
   if (['rise', 'pop', 'wipe'].includes(options.motion)) result.motion = options.motion;
+  const path = options.path;
+  if (options.motion === 'path' && kind !== 'appear' && Array.isArray(path) && path.length <= 64 &&
+      path.every(pair => Array.isArray(pair) && pair.length === 2 &&
+        pair.every(n => Number.isInteger(n) && Math.abs(n) <= 100000)) &&
+      path.some(([x,y]) => x || y)) {
+    result.motion = 'path';
+    result.path = path.map(pair => [...pair]);
+  }
   if (Number.isInteger(options.duration)) result.duration = Math.max(50, Math.min(5000, options.duration));
   if (Number.isInteger(options.delay)) result.delay = Math.max(0, Math.min(5000, options.delay));
   return result;
