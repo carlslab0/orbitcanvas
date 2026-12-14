@@ -20,7 +20,7 @@ def build():
     # Keep modules isolated. The import map replaces relative file requests,
     # which browsers normally block for ES modules opened from disk.
     modules = {}
-    for name in ("app", "model", "story", "animation", "library", "sharing", "playback", "exports", "editable", "topics", "drawing", "media", "templates", "creative", "powerpoint", "workspace", "richtext", "charts", "collection", "stylesets", "flightpath", "frameset", "focus", "presenter", "publish", "layers", "pace", "navigator", "backdrop", "versions", "revisions"):
+    for name in ("app", "model", "story", "animation", "library", "sharing", "playback", "exports", "editable", "topics", "drawing", "media", "templates", "creative", "powerpoint", "workspace", "richtext", "charts", "collection", "stylesets", "flightpath", "frameset", "focus", "presenter", "publish", "layers", "pace", "navigator", "backdrop", "versions", "revisions", "film", "webm"):
         source = read(name + ".js")
         source = re.sub(r"(from |import\()'\./([a-z]+)\.js'", r"\1'orbit/\2'", source)
         modules["orbit/" + name] = uri(source)

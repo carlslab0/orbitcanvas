@@ -113,6 +113,8 @@ The project menu exports an editable `.orbit.json` file with content, private no
 
 ## Deliver a presentation
 
+Choose **Export → Video** to render an HD WebM in a browser with VP8 WebCodecs support. Camera moves and reveals use the deck’s timings. Choose how many seconds to hold each view. Audio and video objects are represented by their posters. A single optional soundtrack (up to 50 MB for a film up to ten minutes) runs from the beginning and is trimmed or padded to fit. This file is used only for the current export. For live clips and interactive navigation, use **Offline presentation**. Long video exports can use several GiB of memory. Select smaller ranges of stops on devices with limited memory. Compressed video and audio packets are capped at 512 MiB. Some Chromium players can report up to 7 ms of additional playback time for Opus soundtracks.
+
 Write notes in the Stop tab. Open Present and select Presenter to see the timer, notes, next cue and separate audience window. Only share the audience window. Choose **Export** or **Project menu → Export options** to preview a download. Notes stay in the editable JSON.
 
 - Use **Offline presentation** for motion, interactive links and embedded media.
@@ -131,6 +133,8 @@ python3 tests/smoke.py http://localhost:3000/
 python3 tests/presenter.py http://localhost:3000/
 python3 tests/free_canvas.py http://localhost:3000/
 python3 tests/studio.py http://localhost:3000/
+python3 tests/movie.py http://localhost:3000/
+python3 tests/video_show.py http://localhost:3000/
 python3 tests/camera_flight.py http://localhost:3000/
 python3 tests/media_trim.py http://localhost:3000/
 python3 tests/backdrop.py http://localhost:3000/

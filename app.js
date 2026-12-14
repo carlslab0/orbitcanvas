@@ -2080,6 +2080,11 @@ async function exportPresentation(format, options = {}) {
     if (format === 'html') {
       const css = readerStyles();
       downloadFile(offlineFile(snapshot, css), title + '.html', 'text/html');
+    } else if (format === 'webm') {
+      const { renderFilm } = await import('./film.js');
+      const movie = await renderFilm(snapshot, options.plan, options);
+      options.signal?.throwIfAborted();
+      downloadFile(movie, title + '.webm', movie.type);
     } else {
       const { exportSlides } = await import('./exports.js');
       const { plan, hidePath, scale = 1 } = options;

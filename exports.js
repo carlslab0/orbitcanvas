@@ -1,6 +1,6 @@
 // The input is the same presentation viewport shown to the audience.
 // Keep the browser's own text layout, effects, crops, gradients and SVG paths.
-async function slideCanvas({ html, width, height, className = '' }, css, scale = 1) {
+export async function slideCanvas({ html, width, height, className = '' }, css, scale = 1) {
   const stage = document.createElement('div');
   stage.className = 'presentation ' + className;
   stage.style.cssText = `position:relative;width:${width}px;height:${height}px;transform-origin:0 0;transform:scale(${scale})`;
@@ -12,20 +12,27 @@ async function slideCanvas({ html, width, height, className = '' }, css, scale =
   viewport.querySelectorAll('.frame-jump').forEach(button => button.remove());
   stage.append(style, viewport);
 
+  return rasterStage(stage, width, height, scale);
+}
+
+// Video can reuse the same parsed DOM, serializer, image and pixel buffer for
+// thousands of consecutive frames. A slide export uses a one-shot surface.
+export async function rasterStage(stage, width, height, scale = 1, {
+  image = new Image(), canvas = document.createElement('canvas'), serializer = new XMLSerializer(),
+} = {}) {
   // Serialize HTML as XHTML so embedded images and inline SVG are valid XML.
-  const content = new XMLSerializer().serializeToString(stage);
+  const content = serializer.serializeToString(stage);
   // Keep the 1280 × 720 layout. Scale vectors and glyphs before rasterization.
   // Scaling inside the foreignObject keeps WebKit's viewport and transforms
   // in the same coordinate system, including for large PNG exports.
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * scale}" height="${height * scale}">
     <foreignObject width="100%" height="100%">${content}</foreignObject></svg>`;
-  const image = new Image();
   image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   await image.decode();
-  const canvas = document.createElement('canvas');
-  canvas.width = width * scale;
-  canvas.height = height * scale;
+  if (canvas.width !== width * scale) canvas.width = width * scale;
+  if (canvas.height !== height * scale) canvas.height = height * scale;
   const context = canvas.getContext('2d');
+  context.clearRect(0,0,canvas.width,canvas.height);
   // WebKit can resolve the SVG decode before nested CSS background
   // images are painted. Rasterize at the final size first. Switching sizes
   // would start a fresh layout of the SVG and its embedded assets.
@@ -42,10 +49,11 @@ async function slideCanvas({ html, width, height, className = '' }, css, scale =
     context.clearRect(0, 0, canvas.width, canvas.height);
   }
   context.drawImage(image, 0, 0);
+  image.removeAttribute('src');
   return canvas;
 }
 
-function slideStyles() {
+export function slideStyles() {
   const sheet = document.getElementById('portable-styles')?.sheet ?? [...document.styleSheets].find(sheet => sheet.href?.endsWith('/styles.css'));
   if (!sheet) throw new Error('The presentation styles are missing.');
   return [...sheet.cssRules].map(rule => rule.cssText).join('\n');

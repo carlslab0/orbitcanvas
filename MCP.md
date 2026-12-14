@@ -14,7 +14,7 @@ The release kit contains the editor, a Python wheel, an example deck folder and 
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install orbitcanvas_mcp-0.18.0-py3-none-any.whl
+.venv/bin/python -m pip install orbitcanvas_mcp-0.19.0-py3-none-any.whl
 .venv/bin/orbit-mcp --workspace decks --check
 .venv/bin/orbit-mcp --workspace decks --print-config
 ```
@@ -23,7 +23,7 @@ python3 -m venv .venv
 
 ```powershell
 py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.18.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.19.0-py3-none-any.whl
 .venv\Scripts\orbit-mcp.exe --workspace decks --check
 .venv\Scripts\orbit-mcp.exe --workspace decks --print-config
 ```
@@ -91,7 +91,7 @@ Open the printed .orbit.json file in Orbit. To use it with the server, move it d
 .venv/bin/python orbit_mcp_server.py --workspace ../orbit-decks --allow-render --allow-write --print-config
 ```
 
-The renderer loads an isolated portable editor with network requests blocked. It accepts embedded images and browser-supported clips. Replace online images with local files before rendering. HTML retains animation, links and playback. Use `format="pdf"` or `"pptx"` for one picture per stop. Use `"pptx-editable"` for supported native text, images, shapes and groups over a picture of complex artwork. Both PowerPoint formats create a .pptx file, so use different output IDs. PNG shows one stop with every object revealed. Audio and video are static outside HTML. Render up to 160 frames, 2,000 objects, 500 story entries and 500 connections. Static slide exports are limited to 100 slides. Large or slow renders may reach a memory or time limit. Use a smaller deck or the editor's own export.
+The renderer loads an isolated portable editor with network requests blocked. It accepts embedded images and browser-supported clips. Replace online images with local files before rendering. HTML retains animation, links and playback. Use `format="pdf"` or `"pptx"` for one picture per stop. Use `"pptx-editable"` for supported native text, images, shapes and groups over a picture of complex artwork. Both PowerPoint formats create a .pptx file, so use different output IDs. PNG shows one stop with every object revealed. Use `format="webm"` to save a silent 1280 × 720 video with camera moves, group reveals and three seconds to read each view. Video export requires a Chromium build with VP8 WebCodecs. The browser editor can add a separate soundtrack. Audio and video are static outside HTML. Render up to 160 frames, 2,000 objects, 500 story entries and 500 connections. Static slide and video exports are limited to 100 story stops. Large or slow renders may reach a memory or time limit. Use a smaller deck or the editor's own export.
 
 ## Timing, media and chart data
 
@@ -140,7 +140,7 @@ For `edit_chart`, pass a `spec` such as the following. Multi-series bar and line
 | `edit_chart` | Add a chart or replace an existing chart group using its group_id | Write + Node |
 | `preview_stop` | Return an image of a 1-based playable stop | Render |
 | `preview_edit` | Render a batch of proposed edits as a PNG without saving changes | Render + write |
-| `export_deck` | Save HTML, PDF, picture or editable PPTX, or PNG | Render + write |
+| `export_deck` | Save HTML, PDF, picture or editable PPTX, PNG or WebM | Render + write |
 
 Each client sees only the enabled tools. For paged results use the returned `next_offset` until null. A null `playable_index` means the stop has no valid view. Resources include `orbit://workspace/index`, `orbit://workspace/guide`, `orbit://workspace/operations`, `orbit://decks/{deck_id}`, and that deck's `/story` and `/frames/{frame_id}` paths. The operations resource contains the current JSON Schema.
 
@@ -279,7 +279,7 @@ npm install --prefix ../orbit-apps-test --ignore-scripts @modelcontextprotocol/e
 python tests/apps_bridge.py ../orbit-apps-test
 python -m pip install setuptools wheel
 python tools/build_mcp.py --out-dir dist
-python tests/wheel_install.py dist/orbitcanvas_mcp-0.18.0-py3-none-any.whl
+python tests/wheel_install.py dist/orbitcanvas_mcp-0.19.0-py3-none-any.whl
 ```
 
 The packaged-server smoke test installs into an isolated environment with access to the test interpreter's packages. It runs outside the checkout. The wheel includes the editor and its third-party license files. No user presentations are bundled in the wheel.

@@ -20,7 +20,7 @@ from .reuse import insert_layout
 from .storage import NAME, Workspace, WorkspaceError, encode
 
 
-VERSION = "0.18.0"
+VERSION = "0.19.0"
 DeckID = Annotated[str, Field(pattern=f"^{NAME}$", description="Bare ID without .orbit.json")]
 ObjectID = Annotated[str, Field(pattern="^[a-zA-Z0-9_-]{1,128}$")]
 Revision = Annotated[str, Field(pattern="^[a-f0-9]{64}$", description="Current revision from a fresh read")]
@@ -304,11 +304,12 @@ def make_server(store: Workspace, *, port=8765):
 
             @server.tool(annotations=CREATE)
             async def export_deck(deck_id: DeckID, expected_revision: Revision, output_id: DeckID,
-                                  format: Literal["html", "pdf", "pptx", "pptx-editable", "png"],
+                                  format: Literal["html", "pdf", "pptx", "pptx-editable", "png", "webm"],
                                   stop: Annotated[int, Field(ge=1)] = 1) -> dict[str, Any]:
                 """Save a new note-free file. HTML keeps animation. PDF and pptx preserve static views.
                 Use pptx-editable for native text and simple objects over a picture of complex artwork.
                 Both PowerPoint modes save a .pptx file. Only PNG uses stop.
+                WebM is a silent HD video with camera moves, reveals, three-second holds and clip posters.
                 """
                 async with render_lock:
                     snapshot = check_revision(store, deck_id, expected_revision)

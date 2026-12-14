@@ -203,3 +203,7 @@ Check `tests/camera_flight.py` for bent paths, reverse playback, cuts, mobile an
 ## Local version history · v0.18.0
 
 Check `tests/versions.py` for named and automatic records, retention, downloads, conflict recovery, quota retry and reopening as a copy. Switch on `--live` for a 70-minute check with real edits and reloads. Keep the existing library tests for migration, pending writes and trash recovery. The current IndexedDB schema uses numeric deck keys and separate string keys for historical copies.
+
+## Video delivery · v0.19.0
+
+Check `tests/movie.py` for decoded colors, timing and audio. Run `tests/video_show.py --repeats 10` to verify longer exports and seeking. These checks use Chromium with WebCodecs, ffmpeg and ffprobe. The color test uses NumPy. Check `tests/mcp_e2e.py --render` for WebM through the MCP server. Video uses stills for embedded clips.

@@ -1,7 +1,9 @@
+import { filmTimeline } from './film.js';
 import { staticSlides } from './playback.js';
 
 const formats = {
   html: { label: 'Offline presentation', ext: 'HTML', help: 'Play the complete story with zoom, animation and embedded media. Open the file in a browser.' },
+  webm: { label: 'Video', ext: 'WebM', help: 'HD video with camera moves and reveals. Clips appear as stills. Add an optional soundtrack from your device.' },
   pdf: { label: 'PDF document', ext: 'PDF', help: 'A fixed layout for reading or printing. Each view is a full-page picture.' },
   'pptx-editable': { label: 'Editable PowerPoint', ext: 'PPTX', help: 'Edit supported text, pictures and shapes in PowerPoint. Complex artwork stays in a picture. Text may wrap differently.' },
   pptx: { label: 'PowerPoint slides', ext: 'PPTX', help: 'Keep the original layout by using one full-slide picture per view.' },
@@ -61,6 +63,16 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
           <label id="export-range-group" hidden>Stop numbers<input id="export-range" placeholder="1, 3-5, 2" autocomplete="off"></label>
           <label class="out-check"><input id="export-build" type="checkbox"> Add a slide for each reveal</label>
         </div>
+        <div id="export-video" hidden>
+          <label>Hold each view<select id="export-seconds">
+            <option value="1">1 second</option><option value="2">2 seconds</option>
+            <option value="3" selected>3 seconds</option><option value="5">5 seconds</option>
+            <option value="8">8 seconds</option><option value="10">10 seconds</option>
+          </select></label>
+          <label>Soundtrack (optional)<input id="export-audio" type="file" accept="audio/*"></label>
+          <button type="button" id="export-silence" hidden>Remove soundtrack</button>
+          <small id="export-audio-info" hidden>Plays from the start. Extra audio is trimmed to fit.</small>
+        </div>
         <div id="export-image">
           <label>Resolution<select id="export-scale"><option value="1">HD · 1280 × 720</option>
             <option value="1.5" selected>Full HD · 1920 × 1080</option><option value="3">4K · 3840 × 2160</option></select></label>
@@ -72,6 +84,7 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     </div>
     <div class="out-footer">
       <div id="export-message" role="status" aria-live="polite"></div>
+      <button id="export-cancel" hidden>Cancel video</button>
       <button id="export-save">${icon('download')} <span>Download</span></button>
     </div>`;
   const el = key => dialog.querySelector('#export-' + key);
@@ -82,6 +95,27 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
   const preview = el('preview'), save = el('save'), message = el('message');
   let pages = [], position = 0, busy = false;
   const current = index;
+  const seconds = () => Number(el('seconds').value);
+  let recording, capability = null;
+  const stop = el('cancel');
+  const sound = el('audio');
+  const videoFile = () => format.value === 'webm';
+  let checkId = 0;
+  async function checkCodec() {
+    const ticket = ++checkId;
+    capability = null;
+    const withAudio = Boolean(sound.files[0]);
+    try {
+      const {supportsWebM} = await import('./webm.js');
+      const ok = await supportsWebM(withAudio);
+      if (ticket !== checkId) return;
+      capability = ok;
+    } catch {
+      if (ticket !== checkId) return;
+      capability = false;
+    }
+    if (videoFile() && dialog.open) show();
+  }
   for (const [key, info] of Object.entries(formats)) {
     const option = new Option(info.label + '  ·  ' + info.ext, key);
     option.disabled = !steps.length && key !== 'deck';
@@ -91,7 +125,7 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
   inclusion.options[0].text = 'All stops (' + steps.length + ')';
   inclusion.options[1].text = 'Current stop (' + (current + 1) + ')';
   const fit = () => {
-    if (preview.firstElementChild) preview.firstElementChild.style.transform = 'scale(' + preview.clientWidth / 1280 + ')';
+    if (preview.firstElementChild?.matches('.presentation')) preview.firstElementChild.style.transform = 'scale(' + preview.clientWidth / 1280 + ')';
   };
   const observer = new ResizeObserver(fit);
   observer.observe(preview);
@@ -134,6 +168,23 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
       isPng ? 'One image · stop ' + (index + 1) :
       total + (format.value === 'pdf' ? (total === 1 ? ' page' : ' pages') : (total === 1 ? ' slide' : ' slides'));
     save.disabled = !total && format.value !== 'deck';
+    if (videoFile() && total) {
+      const {total: ms, frames} = filmTimeline(steps, pages, seconds());
+      const caution = frames > 850;
+      el('notes').textContent = caution
+        ? 'Long videos can use several GB of memory. For smaller devices, export a few stops at a time.'
+        : 'Presenter notes stay private.';
+      el('notes').classList.toggle('out-warning', caution);
+      const duration = Math.ceil(ms / 1000);
+      message.textContent = 'HD · ' + Math.floor(duration/60) + ':' + String(duration%60).padStart(2,'0');
+      if (!capability) {
+        save.disabled = true;
+        message.classList.toggle('out-error', capability === false);
+        message.textContent = capability == null ? 'Checking video support…' :
+          sound.files.length ? 'Audio encoding unavailable. Remove the soundtrack or try Chromium.' :
+          'Video export needs WebCodecs. Try the offline editor in Chromium.';
+      }
+    }
   }
 
   function refresh() {
@@ -141,6 +192,8 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     const image = key === 'png', full = key === 'deck' || key === 'html';
     el('hint').textContent = formats[key].help;
     el('image').hidden = !image;
+    el('video').hidden = !videoFile();
+    if (videoFile()) checkCodec();
     el('scope').hidden = full || image;
     el('range-group').hidden = inclusion.value !== 'custom';
     el('path-row').hidden = full;
@@ -148,8 +201,8 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     el('notes').classList.toggle('out-warning', key === 'deck');
     const indices = full || image || inclusion.value === 'all' ? all :
       inclusion.value === 'one' ? [current] : stopRange(range.value, steps.length);
-    build.parentElement.hidden = !indices.some(i => steps[i].effects.length);
-    pages = printPlan(steps, indices, !full && !image && build.checked);
+    build.parentElement.hidden = videoFile() || !indices.some(i => steps[i].effects.length);
+    pages = printPlan(steps, indices, videoFile() || (!full && !image && build.checked));
     position = Math.max(0, pages.findIndex(page => page.index === index));
     range.setAttribute('aria-invalid', String(!indices.length && !full && !image));
     save.querySelector('span').textContent = 'Download ' + formats[key].ext;
@@ -172,7 +225,23 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
   format.onchange = inclusion.onchange = build.onchange = refresh;
   range.oninput = () => { index = -1; refresh(); };
   moment.onchange = path.onchange = show;
-  dialog.oncancel = event => { if (busy) event.preventDefault(); };
+  el('seconds').onchange = show;
+  sound.onchange = () => {
+    el('silence').hidden = el('audio-info').hidden = !sound.files.length;
+    refresh();
+  };
+  el('silence').onclick = () => { sound.value = ''; sound.onchange(); };
+  stop.onclick = () => {
+    recording?.abort();
+    stop.disabled = true;
+    message.textContent = 'Cancelling video…';
+  };
+  dialog.oncancel = event => {
+    if (busy) {
+      event.preventDefault();
+      if (recording) stop.click();
+    }
+  };
   dialog.onclose = () => { observer.disconnect(); dialog.remove(); };
   save.onclick = async () => {
     if (busy) return;
@@ -187,21 +256,54 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     enabled.forEach(node => { node.disabled = true; });
     message.classList.remove('out-error');
     message.textContent = 'Preparing file…';
+    let videoOptions;
+    if (videoFile()) {
+      recording = new AbortController();
+      stop.hidden = stop.disabled = false;
+      save.hidden = true;
+      stop.focus();
+      const monitor = document.createElement('canvas');
+      monitor.width = 640;
+      monitor.height = 360;
+      videoOptions = {
+        seconds: seconds(), audio: sound.files[0], signal: recording.signal,
+        progress(done, total, frame) {
+          if (recording.signal.aborted) return;
+          if (!monitor.isConnected) preview.replaceChildren(monitor);
+          monitor.getContext('2d').drawImage(frame, 0, 0, monitor.width, monitor.height);
+          const percent = Math.floor(done * 100 / total);
+          message.textContent = done === total ? 'Finishing video…' : 'Rendering video · ' + percent + '%';
+        },
+      };
+    }
     try {
       const image = format.value === 'png';
       const plan = image ? [{ index, cursor: moment.value === '' ? undefined : Number(moment.value) }] : pages;
       const success = await exportPresentation(format.value, {
-        snapshot: { ...snapshot }, plan, hidePath: !path.checked, scale: Number(el('scale').value),
+        ...videoOptions, snapshot: { ...snapshot }, plan, hidePath: !path.checked, scale: Number(el('scale').value),
       });
       if (success) dialog.close();
       else message.textContent = 'Export cancelled.';
     } catch (error) {
-      message.classList.add('out-error');
-      message.textContent = 'Could not export. ' + error.message;
+      if (recording?.signal.aborted) message.textContent = 'Video cancelled.';
+      else {
+        message.classList.add('out-error');
+        message.textContent = 'Could not export. ' + error.message;
+      }
     } finally {
       busy = false;
       dialog.removeAttribute('aria-busy');
       enabled.forEach(node => { node.disabled = false; });
+      if (recording && dialog.open) {
+        const text = message.textContent, failed = message.classList.contains('out-error');
+        recording = undefined;
+        stop.hidden = true;
+        save.hidden = false;
+        show();
+        message.classList.toggle('out-error', failed);
+        message.textContent = text;
+        save.focus();
+      }
     }
   };
   document.body.append(dialog);
