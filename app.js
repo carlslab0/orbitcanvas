@@ -4072,7 +4072,7 @@ if (demo) {
     const url = new URL(location.href);
     const template = url.searchParams.get('template');
     const client = url.searchParams.get('connect');
-    if (['codex', 'claude', 'claude-code', 'claude-desktop'].includes(client)) {
+    if (['codex', 'claude', 'claude-code', 'claude-desktop', 'chatgpt'].includes(client)) {
       openWorkspace(client === 'claude' ? 'claude-desktop' : client);
       if (!portable) {
         url.searchParams.delete('connect');

@@ -91,6 +91,9 @@ def diagnose(store, library=None):
 
 
 def main():
+    # An OpenAI tunnel forwards requests over stdio. Its runtime key belongs
+    # only to the parent tunnel client, including when tools start subprocesses.
+    os.environ.pop('CONTROL_PLANE_API_KEY', None)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--workspace", type=Path, required=True, help="Existing dedicated folder with *.orbit.json files")
     parser.add_argument("--allow-write", action="store_true", help="Allow creating and editing workspace files")
@@ -98,6 +101,8 @@ def main():
     parser.add_argument("--allow-render", action="store_true", help="Enable offline preview and, with write access, export")
     parser.add_argument("--transport", choices=["stdio", "streamable-http"], default="stdio",
                         help="Default stdio. HTTP listens only on 127.0.0.1 and requires ORBIT_MCP_TOKEN.")
+    parser.add_argument("--local-session", action="store_true",
+                        help="Show a one-time Bearer token in a terminal for read-only Streamable HTTP")
     parser.add_argument("--port", type=int, default=8765, help="Local Streamable HTTP port (default 8765)")
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--print-config", action="store_true", help="Print stdio settings and exit")
@@ -107,6 +112,9 @@ def main():
     actions.add_argument("--check", action="store_true", help="Check local prerequisites without modifying deck files")
     parser.add_argument("--client", choices=["standard", "vscode", "codex"], help="Output format for --print-config")
     args = parser.parse_args()
+    if args.local_session and (args.transport != 'streamable-http' or args.allow_write or args.allow_render
+                               or args.check or args.connect or args.print_config or not sys.stderr.isatty()):
+        parser.error("--local-session requires read-only Streamable HTTP and an interactive terminal.")
     if not 1024 <= args.port <= 65535:
         parser.error("Choose an unprivileged port between 1024 and 65535.")
     try:
@@ -166,10 +174,27 @@ def main():
 
     # Drop the token from the environment before launching renderer subprocesses.
     token = os.environ.pop('ORBIT_MCP_TOKEN', '')
+    if args.local_session:
+        token = secrets.token_urlsafe(32)
     if len(token) < 32 or not token.isascii() or not token.isprintable() or ' ' in token:
         parser.error("Set ORBIT_MCP_TOKEN to a random secret of at least 32 visible ASCII characters.")
     import uvicorn
     app = make_server(store, port=args.port, library=library).streamable_http_app()
+    if args.local_session:
+        import socket
+        with socket.socket() as sock:
+            try:
+                sock.bind(("127.0.0.1", args.port))
+                sock.listen()
+            except OSError:
+                parser.error(f"Cannot open local port {args.port}. Close any previous session and try again.")
+            config = uvicorn.Config(local_http(app, token), host="127.0.0.1", port=args.port,
+                                    access_log=False, proxy_headers=False, ws='none', log_level="warning")
+            print(f"Local Streamable HTTP URL: http://127.0.0.1:{args.port}/mcp", file=sys.stderr)
+            print("Bearer token:", token, file=sys.stderr)
+            print("Keep this token private. Press Ctrl+C to stop the session and expire it.", file=sys.stderr)
+            uvicorn.Server(config).run(sockets=[sock])
+        return
     print(f"Orbit MCP is listening on http://127.0.0.1:{args.port}/mcp", file=sys.stderr)
     uvicorn.run(local_http(app, token), host="127.0.0.1", port=args.port, access_log=False,
                 proxy_headers=False, ws='none', log_level="warning")

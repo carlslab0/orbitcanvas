@@ -7,11 +7,13 @@ import argparse
 import ast
 import base64
 import hashlib
+import json
 from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 from desktop_mcpb import files
+from download_files import EXTRAS, package as download_package
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'assets/orbit-connect.py'
@@ -44,13 +46,14 @@ def build():
     payload = buf.getvalue()
     text = (ROOT / 'tools/connect_template.py').read_text(encoding='utf-8')
     text = text.replace('@VERSION@', version).replace('@SHA256@', hashlib.sha256(payload).hexdigest())
+    text = text.replace('@LAUNCHERS@', json.dumps(EXTRAS, ensure_ascii=True, separators=(',', ':')))
     return text.replace('@MCPB@', base64.encodebytes(payload).decode().rstrip()).encode(), payload
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
-    parser.add_argument('--out-dir', type=Path, help='Also export the two standalone downloads')
+    parser.add_argument('--out-dir', type=Path, help='Export the installer, extension and launcher ZIP')
     args = parser.parse_args()
     script, payload = build()
     if args.check:
@@ -62,4 +65,5 @@ if __name__ == '__main__':
         args.out_dir.mkdir(exist_ok=True, parents=True)
         (args.out_dir / 'Orbit-Connect.py').write_bytes(script)
         (args.out_dir / 'Orbit.mcpb').write_bytes(payload)
+        (args.out_dir / 'Orbit-MCP.zip').write_bytes(download_package(script, payload))
     print(f'{len(script):,} bytes in installer, {len(payload):,} bytes in extension')

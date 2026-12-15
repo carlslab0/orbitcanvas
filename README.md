@@ -59,11 +59,11 @@ The [MCP guide](MCP.md#place-a-photo-from-a-separate-folder) explains how to let
 - Select a frame or objects and choose **Save to collection**. In another local project, open **Project menu → My collection** to place a fresh, editable copy. Collections live in this browser. Move projects between devices with JSON.
 - MCP clients can preview unsaved changes as an image, reuse a frame across files and reorder a section in one operation. See the [tool reference](MCP.md#tools).
 
-## Orbit 0.33 · Connect Codex or Claude
+## Orbit 0.34 · Download Orbit MCP
 
-Choose **File → MCP workspace → Client setup**. Select **Codex**, **Claude Code** or **Claude Desktop**. Use the one-command setup or download the Claude Desktop extension. Read-only access is the default. Save a copy to **Orbit Decks** in your home folder and ask your client to list your decks.
+In **File → MCP workspace → Client setup**, download **Orbit-MCP.zip**. Extract it and open the launcher for Mac, Windows or Linux. Use uv or Python 3.11+. Press Return to test, then Return again to choose a client. Save a copy of your deck in **Orbit Decks** in your home folder. Ask the client to list your decks.
 
-See the [setup guide](MCP.md#connect-codex-or-claude) for Python and uv commands, editing permissions, removal and self-hosting. The [static site build](MCP.md#self-host-the-setup-page) provides the installer to visitors without running a public MCP server.
+The same files work with any Orbit site and the standalone editor. Read-only access is the default. See the [setup guide](MCP.md#download-orbit-mcp) for Codex, Claude, VS Code, other local clients and the optional OpenAI tunnel for eligible ChatGPT workspaces. The [static site build](MCP.md#self-host-the-setup-page) provides the downloads without running an MCP server on your host.
 
 ## Orbit 0.9 · MCP workspace
 

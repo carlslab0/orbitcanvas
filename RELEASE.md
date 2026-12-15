@@ -1,3 +1,9 @@
+# Orbit 0.34.0 · Portable MCP launcher
+
+- Download **Orbit-MCP.zip** in **File → MCP workspace → Client setup**. The archive includes launchers for Mac, Windows and Linux, a local test and the read-only Claude Desktop extension. Use uv or Python 3.11+ with internet access for initial setup.
+- Share saved copies from any Orbit site or the offline editor. Local clients can register directly, copy JSON settings or connect to a read-only local URL with a temporary bearer token.
+- Eligible ChatGPT workspaces can use OpenAI's official tunnel client in a read-only session. The [setup guide](MCP.md#download-orbit-mcp) explains permissions and what is shared. No change to your website is required for file exchange.
+
 # Orbit 0.33.0 · Connect Codex and Claude
 
 - Open **File → MCP workspace → Client setup** and choose a client. Copy a single command for Codex or Claude Code, or open the read-only extension in compatible versions of Claude Desktop. A downloaded installer works with Python 3.11+ or uv.

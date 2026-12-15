@@ -1,4 +1,4 @@
-"""Pack only the static website, including the two client downloads.
+"""Pack only the static website, including the client downloads.
 
 Upload the contents of the resulting archive at your site's web root.
 Existing API routes and any private data belong outside this archive.
@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from build_connect import build, ROOT, SCRIPT
+from build_connect import build, ROOT, SCRIPT, download_package
 
 
 def pack(output):
@@ -29,6 +29,7 @@ def pack(output):
             site.write(source, name)
         site.writestr('assets/orbit-connect.py', installer)
         site.writestr('Orbit.mcpb', extension)
+        site.writestr('Orbit-MCP.zip', download_package(installer, extension))
     with ZipFile(output) as site:
         if site.testzip():
             raise ValueError('Damaged site archive')
