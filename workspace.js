@@ -1,3 +1,4 @@
+import { loadVendor } from './exports.js';
 import { parseDeck } from './model.js';
 import { boundsForFrames, storySteps, viewForStop, visualBox } from './story.js';
 
@@ -232,7 +233,7 @@ async function mountStoryMap(panel, deck, signal) {
     if (event.source !== frame.contentWindow || event.origin !== 'null' || request?.jsonrpc !== '2.0') return;
     if (request.method === 'ui/initialize' && !initialized) {
       initialized = true;
-      send({id:request.id, result:{protocolVersion:'2026-01-26',hostInfo:{name:'Orbit',version:'0.33.0'},
+      send({id:request.id, result:{protocolVersion:'2026-01-26',hostInfo:{name:'Orbit',version:'0.34.0'},
         hostCapabilities:{}, hostContext:{}}});
     } else if (initialized && request.method === 'ui/notifications/initialized') {
       message.textContent = '';
@@ -272,6 +273,11 @@ function setupQuickConnect(dialog, el, status) {
     const client = target.dataset.client;
     const write = el('edit-access').checked;
     const desktop = client === 'claude-desktop';
+    const tunnel = client === 'chatgpt';
+    el('tunnel').hidden = !tunnel;
+    el('direct').hidden = tunnel;
+    el('restart').hidden = tunnel;
+    el('step-title').textContent = tunnel ? 'Check ChatGPT access' : 'Set up on your computer';
     const extension = desktop && !useTerminal && !write;
     const hosted = method.value === 'uv';
     clients.forEach(button => button.setAttribute('aria-pressed', String(button === target)));
@@ -329,34 +335,58 @@ function setupQuickConnect(dialog, el, status) {
   el('command-copy').onclick = () => copy('command');
   el('prompt-copy').onclick = () => copy('prompt');
 
-  async function download(desktop) {
-    const button = el(desktop ? 'mcpb' : 'installer');
+  async function installerSource() {
+    if (embedded) return Uint8Array.from(atob(embedded.content.textContent), ch => ch.charCodeAt(0));
+    const options = {mode:'same-origin', redirect:'error'};
+    try {
+      const response = await fetch(installer, options);
+      if (response.ok) {
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (new TextDecoder().decode(bytes.subarray(0, 32)).startsWith('#!/usr/bin/env python3')) return bytes;
+      }
+    } catch { /* Some static hosts block .py downloads. */ }
+    const response = await fetch(new URL('./Orbit-MCP.zip', location.href), options);
+    if (!response.ok) throw Error();
+    if (!window.JSZip) await loadVendor('jszip.min.js');
+    const zip = await window.JSZip.loadAsync(await response.arrayBuffer(), {checkCRC32:true});
+    return zip.file('Orbit-Connect.py').async('uint8array');
+  }
+
+  async function download(kind) {
+    const desktop = kind === 'mcpb';
+    const bundle = kind === 'bundle';
+    const button = el(kind);
     button.disabled = true;
     try {
-      let source;
-      if (embedded) {
-        source = Uint8Array.from(atob(embedded.content.textContent), ch => ch.charCodeAt(0));
-      } else {
-        const response = await fetch(installer, { mode: 'same-origin', redirect: 'error' });
-        if (!response.ok) throw Error();
-        source = new Uint8Array(await response.arrayBuffer());
-      }
+      const source = await installerSource();
       const text = new TextDecoder().decode(source);
       const data = text.match(/\nPAYLOAD = """\r?\n([a-zA-Z0-9+/=\r\n]+)\r?\n"""/);
       if (!data || !text.startsWith('#!/usr/bin/env python3')) throw Error();
-      const bytes = desktop ? Uint8Array.from(atob(data[1]), ch => ch.charCodeAt(0)) : source;
+      let bytes = desktop || bundle ? Uint8Array.from(atob(data[1]), ch => ch.charCodeAt(0)) : source;
+      if (bundle) {
+        const launchers = JSON.parse(text.match(/^# ORBIT_DOWNLOAD (.+)$/m)?.[1] || 'null');
+        if (!launchers) throw Error();
+        if (!window.JSZip) await loadVendor('jszip.min.js');
+        const zip = new window.JSZip();
+        for (const name of ['START HERE.txt', 'Start Orbit.command', 'Start-Linux.sh', 'Start Windows.cmd']) {
+          if (typeof launchers[name] !== 'string') throw Error();
+          zip.file(name, launchers[name], {unixPermissions: /\.(command|sh)$/.test(name) ? 0o100755 : 0o100644});
+        }
+        zip.file('Orbit-Connect.py', source);
+        zip.file('Orbit.mcpb', bytes);
+        bytes = await zip.generateAsync({type:'uint8array', platform:'UNIX', compression:'DEFLATE'});
+      }
       const link = document.createElement('a');
       link.href = URL.createObjectURL(new Blob([bytes], {type:'application/octet-stream'}));
-      link.download = desktop ? 'Orbit.mcpb' : 'Orbit-Connect.py';
+      link.download = bundle ? 'Orbit-MCP.zip' : desktop ? 'Orbit.mcpb' : 'Orbit-Connect.py';
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-      status(desktop ? 'Open Orbit.mcpb in Claude Desktop.' : 'Run the command from your download folder.');
+      status(bundle ? 'Unzip Orbit-MCP.zip and open the launcher for your computer.' : desktop ? 'Open Orbit.mcpb in Claude Desktop.' : 'Run the command from your download folder.');
     } catch {
-      status('Installer unavailable. Check that the host serves assets/orbit-connect.py, or use the standalone editor.', true);
+      status('Installer unavailable. Check that the host serves Orbit-MCP.zip or assets/orbit-connect.py, or use the standalone editor.', true);
     } finally { button.disabled = false; }
   }
-  el('installer').onclick = () => download(false);
-  el('mcpb').onclick = () => download(true);
+  for (const kind of ['installer', 'mcpb', 'bundle']) el(kind).onclick = () => download(kind);
   refresh();
   return name => choose(clients.find(button => button.dataset.client === name) || clients[0]);
 }
@@ -379,7 +409,7 @@ function createDialog() {
     <div class="ws-content">
       <section id="workspace-file-panel">
         <p>Only save files you want your client to see.</p>
-        <button type="button" class="ws-shortcut" id="workspace-connect">Connect Codex or Claude →</button>
+        <button type="button" class="ws-shortcut" id="workspace-connect">Connect an assistant →</button>
         <div class="ws-folder">
           <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
             <path d="M3 19V5a1 1 0 0 1 1-1h5l2 3h8a2 2 0 0 1 2 2v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/><path d="M3 10h18"/>
@@ -431,21 +461,34 @@ function createDialog() {
       <section id="workspace-setup-panel" hidden>
         <div class="ws-quick">
           <h3>Connect to Orbit</h3>
-          <p>Choose the app on your computer. It will start Orbit’s local server when needed.</p>
+          <div class="ws-starter">
+            <div><strong>One download for all Orbit sites</strong>
+              <p>Unzip and open the launcher for Mac, Windows or Linux. Requires uv or Python 3.11+.</p>
+            </div>
+            <button type="button" class="ws-main" id="workspace-bundle"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Orbit-MCP.zip</button>
+          </div>
           <div class="ws-clients" role="group" aria-label="Choose a client">
             <button type="button" data-client="codex" aria-pressed="true">Codex</button>
             <button type="button" data-client="claude-code" aria-pressed="false">Claude Code</button>
             <button type="button" data-client="claude-desktop" aria-pressed="false">Claude Desktop</button>
+            <button type="button" data-client="chatgpt" aria-pressed="false">ChatGPT</button>
           </div>
           <div class="ws-steps">
             <div class="ws-step">
-              <h4>Set up on your computer</h4>
+              <h4 id="workspace-step-title">Set up on your computer</h4>
+              <div id="workspace-tunnel" hidden>
+                <p>Look for <strong>Plugins → Add custom MCP server → Tunnel</strong> in ChatGPT. Access depends on your plan and workspace permissions. If it’s missing, share a deck file directly where attachments are supported.</p>
+                <p>If available, <a href="https://platform.openai.com/settings/organization/tunnels" target="_blank" rel="noopener noreferrer">set up an OpenAI tunnel</a> for your workspace and install the official tunnel-client. Run the launcher above and choose <strong>ChatGPT</strong>. Enter the restricted runtime key only in the local prompt.</p>
+                <p>Keep the launcher open. Select the same tunnel in ChatGPT. Authorized users can read all eligible files in Orbit Decks until you stop the tunnel with Ctrl+C.</p>
+              </div>
+              <div id="workspace-direct">
               <div id="workspace-extension" hidden>
                 <p>Open this unsigned extension in Claude Desktop. Review it before installing. If your app blocks local extensions or lacks MCPB 0.4 with uv, use the terminal option below.</p>
                 <button type="button" class="ws-main" id="workspace-mcpb">Download Orbit.mcpb</button>
               </div>
               <div id="workspace-terminal">
-                <label for="workspace-method">Setup method</label>
+                <p>Choose the client in the launcher, or use a command below.</p>
+                <label for="workspace-method">Command setup</label>
                 <select id="workspace-method">
                   <option value="uv">One command with uv</option>
                   <option value="local-uv">Download and run with uv</option>
@@ -464,10 +507,11 @@ function createDialog() {
               <label class="ws-check"><input type="checkbox" id="workspace-edit-access">Allow creating and editing decks in Orbit Decks</label>
               <p id="workspace-quick-note"></p>
               <button type="button" id="workspace-other-method" hidden>Use a terminal instead</button>
+              </div>
             </div>
             <div class="ws-step">
               <h4>Share a copy</h4>
-              <p>Restart your client. Save a copy to <strong>Orbit Decks</strong> in your home folder. Only files in this folder are available to the client. Copies saved here omit private notes by default.</p>
+              <p><span id="workspace-restart">Restart your client. </span>Save a copy to <strong>Orbit Decks</strong> in your home folder. Only files in this folder are available to the client. Copies saved here omit private notes by default.</p>
               <button type="button" id="workspace-jump-files">Go to Deck files</button>
             </div>
             <div class="ws-step">
@@ -492,7 +536,7 @@ function createDialog() {
         </ol>
         <div id="workspace-package-help" hidden>
           <p>Install the included wheel in a Python 3.11+ environment. Create a folder for shared decks, then enter the interpreter and folder paths below.</p>
-          <code>python -m pip install orbitcanvas_mcp-0.33.0-py3-none-any.whl</code>
+          <code>python -m pip install orbitcanvas_mcp-0.34.0-py3-none-any.whl</code>
           <p>Merge the configuration into your client settings. Restart the client and choose the same folder in Deck files.</p>
         </div>
         <p>For charts, templates and styles, install Node.js 22.7 or newer on the client’s PATH.</p>

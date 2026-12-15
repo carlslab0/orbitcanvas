@@ -3,6 +3,7 @@ import argparse
 import base64
 import re
 from pathlib import Path
+from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
 
@@ -10,7 +11,7 @@ def exercise(browser, url, screens=None, engine='chromium'):
     script = (Path(__file__).resolve().parents[1] / 'assets/orbit-connect.py').read_bytes()
     bundle = base64.b64decode(re.search(rb'\nPAYLOAD = """(.*?)"""', script, re.S)[1])
     offline = url.startswith('file:')
-    with browser.new_context(viewport=dict(width=1170, height=920), reduced_motion='reduce') as context:
+    with browser.new_context(viewport=dict(width=1170, height=920), reduced_motion='reduce', service_workers='block') as context:
         errors = []
         context.on('weberror', lambda err: errors.append(str(err.error)))
         if offline:
@@ -48,6 +49,31 @@ def exercise(browser, url, screens=None, engine='chromium'):
         with page.expect_download() as save:
             page.click('#workspace-mcpb')
         assert save.value.suggested_filename == 'Orbit.mcpb' and save.value.path().read_bytes() == bundle
+        page.click('[data-client="chatgpt"]')
+        expect(page.locator('#workspace-tunnel')).to_be_visible()
+        expect(page.locator('#workspace-edit-access')).to_be_hidden()
+        with page.expect_download() as save:
+            page.click('#workspace-bundle')
+        assert save.value.suggested_filename == 'Orbit-MCP.zip'
+        with ZipFile(save.value.path()) as archive:
+            assert archive.testzip() is None
+            assert archive.read('Orbit-Connect.py') == script
+            assert archive.read('Orbit.mcpb') == bundle
+            assert b'orbit.carlslab.de' in archive.read('START HERE.txt')
+            assert b'Orbit-Connect.py menu' in archive.read('Start Windows.cmd')
+            for name in ('Start Orbit.command', 'Start-Linux.sh'):
+                assert (archive.getinfo(name).external_attr >> 16) & 0o111
+                assert archive.read(name).startswith(b'#!/bin/sh')
+        if not offline:
+            # Exercise a host that only permits the static ZIP.
+            page.route('**/assets/orbit-connect.py', lambda route: route.fulfill(status=403))
+            with page.expect_download() as save:
+                page.click('#workspace-bundle')
+            with ZipFile(save.value.path()) as archive:
+                assert archive.read('Orbit-Connect.py') == script
+                assert archive.read('Orbit.mcpb') == bundle
+            page.unroute('**/assets/orbit-connect.py')
+        page.click('[data-client="claude-desktop"]')
         page.check('#workspace-edit-access')
         expect(page.locator('#workspace-mcpb')).to_be_hidden()
         expect(cmd).to_have_text('py -I Orbit-Connect.py claude-desktop --allow-write')
@@ -57,7 +83,7 @@ def exercise(browser, url, screens=None, engine='chromium'):
         page.click('#workspace-other-method')
         for w,h in ((320,620),(390,844),(744,414),(820,1180),(1024,768)):
             page.set_viewport_size(dict(width=w,height=h))
-            for client in ('claude-desktop', 'codex'):
+            for client in ('claude-desktop', 'chatgpt', 'codex'):
                 page.click(f'[data-client="{client}"]')
                 assert page.locator('#workspace-dialog .ws-content').evaluate('el=>el.scrollWidth <= el.clientWidth+1'),(w,client)
                 if screens and w == 390:
@@ -73,6 +99,9 @@ def exercise(browser, url, screens=None, engine='chromium'):
         page.click('#workspace-close')
         page.goto(url+'?connect=claude')
         expect(page.locator('#workspace-mcpb')).to_be_visible()
+        page.click('#workspace-close')
+        page.goto(url+'?connect=chatgpt')
+        expect(page.locator('#workspace-tunnel')).to_be_visible()
         assert not errors,errors[:2]
         print('PASS',engine,'offline' if offline else 'hosted','deep links, read-only defaults, client switch, downloads, clipboard, 5 sizes, advanced settings')
 

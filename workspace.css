@@ -225,3 +225,16 @@
   #workspace-dialog .ws-clients button { padding:6px 2px; min-height:44px; }
   #workspace-dialog .ws-command .ws-group button { flex:1 1 105px; }
 }
+#workspace-dialog .ws-starter {
+  display:flex; align-items:center; gap:14px; padding:14px; margin:12px 0;
+  background:#f5f4ff; border:1px solid #e3dffc; border-radius:12px;
+}
+#workspace-dialog .ws-starter p { margin-top:3px; font-size:12px; }
+#workspace-dialog .ws-starter button { min-height:42px; flex-shrink:0; }
+#workspace-dialog .ws-starter .icon { width:16px; height:16px; }
+#workspace-dialog .ws-clients { grid-template-columns:repeat(4,minmax(0,1fr)); }
+#workspace-tunnel a { color:var(--accent-dark); text-decoration:underline; }
+@media (max-width:530px) {
+  #workspace-dialog .ws-clients { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #workspace-dialog .ws-starter { display:grid; gap:9px; }
+}
