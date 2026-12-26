@@ -7,7 +7,7 @@ import { styleDesign } from './ai-presentation-style.js';
 import { animations, maxStagger, visitLimits, pathEntrances } from './ai-animation.js';
 import { setupPictureReview } from './ai-pictures.js';
 import { playBuilds, setupDraftPlayback } from './ai-animate.js';
-import { draftImagePanel,imageProvider } from './ai-image.js';
+import { draftImagePanel,draftPhotoPanel,imageProvider } from './ai-image.js';
 import { storyboard, designInput, alignSpecs, layouts, visuals, themes, transitions, chartLayouts, imageLayouts } from './ai-storyboard.js';
 
 const optionName = name => name === 'split' ? 'Split entrance' : name.charAt(0).toUpperCase()+name.slice(1);
@@ -34,6 +34,7 @@ export const slidePreview = `
       <label>Slide layout<select id="ai-layout"></select></label>
       <label>Artwork<select id="ai-art">${options(visuals)}</select></label>
     </div>
+    ${draftPhotoPanel}
     <label id="ai-metric-label" hidden>Highlight a value<select id="ai-metric"></select></label>
     <div class="ai-provider-row ai-builds">
       <label>Animation<select id="ai-animation">${options(animations)}</select></label>
@@ -77,7 +78,7 @@ export const deckStyle = `<div id="ai-deck-options" hidden>
   ${cameraTour}
   </div>`;
 
-export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illustrate}) {
+export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illustrate,importPhoto}) {
   let index = 0, plan, timer, slidePreview, cursor = 0;
   const pictures = setupPictureReview(el, {render,generate:illustrate,showSlide(i) { index = i; render(); el('prev').parentElement.scrollIntoView({block:'center'}); }});
   const tour = setupTour(el,render);
@@ -145,11 +146,15 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       const slot = imageLayouts.includes(slide.layout);
       const enabled = canIllustrate();
       el('art').disabled = !slot || !!slide.image;
-      el('illustrate').hidden = !pictures.enabled() || (!slot && !slide.image);
-      el('image-info').textContent = !slot ? t('Choose Hero, Section, Editorial or Closing to display this image.') :
-        enabled ? imageProvider + t('. Sends this image prompt only. Each generation uses additional credits.') :
+      el('photo-panel').hidden = !slot && !slide.image;
+      el('photo-add').textContent = slide.image ? t('Replace picture') : t('Use my photo');
+      el('photo-add').disabled = el('photo-frame').disabled = !slot;
+      el('photo-frame').value = slide.image?.framing || 'fit';
+      el('photo-warning').hidden = slot;
+      el('illustrate').hidden = !pictures.enabled() || !slot;
+      el('image-info').textContent = enabled ? imageProvider + t('. Sends this image prompt only. Each generation uses additional credits.') :
         t('Use OpenRouter for this draft to generate pictures. You can also add them later with AI → Image.');
-      el('illustration-form').hidden = !enabled && !slide.image;
+      el('illustration-form').hidden = !enabled;
       el('image-edit').hidden = !slide.image;
       el('image-alt').value = slide.image?.text || '';
       el('image-prompt').value = plan.specs[index].imagePrompt || '';
@@ -254,6 +259,24 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       render();
     }
     el('image-prompt').focus();
+  };
+  el('photo-add').onclick = () => el('photo-file').click();
+  el('photo-file').onchange = async event => {
+    const [file] = event.target.files;
+    event.target.value = '';
+    if (!file || !render() || !imageLayouts.includes(el('layout').value)) return;
+    const spec = plan.specs[index];
+    const image = await importPhoto(file);
+    if (!image || !dialog.open || spec !== plan.specs[index]) return;
+    pictures.report('');
+    spec.wantImage = false;
+    change('image',{...image,text:slidePreview.frame.title});
+    el('image-alt').focus();
+    el('image-alt').select();
+  };
+  el('photo-frame').onchange = event => {
+    const {image} = plan.specs[index];
+    if (image) change('image',{...image,framing:event.target.value});
   };
   el('image-alt').oninput = event => { plan.specs[index].image.text = event.target.value; };
   el('image-remove').onclick = () => {

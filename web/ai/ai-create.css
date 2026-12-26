@@ -119,3 +119,9 @@
   #orbit-ai #ai-picture-list textarea,#orbit-ai #ai-draft-timing input { font-size:16px; }
   #ai-draft-timing .ai-provider-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
 }
+
+#ai-photo-panel { margin-top:8px; }
+#ai-photo-panel small { color:var(--muted); font-size:12px; }
+#ai-photo-panel .ai-line { flex-wrap:wrap; gap:4px 12px; }
+#ai-photo-panel #ai-image-edit { margin-top:6px; }
+#ai-photo-panel #ai-image-remove { margin-top:5px; }

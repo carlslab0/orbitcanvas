@@ -1,3 +1,4 @@
+import { readPhoto } from '../canvas/photo-source.js';
 import { outlinePanel, setupOutline } from './ai-outline-ui.js';
 import { exampleBrief } from './ai-examples.js';
 import { creativePanel, setupCreative } from './ai-creative-ui.js';
@@ -205,13 +206,13 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   const revision = setupRevision(el,{deck,checkProject,refresh});
   const reviseOptions = setupRevisionOptions(el,{deck,selection,refresh});
   const changes = setupRevisionReview(dialog,el,{deck,renderFrame,canCopy:library && !shared,onChange:refresh});
-  let saving = false, connecting = false, returnStage;
+  let saving = false, connecting = false, importingPhoto = false, returnStage;
   const offlineReview = () => stage === 'review' && (request?.localOutline || request?.localMotion);
   const canIllustrate = () => stage !== 'outline' && !offlineReview() && imageReady(mode,manual(),providers.connection());
   const creative = setupCreative(el,dialog);
   const outline = setupOutline(el,show,refresh,creative,dialog);
   const pictures = setupPictureOptions(el);
-  const reviewSlides = setupReview(dialog,el,renderFrame,error,{canIllustrate,illustrate});
+  const reviewSlides = setupReview(dialog,el,renderFrame,error,{canIllustrate,illustrate,importPhoto});
   const movement = setupAnimate(dialog,el,{deck,selection,renderFrame,renderScene,selectedStopId,refresh});
   const visual = setupVisual(el,{renderFrame,refresh});
   for (const id of ['visual-destination','image-destination']) {
@@ -318,7 +319,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     const next = el('next');
     next.hidden = busy || stage === 'history' || stage === 'switch';
     el('close').disabled = el('back').disabled = saving;
-    el('back').textContent = busy ? t('Stop generation') : stage === 'compose' ? t('Cancel') : t('Back');
+    el('back').textContent = importingPhoto ? t('Stop import') : busy ? t('Stop generation') : stage === 'compose' ? t('Cancel') : t('Back');
     const connect = cloud && !connected && !manual();
     next.disabled = stage === 'compose' && ((device && !canRun(status)) ||
       (!connect && !configure && (task === 'route' ? !selected().length :
@@ -684,9 +685,20 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       (t('Images added to slides') + ' ') + jobs.map(item=>item.number).join(', ') + '.');
     el('status').textContent = '';
   }
-  async function illustrate(jobs,model,report) {
+  function importPhoto(file) {
+    return pictureJob(() => readPhoto(file,{maxEdge:1400,maxLength:1800000}),true);
+  }
+  function illustrate(jobs,model,report) {
     if (controller) return;
     if (mode === 'cloud' && !cloudConnected()) return run(true);
+    return pictureJob(async signal=>{
+      await drawBatch(jobs,model,report,signal);
+      return true;
+    });
+  }
+  async function pictureJob(action,localFile=false) {
+    if (controller || saving || stage !== 'review') return;
+    importingPhoto = localFile;
     const job = controller = new AbortController();
     const signal = job.signal;
     error('');
@@ -694,12 +706,17 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     el('progress').removeAttribute('value');
     refresh();
     try {
-      await drawBatch(jobs,model,report,signal);
-      return true;
+      const result = await action(signal);
+      if (!signal.aborted) return result;
     } catch (reason) {
       if (!signal.aborted) { el('status').textContent = ''; error(t(reason.message)); }
     } finally {
-      if (controller === job) { controller = null; el('progress').hidden = true; refresh(); }
+      if (controller === job) {
+        importingPhoto = false;
+        controller = null;
+        el('progress').hidden = true;
+        refresh();
+      }
     }
   }
   async function run(connect) {
@@ -823,14 +840,14 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     }
   }
   function stop() {
-    if (task === 'draft' && stage === 'review' && !connecting)
+    if (task === 'draft' && stage === 'review' && !connecting && !importingPhoto)
       reviewSlides.report(t('Stopped. Any completed images are kept.'));
     controller?.abort();
     controller = null;
     el('progress').hidden = true;
-    el('status').textContent = connecting ? t('Sign-in stopped. No prompt was sent.') :
+    el('status').textContent = importingPhoto ? t('Photo import stopped.') : connecting ? t('Sign-in stopped. No prompt was sent.') :
       mode !== 'device' ? t('Stopped. A submitted request may still use credits.') : t('Stopped. No edits applied.');
-    connecting = false;
+    importingPhoto = connecting = false;
     refresh();
   }
   async function copy(field) {

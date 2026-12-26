@@ -132,14 +132,18 @@ function chart(slide, palette, {x,y,width}) {
   return items;
 }
 
-// Local image generation can replace any art slot. Preserve the subject and
-// aspect ratio, and accept no object IDs, links or SVG from the slide spec.
+// A supplied picture fits inside its slot unless the author explicitly
+// chose a crop. Preserve native image data so the crop stays editable.
 function picture({image,title},x,y,width,height) {
   if (typeof image?.src !== 'string' || !/^data:image\/(?:png|jpeg|webp);base64,/i.test(image.src) ||
       ![image.w,image.h].every(n => Number.isSafeInteger(n) && n > 0)) return;
   const scale = Math.min(width/image.w,height/image.h);
-  const w = image.w*scale, h = image.h*scale;
+  const fill = ['fill','circle','arch'].includes(image.framing);
+  const circle = image.framing === 'circle';
+  const w = circle ? Math.min(width,height) : fill ? width : image.w*scale;
+  const h = circle ? w : fill ? height : image.h*scale;
   const photo = newItem('image', {x:x+(width-w)/2,y:y+(height-h)/2,w,h,src:image.src,
+    ...(fill && {zoom:100}),mask:circle ? 'oval' : image.framing === 'arch' ? 'arch' : undefined,
     text:single(image.text) || title});
   if (photo.src) return photo;
 }

@@ -1,5 +1,13 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  'Use my photo': 'Eigenes Foto verwenden',
+  'Replace picture': 'Bild ersetzen',
+  'Picture framing': 'Bildausschnitt',
+  'Fit picture': 'Ganzes Bild',
+  'Fill area': 'Fläche füllen',
+  'JPEG, PNG or WebP · Not sent to AI': 'JPEG, PNG oder WebP · Kein Versand an die KI',
+  'Stop import': 'Import abbrechen',
+  'Photo import stopped.': 'Fotoimport abgebrochen.',
   'Existing motion kept. Choose an entrance to change it.': 'Die Bewegung bleibt erhalten. Wählen Sie eine Einblendung, um sie zu ändern.',
   'Offline motion styles': 'Bewegungsstile offline',
   'In AI → Animate check the stops to change and open Try a motion style offline. Pick Guided tour, Step by step or Kinetic. Camera only keeps existing entrances. Choose Preview offline, review the path, then Apply animation.': 'Wähle unter KI → Animation die Stationen aus. Öffne Bewegungsstil offline ausprobieren. Wähle Rundgang, Schritt für Schritt oder Dynamisch. Mit Nur Kamera bleiben vorhandene Einblendungen erhalten. Prüfe den Ablauf in der Offline-Vorschau und wähle Animation anwenden.',

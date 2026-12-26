@@ -93,6 +93,7 @@ const assets = [
   './canvas/media.js',
   './canvas/photo.css',
   './canvas/photo.js',
+  './canvas/photo-source.js',
   './canvas/richtext.css',
   './canvas/richtext.js',
   './canvas/stylesets.css',

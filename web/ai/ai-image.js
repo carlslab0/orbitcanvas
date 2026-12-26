@@ -23,8 +23,27 @@ export const draftImagePanel = '<details id="ai-illustrate">' +
   '<label>Image prompt<textarea id="ai-image-prompt" maxlength="1200" autocomplete="off" spellcheck="false" rows="2" dir="auto" placeholder="An ink drawing of a sapling in a terracotta pot"></textarea></label>' +
   '<div class="ai-line"><button id="ai-image-topic" class="ai-link">Use slide title</button>' +
   '<button id="ai-image-generate" class="secondary-button">Generate image</button></div>' +
-  '<div id="ai-image-edit" hidden><label>Image description<input id="ai-image-alt" type="text" dir="auto" maxlength="160" autocomplete="off" spellcheck="false"></label>' +
-  '<button class="ai-link" id="ai-image-remove">Restore built-in artwork</button></div></div></details>';
+  '</div></details>';
+
+export const draftPhotoPanel = `
+  <div id="ai-photo-panel" hidden>
+    <div class="ai-line">
+      <input id="ai-photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      <button type="button" class="ai-link" id="ai-photo-add">Use my photo</button>
+      <small>JPEG, PNG or WebP · Not sent to AI</small>
+    </div>
+    <div id="ai-image-edit" hidden>
+      <div class="ai-provider-row">
+        <label>Picture framing<select id="ai-photo-frame">
+          <option value="fit">Fit picture</option><option value="fill">Fill area</option>
+          <option value="circle">Circle</option><option value="arch">Arch</option>
+        </select></label>
+        <label>Image description<input id="ai-image-alt" type="text" dir="auto" maxlength="160" autocomplete="off" spellcheck="false"></label>
+      </div>
+      <p id="ai-photo-warning" hidden>Choose Hero, Section, Editorial or Closing to display this image.</p>
+      <button type="button" class="ai-link" id="ai-image-remove">Restore built-in artwork</button>
+    </div>
+  </div>`;
 
 export function imageReady(mode, manual, connection) {
   return (mode === 'cloud' && !manual) ||

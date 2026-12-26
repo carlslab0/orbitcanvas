@@ -1,3 +1,4 @@
+import { readPhoto } from './photo-source.js';
 import { t } from '../i18n/index.js';
 import { backdropInk, backdropStyle } from '../core/model.js';
 
@@ -9,47 +10,6 @@ const palettes = [
   ['Rose quartz', '#e4d4ff', '#ffbad6', 140],
   ['Ice', '#f4f8ff', '#a6daff', 165],
 ];
-
-// Sniff the actual bytes and assign a raster MIME before handing the blob to
-// the image decoder. The original bytes and metadata never enter a deck.
-async function photoSource(file) {
-  if (file.size > 25 * 1024 * 1024) throw Error(t('Choose a photo under 25 MB.'));
-  const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-  const starts = (...signature) => signature.every((n, i) => bytes[i] === n);
-  const mime = starts(255, 216, 255) ? 'image/jpeg'
-    : starts(137, 80, 78, 71, 13, 10, 26, 10) ? 'image/png'
-    : starts(82, 73, 70, 70) && String.fromCharCode(...bytes.slice(8)) === 'WEBP' ? 'image/webp' : '';
-  if (!mime) throw Error(t('Choose a JPEG, PNG or WebP photo.'));
-  const url = URL.createObjectURL(file.slice(0, file.size, mime));
-  const image = new Image();
-  const canvas = document.createElement('canvas');
-  try {
-    await new Promise((resolve, reject) => {
-      image.onload = resolve;
-      image.onerror = () => reject(Error(t('Could not read that photo. Try a different file.')));
-      image.src = url;
-    });
-    const w = image.naturalWidth, h = image.naturalHeight;
-    if (!w || !h || w * h > 50000000) throw Error(t('Choose a photo up to 50 megapixels.'));
-    const ratio = Math.min(1, 2048 / Math.max(w, h));
-    canvas.width = Math.max(1, Math.round(w * ratio));
-    canvas.height = Math.max(1, Math.round(h * ratio));
-    const context = canvas.getContext('2d', { alpha: false });
-    if (!context) throw Error(t('Could not resize the photo. Try a smaller file.'));
-    context.fillStyle = '#fff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    for (const quality of [.86, .7, .52]) {
-      const data = canvas.toDataURL('image/jpeg', quality);
-      if (data.startsWith('data:image/jpeg;base64,') && data.length < 4200000) return data;
-    }
-    throw Error(t('Could not fit that photo in the deck. Try a smaller image.'));
-  } finally {
-    URL.revokeObjectURL(url);
-    image.removeAttribute('src');
-    canvas.width = canvas.height = 0;
-  }
-}
 
 function draft(value) {
   const [, color, color2, angle] = palettes[0];
@@ -279,7 +239,7 @@ export function openBackdrop({ deck, frames, scope, apply, icon }) {
     loading = true;
     sync();
     try {
-      const src = await photoSource(file);
+      const {src} = await readPhoto(file);
       if (!dialog.open) return;
       loading = false;
       change({ kind: 'photo', src, x: 50, y: 50 });
