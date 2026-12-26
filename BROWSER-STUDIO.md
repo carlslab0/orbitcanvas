@@ -11,6 +11,7 @@ Orbit keeps a presentation in the browser. A **frame** holds artwork. A **stop**
 5. In **Stop**, choose **Linked visit**. In **Animate**, choose **Move for this visit** to give a shared object a new position, scale, rotation or opacity. Choose **Independent frame** for artwork that must no longer change together.
 6. Under **Routes**, copy Briefing to Workshop. Give it a different order and speaking notes. **Print / PDF** uses the active route. A project backup contains all routes.
 7. Open **Check** and review the audience preview. Present, reveal an object, open the overview and jump elsewhere. **Return** resumes the interrupted stop and reveal. **Previous** follows the route. Nested detours return one level at a time.
+8. Press Escape, then **Shift + P** or choose **Resume** in the story panel or File menu. The local library remembers each route's stop, reveal and Return path across reloads in this tab when session storage works. Audio stays paused. If the story changed, check the suggested stop and restart its effects. Present always starts fresh.
 
 ## Choose what leaves the browser
 
@@ -19,6 +20,7 @@ Orbit keeps a presentation in the browser. A **frame** holds artwork. A **stop**
 | Project JSON | Editable presentation with every route, notes, original assets and source chart data. Treat as private. |
 | Offline presentation | Interactive canvas with motion and links. Includes off-route artwork and original media. Cropping or trimming leaves source material recoverable. |
 | Sanitized audience | Selected views and reveals rendered to 1280 × 720 pictures. Approved clips are re-encoded as WAV or silent WebM. Replace or omit unsupported files. This format sacrifices camera travel, hyperlinks and text selection. Check the visible pixels yourself. |
+| Video | A WebM recording with timed camera moves, linked object transforms and reveals. Embedded videos become stills. The optional soundtrack comes from a local file. |
 | Reading view | Script-free outline, headings, descriptions, links and visible chart cells. No camera movement. |
 | PDF | Rendered views with a tagged, selectable text layer, links and bookmarks. Inspect reading order, descriptions, substitutions and clipping with your actual content. |
 | Editable PowerPoint | Supported native text, pictures and shapes. Review each conversion decision. Complex content can become a picture. A linked table and chart do not remain linked in PowerPoint. |

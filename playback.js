@@ -104,6 +104,23 @@ export function setupMotionControls(world, panel, stop) {
   refresh();
 }
 
+export function poseTransform(pose, base) {
+  return pose
+      ? 'translate(' + (pose.dx || 0) + 'px,' + (pose.dy || 0) + 'px) rotate(' + (pose.rotation || 0)
+          + 'deg) scale(' + ((pose.scale ?? 100) / 100) + ') ' + base.transform
+      : base.transform;
+}
+
+// A long unscripted jump should not sweep several screens of unrelated slides
+// past the audience. Keep authored consecutive moves and overview zooms intact.
+export function distantJump(from, to, previous, index) {
+  if (previous < 0 || index < 0 || Math.abs(previous - index) <= 1 || from.wide || to.wide) return false;
+  const a = from.rect, b = to.rect;
+  const dx = (a.x - b.x + (a.w - b.w) / 2) / Math.max(1, a.w, b.w);
+  const dy = (a.y - b.y + (a.h - b.h) / 2) / Math.max(1, a.h, b.h);
+  return Math.hypot(dx, dy) > 3;
+}
+
 // Only shared objects move. A newly appearing frame starts at its destination.
 // The source transform is preserved so rotations on the artwork survive resets.
 // A visit's transform stays separate from the translate/scale of reveal effects.
@@ -118,10 +135,7 @@ export function paintPoses(world, poses, visible, previousFrames, timing) {
     if (!pose && !node.orbitBase) continue;
     const css = node.style;
     const base = node.orbitBase ??= { transform:css.transform, opacity:css.getPropertyValue('--item-opacity') };
-    const transform = pose
-      ? 'translate(' + (pose.dx || 0) + 'px,' + (pose.dy || 0) + 'px) rotate(' + (pose.rotation || 0)
-          + 'deg) scale(' + ((pose.scale ?? 100) / 100) + ') ' + base.transform
-      : base.transform;
+    const transform = poseTransform(pose, base);
     const opacity = pose?.opacity == null ? base.opacity : String(pose.opacity / 100);
     const frame = node.closest('.frame');
     const animate = timing && previous.has(frame.dataset.frameId) && frame.classList.contains('is-current')
@@ -580,7 +594,7 @@ export function startReader(data, live = false, localSession) {
       if (lastView && !motionReduced(world)) {
         const reverse = lastIndex === index + 1;
         const settings = reverse ? lastView : view;
-        if (settings.travel !== 'cut') {
+        if (settings.travel !== 'cut' && !distantJump(lastView, view, lastIndex, index)) {
           const destination = stageCamera(view, innerWidth, innerHeight);
           motion = world.animate(...cameraFlight(lastView.rect, view.rect, initial,
             destination.scale, innerWidth, innerHeight, settings, reverse));
@@ -756,7 +770,7 @@ export async function embedPictures(snapshot) {
 }
 
 export function readerScript() {
-  return [motionReduced, runningMotion, controlMotion, setupMotionControls, paintPoses, setupNavigator, motionCurve, pointOnCurve, cameraFlight, trailPoints, trailKeyframes, paintEffects, stageCamera, stageFlight, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, bindClipRange, syncMedia, mapPresenterPoint, presenterInkConfig, paintPresenterTools, setupPresenterTools, startReader].join('\n');
+  return [motionReduced, runningMotion, controlMotion, setupMotionControls, poseTransform, distantJump, paintPoses, setupNavigator, motionCurve, pointOnCurve, cameraFlight, trailPoints, trailKeyframes, paintEffects, stageCamera, stageFlight, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, bindClipRange, syncMedia, mapPresenterPoint, presenterInkConfig, paintPresenterTools, setupPresenterTools, startReader].join('\n');
 }
 
 export function offlineFile(data, css) {

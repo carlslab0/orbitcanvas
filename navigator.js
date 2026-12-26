@@ -1,6 +1,6 @@
 // Shared by Present, the hosted viewer and the portable audience file.
 // Keep dependencies explicit. A connected projector has no navigation UI.
-export function setupNavigator(stage, read, go, paint, snapshot) {
+export function setupNavigator(stage, read, go, paint, snapshot, onExit) {
   const marker = stage.querySelector('.presentation-counter') || stage.querySelector('#presentation-progress');
   const button = document.createElement('button');
   button.className = 'stop-finder';
@@ -29,10 +29,10 @@ export function setupNavigator(stage, read, go, paint, snapshot) {
     const { steps, details, routeId } = read();
     const index = saved.index < 0 ? -1 : steps.findIndex(step => step.id === saved.id);
     const detail = saved.detail && details.find(frame => frame.id === saved.detail || frame.frameId === saved.detail);
-    const missing = routeId !== saved.routeId || (saved.index >= 0 && index < 0) || (saved.detail && !detail);
+    const missing = saved.changed || routeId !== saved.routeId || (saved.index >= 0 && index < 0) || (saved.detail && !detail);
     const target = index < 0 && saved.index >= 0 ? Math.min(saved.index, steps.length - 1) : index;
     const label = detail ? 'frame detail' : target < 0 ? 'overview' : 'stop ' + (target + 1);
-    return { target, detail, missing, label: (missing ? 'View removed · ' : '') + 'Return to ' + label };
+    return { target, detail, missing, label: (saved.changed ? 'View changed · ' : missing ? 'View removed · ' : '') + 'Return to ' + label };
   }
   function refreshReturn() {
     const previous = destination();
@@ -89,7 +89,16 @@ export function setupNavigator(stage, read, go, paint, snapshot) {
     current.close();
     current.onclose();
   }
-  stage.addEventListener('close', () => { history.length = 0; refreshReturn(); dismiss(); });
+  function restore(entries = []) {
+    history.length = 0;
+    for (const entry of entries) history.push(entry);
+    refreshReturn();
+  }
+  stage.addEventListener('close', () => {
+    onExit?.(history);
+    restore();
+    dismiss();
+  });
   const active = () => stage.isConnected && (!stage.matches('dialog') || stage.open) &&
     stage.dataset.presenterTool !== 'blank';
   function open(initial = '') {
@@ -265,5 +274,5 @@ export function setupNavigator(stage, read, go, paint, snapshot) {
       open(event.key.length === 1 && /[1-9]/.test(event.key) ? event.key : '');
     }
   }, true);
-  return { jump, back, refresh: refreshReturn, dismiss };
+  return { jump, back, refresh: refreshReturn, dismiss, restore };
 }

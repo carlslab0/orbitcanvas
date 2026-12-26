@@ -647,5 +647,5 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       return { project: projectKey(target.id), sourceRevision: target.revision };
     });
   }
-  return { open, save, current, newProject, versions, firstProject, shareSource };
+  return { open, save, current, newProject, versions, firstProject, shareSource, projectId: () => projectKey(active.id) };
 }

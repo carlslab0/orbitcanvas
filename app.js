@@ -21,6 +21,7 @@ import { bindRichText, textMarkup } from './richtext.js';
 import { setupTopics } from './topics.js';
 import { openChapters } from './chapters.js';
 import { setupDrawing, bindDrawingInspector, drawingMarkup } from './drawing.js';
+import { playbackBookmarks, bookmark, locateBookmark } from './resume.js';
 import { setupNavigator } from './navigator.js';
 import { setupLive } from './live.js';
 import { setupPace } from './pace.js';
@@ -34,7 +35,7 @@ import {
 } from './creative.js';
 import { setupLibrary } from './library.js';
 import { setupSharing, mediaDisclosure } from './sharing.js';
-import { paintPoses, motionReduced, controlMotion, paintEffects, paintView, stageCamera, stageFlight, setupPlaybackTools, readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
+import { distantJump, paintPoses, motionReduced, controlMotion, paintEffects, paintView, stageCamera, stageFlight, setupPlaybackTools, readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
 import {
   ARROW_DIRECTIONS, FONT_FAMILIES, backdropFill, backdropStyle, backdropInk, normalizeBackdrop, makeId, webLink, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
   copyPoses, loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
@@ -101,6 +102,8 @@ const collapsedSections = new Set();
 let toastTimer;
 let presentationIndex = -1;
 let presentationSteps = [];
+const bookmarks = playbackBookmarks();
+let recordingShow = false;
 let presentationTimeline = timelineForStop(deck);
 let effectCursor = 0;
 let animationObject, animationSelection = [];
@@ -683,6 +686,7 @@ function saveStatus(message, failed = false) {
 }
 
 function persist(snapshot = deck, draft) {
+  if (!draft) refreshBookmark();
   if (remotePage) return sharing?.changed(deck);
   checkpointed = Boolean(draft);
   if (library) {
@@ -2471,7 +2475,8 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
   const reverse = !wasTemporary && !frame && previous === presentationIndex + 1;
   const settings = (reverse ? presentationSteps[previous]?.transition : step?.transition) ?? DEFAULT_MOVE;
   const animate = settings.travel !== 'cut' && currentPresentationView && !immediate && !resize &&
-    (previous !== presentationIndex || wasTemporary || frame) && !motionReduced(presentationWorld);
+    (previous !== presentationIndex || wasTemporary || frame) && !motionReduced(presentationWorld) &&
+    !distantJump(currentPresentationView, view, previous, presentationIndex);
   const previousFrames = currentPresentationView?.frameIds;
   if (presentationWorld.orbitPaused) controlMotion(presentationWorld, 'finish');
   presentationWorld.style.transition = 'none';
@@ -2698,17 +2703,45 @@ byId('open-export').onclick = byId('export-options').onclick = () => exportOptio
 byId('export-html').onclick = () => mediaDisclosure(deck) ? exportOptions('html') : exportPresentation('html');
 for (const format of ['pdf', 'pptx', 'pptx-editable']) byId('export-' + format).onclick = () => exportPresentation(format);
 
-function startPresentation(index = 0, atEnd = false) {
+function lastPosition() {
+  return locateBookmark(deck, bookmarks.read(library?.projectId(), deck.activeRouteId));
+}
+function refreshBookmark() {
+  const position = lastPosition();
+  for (const id of ['resume-show', 'resume-menu']) {
+    const button = byId(id);
+    button.hidden = !position;
+    if (position && button.textContent !== position.label) button.textContent = position.label;
+  }
+}
+function rememberShow(history) {
+  if (!recordingShow) return;
+  recordingShow = false;
+  const current = { index: presentationIndex, cursor: effectCursor, detail: temporaryFrame?.id };
+  bookmarks.write(library?.projectId(), deck.activeRouteId, bookmark(deck, presentationSteps, current, history));
+  refreshBookmark();
+}
+function resumeShow() {
+  openMenu(false);
+  const position = lastPosition();
+  if (!position) return notify('Present a talk first to save your place.');
+  startPresentation(position.index, false, position);
+}
+function startPresentation(index, atEnd = false, position) {
   drawing.cancel();
   presentationSteps = storySteps(deck).filter((stop) => viewForStop(deck, stop));
   if (!presentationSteps.length) return;
+  // An explicit stop index without a bookmark is an editor preview.
+  recordingShow = index === undefined || !!position;
   renderWorld(presentationWorld, false);
   presentation.showModal();
   beginTimer();
   presentationIndex = -1;
   temporaryFrame = undefined;
   currentPresentationView = undefined;
-  movePresentation(index, { immediate: true, atEnd });
+  journey.restore(position?.history);
+  movePresentation(index ?? 0, { immediate: true, atEnd, returning: !!position, cursor: position?.cursor,
+    frame: position?.detail && deck.frames.find(f => f.id === position.detail) });
   presentationViewport.focus({ preventScroll: true });
 }
 
@@ -2922,6 +2955,7 @@ byId('menu-search').onclick = findTools;
 function loadProject(nextDeck, initial = true) {
   // Imported and reopened decks can reuse IDs. Never pair taps across loads.
   lastTextTap = lastHeadingTap = undefined;
+  if (initial && !library) bookmarks.resetTemporary();
   if (initial) clearConversion();
   if (initial) { editorViews.reset(); slideVisit = undefined; }
   byId('welcome').hidden = true;
@@ -2930,6 +2964,7 @@ function loadProject(nextDeck, initial = true) {
   saveNumber++;
   history.clear();
   deck = nextDeck;
+  refreshBookmark();
   drag = undefined;
   pathPicked = [];
   if (initial || !selectedFrame()) {
@@ -2955,6 +2990,7 @@ function replaceDeck(nextDeck) {
     openMenu(false);
     return library.newProject(nextDeck);
   }
+  bookmarks.resetTemporary();
   editorViews.reset();
   slideVisit = undefined;
   setTool('select');
@@ -3147,6 +3183,7 @@ function changeRoute(action, value) {
   drawing.cancel();
   if (tool !== 'select') setTool('select');
   mutate(() => {
+    if (!deck.routes && patch.routes) bookmarks.nameFirstRoute(library?.projectId(), patch.routes[0].id);
     Object.assign(deck, patch);
     if (action === 'rename') return;
     pathPicked = [];
@@ -4153,6 +4190,7 @@ function editSelectedText() {
 }
 
 byId('present').onclick = () => startPresentation();
+byId('resume-show').onclick = byId('resume-menu').onclick = resumeShow;
 byId('open-help').onclick = (event) => {
   if (portable) {
     event.preventDefault();
@@ -4203,7 +4241,7 @@ const journey = setupNavigator(presentation, () => ({
   detailId: temporaryFrame?.id, exploration: explore.state, exitExplore: explore.reset, routeId: deck.activeRouteId,
 }), (index, cursor, { detail, exploration, returning }) => {
   movePresentation(index, { cursor, frame: detail, exploration, returning });
-}, paintView, audienceSnapshot);
+}, paintView, audienceSnapshot, rememberShow);
 // Avoid deriving a public label from an object's potentially unrevealed text.
 function publicStopTitle(stop) {
   const title = stop.target.type === 'object' && !stop.title ? 'Object' : storyTitle(stop);
@@ -4469,7 +4507,7 @@ document.addEventListener('keydown', (event) => {
   const shortcuts = {
     b: showBoard, l: openLayers, d: () => drawing.open('draw'), s: () => drawing.open('shapes'),
     v: () => { drawing.cancel(); setTool('select'); }, h: () => setTool('pan'), f: addFrame,
-    t: () => addItem('text'), p: startPresentation, '0': fitCanvas, delete: deleteSelection,
+    t: () => addItem('text'), p: event.shiftKey ? resumeShow : startPresentation, '0': fitCanvas, delete: deleteSelection,
     ' ': () => { spaceHeld = true; setTool(tool); },
   };
   if (Object.hasOwn(shortcuts, key) && !(key === ' ' && event.target.closest('button'))) {

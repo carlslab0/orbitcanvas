@@ -1,3 +1,10 @@
+#resume-show {
+  margin:0 10px 8px; padding:7px; color:var(--accent-dark);
+  background:var(--accent-soft); border:1px solid var(--rule);
+  border-radius:8px; font-size:12px; font-weight:600;
+}
+#resume-show:hover { border-color:currentColor; }
+#story-panel:has(#layers-view:not([hidden])) #resume-show { display:none; }
 #route-bar {
   display:flex; flex:none; gap:5px; padding:0 10px 9px;
 }

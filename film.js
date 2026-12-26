@@ -1,5 +1,5 @@
 import { cameraFlight } from './story.js';
-import { paintView, trailPoints } from './playback.js';
+import { paintView, poseTransform, trailPoints } from './playback.js';
 import { rasterStage, slideStyles } from './exports.js';
 
 const width = 1280, height = 720, fps = 24;
@@ -44,7 +44,36 @@ function ease(t, mode) {
   return cubic((low + high) / 2, smooth ? 0 : .73, 1);
 }
 
-function cameraSampler(world, prev, event, initial) {
+// The video stage is detached. Its serialized SVG cannot observe Web
+// Animations, so sample the shared transforms at the encoder's timestamps.
+function poseSampler(world, from, to) {
+  if (!from.poses?.length && !to.poses?.length) return;
+  const poses = view => new Map((view.poses || []).map(p => [p.itemId, p]));
+  const before = poses(from), after = poses(to);
+  const moving = [];
+  for (const node of world.querySelectorAll('.frame-item,[data-heading-id]')) {
+    const id = node.dataset.itemId ?? node.dataset.headingId;
+    if (!before.has(id) && !after.has(id)) continue;
+    const frame = node.closest('.frame').dataset.frameId;
+    if (!from.frameIds.includes(frame) || !to.frameIds.includes(frame) ||
+        node.classList.contains('effect-hidden')) continue;
+    moving.push({node, start: before.get(id) || {}, end: after.get(id) || {}});
+  }
+  return progress => {
+    for (const {node, start, end} of moving) {
+      if (node.classList.contains('effect-hidden')) continue;
+      const base = node.orbitBase;
+      const mix = (key, normal = 0) => (start[key] ?? normal) * (1 - progress) + (end[key] ?? normal) * progress;
+      const pose = progress === 1 ? after.get(node.dataset.itemId ?? node.dataset.headingId) :
+        { dx: mix('dx'), dy: mix('dy'), rotation: mix('rotation'), scale: mix('scale', 100),
+          opacity: mix('opacity', Number(base.opacity || 1) * 100) };
+      node.style.transform = poseTransform(pose, base);
+      node.style.setProperty('--item-opacity', pose?.opacity == null ? base.opacity : String(pose.opacity / 100));
+    }
+  };
+}
+
+function cameraSampler(world, prev, event, initial, samplePoses) {
   const {view} = event;
   const end = new DOMMatrixReadOnly(world.style.transform);
   const reverse = prev.index === event.index + 1;
@@ -60,7 +89,9 @@ function cameraSampler(world, prev, event, initial) {
   }
   return ms => {
     const p = ms / event.duration;
-    const k = ease(p, move.easing) * (points.length - 1);
+    const progress = ease(p, move.easing);
+    samplePoses?.(progress);
+    const k = progress * (points.length - 1);
     const i = Math.min(points.length - 2, Math.floor(k));
     const a = points[i], b = points[i+1];
     const blend = name => a[name] + (b[name] - a[name]) * (k - i);
@@ -171,11 +202,12 @@ export async function renderFilm(snapshot, plan, {
     for (const event of events) {
       const {view, cursor, group, count, duration, hold, start} = event;
       const initial = previous && new DOMMatrixReadOnly(world.style.transform);
+      const samplePoses = count && !group && poseSampler(world, previous.view, view);
       paintView(stage, view, cursor ?? 0, width, height, cursor == null);
       const destination = world.style.transform;
       if (count) {
         world.classList.toggle('stage-flight', !group);
-        const sample = group ? effectSampler(world, group) : cameraSampler(world, previous, event, initial);
+        const sample = group ? effectSampler(world, group) : cameraSampler(world, previous, event, initial, samplePoses);
         for (let i=0; i<count; i++) {
           const ms = Math.round(duration * i / count);
           sample(ms);
