@@ -14,7 +14,7 @@ Run `python3 serve.py` from the checkout with Python 3.11 or newer. Open [the lo
 | [web/canvas/](../web/canvas/) | Shapes, text, drawing, images, charts, layers and layout | [Object transforms](../web/canvas/creative.js) |
 | [web/story/](../web/story/) | Routes, stops, chapters, camera paths and storyboard | [Chapters](../web/story/chapters.js) |
 | [web/present/](../web/present/) | Playback, presenter tools, live voting and the audience screen | [Playback](../web/present/playback.js) |
-| [web/ai/](../web/ai/) | Provider connections, prompts, draft design and approval | [AI dialog](../web/ai/ai.js) · [Storyboard](../web/ai/ai-storyboard.js) |
+| [web/ai/](../web/ai/) | Provider connections, prompts, draft design and approval | [AI dialog](../web/ai/ai.js) · [Creative flow](#ai-creative-flow) |
 | [web/files/](../web/files/) | Local projects, versions, import, sharing and offline readiness | [Library](../web/files/library.js) |
 | [web/export/](../web/export/) | PowerPoint, video, PDF, images and audience files | [Export dispatch](../web/export/exports.js) |
 | [web/ui/](../web/ui/) | Templates, examples, command search and preflight checks | [Templates](../web/ui/templates.js) |
@@ -38,6 +38,29 @@ Tag the exact commit that passed the [release checks](testing.md) with its versi
 4. For a saved field, check [model parsing](../web/core/model.js), undo, older decks, [server validation](../server/collab.py) and audience exports. Confirm which data should remain private.
 5. Update [Help](../web/help.html), the relevant [guide](README.md) and [Ask Orbit](../web/ai/ai-features.js) for new user-facing controls. Run the [core checks](testing.md#core-checks) and exercise the feature in both the served and standalone editors.
 
+## AI creative flow
+
+Use the [offline sample](ai.md#create-slides) to trace a draft through review without a provider.
+
+| Stage | Modules |
+| --- | --- |
+| Choose a direction | The [settings module](../web/ai/ai-creative-settings.js) defines the choices and defaults. The [creative panel](../web/ai/ai-creative-ui.js) and prompt builder share [storyBeats](../web/ai/ai-story-arcs.js) for the suggested outline. |
+| Build a plan | [storyboard](../web/ai/ai-storyboard.js) checks model suggestions. [outlinePlan](../web/ai/ai-outline.js) reads a pasted outline. Both produce an outline and one entry in `specs` per slide. |
+| Compose slides | [Review](../web/ai/ai-review.js) calls [designSlides](../web/ai/ai-design.js) for preview and approval. [composeDirected](../web/ai/ai-compositions.js) builds editable frames and groups objects for [animation](../web/ai/ai-animation.js). |
+| Compare and remix | [setupLooks](../web/ai/ai-looks.js) changes design settings locally. [previewAlternatives](../web/ai/ai-alternatives.js) renders the selected slide with `previewFrame`. The [look library](../web/ai/ai-look-library.js) stores design settings including the deck variation. |
+
+### Change a story sequence
+
+In [ai-story-arcs.js](../web/ai/ai-story-arcs.js), give each angle an opening, six intermediate steps and an ending. Test the shortest version first. Three slides use steps 1, 5 and 8. Four slides use 1, 3, 6 and 8. Add German strings for new steps in [de.js](../web/i18n/de.js) and run `node --test tests/js/ai_story_beats.mjs`.
+
+### Add a visual style
+
+Add a stable key to `creativeChoices.direction` and a matching icon in the creative panel. Follow `gallery` through [direction](../web/ai/ai-direction.js) for palettes, prompt guidance and motifs. Add the image framing in `ai-storyboard.js`, fallback artwork in `ai-design.js`, spread order in `ai-compositions.js` and motion profile in `ai-animation.js`. [Test that each preview matches the applied slide](../tests/js/ai_alternatives.mjs) for the same variation.
+
+### Add an entrance animation
+
+Register the preset in `entrances` in [ai-animation.js](../web/ai/ai-animation.js). Map it to native effects in `animateVisit` and handle it in `animateStop`. Generate object targets and paths locally. Update the [Animate prompt](../web/ai/ai-animate.js) and check [draft timing and reduced motion](../tests/js/ai_draft_motion.mjs) and [existing stops](../tests/js/ai_animation.mjs).
+
 ## Add a language
 
 1. Create a module such as `web/i18n/fr.js` exporting a plain object. Copy keys from [the German catalog](../web/i18n/de.js). Use the exact English message as the key. Untranslated keys use the source string.
@@ -56,6 +79,8 @@ export default {
 ```
 
 Use `t('Frame {0}', number)` for runtime messages. Keep placeholders intact and choose complete singular and plural messages for counts. Keep markup out of translations. Escape dynamic content when building HTML. Use `bindMarkup` on static application markup before filling it with project data. Reserve `live: true` for panels that stay mounted for the entire editor session. Give options stable values. Keep project strings, identifiers, protocol fields and provider model IDs out of translation lookups.
+
+For **Create slides**, translate the style names, entrance labels and suggested story steps. Keep option values such as `editorial` stable across locales. The [AI dialog](../web/ai/ai.js) selects the interface language for generated text only when the output language picker offers it.
 
 The browser preference uses `orbit.ui.language` in local storage. System mode clears the override and checks each browser language in order, then falls back to English. It does not send language preferences to a translation service.
 

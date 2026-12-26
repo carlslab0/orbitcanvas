@@ -57,6 +57,26 @@ For a live local check, generate a sample, wait for the offline indicator, disco
 
 **Optional paid OpenRouter test.** Build a fresh standalone editor with `python3 tools/portable.py Orbit.html`. Set `OPENROUTER_API_KEY` to a restricted key in your environment and run `python3 tests/browser/ai_studio_live.py Orbit.html --live`. The default run requests a flowchart, an animation plan and an image using a sample deck. Each request can cost credits, including a separate charge for the image. Add `--cases process` to request only the flowchart or `--cases illustrated` to test a three-slide draft and its cover picture in two requests.
 
+### Experimental design and motion checks
+
+Follow [Browser setup](#browser-setup) and leave `python3 serve.py` running on port 3000. Run the commands below from the repository root in the second terminal. The browser scripts use Chromium by default. Offline cases disconnect after loading the editor. Provider cases simulate OpenRouter requests, including image generation. No credentials or credits are needed.
+
+| Check | Command | Expected result |
+|---|---|---|
+| Offline story angles | `python3 tests/browser/ai_angles.py` | Changing the angle changes the steps. The manual prompt follows the preview in either language. |
+| Local sample and outline | `python3 tests/browser/ai_outline.py` | Preview works offline in English and German. The outline stays separate from the prompt. |
+| Personal photos | `python3 tests/browser/ai_draft_photo.py` | Cancel a local import, reject a disguised file and compare crops. Apply the photo and undo without a provider request. |
+| Design comparisons | `python3 tests/browser/ai_alternatives.py` | Style and theme previews match the deck. A slide arrangement changes only the chosen page. |
+| Existing story | `python3 tests/browser/ai_motion_styles.py` | Local camera and entrance choices preserve unchecked stops and support Undo. |
+| Saved looks | `python3 tests/browser/ai_looks.py` | Only design settings are saved. Applying and undoing a look preserve later edits. Removing it clears both lists. |
+| Story path | `python3 tests/browser/ai_creative.py` | The radial preview and applied deck both have nine stops, including one close-up and two chapter pullbacks. |
+| 3 to 8 slides | `node --test tests/js/ai_story_beats.mjs tests/js/ai_picture_count.mjs` | Each slide gets one story step. Automatic image limits are 1 for 3 slides, 2 for 4–5 and 3 for 6–8. |
+| One-draft approval | `python3 tests/browser/ai_counts.py` | Simulated 4-, 6- and 7-slide drafts respect the limits. Reusing a brief restores its count and resets images to review. |
+| Wrong slide count | `python3 tests/browser/ai_smart_draft.py` | A short or long reply triggers a warning. Even after correcting the count, no image request starts until **Generate**. |
+| Reduced motion | `python3 tests/browser/ai_reduced.py` | Toggling reduced motion mid-preview preserves reveal order. Closing the dialog stops playback. |
+| Service worker | `python3 tests/browser/ai_cached.py` | Reload offline from the cache, create the German sample and follow a chapter link in both the editor and the exported HTML. |
+| Portable editor | `python3 tools/portable.py Orbit.html && python3 tests/browser/ai_portable_smart.py Orbit.html` | The draft with two simulated images survives import in a fresh offline profile. |
+
 ## Editor and collaboration checks
 
 The broader editor and sharing checks follow.

@@ -1,6 +1,6 @@
 import { outlinePlan } from './ai-outline.js';
 import { cameraTour, setupTour } from './ai-tour.js';
-import { lookControls, slideTools, setupLooks } from './ai-looks.js';
+import { lookControls, setupLooks } from './ai-looks.js';
 import { t, bindMarkup } from '../i18n/index.js';
 import { designSlides, designPalette } from './ai-design.js';
 import { styleDesign } from './ai-presentation-style.js';
@@ -22,14 +22,19 @@ export const slidePreview = `
     <div id="ai-draft-player" hidden inert><div class="presentation"><div class="viewport"></div></div></div>
     <div class="ai-line ai-switcher">
       <button id="ai-prev" class="secondary-button" aria-label="Previous draft slide">←</button>
-      <span id="ai-slide-index" role="status"></span>
+      <button type="button" class="ai-link" id="ai-all-slides" title="All slides" aria-expanded="false" aria-controls="ai-filmstrip">
+        <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="1" y="1" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="1" width="5.5" height="5.5" rx="1"/>
+          <rect x="1" y="9.5" width="5.5" height="5.5" rx="1"/><rect x="9.5" y="9.5" width="5.5" height="5.5" rx="1"/>
+        </svg><span id="ai-slide-index" role="status"></span>
+      </button>
       <span id="ai-draft-position" role="status" hidden></span>
       <button id="ai-forward" class="secondary-button" aria-label="Next draft slide">→</button>
       <button id="ai-play-draft" class="ai-link">Play draft</button>
     </div>
     <p id="ai-draft-progress" hidden></p>
     <div id="ai-draft-settings">
-    ${slideTools}
+    <div id="ai-filmstrip" hidden></div>
     <div class="ai-provider-row">
       <label>Slide layout<select id="ai-layout"></select></label>
       <label>Artwork<select id="ai-art">${options(visuals)}</select></label>
@@ -116,7 +121,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
         const missing = rows.findIndex((r,i)=>r.image && !slides[i].frame.items.some(item=>item.src === r.image.src));
         if (missing !== -1) throw Error((t('Slide') + ' ') + (missing+1) + (' ' + t('has a picture outside its layout. Choose an artwork layout or restore built-in artwork.')));
       }
-      el('result-title').textContent = (t('Review') + ' ') + t(rows.length === 1 ? '{0} slide' : '{0} slides', rows.length);
+      el('result-title').textContent = t('Review {0}', t(rows.length === 1 ? '{0} slide' : '{0} slides', rows.length));
       preview.innerHTML = renderFrame(slides[index].frame);
       slidePreview = slides[index];
       cursor = 0;
@@ -130,7 +135,10 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       el('prev').disabled = index === 0;
       el('forward').disabled = index === rows.length-1;
       const position = t('Slide {0} of {1}',index+1,rows.length);
-      if (el('slide-index').textContent !== position) el('slide-index').textContent = position;
+      if (el('slide-index').textContent !== position) {
+        el('slide-index').textContent = position;
+        el('all-slides').setAttribute('aria-label',position + ' · ' + t('All slides'));
+      }
       const spec = plan.specs[index];
       const metric = spec.layout === 'metric' && plan.table;
       el('layout').value = metric ? 'metric' : slide.layout;

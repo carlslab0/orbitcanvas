@@ -86,7 +86,8 @@ def edit_photo(page):
     for card in cards.all():
         expect(card.locator('[data-photo-mask="oval"] img')).to_have_attribute('src', src)
     page.locator('#ai-alternative-list button[aria-pressed=false]').first.click()
-    for action in ('#ai-remix-slide', '#ai-remix-deck'):
+    page.click('#ai-compare-mode input[value=slide] + span')
+    for action in ('#ai-alternative-list button[aria-pressed=false]', '#ai-remix-deck'):
         page.click(action)
         expect(preview).to_have_attribute('src', src)
         expect(preview).to_have_attribute('alt', ALT)

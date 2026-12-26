@@ -570,7 +570,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       el('answer').after(el('help-matches'));
     } else if (draft) {
       el('result').maxLength = 12000;
-      el('check').textContent = t('Click a title to preview the slide and its animation. Use # for chapters and indent the details.');
+      el('check').textContent = t('Select a title in the outline to preview that slide.');
       reviewSlides.start(answer, request);
     } else if (task === 'route') {
       stops = readRoute(answer, request);

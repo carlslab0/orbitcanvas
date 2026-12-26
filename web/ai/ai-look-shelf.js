@@ -5,7 +5,7 @@ import { lookLibrary } from './ai-look-library.js';
 
 export function savedLooks(inReview) {
   const section = inReview ? 'saved-looks' : 'use-saved';
-  return `<details id="ai-${section}" class="ai-look-shelf" ${inReview ? '' : 'hidden'}>
+  return `<details id="ai-${section}" class="ai-look-shelf" hidden>
     <summary>Saved looks</summary>
     <p>Keep up to 12 designs in this browser. Text, pictures and individual slide edits aren’t saved.</p>
     <div id="ai-${inReview ? 'review' : 'create'}-library"></div>
@@ -43,8 +43,7 @@ export function setupShelf(dialog,el,inReview,use) {
       list.textContent = failed();
       return;
     }
-    host.hidden = !inReview && !rows.length;
-    if (!rows.length) list.textContent = t('No saved looks yet.');
+    host.hidden = !rows.length;
     for (const row of rows) {
       const item = document.createElement('div');
       const apply = document.createElement('button'), remove = document.createElement('button');
@@ -64,7 +63,7 @@ export function setupShelf(dialog,el,inReview,use) {
         try {
           library.remove(row.id);
           dialog.dispatchEvent(new Event('looks-changed'));
-          (host.hidden ? el('mix') : host.querySelector('summary')).focus({preventScroll:true});
+          (host.hidden ? el(inReview ? 'save-look' : 'mix') : host.querySelector('summary')).focus({preventScroll:true});
         } catch { list.textContent = failed(); }
       };
       item.append(apply,remove);

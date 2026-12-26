@@ -2,7 +2,7 @@
 
 # Orbit AI
 
-[Connect](#openrouter-sign-in) · [Create slides](#create-slides) · [Visuals](#visual) · [Images](#image) · [Animation](#animate) · [Revise](#revise-deck) · [History](#prompt-history)
+[Try the sample](#create-slides) · [Connect](#openrouter-sign-in) · [Draft with AI](#draft-with-ai) · [Compare looks](#compare-looks) · [Visuals](#visual) · [Images](#image) · [Animation](#animate) · [Revise](#revise-deck) · [History](#prompt-history)
 
 Choose **AI** in the top bar or **File → Orbit AI**. On a phone, tap the arrow beside the deck name to open **File**. Each fresh page starts with **OpenRouter**. Open **Change provider** to choose **On this device** or **Custom provider**. Orbit remembers the provider when you reopen AI on the same page. Reloading resets it to OpenRouter. Opening the dialog or switching providers sends no prompt.
 
@@ -30,25 +30,71 @@ To skip the code exchange, choose **Use existing API key** or **Change provider 
 
 ## Create slides
 
-Give **AI → Create slides** a topic, audience and takeaway. Choose 3, 5 or 8 slides. For a chart or metric, paste 2–10 label and number pairs under **Add chart data**. Separate columns with commas or tabs. For remote drafts, the model receives those values. To keep chart cells local during generation, use [Visual](#visual).
+**Try the sample without credits.** Choose **AI → Create slides → Paste outline · Offline → Load sample**. Try **Gallery** and **Midnight**, then **Preview offline** to follow a fox on the last tram. Click the slide counter to see all five slides or [compare looks](#compare-looks). This path needs no sign-in or model, sends no AI requests and skips prompt history.
 
-| Presentation style | What the draft looks like |
-|---|---|
-| **Auto** | Starts with a suggested arrangement. Choose Map, Row or Timeline in the chapter planner. |
-| **Zoom map** | A Prezi-style overview links to chapters. The camera moves smoothly within topics and pulls back between them. |
-| **Classic slides** | A sequence like PowerPoint or Keynote starts on the first slide. Frames sit in one row with cuts by default and no added overview. |
+For your own offline draft, paste up to 12 slide titles, one per line. Indent details beneath each title. Start chapters with `#` and a space. The outline determines the slide count.
 
-Local models draft an outline. Qwen can also suggest built-in artwork. Compatible remote models can propose layouts, themes, key points, speaker cues and motion in the same request. Orbit fills in missing timing based on the layout and chapter.
+### Draft with AI
 
-With OpenRouter, choose **Slide images** before drafting. Orbit favors the opening and changes of topic for illustrations.
+The first menu in Orbit AI switches tasks. Choose **Create slides** and describe the topic, audience and takeaway. Choose **3 to 8 slides**, a tone and a language. For an editable example, leave the brief empty, select a **Story approach** and choose **Try example**.
 
-- **Review suggestions** is the default. Drafting makes no image requests. Open **Choose slides & edit prompts** to check the selected slides, edit prompts and compare [image model prices](#image). Choose **Generate** to send the checked prompts, or skip generation.
-- **Generate automatically** authorizes paid requests before you see the suggested prompts. Check the estimate on the draft button. For this draft only, Orbit can request up to 1 picture for 3 slides, 2 for 5 slides or 3 for 8 slides. Adding chart data disables this option.
+Under **Creative direction**, try **Magazine** for a feature story, **Gallery** for scenes, **Blueprint** for a process or **Kinetic** for bold contrasts. **Auto** uses your topic. Adjust **Creativity** and expand **Audience, text, colors & pace** to refine the draft. **Surprise me** changes the visual style, story approach and theme.
+
+Use **Story approach** to pitch an idea, explain a concept, tell a story, investigate, run a workshop or weigh two sides. **Story outline** previews one suggested step per slide locally. Use **Try another angle** to shift an investigation from a gap in the evidence to an apparent contradiction, for example. Each of the six approaches has three sequences. Changing the angle preserves the visual style. Model wording can vary.
+
+For **Bar**, **Line**, **Donut**, **Table** or **Metric**, paste 2–10 label and number pairs under **Add chart data**. Separate columns with commas or tabs. Donut needs nonnegative values and at least one positive value. Otherwise Orbit uses Bar. Remote drafts send these values to the model. To keep chart cells local during generation, use [Visual](#visual).
+
+Local models draft an outline. Qwen can also suggest built-in artwork. Compatible remote models can propose layouts, themes, key points, speaker cues and motion in the same request.
+
+### Slide images and cost
+
+With OpenRouter, check **Slide images** before drafting. Pictures cost extra.
+
+- **Review suggestions** is the default. Drafting makes no image requests. Open **Choose slides & edit prompts** in review to check prompts and [image prices](#image). **Generate** sends only checked prompts.
+- **Generate automatically** authorizes paid requests before prompt review for one draft only. Check the estimate on the draft button. The limit is **1 picture for 3 slides, 2 for 4–5 slides or 3 for 6–8 slides**. Chart data disables this option. If the returned slide count differs, Orbit warns you and skips automatic images. Even after correcting the count, you need to choose **Generate** to request pictures.
 - **Built-in artwork only** skips picture suggestions and uses editable Orbit graphics.
 
-Click a title to preview a slide. Edit the outline or switch styles without another request. Under **Animation**, open the timing summary to adjust **Reveal**, entrance duration and camera travel. Try **On each click** for a process or chart. **Preview animation** shows the first group, then **Next build** advances one step or data row at a time, keeping labels with their graphics. Set **Motion → None** to remove entrances and use cuts throughout.
+### Review slides
 
-Choose **Play draft** to see camera moves and reveals across the whole draft. **Stop preview** returns to editing. Check the destination, then choose **Preview slides** to inspect chapters. Apply or go **Back to design**.
+Click an outline title or a thumbnail under the slide counter. Edit the outline, **Slide layout**, artwork, points and speaker notes locally. Check facts before applying.
+
+- Choose **Statement** for a short message in large type without artwork. Use the title for the main point.
+- Give **Comparison** two points, or **Process** and **Diagram** two to four. Supply exact wording for a quote.
+- With chart data, choose **Slide layout → Metric**, then pick a row under **Highlight a value**. **Auto** uses a label matching the title or details, falling back to the first row. If several rows match, Orbit shows the full chart until you choose one.
+
+### Use your own photos
+
+Choose **Use my photo** on a Hero, Section, Editorial or Closing slide. Select a JPEG, PNG or WebP, then update the **Image description**. Under **Picture framing**, show the whole picture, fill the available space, or try a circle or arch. Change the crop later in the editor.
+
+Orbit resizes the photo to a JPEG on your device. Transparent areas become white. Photos are excluded from AI requests and saved looks. Applying a draft in a shared deck shares the photo with collaborators. Use **Restore built-in artwork** to remove a picture before applying.
+
+### Compare looks
+
+Open **Compare looks** to preview the selected slide locally without credits. Compare up to four styles under **Visual style** or eight palettes under **Color theme**. Orbit shows the choices that fit. Either choice applies to the whole draft. **This slide** changes only the selected slide, offering up to four arrangements depending on what fits.
+
+**Remix deck** tries another arrangement while keeping text, notes and pictures. **Undo look** reverses remixes, comparison choices, visual style changes and applied saved looks.
+
+**Save look** keeps the visual style, theme, presentation style, motion, pace and deck variation in this browser. Under **Saved looks** in **Create slides** or review, reuse or remove any of the latest 12 designs. Saved looks exclude text, pictures and individual slide edits.
+
+### Story path and timing
+
+Change **Presentation style** in review without regenerating. Under **Story path → Canvas layout**, try **Radial** to arrange chapters around a linked overview.
+
+| Presentation style | Canvas and playback |
+|---|---|
+| **Auto** | Starts with a suggested arrangement. Choose Map, Radial, Row or Timeline. |
+| **Zoom map** | Choose Map or Radial. By default the camera moves smoothly within topics and pulls back between chapters. |
+| **Classic slides** | Starts on the first slide. Frames sit in one row with cuts by default and no added overview. |
+
+With **Auto** or **Zoom map** and motion enabled, choose **Add close-ups** and check details to visit after their slides. **Pull back after each chapter** adds a wide view for chapters with at least two slides. Recheck fixed camera regions after moving frames.
+
+Choose **Subtle** or **Cinematic** under **Motion**, then set **Motion pace**. Pick a slide’s camera move under **Speaker notes & camera**. Expand the timing summary below **Animation** to adjust entrance duration, camera travel and bend. **Smooth** adds a zoom-out setting. **Motion → None** removes entrances and uses cuts throughout.
+
+For multiple groups, try **Reveal → On each click**. Use **Preview animation** and **Next build** to check each step or chart row with its labels. **Together**, **One by one** and **Stagger** play in one click. **Step (ms)** spaces staggered starts.
+
+### Preview and apply
+
+**Play draft** previews camera moves and reveals. **Stop preview** returns to editing. Check **Destination** if offered, then choose **Preview slides** to inspect chapters. From there, **Back to design** lets you revise. Previews leave the deck unchanged. Choose **Create deck** for a new presentation or **Apply chapters** to append slides to this one.
 
 ## Visual
 
@@ -62,13 +108,15 @@ Choose **Create visual**. In the preview, adjust **Layout**, **Accent color**, t
 
 Choose **AI → Image**, pick an **Image model**, describe the picture and choose **Generate image**. Review it and enter an **Image description**. Under **Insert into**, Orbit selects **Current frame or canvas** when available. Choose **New frame in this story** for a separate slide. Orbit defaults to that option if you select a locked frame or a story stop such as a wide shot. Choose **Insert image** to embed a JPEG you can move, crop or replace. Undo removes the insertion.
 
-During an OpenRouter draft, Hero, Section, Editorial and Closing layouts accept generated pictures. To work on one slide, open **Generate image**, edit the prompt or choose **Use slide title**, then generate. Check each **Image description** against the picture or choose **Restore built-in artwork**.
+In OpenRouter drafts with image suggestions enabled, Hero, Section, Editorial and Closing layouts accept generated pictures. To work on one slide, open **Generate image**, edit the prompt or choose **Use slide title**, then generate. Check each **Image description** against the picture or choose **Restore built-in artwork**.
 
 Choose **MAI Image 2.7 Flash** (default, about $0.01 per picture) or **Gemini 3.1 Flash Lite Image** (about $0.034). Estimates assume short prompts. Actual charges can vary. Each square picture uses one request to OpenRouter’s `/images` endpoint. The model receives the image prompt, which can include a slide title, and fixed drawing instructions. Orbit sends requests one at a time. If you stop or a request fails, completed pictures stay in the draft. You can retry the remaining selections or keep the built-in artwork.
 
 Use the built-in OpenRouter connection or choose **Change provider → Custom provider → OpenRouter** and enter a text model ID and an OpenRouter key. The image picker works independently of the text model. The built-in one-hour credit cap does not cover custom keys. Manual ChatGPT mode cannot generate pictures in Orbit.
 
 ## Animate
+
+**Try a motion style offline** works on an existing presentation, with no prompt, model or credits. Choose **AI → Animate**, check the stops to change, then expand the offline option. Pick **Guided tour** for smooth camera moves, **Step by step** for separate reveals or **Kinetic** for quicker movement. **Camera only** keeps existing entrances. Choose **Entrances only** or **Camera and entrances** to change how objects appear. Offline styles leave entrances on close-ups, regions and overviews intact. On frames, Orbit keeps a title or focal object visible on arrival. Step by step also preserves existing multi-click reveals. You can override these choices in review. Choose **Preview offline**, then review the changes starting at step 2 below.
 
 1. In **AI → Animate**, check 1–12 stops on the active story path. Choose frames, close-ups, regions, wide shots or canvas views. Describe the movement and choose **Plan animation**. The model receives your direction, the selected stops’ positions and types, frame titles for full-frame stops, object counts and a description of relative camera travel.
 2. Use **Preview** for one stop or **Play selected** for all checked stops. Each camera move starts at the preceding stop in the story, even if it is unchecked. The first move starts at the overview. **Replay** lets you check the camera and entrances together.
@@ -86,7 +134,7 @@ Use the built-in OpenRouter connection or choose **Change provider → Custom pr
 
 ## Prompt history
 
-Open **AI → History** to search by text or model, filter by task and pin up to 10 favorites. **Reuse** opens the prompt for editing without sending it or switching providers. Check the current model and selection. Reusing a draft restores its presentation style. Add chart data again. Reusing a revision resets the scope to the whole deck and unchecks speaker notes.
+Open **AI → History** to search by text or model, filter by task and pin up to 10 favorites. **Reuse** opens the prompt for editing without sending it or switching providers. Check the current model and selection. Reusing a draft restores the slide count, tone, language, presentation style and creative choices. Add chart data again and review image settings. History never authorizes automatic images. Reusing a revision resets the scope to the whole deck and unchecks speaker notes.
 
 Orbit saves prompts by default. Anyone using this browser profile on this site can see up to 40 prompts across decks, along with settings such as the provider and model name. Orbit can save text you type or paste before a request succeeds. A revision with no typed instructions saves its action, target language and model settings. Standalone image prompts, Visual briefs and animation directions can be saved. Image prompts entered inside a slide draft stay out of history. Orbit excludes selected deck text, chart cells, model responses and connection credentials from history. Keep secrets out of prompts.
 

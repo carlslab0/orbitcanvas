@@ -352,7 +352,7 @@ function previewPlayer(dialog,panel,caption,deck,renderScene) {
 // no reference to the open deck, its notes, its media or its active route.
 export function setupDraftPlayback(dialog,el,renderFrame) {
   const deck = createBlankDeck(), panel = el('draft-player'), button = el('play-draft');
-  const editing = ['preview','prev','forward','slide-index','draft-settings'].map(el);
+  const editing = ['preview','prev','forward','all-slides','draft-settings'].map(el);
   const preview = el('preview');
   watchMotion(dialog,()=>{
     if (motionReduced(preview)) controlMotion(preview,'finish');

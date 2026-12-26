@@ -21,25 +21,17 @@ export const lookControls = `
     <p id="ai-look-status" role="status"></p>
   </div>`;
 
-export const slideTools = `
-  <div class="ai-line" id="ai-slide-tools">
-    <button type="button" id="ai-all-slides" class="ai-link" aria-expanded="false" aria-controls="ai-filmstrip">All slides</button>
-    <button type="button" id="ai-remix-slide" class="ai-link">Remix slide</button>
-  </div>
-  <div id="ai-filmstrip" hidden></div>`;
-
 // A look is a local arrangement of the same draft. History records only
 // design choices, so undoing a remix never overwrites newer notes or images.
 export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
   const panel = el('alternatives'), list = el('alternative-list'), film = el('filmstrip');
-  const controls = ['save-look','compare-looks','all-slides','remix-deck','remix-slide','look'].map(el);
+  const controls = ['save-look','compare-looks','all-slides','remix-deck','look'].map(el);
   const undo = el('undo-look'), modes = el('compare-mode');
   const history = [];
   const compare = el('compare-looks'), actions = compare.parentElement;
   arrange(dialog,'(max-width:740px)',narrow => {
     if (narrow) {
-      el('all-slides').after(compare);
-      el('slide-tools').after(panel);
+      el('draft-settings').prepend(compare,panel);
     } else {
       actions.prepend(compare);
       actions.after(panel);
@@ -90,7 +82,7 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     undo.disabled = true;
     el('look').value = plan.direction;
     el('pace').value = plan.pace || 'auto';
-    el('look-status').textContent = t('Try different looks locally without using AI credits.');
+    el('look-status').textContent = '';
   }
   function remember() {
     const {plan} = current;
@@ -148,7 +140,7 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
   }
   modes.onchange = () => render();
   function update({plan,index,rows,options,slides}) {
-    if (current && index !== current.index) el('look-status').textContent = t('Try different looks locally without using AI credits.');
+    if (current && index !== current.index) el('look-status').textContent = '';
     current = {plan,index,rows,options,slides};
     undoPlan = plan;
     el('saved-looks').inert = false;
@@ -205,15 +197,6 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
       if (spec.variation != null) spec.variation = advanceVariation(spec.variation);
     }
     el('look-status').textContent = t('New arrangement for the deck.');
-    render();
-  };
-  el('remix-slide').onclick = () => {
-    if (!current) return;
-    remember();
-    const {plan,index} = current;
-    const spec = plan.specs[index];
-    spec.variation = advanceVariation(spec.variation ?? plan.variation);
-    el('look-status').textContent = t('New arrangement for slide {0}.',index+1);
     render();
   };
   undo.onclick = () => {

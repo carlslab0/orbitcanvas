@@ -168,7 +168,8 @@ def exercise(browser, url):
         expect(page.locator('#ai-notes')).to_have_value('Invite two volunteers.')
         expect(image).to_have_attribute('src', src)
         other = geometry(page, '#ai-filmstrip button:nth-child(2)')
-        page.click('#ai-remix-slide')
+        page.click('#ai-compare-mode input[value=slide] + span')
+        page.locator('#ai-alternative-list button[aria-pressed=false]').first.click()
         assert geometry(page) != before
         assert geometry(page, '#ai-filmstrip button:nth-child(2)') == other
         expect(image).to_have_attribute('src', src)

@@ -8,7 +8,7 @@
 
 ## Experiment with Orbit AI
 
-Open **AI → Create slides** to try four visual styles and six story approaches. Choose **Compare looks** to see your own slide in each style. Remix one slide or the whole deck locally, with no additional model requests. The [stable release](https://github.com/carlslab0/orbitcanvas/releases/tag/v0.40.0) remains available.
+Open **AI → Create slides** to try four visual styles and six story approaches. Choose **Compare looks** to see your own slide in each style. Choose a different arrangement for one slide or remix the whole deck locally, with no additional model requests. The [stable release](https://github.com/carlslab0/orbitcanvas/releases/tag/v0.40.0) remains available.
 
 ## Try the six-stop tour
 

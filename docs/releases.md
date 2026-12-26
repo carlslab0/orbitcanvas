@@ -1,3 +1,16 @@
+# Orbit 0.41.0-alpha.1 · Experimental slide design
+
+[Orbit AI guide](ai.md) · [Try the sample without credits](ai.md#create-slides)
+
+- In **AI → Create slides**, choose from six story approaches with three angles each. Preview the sequence before generating. Live generation remains unverified in this alpha.
+- Choose **Paste outline · Offline → Load sample → Preview offline** to try a five-slide story without signing in or sending a prompt.
+- Open **Compare looks** to see one slide in four visual styles or eight color themes. Choose an arrangement for one slide or remix the whole draft locally, then use **Undo look** to step back. **Save look** keeps design settings in this browser.
+- Add your own pictures and choose an editable crop in draft review. Local imports skip image generation and AI requests.
+- In **AI → Animate**, try Guided tour, Step by step or Kinetic offline. Start with **Camera only** to keep existing object animations.
+- Find Storyboard beside Map, Templates in the header and Text on the toolbar. Duplicate commands have been removed. The standalone editor reuses the main stylesheet and translations when opening Help.
+
+The `.orbit` presentation format remains at version 8. The service worker cache uses `0.41.0-alpha.1`. When switching builds on the same site, close all Orbit tabs and reopen the editor so the new cache can take effect.
+
 # Orbit 0.40.0 · English and German
 
 [Quick start](start.md) · [Add a language](development.md#add-a-language) · [All guides](README.md)
