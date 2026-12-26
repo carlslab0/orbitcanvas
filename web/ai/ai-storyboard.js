@@ -3,12 +3,12 @@ import { parseChartTable } from '../canvas/charts.js';
 import { outlineSource } from '../story/chapters.js';
 import { readSlideDraft, languageInstruction } from './ai-drafts.js';
 import { featureGuide, featureSummary } from './ai-features.js';
-import { creativeDirection, directSlides, directionPrompt, hasDirection, imageLayouts, themes, validVariation } from './ai-direction.js';
+import { creativeDirection, directSlides, directionPrompt, hasDirection, imageLayouts, themes, validVariation, visuals } from './ai-direction.js';
 import { styleDesign, stylePrompt } from './ai-presentation-style.js';
 import { animations, draftMotionPlan } from './ai-animation.js';
 
 export const layouts = ['hero','section','editorial','comparison','process','diagram','metric','bar','line','donut','table','quote','closing'];
-export const visuals = ['auto','orbit','growth','globe','target','spark','layers','leaf','landscape','signal','network','architecture','bloom'];
+export { visuals };
 export { imageLayouts, themes };
 export const transitions = ['smooth','wide','cut'];
 export const chartLayouts = ['bar','line','donut','table','metric'];
@@ -28,14 +28,31 @@ export function sourceTable(source) {
 
 const canShowParts = ({rows}) => rows.every(row=>row.value >= 0) && rows.some(row=>row.value > 0);
 
+const chartNames = {
+  line:/\b(line[- ](?:graph|chart|plot)s?|linien[- ]?(?:diagramme?|grafik)|als (?:eine )?linie|gráfico de líneas|graphique en courbes)\b|折れ線/i,
+  bar:/\b((?:bar|column)[- ](?:graph|chart|plot)s?|(?:balken|säulen)[- ]?diagramme?|als (?:balken|säulen)|gráfico de barras|graphique en barres)\b|棒グラフ/i,
+  donut:/\b(do(?:ugh)?nut(?=$|[.,!?;:]|[- ](?:charts?|graphs?|for|with|of|to|on|für|mit|auf)\b)|pie[- ]charts?|(?:ring|kreis|torten|donut)[- ]?diagramme?|gráfico circular|camembert)\b|円グラフ/i,
+  table:/\b(tables?(?! of contents| tennis)|tabular|tabla|tabellen?|tabellarisch\w*|tableau)\b|表形式/i
+};
+
+function chartIntent({text,table}) {
+  // A source table or an excluded format isn't a requested output.
+  const output = text.normalize('NFKC').replace(/\s+/g,' ')
+    .replace(/\b(source|given|provided|pasted|attached|supplied|input|this|my|from (?:the|a)) table\b/gi,'')
+    .replace(/\b((?:aus|von) der|dieser|meiner|mitgelieferten|gegebenen|eingefügten|beigefügten) tabelle\b/gi,'')
+    .replace(/\b(no|not|without|avoid|instead of|kein\w*|nicht|ohne|statt) (?:a |an |the |ein\w* )?[\p{L}-]+/giu,'');
+  const choices = Object.keys(chartNames).filter(layout=>chartNames[layout].test(output));
+  // "Keep every slide short" alone doesn't call for a chart on every slide.
+  const repeated = output.split(/[.!?;]/).some(sentence=>
+    /\b(chart|graph|plot|table|donut|doughnut|tabelle|\p{L}*diagramm)\b/iu.test(sentence) &&
+    /\b((?:each|every|all) (?:\w+ )?slides?|per slide|repeat|jede[rn]? folie|allen? folien|(?:je|pro) folie|wiederhol\w*)\b/i.test(sentence));
+  const multiple = choices.length > 1 || repeated || /\b(charts|graphs|plots|tables|tabellen|\p{L}*diagramme)\b/iu.test(output);
+  const layout = choices.length === 1 ? choices[0] : undefined;
+  return {layout:layout === 'donut' && !canShowParts(table) ? 'bar' : layout,multiple};
+}
+
 function fallbackChart({text,table}) {
-  // An explicit choice takes precedence over a pattern in the supplied labels.
-  if (/\b(line[- ](?:graph|chart|plot)|liniendiagramm|gráfico de líneas|graphique en courbes)\b|折れ線/i.test(text)) return 'line';
-  if (/\b(bar[- ](?:graph|chart|plot)|column chart|balkendiagramm|gráfico de barras|graphique en barres)\b|棒グラフ/i.test(text)) return 'bar';
   const parts = canShowParts(table) ? 'donut' : 'bar';
-  if (/\b(doughnut|donut|pie chart|kreisdiagramm|gráfico circular|camembert)\b|円グラフ/i.test(text)) return parts;
-  const output = text.replace(/\b(source|provided|pasted|attached|supplied|this|my) table\b/gi,'');
-  if (/\b(table(?! of contents)|tabular|tabla|tabelle|tableau)\b|表形式/i.test(output)) return 'table';
   if (/\b(parts?[- ](?:of|to)[- ](?:a[- ]|the[- ])?whole|market shares?|shares? of (?:the )?total|composition|proportions?)\b|構成比/i.test(text)) return parts;
   const time = /\b(time[- ]series|over time|trends?|zeitreihe|serie temporal|série temporelle)\b|時系列|推移/i;
   const period = /^(date|time|hour|day|week|month|quarter|year|period)$/i;
@@ -49,16 +66,24 @@ function ensureChart(specs,request,directed) {
   const {table} = request;
   if (!table) return;
   const charts = specs.filter(spec=>chartLayouts.includes(spec.layout) && spec.layout !== 'metric');
+  const middle = Math.floor(specs.length/2);
+  const intent = directed ? chartIntent(request) : null;
   if (charts.length) {
-    // Keep an unusable donut's position and cue when repairing its layout.
-    if (directed && !canShowParts(table)) {
-      for (const spec of charts) if (spec.layout === 'donut') spec.layout = fallbackChart(request);
+    if (!directed) return;
+    // All full charts share the same source. Keep a single copy near the
+    // middle and let directSlides choose layouts for the other claims.
+    const uniform = charts.every(spec=>spec.layout === charts[0].layout);
+    const distance = spec=>Math.abs(specs.indexOf(spec)-middle);
+    const keep = charts.reduce((a,b)=>distance(a) <= distance(b) ? a : b);
+    for (const spec of charts) {
+      if (uniform && !intent.multiple && spec !== keep) spec.layout = undefined;
+      else if (uniform && intent.layout) spec.layout = intent.layout;
+      else if (spec.layout === 'donut' && !canShowParts(table)) spec.layout = fallbackChart(request);
     }
     return;
   }
   // The local prompt reserves the middle slide. Keep verified quotes and
   // checked picture proposals, then prefer an unstructured interior slide.
-  const middle = Math.floor(specs.length/2);
   function rank(spec,i) {
     if (spec.layout === 'quote' || spec.imageProposed || spec.image) return 4;
     if (!i) return 3;
@@ -67,7 +92,7 @@ function ensureChart(specs,request,directed) {
   }
   const target = directed ? specs.map((spec,i)=>({spec,rank:rank(spec,i),distance:Math.abs(i-middle)}))
     .sort((a,b)=>a.rank-b.rank || a.distance-b.distance)[0].spec : specs[middle];
-  target.layout = directed ? fallbackChart(request) : 'bar';
+  target.layout = directed ? intent.layout || fallbackChart(request) : 'bar';
   delete target.imagePrompt;
   delete target.imageAlt;
   delete target.imageProposed;

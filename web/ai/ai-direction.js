@@ -4,6 +4,8 @@ import { creativeChoices, creativeKeys, defaults } from './ai-creative-settings.
 // arrangement, but cannot set the controls or reroll a draft during review.
 const controls = Object.fromEntries(creativeKeys.map(key=>[key,Object.keys(creativeChoices[key])]));
 export const directions = controls.direction;
+export const visuals = ['auto','orbit','growth','globe','target','spark','layers','leaf','landscape',
+  'signal','network','architecture','bloom','tram','skyline','fox'];
 export const narratives = controls.narrative;
 export const creativities = controls.creativity;
 export const audiences = controls.audience;
@@ -19,6 +21,14 @@ export function hasDirection(request) {
 // Pick families of related motifs. The first is a literal reading of the
 // subject, the others offer different scales and angles on the same topic.
 const subjects = [
+  [/\b(?:route map|linienplan|streckennetz|transit map|metro map|netzplan)\b/i,
+    'blueprint','Studio',['network','layers','skyline','architecture','signal']],
+  [/\b(?:trams?|tramways?|streetcars?|straßenbahn\w*|strassenbahn\w*|trolleybus|light rail|tramlinien?)\b|路面電車/i,
+    'gallery','Midnight',['tram','skyline','network','architecture','signal']],
+  [/\b(?:fox(?:es)?|fuchs|füchse|renards?|zorros?)\b|キツネ/iu,
+    'gallery','Sienna',['fox','landscape','leaf','bloom','globe']],
+  [/\b(?:skyline|stadtlichter|city lights|hochhäuser|skyscrapers?|cityscape|stadtbild)\b/i,
+    'gallery','Midnight',['skyline','architecture','network','landscape','signal']],
   [/\b(garden|plant|flower|forest|nature|farm|seed(?![- ](?:fund|round|capital|financ|invest|money))|ecolog|habitat|climat|sustainab|jard[ií]n|pflanz|garten|fleur)|庭|植物|気候/i,
     'gallery','Botanical',['leaf','bloom','landscape','growth','globe']],
   [/\b(space|astronom|cosmos|lunar|moon|rocket|galax|planet|orbit|weltraum|espacio|espace)|宇宙|惑星/i,

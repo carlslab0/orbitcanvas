@@ -81,8 +81,9 @@ export function composeDirected({slide,index,count,chapter,theme,direction,varia
     const size = Math.min(w,h);
     const colors = {...palette,ink,light:reverse || pale ? palette.light : palette.tint,
       pop:flash ? palette.light : palette.pop};
+    const capped = visual === 'fox' && /\b(?:cap|mütze|uniform)\b/iu.test(title + ' ' + combined);
     const parts = picture ? [picture] :
-      illustration(visual,x+(w-size)/2,y+(h-size)/2,size,colors,1+phase);
+      illustration(visual,x+(w-size)/2,y+(h-size)/2,size,colors,capped ? 1 : 1+phase);
     frame.items.push(...parts);
     builds.push(parts);
   }

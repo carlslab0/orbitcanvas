@@ -35,26 +35,26 @@ const outlines = {
 The last tram
   A fox slips in as the doors slide shut.
 Window seat
-  The city streaks by in ribbons of gold.
+  The skyline streaks by in ribbons of gold.
 # The night shift
 End of the line
-  The driver yawns and hangs up her cap.
+  The driver hangs her cap beside the route map.
 A perfect fit
   The fox tilts the cap over one eye.
 All aboard!
-  The fox rings the bell. The badgers pile in.`,
+  The tram bell rings. The badgers pile in.`,
   de: `# Stadtlichter
 Die letzte Tram
   Ein Fuchs huscht hinein. Die Türen gehen zu.
 Am Fenster
-  Die Stadt zieht in goldenen Streifen vorbei.
+  Die Stadtlichter ziehen in goldenen Streifen vorbei.
 # Die Nachtschicht
 Endstation
-  Die Fahrerin gähnt und hängt ihre Mütze auf.
+  Die Fahrerin hängt ihre Mütze neben den Linienplan.
 Passt genau
   Der Fuchs zieht die Mütze über ein Auge.
 Einsteigen, bitte!
-  Der Fuchs klingelt. Die Dachse drängeln sich rein.`,
+  Die Tram klingelt. Die Dachse drängeln sich rein.`,
 };
 
 export function sampleOutline(language) {

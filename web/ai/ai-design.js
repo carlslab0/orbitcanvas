@@ -1,6 +1,6 @@
 import { newFrame, newItem, newStop } from '../core/model.js';
 import { chartItems } from '../canvas/charts.js';
-import { directions, validVariation, imageLayouts } from './ai-direction.js';
+import { directions, validVariation, imageLayouts, visuals } from './ai-direction.js';
 import { composeDirected } from './ai-compositions.js';
 import { illustration } from './ai-design-art.js';
 import { animateDraft, animateStop } from './ai-animation.js';
@@ -16,7 +16,7 @@ const layouts = ['hero','section','editorial','metric','quote','closing', ...cha
 
 function chooseVisual(slide, index, theme, layout, direction, variation) {
   const visual = single(slide.visual).toLowerCase();
-  if (['target','leaf','globe','growth','spark','layers','orbit','landscape','signal','network','architecture','bloom'].includes(visual)) return visual;
+  if (visual !== 'auto' && visuals.includes(visual)) return visual;
   const topic = [visual, slide.title, slide.detail].join(' ').toLowerCase();
   if (direction) {
     if (/flower|bloom|blüte|blume|florist/.test(topic)) return 'bloom';

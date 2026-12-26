@@ -1,3 +1,4 @@
+import { cityArt } from './ai-city-art.js';
 import { makeId, newItem } from '../core/model.js';
 
 // A 400-unit drawing surface. Every stroke, disk and symbol remains a native
@@ -37,6 +38,11 @@ export function illustration(visual, x, y, size, colors, variation = 0) {
   // fixed by the author. All coordinates stay inside the same artboard.
   const second = variation % 2;
   switch (visual) {
+    case 'tram':
+    case 'skyline':
+    case 'fox':
+      cityArt(visual,{add,disk,symbol,stroke,spark},colors,second);
+      break;
     case 'landscape': {
       const sun = second ? 131 : 267;
       disk(sun,119,97,pop);

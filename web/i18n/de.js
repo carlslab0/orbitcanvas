@@ -1,5 +1,8 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  'Skyline': 'Stadtsilhouette',
+  'Tram': 'Straßenbahn',
+  'Fox': 'Fuchs',
   '(optional)': '(optional)',
   '+ Add row': '+ Zeile',
   '+ Add series': '+ Datenreihe',
@@ -1021,7 +1024,7 @@ export default {
   'In Create slides → Slide images choose Generate automatically. Check the OpenRouter estimate. Starting this draft authorizes up to 1 picture for 3 slides, 2 for 5 slides or 3 for 8 slides before prompt review. This applies once. Chart data disables it. Stopping keeps completed images.': 'Wähle unter „Folien erstellen → Folienbilder“ die Option „Automatisch erstellen“. Prüfe die Kostenschätzung von OpenRouter. Beim Start erlaubst du einmalig die Bilderstellung vor der Prüfung der Prompts. Die Obergrenze liegt bei 1 Bild für 3 Folien, 2 Bildern für 5 Folien oder 3 Bildern für 8 Folien. Bei Diagrammdaten ist die Funktion deaktiviert. Wenn du abbrichst, bleiben fertige Bilder erhalten.',
   'In a 16∶9 preview another frame is visible. Choose Clean to hide it or Context to keep it.': 'In einer 16∶9 Vorschau ist ein anderer Rahmen sichtbar. Wählen Sie Clean, um ihn auszublenden oder Context, um ihn zu behalten.',
   'In draft review choose Studio, Editorial, Botanical, Midnight, Harbor, Graphite, Sienna or Plum. Motion choices are Subtle, Cinematic and None. Set Smooth, Wide or Cut under Speaker notes & camera. Motion → None turns off entrances and uses cuts throughout the draft.': 'Wähle beim Prüfen des Entwurfs „Studio“, „Editorial“, „Botanisch“, „Mitternacht“, „Hafen“, „Grafit“, „Sienabraun“ oder „Pflaume“. Unter „Bewegung“ kannst du „Dezent“, „Filmisch“ oder „Keine“ wählen. Unter „Vortragsnotizen und Kamera“ stehen „Sanft“, „Weit“ und „Schnitt“ zur Wahl. „Bewegung → Keine“ deaktiviert alle Einblendungen und verwendet im gesamten Entwurf nur Schnitte.',
-  'In slide review choose Artwork for Hero, Section, Editorial or Closing layouts. Auto, Orbit, Growth, Globe, Target, Spark, Layers, Leaf, Landscape, Architecture, Signal, Network and Bloom use built-in editable graphics. Generate image is a separate paid option.': 'Wähle beim Prüfen der Folien für die Layouts „Titelfolie“, „Abschnitt“, „Editorial“ und „Abschluss“ eine Grafik aus. „Automatisch“, „Orbit“, „Wachstum“, „Globus“, „Ziel“, „Funke“, „Ebenen“, „Blatt“, „Landschaft“, „Architektur“, „Signal“, „Netzwerk“ und „Blüte“ verwenden integrierte, bearbeitbare Grafiken. „Bild erstellen“ kostet extra.',
+  'In slide review choose Artwork for Hero, Section, Editorial or Closing layouts. Auto, Orbit, Growth, Globe, Target, Spark, Layers, Leaf, Landscape, Architecture, Signal, Network, Bloom, Tram, Skyline and Fox use built-in editable graphics. Generate image is a separate paid option.': 'Wähle beim Prüfen der Folien für die Layouts „Titelfolie“, „Abschnitt“, „Editorial“ und „Abschluss“ eine Grafik aus. „Automatisch“, „Orbit“, „Wachstum“, „Globus“, „Ziel“, „Funke“, „Ebenen“, „Blatt“, „Landschaft“, „Architektur“, „Signal“, „Netzwerk“, „Blüte“, „Straßenbahn“, „Stadtsilhouette“ und „Fuchs“ verwenden integrierte, bearbeitbare Grafiken. „Bild erstellen“ kostet extra.',
   'Include': 'Einschließlich',
   'Include a page or enter page numbers.': 'Fügen Sie eine Seite hinzu oder geben Sie Seitenzahlen ein.',
   'Include at least one field to continue.': 'Fügen Sie mindestens ein Feld zum Weiterfahren hinzu.',
