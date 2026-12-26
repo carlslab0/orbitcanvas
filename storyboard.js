@@ -92,6 +92,7 @@ function boardDialog(icon) {
       <button id="board-close" class="icon-button" aria-label="Close storyboard">${icon('close')}</button>
     </div>
     <div class="board-tools" role="group" aria-label="Story order">
+      <button id="board-routes" aria-haspopup="dialog"><span>Route · </span><span></span></button>
       <button id="board-earlier" title="Move earlier (Alt + Left)">${icon('arrow-left')} Earlier</button>
       <button id="board-later" title="Move later (Alt + Right)">Later ${icon('arrow-right')}</button>
       <button id="board-repeat" title="Add another visit to the same content">${icon('copy')} Repeat visit</button>
@@ -107,7 +108,7 @@ function boardDialog(icon) {
   return dialog;
 }
 
-export function openStoryboard({story, active, snapshot, title, copy, icon, paint, commit}) {
+export function openStoryboard({story, active, snapshot, title, copy, icon, paint, commit, route, routes}) {
   const dialog = boardDialog(icon);
   const el = key => dialog.querySelector('#board-' + key);
   const grid = dialog.querySelector('.board-grid');
@@ -118,6 +119,13 @@ export function openStoryboard({story, active, snapshot, title, copy, icon, pain
   const selectedIndex = () => steps.findIndex(({node}) => node.id === selected);
   const say = words => { el('status').textContent = words; };
   const msg = 'Drag stops or use Earlier and Later.';
+  el('routes').querySelector('span:last-child').textContent = route;
+  el('routes').title = 'Manage routes · ' + route;
+  el('routes').onclick = () => {
+    if (changed) return say('Apply or reset your order before switching routes.');
+    dialog.close();
+    routes();
+  };
   function select(id,focus = false) {
     selected = id;
     const i = selectedIndex(), current = steps[i];

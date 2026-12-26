@@ -11,6 +11,15 @@ from portable import build
 
 
 class BrowserAssets(unittest.TestCase):
+    def test_preview_includes_only_browser_assets_and_server(self):
+        from tools.build_preview import files
+        bundle = files()
+        self.assertTrue(set(browser_assets()).issubset(bundle))
+        self.assertTrue({'serve.py', 'collab.py', 'browser_assets.py', 'offline.js'}.issubset(bundle))
+        self.assertEqual(len(bundle), len(set(bundle)))
+        self.assertFalse(any(name.endswith(('.db', '.sqlite', '.json', '.log')) or
+                             name.startswith(('tests/', 'examples/', '.git/')) for name in bundle))
+
     def test_imports_and_styles_are_cached(self):
         assets = set(browser_assets())
         for path in assets:

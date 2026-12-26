@@ -445,6 +445,39 @@ export function parseDeck(text) {
     }
   });
   const result = { version: DECK_VERSION, title: stringOr(document.title, 'Untitled presentation'), frames, story, connections };
+  // Optional v8 extension. Ordinary projects keep their original shape until
+  // the author names or copies a route. Never accept two active stories.
+  if (document.routes !== undefined || document.activeRouteId !== undefined) {
+    const invalid = () => { throw new Error('Invalid story routes. Check the names, active route and visits.'); };
+    if (!Array.isArray(document.routes) || !validId(document.activeRouteId)) invalid();
+    const names = new Set();
+    result.routes = document.routes.map(route => {
+      if (!isRecord(route) || !validId(route.id) || ids.has(route.id)) invalid();
+      const name = stringOr(route.name).trim();
+      if (!name || name.length > 80 || names.has(name.toLowerCase())) invalid();
+      ids.add(route.id);
+      names.add(name.toLowerCase());
+      const entry = { id: route.id, name };
+      if (route.id === document.activeRouteId) {
+        if (route.story !== undefined || route.jumps !== undefined) invalid();
+        result.activeRouteId = route.id;
+      } else {
+        if (!Array.isArray(route.story)) invalid();
+        entry.story = normalizeStory(route.story, ids);
+        if (route.jumps !== undefined) {
+          if (!Array.isArray(route.jumps)) invalid();
+          const seen = new Set();
+          entry.jumps = route.jumps.map(link => {
+            if (!isRecord(link) || !validId(link.itemId) || !validId(link.stopId) || seen.has(link.itemId)) invalid();
+            seen.add(link.itemId);
+            return {itemId:link.itemId, stopId:link.stopId};
+          });
+        }
+      }
+      return entry;
+    });
+    if (!result.activeRouteId) invalid();
+  }
   const backdrop = normalizeBackdrop(document.backdrop);
   if (backdrop) result.backdrop = backdrop;
   return result;

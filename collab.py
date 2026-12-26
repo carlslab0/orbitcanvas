@@ -33,6 +33,10 @@ CREATE TABLE IF NOT EXISTS decks(
     id INTEGER PRIMARY KEY, revision INTEGER NOT NULL,
     document TEXT NOT NULL, audience TEXT NOT NULL
 );
+-- Existing databases have only working decks. Keep that contract intact.
+CREATE TABLE IF NOT EXISTS publications(
+    deck INTEGER PRIMARY KEY REFERENCES decks ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS links(
     id TEXT PRIMARY KEY, deck INTEGER REFERENCES decks ON DELETE CASCADE,
     digest TEXT UNIQUE NOT NULL, role TEXT CHECK(role IN ('owner','editor','viewer'))
@@ -387,7 +391,8 @@ def comments(db, deck_id):
 def snapshot(db, link, since=None):
     deck_id, role = link["deck"], link["role"]
     revision = db.execute("SELECT revision FROM decks WHERE id=?", (deck_id,)).fetchone()[0]
-    state = {"role": role, "revision": revision, "links": [], "comments": []}
+    state = {"role": role, "revision": revision, "links": [], "comments": [],
+             "mode": "fixed" if is_published(db, deck_id) else "working"}
     if since != str(revision):
         column = "audience" if role == "viewer" else "document"
         row = db.execute(f"SELECT {column} FROM decks WHERE id=?", (deck_id,)).fetchone()
@@ -405,15 +410,26 @@ def contains_stop(nodes, stop_id):
                else node["id"] == stop_id for node in nodes)
 
 
+def is_published(db, deck_id):
+    return db.execute("SELECT 1 FROM publications WHERE deck=?", (deck_id,)).fetchone() is not None
+
+
 def process(db, method, url, token, body):
     path = url.path
     if method == "POST" and path == "/api/decks":
+        mode = body.get("mode", "working")
+        require(mode in ("fixed", "working"), "Choose a fixed version or working deck.")
         deck = body.get("deck")
         public = audience_deck(deck)
+        # A publication has no private source document, even for its owner.
         deck_id = db.execute("INSERT INTO decks(revision, document, audience) VALUES (1,?,?)",
-                             (encode(deck), encode(public))).lastrowid
+                             (encode(public if mode == "fixed" else deck), encode(public))).lastrowid
         owner = new_link(db, deck_id, "owner")
-        return 200, {**snapshot(db, owner | {"deck": deck_id}), "token": owner["token"]}
+        result = {"token": owner["token"]}
+        if mode == "fixed":
+            db.execute("INSERT INTO publications VALUES (?)", (deck_id,))
+            result["viewer"] = new_link(db, deck_id, "viewer")
+        return 200, {**snapshot(db, owner | {"deck": deck_id}), **result}
 
     link = authenticate(db, token)
     deck_id, role = link["deck"], link["role"]
@@ -431,6 +447,10 @@ def process(db, method, url, token, body):
         return 200, snapshot(db, link, since)
 
     require(role != "viewer", "This is a view-only link.", 403)
+    if is_published(db, deck_id):
+        require(owner and ((method == "DELETE" and (path == "/api/deck" or path.startswith("/api/links/")))
+                           or (method == "POST" and path == "/api/links" and body.get("role") == "viewer")),
+                "A fixed publication only allows viewer links and removal.", 403)
     if method == "PUT" and path == "/api/deck":
         revision = body.get("revision")
         require(type(revision) is int, "A revision number is required.")
@@ -490,7 +510,7 @@ def handle_api(handler, db_path):
         require(db_path, "Sharing is disabled.", 404)
         require(handler.headers.get("Sec-Fetch-Site") != "cross-site", "Use the Orbit app.", 403)
         if method == "GET" and url.path == "/api/status":
-            status, state = 200, {"enabled": True}
+            status, state = 200, {"enabled": True, "modes": ["working", "fixed"]}
         else:
             body = read_body(handler) if method in ("POST", "PUT") else {}
             token = handler.headers.get("X-Orbit-Token")

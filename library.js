@@ -131,7 +131,7 @@ function libraryDialog() {
   return dialog;
 }
 
-export async function setupLibrary({ initialDeck, replaceLocal, notify, onError, download }) {
+export async function setupLibrary({ initialDeck, replaceLocal, notify, onError, download, showHosted }) {
   const db = await database();
   // A refresh can interrupt the final asynchronous transaction. Only journal
   // in-flight work, in this tab, and never overwrite a newer revision.
@@ -141,9 +141,18 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     const record = JSON.parse(sessionStorage.getItem(journal));
     if (record) interrupted = { ...record, deck: parseDeck(record.json) };
   } catch { /* The library also works with session storage disabled. */ }
-  let recovered = false, firstProject = false;
+  let recovered = false, firstProject = false, libraryId;
+  // Keep the pairing outside the deck. A new database can reuse old row IDs.
+  const projectKey = id => libraryId + '/' + id;
   // Read and seed under the same lock so opening two tabs imports the old deck only once.
   let active = await transaction(db, async ({ settings, projects, read, write, activate }) => {
+    if (showHosted) {
+      libraryId = await request(settings.get('libraryId'));
+      if (!libraryId) {
+        libraryId = [...crypto.getRandomValues(new Uint32Array(4))].join('-');
+        await request(settings.put(libraryId, 'libraryId'));
+      }
+    }
     const id = await request(settings.get('active'));
     if (id === undefined) {
       firstProject = true;
@@ -440,6 +449,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       details.append(tag);
     }
     details.append(meta);
+    showHosted?.(details, projectKey(row.id), row.revision);
     const controls = document.createElement('div');
     controls.className = 'library-actions';
     for (const label of row.trashed ? ['Restore'] : ['Open', 'Move', 'Rename', 'Duplicate', 'Trash']) {
@@ -621,5 +631,11 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       switchTo(entry);
     }),
   };
-  return { open, save, current, newProject, versions, firstProject };
+  function shareSource() {
+    return versionAction(target => {
+      requireSaved();
+      return { project: projectKey(target.id), sourceRevision: target.revision };
+    });
+  }
+  return { open, save, current, newProject, versions, firstProject, shareSource };
 }

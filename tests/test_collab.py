@@ -114,6 +114,39 @@ class CollaborationTest(unittest.TestCase):
         marks = viewer["frames"][0]["items"][1:]
         self.assertEqual([mark.get("pressure") for mark in marks], ["1d93ff", None, None, None, None])
 
+    def test_fixed_version_always_stores_only_public_data(self):
+        self.deck["routes"] = [{"name": "PRIVATE", "story": []}]
+        self.deck["frames"][0]["items"][0]["layerName"] = "PRIVATE"
+        self.call("POST", "decks", body={"mode": "bad", "deck": self.deck}, status=400)
+        publication = self.call("POST", "decks", body={"mode": "fixed", "deck": self.deck})
+        self.assertNotIn("PRIVATE", json.dumps(publication))
+        owner = publication["token"]
+        invitation = publication["viewer"]
+        self.assertNotEqual(owner, invitation["token"])
+        self.assertEqual(publication["mode"], "fixed")
+        self.assertEqual("working", self.call("GET", "deck", self.owner)["mode"])
+        viewer = self.call("POST", "session", invitation["token"])
+        self.assertEqual(viewer["mode"], "fixed")
+        self.assertEqual(viewer["deck"], publication["deck"])
+        self.assertNotIn(owner, json.dumps(viewer))
+        db = sqlite3.connect(self.path)
+        try:
+            doc, audience = db.execute("SELECT document, audience FROM decks JOIN publications ON id=deck").fetchone()
+            self.assertNotIn("PRIVATE", doc)
+            self.assertEqual(doc, audience)
+        finally:
+            db.close()
+        for token in (owner, viewer["token"], self.call("POST", "session", owner)["token"]):
+            self.call("PUT", "deck", token, {"revision": 1, "deck": self.deck}, 403)
+            self.call("POST", "links", token, {"role": "editor"}, 403)
+            self.call("POST", "comments", token, {"stopId": "s", "author": "Alex", "text": "Hi"}, 403)
+        self.assertEqual(self.call("GET", "deck", owner)["revision"], 1)
+        self.call("DELETE", "links/" + invitation["id"], owner)
+        self.call("GET", "deck", viewer["token"], status=403)
+        new = self.call("POST", "links", owner, {"role": "viewer"})
+        self.call("DELETE", "deck", owner)
+        self.call("GET", "deck", new["token"], status=403)
+
     def test_expired_session(self):
         token = self.call("POST", "session", self.owner)["token"]
         db = sqlite3.connect(self.path)

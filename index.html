@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="./trail.css">
   <link rel="stylesheet" href="./visits.css">
   <link rel="stylesheet" href="./storyboard.css">
+  <link rel="stylesheet" href="./routes.css">
   <link rel="stylesheet" href="./views.css">
   <link rel="stylesheet" href="./photo.css">
   <link rel="stylesheet" href="./headings.css">
@@ -145,6 +146,7 @@
       <span class="save-status" id="save-status" role="status"><svg class="icon"><use href="#i-check"/></svg><span>Opening…</span></span>
       <button id="templates" class="templates-button" aria-label="Templates" title="Browse templates"><svg class="icon"><use href="#i-template"/></svg><span>Templates</span></button>
       <a id="open-help" class="help-link" href="./help.html" rel="noopener" aria-label="Help" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
+      <button id="share-now" hidden title="Share and manage access" aria-label="Share"><svg class="icon" aria-hidden="true"><use href="#i-topic"/></svg><span>Share</span></button>
       <button id="open-export" aria-label="Export presentation" title="Export presentation"><svg class="icon"><use href="#i-download"/></svg><span>Export</span></button>
       <button id="check-now" title="Check presentation and preview" aria-label="Check and preview"><svg class="icon"><use href="#i-check"/></svg><span>Check</span></button>
       <button id="present" class="primary-button"><svg class="icon"><use href="#i-play"/></svg> Present</button>
@@ -198,6 +200,10 @@
   <main class="app-layout">
     <aside id="story-panel" class="story-panel" aria-label="Story path">
       <div class="panel-heading"><h1>Story path</h1><span id="story-count" class="story-count"></span></div>
+      <div id="route-bar">
+        <select id="active-route" aria-label="Active route"></select>
+        <button id="manage-routes" aria-haspopup="dialog" title="Copy, rename or print a route">Routes</button>
+      </div>
       <div id="story-list" class="story-list"></div>
       <div class="story-footer"><button id="new-frame" class="secondary-button"><svg class="icon"><use href="#i-plus"/></svg> Add frame</button><button id="board-shortcut" class="secondary-button" aria-label="Open storyboard" title="Storyboard (B)"><svg class="icon"><use href="#i-template"/></svg></button></div>
     </aside>
@@ -279,7 +285,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.35.0-browser-studio.4</span>
+    <span class="build-version">v0.35.0-browser-studio.5</span>
     <span id="mobile-save" role="status"></span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>

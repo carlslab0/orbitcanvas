@@ -5,6 +5,7 @@ import { editTrail } from './trail.js';
 import { openFinder } from './finder.js';
 import { openChecks, overflows } from './checks.js';
 import { openStoryboard } from './storyboard.js';
+import { activeRoute, allRouteEntries, allRouteStops, manageRoutes, planRoute, routeChoices } from './routes.js';
 import { setupEditorViews } from './views.js';
 import { editPhoto, photoMarkup } from './photo.js';
 import { editHeadings, editHeadingText, headingMarkup, headingInspector, headingNames } from './headings.js';
@@ -239,7 +240,7 @@ function transferItems(source, destination, items) {
   const partialGroups = new Set(source.items.filter(item => !items.includes(item)).map(item => item.groupId));
   for (const item of items) if (partialGroups.has(item.groupId)) delete item.groupId;
   source.items = source.items.filter(item => !items.includes(item));
-  for (const stop of storySteps(deck)) {
+  for (const stop of allRouteStops(deck)) {
     if (stop.target.type === 'object' && items.some(item => item.id === stop.target.itemId)) {
       stop.target.frameId = destination.id;
     }
@@ -253,7 +254,7 @@ function clearFreeLayer(layer) {
   deck.frames = deck.frames.filter(frame => frame !== layer);
   if (selectedFrameId === layer.id) selectedFrameId = undefined;
   if (!deck.frames.length) {
-    for (const { node, siblings, index } of storyEntries(deck).reverse()) {
+    for (const { node, siblings, index } of allRouteEntries(deck).reverse()) {
       if (node.automatic && node.target.type === 'canvas') siblings.splice(index, 1);
     }
   }
@@ -713,11 +714,11 @@ function persist(snapshot = deck, draft) {
   byId('download-saved').hidden = !savedDeck.error || savedDeck.raw === null;
 }
 
-function mutate(update, inspect = true, appendedInk) {
+function mutate(update, inspect = true, patch) {
   history.record(deck);
   update();
   persist();
-  render(inspect, appendedInk);
+  render(inspect, patch);
 }
 
 function stepHistory(action) {
@@ -769,6 +770,7 @@ function thumbnail(frame) {
 }
 
 function renderStory() {
+  routeChoices(byId('active-route'), deck);
   const count = regularFrames().length;
   const entries = storyEntries(deck);
   const steps = entries.filter(({ node }) => node.type === 'stop');
@@ -807,7 +809,7 @@ function renderStory() {
       return `<div ${common}>
         <button class="story-select"${current ? ' aria-current="step"' : ''}>
           <span class="story-number">${String(positions.get(node.id)).padStart(2, '0')}</span>
-          <span style="${fills.get(frame) || ''}" data-art="${frame?.backdrop ? '' : frame?.illustration ?? ''}" class="story-thumb ${(frame?.backdrop || (frame?.items.length && !frame.illustration)) ? 'live-thumb' : ''} ${frame ? `theme-${frame.theme}` : 'overview-thumb'}" aria-hidden="true">
+          <span data-thumb-frame="${frame?.id ?? ''}" style="${fills.get(frame) || ''}" data-art="${frame?.backdrop ? '' : frame?.illustration ?? ''}" class="story-thumb ${(frame?.backdrop || (frame?.items.length && !frame.illustration)) ? 'live-thumb' : ''} ${frame ? `theme-${frame.theme}` : 'overview-thumb'}" aria-hidden="true">
             ${frame ? thumbnail(frame) : icon(missing ? 'close' : 'fit')}
           </span>
           <span class="story-text"><strong>${title}</strong><small>${label}</small></span>
@@ -1807,7 +1809,36 @@ function appendInk(item) {
   return true;
 }
 
-function render(inspect = true, appendedInk) {
+// Moving artwork on one slide preserves the route and minimap unless an
+// object stop follows it. Keep unrelated frames, media and thumbnails alive.
+// Transfers, free artwork, copy-drags and geometry changes use the full path.
+function paintTranslation(frame, items) {
+  if (!frame || frame.free || selectedFrame() !== frame || !['select','multi'].includes(tool) ||
+      drag?.copyDrag || editorViews.previewing || storySteps(deck).some(({target}) =>
+        target.type === 'object' && target.frameId === frame.id)) return false;
+  const article = world.querySelector('.frame.selected');
+  if (article?.dataset.frameId !== frame.id) return false;
+  const nodes = new Map(Array.from(article.querySelectorAll('.frame-item.selected'), n => [n.dataset.itemId, n]));
+  if (items.some(item => !nodes.has(item.id))) return false;
+  for (const item of items) {
+    const node = nodes.get(item.id);
+    node.style.left = px(item.x);
+    node.style.top = px(item.y);
+  }
+  article.querySelector('.transform-controls')?.remove();
+  article.insertAdjacentHTML('beforeend', selectionHandles(selection(), camera.scale));
+  if (drag) {
+    article.querySelector('.frame-content').classList.add('moving-items');
+    world.querySelectorAll('.snap-guide').forEach(node => node.remove());
+    world.insertAdjacentHTML('beforeend', guideMarkup(drag.guides, camera.scale));
+  } else {
+    const markup = thumbnail(frame);
+    for (const node of storyList.querySelectorAll('[data-thumb-frame="' + frame.id + '"]')) node.innerHTML = markup;
+  }
+  return true;
+}
+
+function render(inspect = true, { appendedInk, translation } = {}) {
   if (editorViews.slides) syncSlideVisit();
   if (slideVisit && storyEntry(slideVisit)?.node.target?.frameId !== selectedFrameId) slideVisit = undefined;
   if (frameSet.size && (selectedStoryId || selectedItemId || selectedConnectionId || !frameSet.has(selectedFrameId)
@@ -1822,6 +1853,11 @@ function render(inspect = true, appendedInk) {
   if (document.activeElement !== byId('deck-name')) byId('deck-name').value = deck.title;
   byId('undo').disabled = !history.canUndo;
   byId('redo').disabled = !history.canRedo;
+  if (translation && !drag && paintTranslation(translation.frame, translation.items)) {
+    if (inspect) renderInspector();
+    if (selectedItem()?.type === 'text') updateTextFit();
+    return;
+  }
   byId('present').disabled = !storySteps(deck).some((stop) => viewForStop(deck, stop));
   byId('path-tool').disabled = storySteps(deck).length < 2 && tool !== 'path';
   byId('blank-guide').hidden = deck.frames.length > 0 || tool !== 'select';
@@ -1905,6 +1941,9 @@ function zoomTo(value, x = viewport.clientWidth / 2, y = viewport.clientHeight /
 }
 
 function renderMinimap() {
+  // updateCamera and the viewport ResizeObserver already track dimensions.
+  // Re-reading clientWidth after replacing the world forces layout on every edit.
+  const size = cameraSize ?? { width: viewport.clientWidth, height: viewport.clientHeight };
   const bounds = boundsForFrames(deck.frames);
   const scale = Math.min(115 / (bounds.w || 1), 66 / (bounds.h || 1));
   const mapX = (115 - bounds.w * scale) / 2;
@@ -1912,7 +1951,7 @@ function renderMinimap() {
   const mapRect = (x, y, w, h) => `left:${px((x - bounds.x) * scale + mapX)};top:${px((y - bounds.y) * scale + mapY)};width:${px(w * scale)};height:${px(h * scale)}`;
   byId('minimap').innerHTML = `<span class="minimap-plot">${canvasBoxes(deck.frames).map((f) =>
     `<span class="minimap-frame theme-${f.theme || 'violet'}" style="${mapRect(f.x, f.y, f.w, f.h)}"></span>`).join('')}
-    <span class="minimap-camera" style="${mapRect(-camera.x / camera.scale, -camera.y / camera.scale, viewport.clientWidth / camera.scale, viewport.clientHeight / camera.scale)}"></span>
+    <span class="minimap-camera" style="${mapRect(-camera.x / camera.scale, -camera.y / camera.scale, size.width / camera.scale, size.height / camera.scale)}"></span>
     </span><span class="minimap-caption">${icon('map')} Overview</span>`;
 }
 
@@ -2177,7 +2216,7 @@ function deleteSelection() {
       const removed = frameSet.size ? new Set(frameSet) : new Set([frame.id]);
       frameSet.clear();
       deck.frames = deck.frames.filter(candidate => !removed.has(candidate.id));
-      const entries = storyEntries(deck);
+      const entries = allRouteEntries(deck);
       for (const { node } of entries) {
         if (node.target?.type === 'wide') {
           node.target.frameIds = node.target.frameIds.filter((id) => !removed.has(id));
@@ -2605,7 +2644,8 @@ async function exportPresentation(format, options = {}) {
   openMenu(false);
   const snapshot = options.snapshot ?? audienceSnapshot();
   if (!snapshot.steps.length) return notify('Add a playable stop before exporting.');
-  const title = snapshot.title.replace(/[^\p{L}\p{N}-]+/gu, '-').slice(0, 100) || 'Orbit';
+  const slug = text => text.replace(/[^\p{L}\p{N}-]+/gu, '-').slice(0, 100);
+  const title = (slug(snapshot.title) || 'Orbit') + (deck.routes ? '-' + slug(activeRoute(deck).name) : '');
   try {
     notify(format === 'pptx-editable' ? 'Preparing editable PowerPoint…' : 'Preparing ' + format.toUpperCase() + '…');
     if (format === 'sanitized') {
@@ -2647,6 +2687,7 @@ async function exportOptions(initialFormat = 'pdf') {
     const { openExport } = await import('./publish.js');
     const stops = storySteps(deck).filter(stop => viewForStop(deck, stop));
     openExport({ snapshot: audienceSnapshot(), labels: stops.map(storyTitle), initialFormat,
+      routeName: deck.routes && activeRoute(deck).name,
       mediaWarning: mediaDisclosure(deck), hosted: remotePage,
       index: Math.max(0, stops.indexOf(activeStop())), exportPresentation, exportDeck, icon });
   } catch (error) { notify('Could not open export options. ' + error.message); }
@@ -3092,12 +3133,49 @@ function findTools() {
 }
 byId('find-tools').onclick = findTools;
 
+function changeRoute(action, value) {
+  if (viewerOnly || drag || presentation.open) return 'Finish the current operation before changing routes.';
+  let patch;
+  try {
+    patch = planRoute(deck, action, value);
+    if (action === 'copy' && new Blob([JSON.stringify({...deck, ...patch}, null, 2)]).size > 25 * 1024 * 1024) {
+      return 'That copy exceeds the 25 MB file limit. Start with no visits instead.';
+    }
+  } catch (error) { return error.message; }
+  drawing.cancel();
+  if (tool !== 'select') setTool('select');
+  mutate(() => {
+    Object.assign(deck, patch);
+    if (action === 'rename') return;
+    pathPicked = [];
+    selectedItemId = selectedConnectionId = slideVisit = undefined;
+    frameSet.clear();
+    const first = storySteps(deck)[0];
+    selectedStoryId = first?.id;
+    if (first?.target.type === 'frame') selectedFrameId = first.target.frameId;
+    inspectorTab = first ? 'stop' : 'frame';
+  });
+  storyList.scrollTop = 0;
+  notify('Active route · ' + activeRoute(deck).name);
+}
+function openRoutes() {
+  const source = deck;
+  manageRoutes(deck, (action, value) => source === deck ? changeRoute(action, value) : 'Reopen routes to use the current deck.',
+    () => exportOptions('pdf'));
+}
+byId('manage-routes').onclick = openRoutes;
+byId('active-route').onchange = e => {
+  const error = changeRoute('switch', e.target.value);
+  if (error) { routeChoices(e.target, deck); notify(error); }
+};
+
 function showBoard() {
   openMenu(false);
   if (!storySteps(deck).length) return notify('Add a story stop first.');
   if (tool !== 'select') setTool('select');
   const source = deck;
   openStoryboard({
+    route:activeRoute(deck).name, routes:openRoutes,
     story:deck.story, active:selectedStoryId ?? activeStop()?.id,
     snapshot:audienceSnapshot(), title:storyTitle, copy:repeatStop, icon, paint:paintView,
     commit(story, open, before) {
@@ -3390,7 +3468,7 @@ function insertDrawing(properties) {
     selectedFrameId = layer.id;
     selectedConnectionId = selectedStoryId = undefined;
     chooseItems([item]);
-  }, true, sameLayer ? item : undefined);
+  }, true, { appendedInk: sameLayer ? item : undefined });
 }
 
 function selectInk(inside) {
@@ -3418,7 +3496,7 @@ function eraseInk(ids) {
       frame.items = frame.items.filter(item => !ids.has(item.id));
       if (frame.free && !frame.items.length) clearFreeLayer(frame);
     }
-    for (const stop of storySteps(deck)) {
+    for (const stop of allRouteStops(deck)) {
       stop.effects = stop.effects.filter(effect => !ids.has(effect.itemId));
       stop.visibility = stop.visibility.filter(entry => !ids.has(entry.itemId));
       // Preserve timing, notes and links to a stop whose subject was erased.
@@ -3605,7 +3683,7 @@ const charts = setupCharts({
       const titleOf = objects => objects.find(item => item.groupId === groupId && item.id.startsWith('plot-title-'))?.text;
       const previousTitle = titleOf(frame.items);
       const nextTitle = titleOf(items);
-      for (const stop of storySteps(deck)) {
+      for (const stop of allRouteStops(deck)) {
         if (stop.automatic && stop.target.type === 'frame' && stop.target.frameId === frame.id &&
             nextTitle && stop.title === previousTitle) stop.title = nextTitle;
       }
@@ -3922,6 +4000,7 @@ viewport.addEventListener('pointermove', (event) => {
       entry.item.x = entry.x + moveX;
       entry.item.y = entry.y + moveY;
     }
+    if (paintTranslation(frame, drag.moving.map(entry => entry.item))) return;
   } else {
     drag.target.x = clamp(drag.x + moveX, -10000000, 10000000);
     drag.target.y = clamp(drag.y + moveY, -10000000, 10000000);
@@ -4353,7 +4432,7 @@ document.addEventListener('keydown', (event) => {
           x + w / 2 > source.w || y + h / 2 > source.h)) {
         finishPlacement(items.map(item => ({ item })));
       }
-    });
+    }, true, { translation: { frame: selectedFrame(), items } });
     return;
   }
   if (modifier && !event.altKey && (key === 'z' || (key === 'y' && !event.shiftKey))) {
@@ -4416,6 +4495,7 @@ new ResizeObserver(() => {
 // A hosted tab never reads or writes local project data.
 sharing = portable || demo ? {} : setupSharing({
   getDeck: () => deck,
+  getSource: () => library?.shareSource(),
   replaceRemote: loadProject,
   notify,
   getStopId: () => activeStop()?.id,
@@ -4429,6 +4509,10 @@ sharing = portable || demo ? {} : setupSharing({
   },
 });
 byId('share-deck').onclick = () => { openMenu(false); sharing.open(); };
+if (sharing.open) {
+  byId('share-now').hidden = false;
+  byId('share-now').onclick = byId('share-deck').onclick;
+}
 byId('history-open').onclick = () => {
   openMenu(false);
   if (library) openVersions({ api: library.versions, notify, icon });
@@ -4451,6 +4535,7 @@ if (demo) {
     try {
       library = await setupLibrary({
         initialDeck: deck, replaceLocal: loadProject, notify, download: downloadFile,
+        showHosted: sharing.showHosted,
         onError(message, name) {
           const reason = name === 'QuotaExceededError' ? 'Storage full'
             : name === 'TabConflictError' ? 'Tab conflict' : 'Autosave paused';

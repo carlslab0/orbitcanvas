@@ -37,7 +37,7 @@ export function printPlan(steps, indices, build = false) {
     : [{ index }]);
 }
 
-export function openExport({ snapshot, labels, index, exportPresentation, exportDeck, icon, initialFormat = 'pdf', mediaWarning, hosted }) {
+export function openExport({ snapshot, labels, index, exportPresentation, exportDeck, icon, initialFormat = 'pdf', mediaWarning, hosted, routeName }) {
   if (document.getElementById('export-dialog')) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog';
@@ -224,7 +224,8 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
   function refresh() {
     const key = format.value;
     const image = key === 'png', full = key === 'deck' || key === 'html';
-    el('hint').textContent = formats[key].help;
+    const scope = !routeName ? '' : key === 'deck' ? 'All routes · ' : 'Route · ' + routeName + ' · ';
+    el('hint').textContent = scope + formats[key].help;
     el('image').hidden = !image;
     el('video').hidden = !videoFile();
     if (videoFile()) checkCodec();

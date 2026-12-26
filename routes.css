@@ -1,0 +1,41 @@
+#route-bar {
+  display:flex; flex:none; gap:5px; padding:0 10px 9px;
+}
+#story-panel:has(#layers-view:not([hidden])) #route-bar { display:none; }
+#route-bar select, #route-bar button, #route-dialog :is(input,select) {
+  min-width:0; border:1px solid var(--rule); border-radius:8px;
+  color:var(--ink); background:white; padding:6px; font:inherit;
+}
+#route-bar select, #route-bar button {
+  min-height:32px; font-size:12px; font-weight:600;
+}
+#route-bar select { flex:1; text-overflow:ellipsis; }
+#route-bar select:disabled { opacity:1; background:var(--chrome); }
+#route-bar button { color:var(--accent-dark); padding-inline:9px; }
+#route-bar button:hover { background:var(--accent-soft); }
+#route-dialog { width:min(440px,94vw); padding:0; color:var(--ink); }
+#route-dialog .dialog-heading { padding:12px 18px; }
+#route-dialog .dialog-heading h2 { font-size:17px; }
+#route-close { font-size:22px; }
+#route-dialog :is(.route-content,form,label:not([hidden])) { display:grid; gap:14px; min-width:0; }
+#route-dialog .route-content { padding:18px; }
+#route-dialog label:not([hidden]) { gap:6px; font-size:13px; font-weight:600; }
+#route-dialog :is(input,select) { width:100%; min-height:39px; padding:9px; }
+#route-dialog p { margin:0; color:var(--muted); line-height:1.55; font-size:13px; }
+#route-dialog :is(#route-warning,#route-error) { color:#9b3417; }
+#route-error:empty { display:none; }
+.route-actions { display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.route-actions button {
+  min-height:38px; padding:8px 12px; border-radius:9px; font-size:13px;
+  background:white; border:1px solid var(--rule); font-weight:600;
+}
+.route-actions button:hover:not(:disabled) { border-color:var(--accent); }
+#route-dialog #route-save { background:var(--accent); color:white; }
+#route-dialog:has(#route-warning:not([hidden])) #route-save { background:#a9361d; }
+#storyboard #board-routes { color:var(--accent-dark); max-width:190px; }
+#board-routes span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+#board-routes span:first-child { flex:none; }
+@media (max-width:740px) {
+  #storyboard #board-routes { min-width:65px; max-width:95px; }
+  #board-routes span:first-child { display:none; }
+}
