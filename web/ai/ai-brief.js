@@ -16,17 +16,45 @@ export function pictureExclusion(text='') {
   return '';
 }
 
-// Distinguish a request for consistency from two common counterexamples:
-// "keep every slide short" and "a different illustration on every slide".
-export function repeatedDesign(text) {
-  const request = text.normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
-  const all = /\b(?:(?:every|each|all) (?:\w+ )?slides?|throughout|across the deck|jede[rn]? folie|allen? folien|durchgehend|überall)\b|全スライド/.test(request);
-  const same = /\b(?:same|uniform|consistent|identical|repeat|dasselbe|dieselbe|das gleiche|gleich\w*|einheitlich\w*|wiederhol\w*)\b/.test(request);
-  const mixed = /\b(?:different|distinct|new|varied|vary|abwechsel\w*|andere\w*|unterschiedlich\w*|verschieden\w*) (?:\w+ )?(?:layouts?|illustrations?|motifs?|artwork|icons?|motive?|illustrationen|bilder?)\b/.test(request);
-  const layout = /\b(?:layouts?|anordnung|folienlayout)\b|レイアウト/.test(request);
-  const art = /\b(?:artwork|motifs?|illustrations?|icons?|motive?|illustrationen|grafik)\b|イラスト/.test(request);
-  const lock = (same || all) && !mixed;
-  return {layout:lock && layout, art:lock && art};
+// A recurring subject can have a different layout on each slide, and vice versa.
+const all = /\b(?:(?:every|each|all) (?:\w+ )?slides?|throughout|across the deck|jede[rn]? folie|allen? folien|durchgehend|überall)\b|全スライド/;
+const same = /\b(?:same|uniform|consistent|identical|repeat|dasselbe|dieselbe|denselben|gleich\w*|einheitlich\w*|wiederhol\w*) (?:[\p{L}-]+ )?$/u;
+const mixed = /\b(?:different|distinct|new|varied|vary|abwechsel\w*|andere\w*|unterschiedlich\w*|verschieden\w*|(?:avoid|not|don['’]t)(?: us(?:e|ing))?(?: the)? same) (?:[\p{L}-]+ )?$/u;
+const art = /\b(?:artwork|motifs?|illustrations?|icons?|motive?|illustrationen|grafik|bilder?)\b|イラスト/;
+const layout = /\b(?:layouts?|anordnung|folienlayout)\b|レイアウト/;
+const aliases = {fuchs:'fox',straßenbahn:'tram',strassenbahn:'tram',blatt:'leaf',globus:'globe'};
+export function repeatedDesign(text,visuals=[]) {
+  const native = new RegExp('\\b('+[...visuals,...Object.keys(aliases)].join('|')+')\\b','g');
+  let fixedSpread = false, fixedVisual, varyArt = false, varyLayout = false;
+  for (const sentence of text.normalize('NFKC').toLowerCase().split(/[.!?;\n]/)) {
+    const line = sentence.trim().replace(/\s+/g,' ');
+    const every = all.test(line);
+    const spread = line.match(layout), illustration = line.match(art);
+    if (spread) {
+      const before = line.slice(0,spread.index);
+      varyLayout ||= mixed.test(before);
+      fixedSpread ||= every || same.test(before);
+    }
+    if (illustration) {
+      const before = line.slice(0,illustration.index);
+      varyArt ||= mixed.test(before);
+      if (every || same.test(before)) fixedVisual ||= 'auto';
+    }
+    for (const match of line.matchAll(native)) {
+      const before = line.slice(0,match.index), after = line.slice(match.index+match[0].length).trimStart();
+      // Avoid interpreting subject matter like "same target audience" as artwork.
+      const illustrated = after.search(art) === 0;
+      if (after && !illustrated && !/^(?:,|(?:on|for|as|across|throughout|auf|überall|and|with|but|mit|als|\w+ing)\b)/.test(after)) continue;
+      if (mixed.test(before)) continue;
+      const drawing = /(?:^|\b(?:use|show|draw|include|keep|zeig[et]?|nutze) )(?:a |the |ein\w* )?$/.test(before);
+      if (same.test(before) || every && (illustrated || drawing)) {
+        fixedVisual = aliases[match[0]] || match[0];
+        break;
+      }
+    }
+  }
+  const pinned = fixedVisual && !varyArt && !['text','art'].includes(pictureExclusion(text));
+  return {...fixedSpread && !varyLayout && {fixedSpread:true}, ...pinned && {fixedVisual}};
 }
 
 // Interpret style names only with a design cue. A gallery or a recording
@@ -35,14 +63,17 @@ const styleNames = {
   editorial:'magazine|magazin',gallery:'gallery|galerie',
   blueprint:'blueprint|bauplan',kinetic:'kinetic|dynamisch'
 };
+function styleCue(aliases) {
+  const term = '(?:'+aliases+')';
+  return '\\b(?:(?:style|stil|bildstil)[: ]+'+term+'|'+term+'[ -](?:style|look|stil))\\b';
+}
+const leadingStyle = new RegExp('^(?:(?:please|bitte) )?(?:(?:use|in|with|choose|im|nutze) )?(?:(?:the|a|den) )?'+
+  styleCue(Object.values(styleNames).join('|'))+'[.,: -]*(?:(?:to|and|und) )?');
 export function requestedDesign(text,themes) {
-  const source = text.normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
-  const direction = Object.entries(styleNames).find(([,aliases])=>{
-    const term = '(?:'+aliases+')';
-    return new RegExp('\\b(?:(?:style|stil|bildstil)[: ]+'+term+'|'+term+'[ -](?:style|look|stil))\\b').test(source);
-  })?.[0];
+  const source = text.normalize('NFKC').toLowerCase().trim().replace(/\s+/g,' ');
+  const direction = Object.entries(styleNames).find(([,aliases])=>new RegExp(styleCue(aliases)).test(source))?.[0];
   const theme = themes.find(name=>new RegExp('\\b(?:(?:use|in|choose|with) (?:the )?'+name+
     '|(?:theme|palette|farbschema|farbpalette|design)[: ]+'+name+
     '|'+name+'[ -](?:theme|palette|deck|farbschema|farbpalette))\\b','i').test(source));
-  return {direction,theme};
+  return {direction,theme,lead:source.replace(leadingStyle,'')};
 }

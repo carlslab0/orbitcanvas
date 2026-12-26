@@ -14,7 +14,7 @@ export function outlinePlan(outline, request = {}) {
   if (dense !== -1)
     throw Error(t('Split the details of slide') + ' ' + (dense+1) + ' ' + t('across more slides.'));
 
-  const plan = creativeDirection({...request, text:outline, table:null});
+  const plan = creativeDirection({...request, text:outline, table:null, localOutline:true});
   const specs = rows.map(() => ({}));
   directSlides(rows,specs,plan,outline);
   return {outline,specs,...plan};

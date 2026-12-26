@@ -50,9 +50,13 @@ const subjects = [
     'editorial','Editorial',['layers','architecture','bloom','spark','landscape']]
 ];
 const subjectOf = text => subjects.find(([pattern])=>pattern.test(text));
-function suggestedArc({text,table,style,audience},variation) {
+function suggestedArc({text,table,style,audience},variation,lead) {
   // An explicit instruction outweighs a topic word, e.g. "explain rocket launches".
-  if (/^\s*(?:please |bitte )?(?:explain|erklär(?:e|en)?)\b(?!\s+how to\b)/i.test(text)) return 'explain';
+  const task = lead.replace(/^(?:please|bitte) /,'');
+  if (/^(?:explain|erklär(?:e|en)?)\b(?! how to\b)/.test(task)) return 'explain';
+  if (/^(?:investigate|analy[sz]e|untersuche|analysiere)\b/.test(task)) return 'investigate';
+  if (/^(?:tell the story of|erzähle die geschichte)\b/.test(task)) return 'journey';
+  if (/^(?:pitch|persuade|convince|überzeuge)\b/.test(task)) return 'pitch';
   if (/\b(debate|versus|vs\b|compar|pros and cons|trade-?offs|vergleich|vor-? und nachteile)|比較/i.test(text)) return 'debate';
   if (/\b(workshop|hands.on|tutorial|how to|step.by.step|practice|taller|atelier|anleitung|schritt[- ]für[- ]schritt)|手順|実習/i.test(text)) return 'workshop';
   if (/\b(pitch|persuad|convince|fundrais|propos|launch|recommend|convaincre|convencer)|(?:^|[^\p{L}])überzeug(?:e|en)?\b|提案/iu.test(text)) return 'pitch';
@@ -88,7 +92,9 @@ export function creativeDirection(request, proposal = {}) {
   const {text=''} = request;
   const variation = validVariation(request.variation) ? request.variation : 0;
   const pick = (key,fallback) => controls[key].includes(request[key]) && request[key] !== 'auto' ? request[key] : fallback;
-  const narrative = pick('narrative',suggestedArc(request,variation));
+  const brief = request.localOutline ? '' : text;
+  const named = requestedDesign(brief,themes);
+  const narrative = pick('narrative',suggestedArc(request,variation,named.lead));
   const creativity = pick('creativity',defaults.creativity);
   const topic = subjectOf(text);
   const preferred = topic?.[1] || byArc[narrative];
@@ -99,7 +105,6 @@ export function creativeDirection(request, proposal = {}) {
     balanced:[preferred,secondary,preferred,alternatives.findLast(d=>d !== secondary)],
     bold:[preferred,...alternatives]
   }[creativity];
-  const named = requestedDesign(text,themes);
   const direction = pick('direction',named.direction || cycle[variation % cycle.length]);
   const suggestions = Array.isArray(proposal) ? proposal : proposal?.slides;
   const repeated = templateReply(suggestions);
@@ -110,10 +115,10 @@ export function creativeDirection(request, proposal = {}) {
     topic && direction === preferred ? topic[2] : visualStyles[direction][0];
   const preserve = creativity === 'restrained' || !stockArt;
   const theme = pick('theme',named.theme || (preserve && themes.includes(proposal?.theme) ? proposal.theme : palette));
-  const explicit = /\b(?:radial(?:e[rsnm]?)?|hub[- ]and[- ]spoke|sternförmig\w*)\b/iu.test(text) ? 'radial' :
-    /\b(?:timeline|zeitstrahl)\b/i.test(text) ? 'timeline' :
-    /\b(?:in (?:a |one )?row|in einer reihe|row layout)\b/i.test(text) ? 'row' :
-    /\b(?:zoom map|map layout|topic map|themenkarte)\b/i.test(text) ? 'map' : null;
+  const explicit = /\b(?:radial(?:e[rsnm]?)?|hub[- ]and[- ]spoke|sternförmig\w*)\b/iu.test(brief) ? 'radial' :
+    /\b(?:timeline|zeitstrahl)\b/i.test(brief) ? 'timeline' :
+    /\b(?:in (?:a |one )?row|in einer reihe|row layout)\b/i.test(brief) ? 'row' :
+    /\b(?:zoom map|map layout|topic map|themenkarte)\b/i.test(brief) ? 'map' : null;
   const linear = ['debate','pitch'].includes(narrative);
   const preferredPath = narrative === 'journey' ? 'timeline' : linear ? 'row' : 'map';
   const paths = creativity === 'restrained' ? [preferredPath] :
@@ -124,6 +129,7 @@ export function creativeDirection(request, proposal = {}) {
   const proposalPath = ['row','map','timeline','radial'].includes(proposal?.arrangement) && !repeated && proposal.arrangement;
   const arrangement = explicit || proposalPath || suggested;
   return {direction,variation,theme,arrangement,narrative,creativity,
+    ...repeatedDesign(brief,visuals.slice(1)),
     angleIndex:validVariation(request.angleIndex) ? request.angleIndex%3 : variation%3,
     audience:pick('audience','auto'),density:pick('density','auto'),pace:pick('pace','auto')};
 }
@@ -156,11 +162,13 @@ export function directionPrompt(plan,count,compact=false) {
     'Where supported, focus on ' + angle + '.',
     'Creativity (' + creativity + '): ' + choices[variation % choices.length] + ' ' + densityGuide[density],
     'Avoid generic titles, filler and invented facts. ' + visualStyles[direction][1],
+    ...plan.fixedVisual && plan.fixedVisual !== 'auto' ? ['Use the '+plan.fixedVisual+' illustration on each illustrated slide.'] : [],
     ...compact ? [] : [
       'Visual direction: ' + direction + '. Use theme ' + theme + ' and arrangement ' + arrangement + '.',
       'Make every title specific to the subject. Notes add a speaker cue or a bridge to the next idea. ' +
         (density === 'minimal' ? 'Keep supporting detail in notes.' : density === 'detailed' ? 'Use notes to explain reasoning and caveats.' : ''),
-      'Vary layouts by meaning. Use comparisons for two alternatives, processes for ordered actions, diagrams for related parts. Give key turns visual space. Keep the closing specific to the opening.'
+      plan.fixedSpread ? 'Keep the requested layout consistent.' :
+        'Vary layouts by meaning. Use comparisons for two alternatives, processes for ordered actions, diagrams for related parts. Give key turns visual space. Keep the closing specific to the opening.'
     ]
   ].join('\n');
 }
@@ -193,13 +201,11 @@ const motionCues = [
 // Repair missing or repetitive visual choices once, before review. Work only
 // with validated specs. Never turn prose into quotes, statistics or list items.
 export function directSlides(rows,specs,plan,text) {
-  const {direction,variation,creativity,narrative} = plan;
+  const {direction,variation,creativity,narrative,fixedSpread,fixedVisual} = plan;
   const family = subjectOf(text)?.[3] || motifs[direction];
   const repeated = templateReply(specs);
   const sameArt = specs.length >= 3 && specs.every(spec=>spec.visual === specs[0].visual);
-  const uniform = repeatedDesign(text);
-  if (uniform.layout) plan.fixedSpread = true;
-  const pinned = uniform.art && (specs.find(spec=>spec.visual && spec.visual !== 'auto')?.visual || family[0]);
+  const pinned = fixedVisual === 'auto' ? specs.find(spec=>spec.visual && spec.visual !== 'auto')?.visual || family[0] : fixedVisual;
   // Only a deck-wide, untimed default is a candidate. Auto resolves the
   // actual entrance after layout repairs, including any later author edits.
   const repeatedEntrance = specs.length >= 3 && ['fade','rise'].includes(specs[0].animation) &&
@@ -208,7 +214,7 @@ export function directSlides(rows,specs,plan,text) {
   const stockTravel = repeated && specs.every(spec=>spec.transition === 'smooth' && !spec.motionPlan) &&
     !motionCues.some(pattern=>pattern.test(text)) && !/\b(?:camera|kamerafahrt|kamera|smooth|sanft)\b/i.test(text);
   const recent = [];
-  let pause = !specs.some(spec=>spec.layout === 'statement') && !uniform.layout && !uniform.art && rows.length >= 5;
+  let pause = !specs.some(spec=>spec.layout === 'statement') && !fixedSpread && !pinned && rows.length >= 5;
   rows.forEach(({title,chapter,frame},i)=>{
     const spec = specs[i], count = spec.points?.length || 0;
     if (repeatedEntrance) spec.animation = 'auto';
@@ -226,12 +232,12 @@ export function directSlides(rows,specs,plan,text) {
     const stage = stages.includes(spec.layout);
     const valid = count >= 2 && count <= 4 && (spec.layout !== 'comparison' || count === 2);
     if (stage && !valid) spec.layout = undefined;
-    const repeatedArt = repeated && !uniform.layout && imageLayouts.includes(spec.layout);
+    const repeatedArt = repeated && !fixedSpread && imageLayouts.includes(spec.layout);
     if ((!spec.layout || repeatedArt) && count >= 2 && !spec.imageProposed) spec.layout = pointLayout(count,topic,narrative);
     const art = imageLayouts.includes(spec.layout);
     const outOfPlace = spec.layout === 'hero' && i > 0 || spec.layout === 'closing' && i < rows.length-1;
     const run = spec.layout === 'editorial' && chapter && i > 0 && specs[i-1].layout === 'editorial';
-    if (!spec.layout || (art && !uniform.layout && (repeated || outOfPlace || run))) {
+    if (!spec.layout || (art && !fixedSpread && (repeated || outOfPlace || run))) {
       if (!i) spec.layout = direction === 'editorial' && variation % 2 ? 'editorial' : 'hero';
       else if (i === rows.length-1) spec.layout = direction === 'gallery' && variation % 2 ? 'section' : 'closing';
       else if (chapter) spec.layout = 'section';
