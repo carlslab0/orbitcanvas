@@ -96,11 +96,11 @@
 
 #ai-tour-panel { margin-top:10px; padding:6px 10px; border-radius:9px; background:#f6f6fc; }
 #ai-tour-summary { padding-left:6px; font-size:12px; font-weight:500; color:var(--accent-dark); }
-#orbit-ai #ai-tour-panel label {
+#orbit-ai #ai-tour-panel :is(.ai-tour-controls,#ai-tour-choices) label {
   display:flex; align-items:center; gap:8px; min-height:32px;
   font-weight:490; cursor:pointer; padding:4px; overflow-wrap:anywhere;
 }
-#orbit-ai #ai-tour-panel input { width:16px; height:16px; flex:none; margin:0; }
+#orbit-ai #ai-tour-panel input[type=checkbox] { width:16px; height:16px; flex:none; margin:0; }
 #ai-tour-choices:not(:empty) { max-height:158px; overflow:auto; margin:8px 0 0; padding:4px; border-radius:6px; background:white; }
 #ai-tour-choices label:has(:checked) { background:#f1eeff; border-radius:6px; }
 #orbit-ai #ai-tour-panel p { margin:4px 0; }
@@ -123,3 +123,22 @@
 #orbit-ai #ai-outline > label { display:block; margin-top:14px; }
 #orbit-ai #ai-outline textarea { line-height:1.55; }
 #ai-source-count { font-size:12px; color:#545978; }
+
+#orbit-ai #ai-arrangements { margin:10px 0; gap:5px; }
+#ai-arrangements legend { margin-bottom:5px; }
+#ai-arrangements label { min-width:0; }
+#ai-arrangements span {
+  display:block; background:white; border:1px solid var(--rule); border-radius:8px;
+  padding:6px 2px; font-size:11px; text-align:center; color:#4d5674;
+}
+#ai-arrangements svg { display:block; margin:0 auto 4px; height:32px; width:100%; }
+#ai-arrangements input:checked + span {
+  border-color:var(--accent); color:var(--accent-dark); background:#efedff;
+  box-shadow:inset 0 0 0 1px var(--accent);
+}
+@media (max-width:400px) {
+  #orbit-ai #ai-arrangements { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (forced-colors:active) {
+  #ai-arrangements input:checked + span { outline:3px double Highlight; outline-offset:-4px; }
+}

@@ -2,7 +2,7 @@ import { t } from '../i18n/index.js';
 import { animateVisit, maxStagger, pathEntrances, visitBuilds, visitChoices, visitLimits, visitSettings } from './ai-animation.js';
 import { cameraFlight, storySteps, viewForStop } from '../core/story.js';
 import { objectsInStop, timelineForStop, visibilityAt } from '../core/animation.js';
-import { motionReduced, paintEffects, paintView, stageCamera, stageFlight } from '../present/playback.js';
+import { controlMotion, motionReduced, paintEffects, paintView, stageCamera, stageFlight } from '../present/playback.js';
 import { createBlankDeck, parseDeck } from '../core/model.js';
 import { prepareChapters, layoutChapters, assembleChapters } from '../story/chapters.js';
 import { activeRoute } from '../story/routes.js';
@@ -226,16 +226,24 @@ function editFields(host,row,update) {
   host.append(details);
 }
 
+function watchMotion(dialog,change) {
+  const system = matchMedia('(prefers-reduced-motion: reduce)');
+  system.addEventListener('change',change);
+  dialog.addEventListener('close',()=>system.removeEventListener('change',change),{once:true});
+}
+
 // Preview on a fixed 16:9 presentation stage, scaled into the dialog. This
 // preserves the player's padding, zoom limits, visit poses and camera curve.
 function previewPlayer(dialog,panel,caption,deck,renderScene) {
   const stage = panel.firstElementChild;
   const width = 1280, height = 720;
-  let world, timer, destination;
+  let world, timer, destination, preferenceChanged;
+  watchMotion(dialog,()=>preferenceChanged?.());
   function fit() {
     stage.style.transform = 'scale(' + panel.clientWidth/width + ')';
   }
   function stop(settle=false) {
+    preferenceChanged = undefined;
     clearTimeout(timer);
     world?.getAnimations({subtree:true}).forEach(a=>a.cancel());
     if (settle && destination) paintView(stage,destination,destination.effects.length,width,height);
@@ -265,19 +273,22 @@ function previewPlayer(dialog,panel,caption,deck,renderScene) {
     const from = view(previous), to = view(row.next);
     destination = to;
     const move = row.next.transition;
-    const reduced = motionReduced(world);
+    let reduced = motionReduced(world);
     const opening = row.draft && !previous;
     const fly = !opening && move.travel !== 'cut' && !reduced;
     const stepBuilds = !reduced || row.draft;
     const total = to.effects.reduce((sum,cue)=>sum+cue.length,0);
     const camera = move.travel === 'custom' ? 'smooth' : move.travel || 'direct';
-    caption.textContent = (opening ? t('Opening stop') : (row.from ? t('From stop {0}',row.position-1) : t('From overview')) +
+    const description = (opening ? t('Opening stop') : (row.from ? t('From stop {0}',row.position-1) : t('From overview')) +
       ' · ' + t(camera + ' camera') + (move.travel === 'cut' ? '' : ' · ' + move.duration + ' ms')) +
-      ' · ' + count(total,'effect') + ' · ' + count(to.effects.length,'click') +
-      (reduced ? t('. Reduced motion is on.') : '') +
-      (row.groups?.length === 0 ? (' ' + t('Camera only. No editable objects here.')) : '') +
+      ' · ' + count(total,'effect') + ' · ' + count(to.effects.length,'click');
+    const notes = (row.groups?.length === 0 ? (' ' + t('Camera only. No editable objects here.')) : '') +
       (pathEntrances.includes(row.settings?.animation) && row.next.effects.some(e=>e.motion === 'wipe') ?
         (' ' + t('At a tight edge, a wipe replaces the path.')) : '');
+    function describe() {
+      caption.textContent = description + (reduced ? t('. Reduced motion is on.') : '') + notes;
+    }
+    describe();
     if (fly) {
       paintView(stage,from,from.effects.length,width,height);
       const start = stageCamera(from,width,height);
@@ -296,6 +307,16 @@ function previewPlayer(dialog,panel,caption,deck,renderScene) {
         timer = setTimeout(build,reduced ? 600 : duration+130);
       } else if (done) timer = setTimeout(done,850);
     }
+    preferenceChanged = () => {
+      reduced = motionReduced(world);
+      describe();
+      // Settle just the active flight or cue. Keep the next click at its
+      // original boundary, without waiting out a long animation delay.
+      if (reduced && controlMotion(world,'finish') != null) {
+        clearTimeout(timer);
+        timer = setTimeout(build,600);
+      }
+    };
     if (fly) timer = setTimeout(build,move.duration+80); else build();
   }
   function reset() {
@@ -311,6 +332,10 @@ function previewPlayer(dialog,panel,caption,deck,renderScene) {
 export function setupDraftPlayback(dialog,el,renderFrame) {
   const deck = createBlankDeck(), panel = el('draft-player'), button = el('play-draft');
   const editing = ['preview','prev','forward','slide-index','draft-settings'].map(el);
+  const preview = el('preview');
+  watchMotion(dialog,()=>{
+    if (motionReduced(preview)) controlMotion(preview,'finish');
+  });
   const player = previewPlayer(dialog,panel,el('draft-progress'),deck,()=>{
     const world = document.createElement('div');
     for (const frame of deck.frames) {

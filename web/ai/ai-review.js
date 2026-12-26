@@ -124,6 +124,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       pictures.update(rows,plan,index);
       looks.update({plan,index,rows,options,slides});
       const visits = tour.update(slides,rows,plan,options);
+      const arrangement = tour.placement(presentationStyle,defaults.arrangement);
       fit();
       el('prev').disabled = index === 0;
       el('forward').disabled = index === rows.length-1;
@@ -194,7 +195,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
         (' ' + t('short points for this layout.')) : metric && slide.layout !== 'metric' ?
         t('Several labels match. Showing the full chart until you choose a value.') : '';
       error('');
-      return {slides, theme, motion, presentationStyle, tour:visits, palette:designPalette(theme), arrangement:defaults.arrangement};
+      return {slides, theme, motion, presentationStyle, tour:visits, palette:designPalette(theme), arrangement};
     } catch (reason) {
       preview.replaceChildren();
       pictures.invalidate();
@@ -308,7 +309,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       warning.textContent = mismatch ? t('Requested {0} slides, received {1}. Review the outline before applying.',mismatch.requested,mismatch.returned)
         + (request.autoImages ? ' ' + t('Automatic images skipped.') : '') : '';
       looks.start(plan);
-      tour.start();
+      tour.start(plan);
       el('draft-timing').open = false;
       el('illustrate').open = false;
       el('delivery').value = request.presentationStyle || 'auto';

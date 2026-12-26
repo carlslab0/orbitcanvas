@@ -35,6 +35,8 @@ def preview_stops(page, count):
 def story_path(page, original):
     page.select_option('#ai-delivery', 'zoom')
     page.click('#ai-tour-panel > summary')
+    page.click('#ai-arrangements input[value=radial] + span')
+    expect(page.locator('#ai-arrangements input[value=row] + span')).to_be_hidden()
     closeups = page.locator('#ai-closeups')
     wide = page.locator('#ai-wide-chapters')
     summary = page.locator('#ai-tour-summary')
@@ -70,6 +72,7 @@ def story_path(page, original):
     page.select_option('#ai-destination', 'current')
     page.click('#ai-next')
     expect(page.locator('#chapters-summary')).to_contain_text('3 extra stops')
+    expect(page.locator('#chapters input[value=radial]')).to_be_checked()
     page.click('#chapters-back')
     expect(comparison).not_to_be_checked()
     expect(summary).to_have_text('1 close-up · Chapter pullbacks')
@@ -82,6 +85,9 @@ def story_path(page, original):
     assert [s['target']['type'] for s in stops] == [
         'frame', 'frame', 'frame', 'object', 'wide', 'frame', 'frame', 'frame', 'wide']
     frames = approved['frames'][-5:]
+    hub = approved['frames'][-6]
+    assert frames[0]['y'] < hub['y'] < frames[-1]['y']
+    assert frames[0]['x'] > hub['x'] > frames[-1]['x']
     point, = [item for item in frames[1]['items'] if item.get('text') == 'Cover lightly']
     assert stops[3]['target'] == dict(type='object', frameId=frames[1]['id'], itemId=point['id'])
     assert planting['children'][-1]['target']['frameIds'] == [f['id'] for f in frames[:2]]

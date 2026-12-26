@@ -1,3 +1,4 @@
+import { radialLayout } from './radial-layout.js';
 import { chapterCameraStops } from './camera-stops.js';
 import { t } from '../i18n/index.js';
 import { newFrame, newItem, newSection, newStop, newConnection, makeId } from '../core/model.js';
@@ -158,6 +159,8 @@ export function layoutChapters(deck, rows, mode, design) {
   const columnWidth = Math.max(960, ...rows.map(r => r.frame.w));
   const dx = columnWidth + 130;
   const dy = Math.max(540, ...rows.map(r => r.frame.h)) + 130;
+  const radial = mode === 'radial' && radialLayout(groups,{left,top:bounds.y,dx,dy});
+  const branching = mode === 'map' || radial;
   const hubs = [], frames = [], edges = [];
   const connect = (a, b) => {
     if (!deck.connections.some(link => link.from === a.id && link.to === b.id))
@@ -167,14 +170,15 @@ export function layoutChapters(deck, rows, mode, design) {
   groups.forEach((group, i) => {
     if (!linear && i % 6 === 0) {
       const hub = overview(groups.slice(i, i + 6), i, palette, zoom);
-      const slot = mode === 'map' ? i + (Math.min(groups.length - i, 6) - 1) / 2 : index++;
-      Object.assign(hub, { x: left + slot * dx, y: bounds.y });
-      if (zoom) {
-        hub.x += (columnWidth - hub.w) / 2;
-        if (hubs.length) connect(hubs.at(-1), hub);
+      if (radial) Object.assign(hub,radial.hubs[hubs.length]);
+      else {
+        const slot = branching ? i + (Math.min(groups.length - i, 6) - 1) / 2 : index++;
+        hub.x = left + slot * dx + (zoom ? (columnWidth - hub.w) / 2 : 0);
+        hub.y = bounds.y;
       }
+      if ((zoom || radial) && hubs.length) connect(hubs.at(-1),hub);
       hubs.push(hub);
-      if (mode !== 'map') previous = hub;
+      if (!branching) previous = hub;
     }
     group.rows.forEach((row, j) => {
       const frame = { ...row.frame };
@@ -183,12 +187,13 @@ export function layoutChapters(deck, rows, mode, design) {
         const eyebrow = {...frame.headings.eyebrow, x:10, y:8, width:72, size:14};
         frame.headings = {...frame.headings, eyebrow};
       }
-      if (!row.pinned) {
+      if (radial && !row.pinned) Object.assign(frame,radial.frames[frames.length]);
+      else if (!row.pinned) {
         frame.x = left + (mode === 'map' ? i : index) * dx;
         frame.y = bounds.y + dy * (mode === 'map' ? j + 1 : mode === 'row' ? 0 : (index % 2 ? .5 : -.5));
       }
       frames.push(frame);
-      if (mode === 'map' && !j) previous = hubs.at(-1);
+      if (branching && !j) previous = hubs.at(-1);
       if (mode !== 'row') connect(previous, frame);
       previous = frame;
       index++;
@@ -279,6 +284,7 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
         <h3 id="chapters-style" hidden></h3>
         <fieldset><legend>${t('Canvas layout')}</legend>
           <label><input type="radio" name="arrangement" value="map" checked>${t('Map')}</label>
+          <label><input type="radio" name="arrangement" value="radial">${t('Radial')}</label>
           <label><input type="radio" name="arrangement" value="row">${t('Row')}</label>
           <label><input type="radio" name="arrangement" value="timeline">${t('Timeline')}</label></fieldset>
         <svg role="img" aria-label="${t('Preview of slide positions')}" id="chapters-sketch"></svg>
@@ -312,12 +318,12 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
     plan = layoutChapters(deck, rows, mode, design);
     sketch(el('sketch'), plan);
     const count = plan.groups.length;
-    const caption = count + (count === 1 ? ' chapter' : ' chapters') + ' · ' + rows.length +
-      (rows.length === 1 ? ' slide' : ' slides') + (plan.hubs.length ? ' · ' + plan.hubs.length +
+    const caption = t(count === 1 ? '{0} chapter' : '{0} chapters',count) + ' · ' +
+      t(rows.length === 1 ? '{0} slide' : '{0} slides',rows.length) + (plan.hubs.length ? ' · ' + plan.hubs.length +
       (plan.hubs.length === 1 ? (' ' + t('linked overview')) : (' ' + t('linked overviews'))) : '');
     const stops = plan.extraStops && [...plan.extraStops.values()].flat().length;
     el('summary').textContent = caption + (stops ? ' · ' + t(stops === 1 ? '{0} extra stop' : '{0} extra stops',stops) : '');
-    el('sketch').setAttribute('aria-label', plan.mode + ' preview. ' + caption);
+    el('sketch').setAttribute('aria-label', t('Preview of slide positions') + ' · ' + t(plan.mode[0].toUpperCase()+plan.mode.slice(1)) + ' · ' + caption);
     apply.disabled = rows.some(row => row.chapter != null && !row.chapter.trim());
   }
 

@@ -142,6 +142,7 @@ const assets = [
   './story/navigator.js',
   './story/pace.css',
   './story/pace.js',
+  './story/radial-layout.js',
   './story/routes.css',
   './story/routes.js',
   './story/storyboard.css',

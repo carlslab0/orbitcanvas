@@ -8,7 +8,7 @@ export function stylePrompt(style) {
 
 export function styleDesign(style, plan = {}) {
   const theme = plan.theme || 'Studio';
-  if (style === 'zoom') return {arrangement:'map', motion:'Cinematic', theme};
+  if (style === 'zoom') return {arrangement:plan.arrangement === 'radial' ? 'radial' : 'map', motion:'Cinematic', theme};
   if (style === 'slides') return {arrangement:'row', motion:'Subtle', theme};
   return {arrangement:plan.arrangement || 'map', motion:plan.motion ?? 'Subtle', theme};
 }

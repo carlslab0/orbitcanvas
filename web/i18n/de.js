@@ -1,5 +1,8 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  '{0} chapters': '{0} Kapitel',
+  '{0} chapter': '{0} Kapitel',
+  'Radial': 'Radial',
   'Full chart': 'Gesamtes Diagramm',
   'Highlight a value': 'Einen Wert hervorheben',
   'Several labels match. Showing the full chart until you choose a value.': 'Mehrere Beschriftungen passen. Bis Sie einen Wert auswählen, wird das ganze Diagramm angezeigt.',
