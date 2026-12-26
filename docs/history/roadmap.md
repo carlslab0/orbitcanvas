@@ -67,30 +67,30 @@ This archive records the early milestones through 0.30. Commands and paths refer
 | Draft roadmap | Complete | Five scoped updates, version tags, data migrations, and test handoffs above |
 | Independent plan review | Complete | Story and editor architecture, presenter exports and collaboration, and release QA reviewed. Folded in migration recovery, deterministic replay, audience data filtering, Git history and tag verification, and test fixtures. |
 | Update 1 candidate | Ready for review | `v0.2.0-rc.1` · 17 Chromium checks passed · Archived preview |
-| Update 1 acceptance | Complete | User asked to continue. Local `v0.2.0` points to the exact tested candidate. The verified GitHub source remains on `update/independent-story-stops`. |
+| Update 1 acceptance | Complete | User asked to continue. Local `v0.2.0` points to the exact tested candidate. The verified GitHub source is at commit [`13f7b16e`](https://github.com/carlslab0/orbitcanvas/commit/13f7b16e273c1e3766981857f906391243c8b4ff). |
 | Update 2 candidate | Ready for review | `v0.3.0-rc.1` · 20 Chromium checks · Archived preview |
 | Update 2 acceptance | Complete | User requested continuation. Local v0.3.0 matches v0.3.0-rc.1 at 94e4e05. |
-| Update 3 release | Complete | v0.4.0 on update/creative-editing. |
+| Update 3 release | Complete | v0.4.0 at commit [`09d3ed2c`](https://github.com/carlslab0/orbitcanvas/commit/09d3ed2c909de077f32a98f0b9d2caa880133958). |
 | Update 4 release | Complete | v0.5.0 · 23 editor checks and 4 presenter/export checks |
 | Update 5 release | Complete | v0.6.0 · library, hosted sharing and comments |
 
 ### Update 1 resume notes
 
-- Check out the candidate using the `v0.2.0-rc.1` tag or the verified `update/independent-story-stops` GitHub branch. Start it with `python3 serve.py --bind 0.0.0.0 --port 3000`.
+- Check out the candidate using the `v0.2.0-rc.1` tag or commit [`13f7b16e`](https://github.com/carlslab0/orbitcanvas/commit/13f7b16e273c1e3766981857f906391243c8b4ff). Start it with `python3 serve.py --bind 0.0.0.0 --port 3000`.
 - Use `python3 tests/smoke.py http://localhost:3000/` with Playwright Chromium installed. The smoke suite includes a v1 deck fixture with anchored overviews, an arrow, and an embedded image. The v1 autosave remains at `orbit.deck.v1`. The current release uses `orbit.deck.v2`, and the project menu offers recovery for unreadable data.
 - In the webview, choose **Add stop → Canvas region**, draw a rectangle, and choose **Save region**. Add an **Object** stop after selecting or inserting a shape. Use **Duplicate stop** on the Stop tab to revisit a view. Create a **Section** and place a stop inside it, then use **Present** and step backward and forward.
 - The user asked to continue. The local accepted tag is `v0.2.0`.
 
 ### Update 2 resume notes
 
-- Check out `v0.3.0-rc.1` from its Git bundle or use the verified `update/object-animations` GitHub branch. Start it with `python3 serve.py --bind 0.0.0.0 --port 3000`.
+- Check out `v0.3.0-rc.1` from its Git bundle or use commit [`609179e3`](https://github.com/carlslab0/orbitcanvas/commit/609179e3720c6bfca5d634f7d6de102af38306d9). Start it with `python3 serve.py --bind 0.0.0.0 --port 3000`.
 - Use `python3 tests/smoke.py http://localhost:3000/` with Playwright Chromium installed. Version 1 and 2 browser saves stay in their original keys. The candidate writes to `orbit.deck.v3`. Its portable JSON format is version 3.
 - Add a text box and arrow, select a stop, then choose **Animate**. Add effects and preview them. Use Next and Previous to move through effects, then use the map to jump back. Choose **Help** to find instructions and return to the editor.
 - The candidate was accepted for continuation. Git transport still lacks access for publishing tags. Automatic approval review also rejected moving the shared default branch. The candidate branch and local bundle preserve the tested code and checkpoints.
 
 ### Update 3 resume notes
 
-- Check out the local tag `v0.4.0-rc.1` from the bundle or use GitHub branch `update/creative-editing`. Run `python3 serve.py --bind 0.0.0.0 --port 3000` and `python3 tests/smoke.py http://localhost:3000/`. The Archived preview uses that port.
+- Check out the local tag `v0.4.0-rc.1` from the bundle or use commit [`09d3ed2c`](https://github.com/carlslab0/orbitcanvas/commit/09d3ed2c909de077f32a98f0b9d2caa880133958). Run `python3 serve.py --bind 0.0.0.0 --port 3000` and `python3 tests/smoke.py http://localhost:3000/`. The Archived preview uses that port.
 - The editor saves to `orbit.deck.v4` and leaves v1 through v3 in place. Export JSON before switching versions. The legacy fixture and animation round-trip tests are in tests/smoke.py.
 - Select a frame, choose Process, then use Multi to select the three labels. Drag, undo, align, duplicate and lock. Select a single label to copy its style. Try cropping an image and resetting it. Help covers each step.
 - After webview acceptance, tag the exact accepted build as v0.4.0 and start presenter tools. For revisions increment the candidate suffix.
@@ -101,7 +101,7 @@ The user requested completing all remaining updates without further pauses. Loca
 
 ### Update 5 release
 
-Use `v0.6.0` from the complete Git bundle or the GitHub branch `update/library-sharing`. The previous release is on `update/presenter`. Release tags are local and included in the bundle. The default branch remains unchanged.
+Use `v0.6.0` from the complete Git bundle or commit [`c0d4f18d`](https://github.com/carlslab0/orbitcanvas/commit/c0d4f18d0c8a644d95e9d395c4073eb6cf406cfe). The previous release is at commit [`93f157d5`](https://github.com/carlslab0/orbitcanvas/commit/93f157d577108ac6758bc9e1f803d94893085ffd). The bundle includes both local release tags.
 
 - Start the private Cloud preview in /workspace/orbit with `python3 serve.py --bind 0.0.0.0 --port 3000 --db /workspace/orbit-private/decks.sqlite3`. Use a separate database on port 3002 for collaboration tests.
 - Run the commands in README.md. The fixtures cover legacy migration, independent user contexts, offline conflicts and revoking active sessions. Library version 1 stores version 5 decks. Export JSON backups before rolling back to any pre-library build.
@@ -114,7 +114,7 @@ Free objects share a transparent layer in deck version 6. Their positions use wo
 
 ### Creative Studio · v0.8.0
 
-Resume on branch `update/creative-studio` or from the v0.8.0 tag in the Git bundle. Deck schema 7 reads v1–6. Export a backup before using an older editor.
+Resume from commit [`4685a4ed`](https://github.com/carlslab0/orbitcanvas/commit/4685a4edb924f3c5ee0032957ea5c30f17357465) or from the v0.8.0 tag in the Git bundle. Deck schema 7 reads v1–6. Export a backup before using an older editor.
 
 | Milestone | Implemented | Regression check |
 | --- | --- | --- |
@@ -138,7 +138,7 @@ Schema 8 stores formatting runs with UTF-16 offsets. Browser imports retain vers
 
 ### Explore and reuse · v0.10.0
 
-Branch `update/interactive-presenting` keeps deck schema 8. The local v0.10.0 tag can be checked out from the Git bundle.
+Commit [`e53b6cc5`](https://github.com/carlslab0/orbitcanvas/commit/e53b6cc5c2ad3c9a11979580cc870f04748f6d11) keeps deck schema 8. The local v0.10.0 tag can be checked out from the Git bundle.
 
 | Milestone | Delivered | Check |
 | --- | --- | --- |
@@ -157,7 +157,7 @@ Deck version 8 is unchanged. The optional region field `fit` allows tighter zoom
 
 ### Motion and presenting · v0.12.0
 
-Integration branch `update/animation-sequences`. See [release notes](../releases.md) for migration and scope. No file migration or database version change is required.
+Integration commit [`2412e4e5`](https://github.com/carlslab0/orbitcanvas/commit/2412e4e592303a2fe8961a82a170c6e080ca23fa). See [release notes](../releases.md) for migration and scope. No file migration or database version change is required.
 
 | Milestone | Delivered | Regression checks |
 | --- | --- | --- |

@@ -24,6 +24,12 @@ Run `python3 serve.py` from the checkout with Python 3.11 or newer. Open [the lo
 | [examples/](../examples/) | Generate editable sample projects | [Bloom](../examples/bloom.mjs) |
 | [tests/](../tests/) | [JavaScript](../tests/js/), [Python](../tests/python/) and [browser scenarios](../tests/browser/) | [Test guide](testing.md) |
 
+## Branches and releases
+
+Keep `main` as the only permanent branch. Start each change from the latest `main` and open a pull request from a short-lived branch. GitHub deletes the source branch after merge when repository rules allow it. For direct merges, verify the branch has no commits outside `main` and no open pull requests before deleting it.
+
+Tag the exact commit that passed the [release checks](testing.md) with its version, such as `v0.40.0`. Keep published tags fixed. Link to a tag or commit when documenting a past build.
+
 ## Add a feature
 
 1. Place the behavior and its styles together in the relevant folder. Keep the editor entry point focused on wiring events and shared state. For a small example, see [offline status](../web/files/offline-status.js) and its [tests](../tests/js/offline_status.mjs).
