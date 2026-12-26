@@ -289,6 +289,10 @@ def text_only(page, mock, original):
     expect(page.locator('#ai-slide-review')).to_be_visible()
     assert 'imagePrompt' not in mock.prompts[-1]
     expect(page.locator('#ai-picture-plan')).to_be_hidden()
+    page.click('#ai-compare-looks')
+    page.click('#ai-compare-mode input[value=slide] + span')
+    expect(page.locator('#ai-alternative-list button')).to_have_count(4)
+    page.click('#ai-compare-looks')
     for i in range(3):
         expect(page.locator('#ai-layout')).to_have_value('statement')
         expect(page.locator('#ai-illustrate')).to_be_hidden()

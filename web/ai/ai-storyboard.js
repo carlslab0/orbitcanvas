@@ -428,6 +428,7 @@ export function designInput(outline, plan) {
     return {title, detail, chapter:chapter || undefined, layout, visual, notes:meta.notes, animation:meta.animation || 'auto',
       ...(meta.motionPlan && {motionPlan:meta.motionPlan}),
       ...(plan.fixedSpread && {fixedSpread:true}),
+      ...(plan.noArt && layout === 'statement' && {textOnly:true}),
       ...(validVariation(meta.variation) && {variation:meta.variation}),
       points:meta.points || [],
       // Leave implicit camera moves open until the chapter breaks are known.

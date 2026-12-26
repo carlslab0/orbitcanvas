@@ -62,7 +62,7 @@ Orbit recognizes phrases such as “text only”, “no images” and “keine B
 
 Click an outline title or a thumbnail under the slide counter. Edit the outline, **Slide layout**, artwork, points and speaker notes locally. Check facts before applying.
 
-- Choose **Statement** for a short message in large type without artwork. Use the title for the main point.
+- Choose **Statement** for a short message in large type without artwork. Use the title for the main point. For an entire text-only draft, try **Compare looks → This slide** to switch between centered, low, split-column and top-aligned type.
 - Give **Comparison** two points, or **Process** and **Diagram** two to four. Supply exact wording for a quote.
 - With chart data, choose **Slide layout → Metric**, then pick a row under **Highlight a value**. **Auto** uses a label matching the title or details, falling back to the first row. If several rows match, Orbit shows the full chart until you choose one.
 

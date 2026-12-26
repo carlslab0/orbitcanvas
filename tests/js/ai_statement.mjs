@@ -95,3 +95,25 @@ test('copy and repeated points get distinct timed cues while the title and chapt
   assert.deepEqual(still.stop.effects,[]);
   assert.equal(still.stop.transition.travel,'cut');
 });
+
+test('text-only decks alternate four arrangements with native copy, including a two-column pair',()=>{
+  const text = {...slide,textOnly:true,points:['First','Second'],notes:'Pause.'};
+  for (const theme of themes) for (const direction of directions) {
+    const rows = designSlides(Array(4).fill(text),{theme,direction});
+    roundTrip(rows);
+    assert.ok(new Set(rows.map(({frame})=>frame.backdrop.color)).size >= 3);
+    const positions = rows.map(({frame})=>[frame.headings.title,frame.items[0].x,frame.items[0].y]);
+    assert.equal(new Set(positions.map(pos=>JSON.stringify(pos))).size,4);
+    for (const {frame,stop} of rows) {
+      const title = frame.headings.title;
+      assert.equal(stop.notes,text.notes);
+      assert.equal(frame.title,text.title);
+      assert.deepEqual(frame.items.map(item=>item.text),[text.detail,...text.points]);
+      for (const item of frame.items) {
+        assert.equal(item.type,'text');
+        assert.ok(item.x >= 0 && item.w+item.x <= frame.w && item.y+item.h <= frame.h);
+        assert.ok(item.x >= (title.x+title.width)*12 || item.y > title.y*6.75+title.size*1.15);
+      }
+    }
+  }
+});

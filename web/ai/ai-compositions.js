@@ -19,11 +19,14 @@ export function composeDirected({slide,index,count,chapter,theme,direction,varia
   const technical = direction === 'blueprint', loud = direction === 'kinetic';
   const feature = ['hero','section','closing'].includes(layout);
   const phase = variant + (gallery ? 1 : technical ? 2 : loud ? 3 : 0);
-  const night = layout === 'hero' || layout === 'quote' && !press ||
+  // A single statement is an accent page. For an entire text-only deck,
+  // alternate light and dark spreads in the same palette.
+  const typePage = layout === 'statement' && slide.textOnly ? phase%4 : -1;
+  const night = typePage === 1 || layout === 'hero' || layout === 'quote' && !press ||
     layout === 'closing' && !loud || gallery && layout === 'section';
-  const flash = layout === 'statement' ||
+  const flash = layout === 'statement' && typePage <= 0 ||
     loud && !night && (feature || layout === 'metric' || layout === 'comparison' && phase%2);
-  const pale = !flash && !night && theme !== 'Midnight' && (layout === 'section' || layout === 'editorial' && phase%3===2);
+  const pale = !flash && !night && theme !== 'Midnight' && (typePage === 3 || layout === 'section' || layout === 'editorial' && phase%3===2);
   const reverse = !flash && (night || theme === 'Midnight');
   const paper = flash ? palette.pop : night ? palette.dark : pale ? palette.tint : palette.paper;
   const ink = flash ? palette.dark : night ? white : palette.ink;
@@ -91,26 +94,30 @@ export function composeDirected({slide,index,count,chapter,theme,direction,varia
   }
 
   function statement() {
-    const centered = phase%2 === 0;
-    const align = centered ? 'center' : 'left';
-    const margin = centered ? 6 : 8, width = 100-2*margin;
-    const w = combined.length > 200 ? width*12 : centered ? 816 : 744;
-    const x = centered ? (1200-w)/2 : margin*12;
+    const columns = typePage === 2 && combined && title.length <= 78 && combined.length <= 420;
+    const raised = typePage === 3 || typePage === 2 && !columns;
+    const centered = typePage < 0 ? phase%2 === 0 : typePage === 0;
+    const align = centered ? 'center' : typePage === 2 && !columns ? 'right' : 'left';
+    const margin = centered || columns ? 6 : 8, width = 100-2*margin;
+    const w = columns ? 472 : combined.length > 200 ? width*12 : centered ? 816 : 744;
+    const x = centered ? (1200-w)/2 : columns || raised ? (100-margin)*12-w : margin*12;
     // Size all supporting lines together, then give each its own editable
     // box and cue. Reserve the actual wrapped height before sizing the title.
     const values = [detail,...points].filter(Boolean);
     const copy = combined && fit(combined,w,320,34,{weight:480,limit:26});
     const lines = values.map(value=>fit(value,w,copy.height,copy.size,{weight:480}));
     const tail = lines.reduce((h,line,i)=>h+line.height+(i ? 8 : 28),0);
-    const style = measure(width,480-tail,132);
+    const style = columns ? measure(42,448,116) : measure(width,480-tail,132);
     const height = style.height + tail;
-    const top = centered ? (chapter ? 360 : 337.5)-height/2 : 590-height;
-    heading(margin,top,width,style,align);
+    const top = columns ? 352-style.height/2 : raised ? 114 :
+      centered ? (chapter ? 360 : 337.5)-height/2 : 590-height;
+    const offset = align === 'right' && style.width ? width-style.width/12 : 0;
+    heading(margin+offset,top,columns ? 42 : width,style,align);
     if (chapter) {
       const kicker = fit(chapter.toUpperCase(),width*12,40,18,{font:labelFace,weight:750,limit:2,leading:1.15});
       frame.headings.eyebrow = {x:margin,y:8,width,size:kicker.size,bold:true,fontFamily:labelFace,color:ink,align};
     }
-    let y = top + style.height + 28;
+    let y = columns ? 352-(tail-28)/2 : raised ? 622-tail : top + style.height + 28;
     lines.forEach(({height,size},i)=>{
       builds.push([body(values[i],x,y,w,height,size,ink,480,align)]);
       y += height + 8;

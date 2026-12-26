@@ -56,6 +56,7 @@ function compare(mode,rows,options,selected) {
 for (const [spec,count] of [
   [{layout:'hero',visual:'tram'},4],
   [{layout:'statement'},2],
+  [{layout:'statement',textOnly:true},4],
   [{layout:'editorial',image},2],
   [{layout:'comparison',points:points.slice(0,2)},4],
   [{layout:'process',points},4],
