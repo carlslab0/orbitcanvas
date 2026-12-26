@@ -12,7 +12,7 @@ A **frame** holds artwork. A **stop** visits a frame, object, region or overview
 - Use **Path** to set playback order within a section. Tap frames or story stops and drag the diamond on an incoming line to bend the move. Adjust **Time (ms)** and choose **Preview move** in the inspector to watch it.
 - Choose **Zoom-out step** to select several frames for one wide view. Tap at least two frames and choose **Save step**. Change the step's title, position, or included frames in the inspector.
 - Use **Connect frames** to draw a relationship. Select the starting frame and then the destination. Select the line to label it or reverse its arrow. Use **Arrow** in the toolbar for an arrow shape inside a frame, with color, size, and direction in the inspector.
-- Press **B** in the editor for **Storyboard**. Compare each stop on arrival and after the reveals. Drag stops to rearrange them, move them to another section or repeat a visit with its own cues. Apply the whole edit at once.
+- Choose **Storyboard** next to **Map** or press **B**. Compare each stop on arrival and after the reveals. Drag stops to rearrange them, move them to another section or repeat a visit with its own cues. Apply the whole edit at once.
 - Select a story stop and choose **Travel → Zoom out to fit both** to show where it sits relative to the preceding stop. Use an instant cut to skip motion. Select a video or sound clip and trim its playback times without changing the source file.
 - Try **First flight** at [127.0.0.1:3000/?demo=first-flight](http://127.0.0.1:3000/?demo=first-flight) when running the editor. Choose **Templates → First flight → Use** to open an editable copy. Generate the same example with `node examples/flightpath.mjs > flightpath.orbit`.
 

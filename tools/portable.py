@@ -1,5 +1,6 @@
 """Build the standalone Orbit editor with no external scripts, fonts or styles."""
 import base64
+from html import escape
 import json
 from pathlib import Path
 import posixpath
@@ -16,8 +17,8 @@ def read(name):
     return (WEB / name).read_text(encoding="utf-8")
 
 
-def uri(source, mime="text/javascript"):
-    return "data:" + mime + ";base64," + base64.b64encode(source.encode()).decode()
+def uri(source):
+    return "data:text/javascript;base64," + base64.b64encode(source.encode()).decode()
 
 
 def inline_imports(path, modules):
@@ -51,15 +52,14 @@ def build():
     scripts = vendors + '<script type="importmap">' + json.dumps({"imports": imports}) + '</script>'
     scripts += '<script type="module">import "orbit/app";</script>'
     html = html.replace('<script type="module" src="./app.js"></script>', scripts)
+    # Keep the guide inert. The editor supplies its own styles and language
+    # modules when opening the standalone help window.
     help_page = read('help.html').replace('<link rel="stylesheet" href="./styles.css">',
-                                          '<style>' + read('styles.css') + '</style>')
-    help_imports = {key: value for key, value in imports.items() if key.startswith('orbit/i18n/')}
-    help_page = help_page.replace('</head>', '<script type="importmap">' +
-                                  json.dumps({"imports": help_imports}) + '</script></head>')
+                                          '<!--portable-head-->')
     help_page = help_page.replace("from './i18n/index.js'", "from 'orbit/i18n/index'")
     help_page = help_page.replace('href="./index.html"', 'href="#" onclick="window.close();return false"')
     html = html.replace('href="./help.html"', 'href="#"')
-    html = html.replace('</body>', '<template id="portable-help">' + uri(help_page, 'text/html') +
+    html = html.replace('</body>', '<template id="portable-help">' + escape(help_page, quote=False) +
                         '</template></body>')
     html = html.replace('id="share-deck"', 'id="share-deck" hidden')
     for name in ('media-pdf', 'media-pdf-worker'):

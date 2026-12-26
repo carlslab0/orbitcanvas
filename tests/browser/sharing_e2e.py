@@ -66,6 +66,11 @@ def exercise(browser, url):
         editor = writer.new_page()
         editor.goto(edit_url)
         expect(editor.locator("#save-status")).to_contain_text("Hosted · Editor")
+        for page in (owner, editor):
+            expect(page.locator("#templates")).to_be_hidden()
+            expect(page.locator("#view-storyboard")).to_be_visible()
+            expect(page.locator("#add-text")).to_be_visible()
+            expect(page.locator("#add-text")).to_be_enabled()
         viewer = reader.new_page()
         with viewer.expect_response(lambda response: response.url.endswith("/api/session")) as response:
             viewer.goto(view_url)

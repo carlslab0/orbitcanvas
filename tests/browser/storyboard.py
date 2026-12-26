@@ -25,11 +25,7 @@ def run(browser, url, work, mobile, screenshots):
         def check_bounds():
             assert board.evaluate("""e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1&&
               e.querySelector('.board-grid').scrollWidth<=e.querySelector('.board-grid').clientWidth+1""")
-        if mobile:
-            page.click('#file-toggle')
-            page.tap('#open-storyboard')
-        else:
-            page.click('#board-shortcut')
+        (page.tap if mobile else page.click)('#view-storyboard')
         expect(board).to_be_visible()
         expect(board.locator('.presentation .frame.is-current')).to_have_count(4)
         check_bounds()

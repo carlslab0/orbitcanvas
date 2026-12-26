@@ -1,4 +1,5 @@
 """Every feature included in the live editor must also work in offline builds."""
+from html import unescape
 from pathlib import Path
 import posixpath
 import re
@@ -61,3 +62,15 @@ class BrowserAssets(unittest.TestCase):
                 self.assertIn('id="portable-' + Path(path).stem + '"', html, path)
         self.assertNotIn('<link rel="stylesheet" href="./', html)
         self.assertNotIn('src="./app.js"', html)
+
+    def test_portable_help_reuses_editor_assets(self):
+        html = build()
+        template = html.split('<template id="portable-help">', 1)[1].split('</template>', 1)[0]
+        self.assertNotIn('<', template)
+        guide = unescape(template)
+        self.assertEqual(guide.count('<!--portable-head-->'), 1)
+        self.assertNotIn('data:text/javascript', guide)
+        self.assertNotIn('<style>', guide)
+        self.assertIn("from 'orbit/i18n/index'", guide)
+        self.assertIn('id="help-de"', guide)
+        self.assertIn('onclick="window.close();return false"', guide)

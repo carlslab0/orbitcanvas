@@ -21,7 +21,7 @@ const commands = [
   ['group-tool','Zoom out to several frames','fit','wide view overview relation'],
   ['draw-view','Draw a camera view','frame','region zoom'],
   ['add-stop','Add story stop','plus','target camera visit'],
-  ['open-storyboard','Storyboard','template','rearrange repeat preview reorder sequence','B'],
+  ['view-storyboard','Storyboard','template','rearrange repeat preview reorder sequence','B'],
   ['path-tool','Build a camera path','route','travel sequence'],
   ['animation-tab','Animate','play','fade timing reveal motion draw path'],
   ['edit-photo','Crop, shape and color','image','picture filter mask replace'],

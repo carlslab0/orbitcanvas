@@ -121,7 +121,6 @@
           <section aria-label="Create &amp; import"><h2>Create &amp; import</h2>
             <button id="new-deck"><svg class="icon"><use href="#i-plus"/></svg>New presentation</button>
             <button id="menu-ai" aria-haspopup="dialog"><svg class="icon"><use href="#i-spark"/></svg>Orbit AI</button>
-            <button id="new-template"><svg class="icon"><use href="#i-template"/></svg>Start from a template</button>
             <button id="open-sample"><svg class="icon"><use href="#i-orbit"/></svg>Open sample deck</button>
             <button id="import-deck"><svg class="icon"><use href="#i-upload"/></svg>Import .orbit</button>
             <button id="import-pptx"><svg class="icon"><use href="#i-upload"/></svg>Insert PowerPoint slides</button>
@@ -139,7 +138,6 @@
           <section aria-label="Design &amp; review"><h2>Design &amp; review</h2>
             <button id="canvas-background"><svg class="icon"><use href="#i-image"/></svg>Canvas background</button>
             <button id="deck-styles"><svg class="icon"><use href="#i-palette"/></svg>Deck styles</button>
-            <button id="open-storyboard"><svg class="icon"><use href="#i-template"/></svg>Storyboard</button>
             <button id="organize-chapters"><svg class="icon"><use href="#i-topic"/></svg>Organize chapters</button>
             <button id="open-layers"><svg class="icon"><use href="#i-layers"/></svg>Object layers</button>
             <button id="resume-menu" hidden aria-keyshortcuts="Shift+P"></button>
@@ -159,7 +157,7 @@
     <div class="header-actions">
       <span class="save-status" id="save-status" role="status"><svg class="icon"><use href="#i-check"/></svg><span>Opening…</span></span>
       <button id="open-ai" aria-label="Orbit AI" title="Orbit AI · Create slides, rewrite, shorten a talk or ask for help" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>AI</button>
-      <button id="templates" class="templates-button" aria-label="Templates" title="Browse templates"><svg class="icon"><use href="#i-template"/></svg><span>Templates</span></button>
+      <button id="templates" class="templates-button" aria-haspopup="dialog" aria-label="Templates" title="Browse templates"><svg class="icon"><use href="#i-template"/></svg><span>Templates</span></button>
       <a id="open-help" class="help-link" href="./help.html" rel="noopener" aria-label="Help" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
       <button id="share-now" hidden title="Share and manage access" aria-label="Share"><svg class="icon" aria-hidden="true"><use href="#i-topic"/></svg><span>Share</span></button>
       <button id="open-export" aria-label="Export presentation" title="Export presentation"><svg class="icon"><use href="#i-download"/></svg><span>Export</span></button>
@@ -191,7 +189,7 @@
       <button id="add-frame" class="toolbar-button" title="Add frame (F)"><svg class="icon"><use href="#i-frame"/></svg><span>Frame</span></button>
       <button id="layout-gallery" class="toolbar-button" title="Layout gallery" aria-label="Layout gallery" aria-haspopup="dialog"><svg class="icon"><use href="#i-chevron-down"/></svg></button>
       <button id="topics-tool" class="toolbar-button" title="Add topic or subtopic" aria-label="Topic"><svg class="icon"><use href="#i-topic"/></svg><span>Topic</span></button>
-      <button id="add-text" class="toolbar-button" title="Add text (T)"><svg class="icon"><use href="#i-text"/></svg><span>Text</span></button>
+      <button id="add-text" class="toolbar-button" aria-label="Text" aria-keyshortcuts="T" title="Add text (T)"><svg class="icon"><use href="#i-text"/></svg><span>Text</span></button>
       <button id="add-shape" class="toolbar-button" title="Add shape"><svg class="icon"><use href="#i-shape"/></svg><span>Shape</span></button>
       <button id="shapes-tool" class="toolbar-button" title="More shapes" aria-label="More shapes"><svg class="icon"><use href="#i-chevron-down"/></svg></button>
       <button id="add-arrow" class="toolbar-button" aria-label="Add arrow" title="Add arrow"><svg class="icon"><use href="#i-arrow-right"/></svg><span>Arrow</span></button>
@@ -221,14 +219,14 @@
       </div>
       <button id="resume-show" hidden aria-keyshortcuts="Shift+P"></button>
       <div id="story-list" class="story-list"></div>
-      <div class="story-footer"><button id="new-frame" class="secondary-button"><svg class="icon"><use href="#i-plus"/></svg> Add frame</button><button id="board-shortcut" class="secondary-button" aria-label="Open storyboard" title="Storyboard (B)"><svg class="icon"><use href="#i-template"/></svg></button></div>
+      <div class="story-footer"><button id="new-frame" class="secondary-button"><svg class="icon"><use href="#i-plus"/></svg> Add frame</button></div>
     </aside>
 
     <section class="editor-area" aria-label="Canvas editor">
       <div class="editor-views" role="group" aria-label="Editor view">
         <button id="view-slides" aria-pressed="false" title="Edit one slide"><svg class="icon"><use href="#i-layout"/></svg>Slides</button>
         <button id="view-map" aria-pressed="true" title="Arrange topics, paths and connections"><svg class="icon"><use href="#i-map"/></svg>Map</button>
-        <button id="view-storyboard" aria-haspopup="dialog" title="Arrange story stops (B)"><svg class="icon"><use href="#i-template"/></svg>Storyboard</button>
+        <button id="view-storyboard" aria-haspopup="dialog" aria-keyshortcuts="B" title="Arrange story stops (B)"><svg class="icon"><use href="#i-template"/></svg>Storyboard</button>
       </div>
       <div id="slide-tools" role="group" aria-label="Slide tools" hidden>
         <label id="slide-layout-label"><svg class="icon"><use href="#i-plus"/></svg>Layout<svg class="icon"><use href="#i-chevron-down"/></svg>
@@ -241,7 +239,6 @@
           </select>
         </label>
         <button id="slide-headings">Headings</button>
-        <button id="slide-text"><svg class="icon"><use href="#i-text"/></svg>Text</button>
         <div id="slide-type" role="group" aria-label="Format text box" hidden>
           <button id="slide-smaller" aria-label="Decrease font size" title="Decrease font size">A−</button>
           <button id="slide-larger" aria-label="Increase font size" title="Increase font size">A+</button>

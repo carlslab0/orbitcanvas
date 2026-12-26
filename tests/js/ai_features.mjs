@@ -23,7 +23,7 @@ const controls = {
   'Get started': 'deck-name file-toggle ui-language new-deck open-sample welcome-tour welcome-blank welcome-dismiss',
   'Find tools and content': 'menu-search find-tools',
   'Orbit AI': 'menu-ai open-ai',
-  'Templates': 'new-template templates',
+  'Templates': 'templates',
   'Save editable file': 'export-deck',
   'Recover unsaved edits': 'download-saved recover-saved',
   'Import Orbit file': 'import-deck import-file',
@@ -36,7 +36,7 @@ const controls = {
   'Share and collaborate': 'share-deck share-now',
   'Canvas background': 'canvas-background',
   'Deck styles': 'deck-styles',
-  'Storyboard': 'open-storyboard board-shortcut view-storyboard',
+  'Storyboard': 'view-storyboard',
   'Organize chapters': 'organize-chapters',
   'Layers': 'open-layers',
   'Resume': 'resume-menu resume-show',
@@ -54,7 +54,7 @@ const controls = {
   'Frame': 'add-frame new-frame',
   'Layout gallery': 'layout-gallery slide-layout',
   'Topic or subtopic': 'topics-tool',
-  'Text': 'add-text slide-text',
+  'Text': 'add-text',
   'Shapes': 'add-shape shapes-tool add-arrow',
   'Draw': 'draw-tool',
   'Image': 'add-image image-file',
@@ -147,7 +147,7 @@ test('layout names, templates and AI choices match editor terminology', () => {
 
 test('every tool has a bounded local excerpt and optional navigation opens an existing panel', () => {
   const safe = new Set(('templates find-tools shapes-tool open-export media-tool chart-tool paste-outline ' +
-    'organize-chapters topics-tool layout-gallery deck-styles canvas-background open-layers open-storyboard ' +
+    'organize-chapters topics-tool layout-gallery deck-styles canvas-background open-layers view-storyboard ' +
     'manage-routes open-checks open-library history-open collection show-shortcuts').split(' '));
   assert.equal(new Set(headings).size, headings.length);
   for (const title of headings) {

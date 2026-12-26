@@ -3264,7 +3264,6 @@ function showBoard() {
     },
   });
 }
-byId('open-storyboard').onclick = byId('board-shortcut').onclick = showBoard;
 
 function openLayers() {
   openMenu(false);
@@ -3909,7 +3908,7 @@ async function showTemplates(name) {
     notify((t('Could not open templates.') + ' ') + error.message);
   }
 }
-if (!remotePage) byId('templates').onclick = byId('new-template').onclick = () => showTemplates();
+if (!remotePage) byId('templates').onclick = () => showTemplates();
 byId('media-tool').onclick = setupMedia({ addItem, addPages: insertPages, notify, getDeck: () => deck });
 byId('snap-tool').onclick = () => {
   snapping = !snapping;
@@ -4333,8 +4332,11 @@ byId('resume-show').onclick = byId('resume-menu').onclick = resumeShow;
 byId('open-help').onclick = (event) => {
   if (portable) {
     event.preventDefault();
-    const data = atob(byId('portable-help').content.textContent.split(',')[1]);
-    const url = URL.createObjectURL(new Blob([Uint8Array.from(data, c => c.charCodeAt(0))], { type: 'text/html' }));
+    const map = JSON.parse(document.querySelector('script[type="importmap"]').textContent);
+    const imports = Object.fromEntries(Object.entries(map.imports).filter(([key]) => key.startsWith('orbit/i18n/')));
+    const page = byId('portable-help').content.textContent.replace('<!--portable-head-->', () =>
+      byId('portable-styles').outerHTML + '<script type="importmap">' + JSON.stringify({ imports }) + '</script>');
+    const url = URL.createObjectURL(new Blob([page], { type: 'text/html' }));
     window.open(url + '#lang=' + language, '_blank');
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     return;
@@ -4719,7 +4721,7 @@ if (demo) {
   deck = starterDeck(demoName);
   startReader(audienceSnapshot());
 } else if (remotePage) {
-  for (const id of ['templates', 'new-template', 'new-deck', 'open-library', 'open-sample', 'import-deck', 'collection', 'deck-styles']) byId(id).hidden = true;
+  for (const id of ['templates', 'new-deck', 'open-library', 'open-sample', 'import-deck', 'collection', 'deck-styles']) byId(id).hidden = true;
   byId('local-decks').hidden = false;
   byId('open-help').onclick = event => { event.currentTarget.target = '_blank'; };
 } else {

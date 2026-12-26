@@ -10,7 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 
 COMMON = {
     'Resume': ['present', 'exit-presentation', 'file-toggle'],
-    'Orbit AI': ['open-ai'], 'Editor': [], 'Project menu': ['file-toggle'], 'Templates': ['templates'],
+    'Orbit AI': ['open-ai'], 'Editor': [], 'Project menu': ['file-toggle'], 'Templates': ['templates'], 'Board': ['view-storyboard'],
     'Library': ['file-toggle', 'open-library'], 'Find': ['find-tools'],
     'Export': ['open-export'], 'Text': ['add-text'], 'Draw': ['draw-tool'],
     'Shapes': ['shapes-tool'], 'Layers': ['layers-tab'], 'Present': ['present'],
@@ -19,7 +19,7 @@ DESKTOP = {
     'Routes': ['manage-routes'],
     'Slides': ['view-slides'], 'Layout gallery': ['layout-gallery'],
     'Chapter planner': ['file-toggle', 'paste-outline'], 'Audience preview': ['check-now', 'preview-audience'],
-    'Presenter': ['present', 'presenter-toggle'], 'Board': ['board-shortcut'],
+    'Presenter': ['present', 'presenter-toggle'],
     'Keyboard': ['show-shortcuts'], 'Styles': ['file-toggle', 'deck-styles'],
     'Check': ['file-toggle', 'open-checks'], 'History': ['file-toggle', 'history-open'],
     'Blank deck': ['file-toggle', 'new-deck'], 'Draw view': ['draw-view'],

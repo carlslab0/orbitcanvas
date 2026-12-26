@@ -47,7 +47,7 @@ def run(browser, url):
     import_project(page,data)
     legacy = download(page)
     assert 'routes' not in legacy
-    page.click('#board-shortcut')
+    page.click('#view-storyboard')
     page.click('#board-routes')
     page.fill('#route-name', 'briefing')
     page.click('#route-save')
@@ -77,7 +77,7 @@ def run(browser, url):
     page.fill('#visit-dx','50')
     page.click('#visit-save')
     page.click('[data-effect-command=remove]')
-    page.click('#board-shortcut')
+    page.click('#view-storyboard')
     page.click('#board-later')
     page.locator('.board-card').first.click()
     page.click('#board-repeat')

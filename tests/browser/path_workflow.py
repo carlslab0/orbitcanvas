@@ -54,7 +54,7 @@ def exercise(browser, url, work, seed):
         surface.press('Shift+ArrowUp')
         path[index][1] -= 20
         page.click('#trail-save')
-        page.click('#board-shortcut')
+        page.click('#view-storyboard')
         page.click('#board-repeat')
         page.click('#board-apply')
         expect(page.locator('#story-count')).to_have_text('2')

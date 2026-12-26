@@ -30,9 +30,10 @@ def size_check(page):
         page.set_viewport_size(dict(width=w,height=h))
         page.evaluate("() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))")
         issues = page.evaluate("""() => {
-          const problems = [];
+          const primary = ['templates', 'view-storyboard', 'add-text'];
+          const problems = primary.filter(id => !document.getElementById(id)?.getClientRects().length);
           for (const button of document.querySelectorAll(
-            '.editor-views button,.canvas-authoring button,.canvas-tools button,#slide-tools button,#slide-layout,#slide-stepper button,#slide-edit-map')) {
+            '#templates,#add-text,.editor-views button,.canvas-authoring button,.canvas-tools button,#slide-tools button,#slide-layout,#slide-stepper button,#slide-edit-map')) {
             const b = button.getBoundingClientRect();
             if (!b.width || !b.height) continue;
             if (b.left<0 || b.right>innerWidth+1 || b.bottom>innerHeight+1 ||
@@ -79,7 +80,7 @@ def run(browser, url):
     drag_center(page,label,480,0)
     assert label.bounding_box()['x']+label.bounding_box()['width'] <= before['x']+before['width']+1
     page.click('#undo')
-    page.click('#slide-text')
+    page.click('#add-text')
     text = page.locator('#item-text')
     text.fill('Quarterly change')
     page.click('#view-map')
@@ -118,15 +119,17 @@ def run(browser, url):
         expect(preview).not_to_contain_text(SECRET)
         expect(preview.locator('.frame.is-current')).to_have_count(count)
         expect(visible).to_have_count(0)
-        expect(page.locator('#slide-text')).to_be_disabled()
+        expect(page.locator('#add-text')).to_be_disabled()
         expect(page.locator('#slide-position')).to_have_text(f'{n+4} / 9')
     size_check(page)
     page.click('#slide-edit-map')
+    expect(page.locator('#add-text')).to_be_enabled()
     expect(visible).to_have_count(3)
     expect(page.locator('#stop-notes')).to_have_value('Notes 3')
     page.click('#view-slides')
     page.click('#slide-next')
     expect(visible).to_have_attribute('data-frame-id','scene-1')
+    expect(page.locator('#add-text')).to_be_enabled()
     page.click('#frame-tab')
     page.click('#stop-tab')
     expect(page.locator('#stop-notes')).to_have_value('Notes 4')

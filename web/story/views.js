@@ -80,7 +80,7 @@ export function setupEditorViews({ viewport, world, state, moveCamera, fit, show
       (stop.target.type === 'frame' && valid && frame.id === stop.target.frameId));
     const text = editing && item?.type === 'text' && !item.locked;
     el('slide-type').hidden = !text;
-    el('slide-text').disabled = el('slide-headings').disabled = !editing;
+    el('add-text').disabled = el('slide-headings').disabled = !editing;
     for (const key of ['italic', 'underline']) el('slide-' + key).setAttribute('aria-pressed', String(!!item?.[key]));
     const editable = !!editing;
     panel.hidden = editable;
@@ -117,6 +117,7 @@ export function setupEditorViews({ viewport, world, state, moveCamera, fit, show
       for (const node of world.querySelectorAll('.frame')) node.classList.toggle('slide-focus', node.dataset.frameId === id);
       sync();
     } else {
+      el('add-text').disabled = false;
       viewport.inert = false;
       panel.hidden = el('slide-stepper').hidden = true;
       screen.replaceChildren();
@@ -145,7 +146,6 @@ export function setupEditorViews({ viewport, world, state, moveCamera, fit, show
   el('slide-prev').onclick = () => navigate(-1);
   el('slide-next').onclick = () => navigate(1);
   el('slide-headings').onclick = () => headings(state().frame);
-  el('slide-text').onclick = () => el('add-text').click();
   for (const key of ['italic','underline']) el('slide-' + key).onclick = () => el(key)?.click();
   for (const [name, delta] of [['smaller',-2],['larger',2]]) {
     el('slide-' + name).onclick = () => {
