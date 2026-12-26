@@ -15,6 +15,7 @@ COMMON = {
     'Shapes': ['shapes-tool'], 'Layers': ['layers-tab'], 'Present': ['present'],
 }
 DESKTOP = {
+    'Routes': ['manage-routes'],
     'Slides': ['view-slides'], 'Layout gallery': ['layout-gallery'],
     'Chapter planner': ['file-toggle', 'paste-outline'], 'Audience preview': ['check-now', 'preview-audience'],
     'Presenter': ['present', 'presenter-toggle'], 'Board': ['board-shortcut'],

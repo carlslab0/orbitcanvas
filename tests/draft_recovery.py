@@ -35,6 +35,37 @@ def interrupt(page):
     page.close(run_before_unload=False)
 
 
+def queued_reload(context, url):
+    page = boot(context, url)
+    # Let the first write commit, but delay the browser's completion notification
+    # until after a second edit and reload. The second edit is queued in memory.
+    page.evaluate("""() => {
+      const put = IDBObjectStore.prototype.put;
+      IDBObjectStore.prototype.put = function(...args) {
+        if (this.name === 'decks' && !window.holding) {
+          window.holding = true;
+          const tx = this.transaction;
+          const complete = tx.oncomplete;
+          tx.oncomplete = event => {
+            window.heldCommit = true;
+            setTimeout(() => complete.call(tx, event), 60000);
+          };
+        }
+        return put.apply(this, args);
+      };
+    }""")
+    page.fill('#deck-name', 'Earlier commit')
+    page.press('#deck-name', 'Tab')
+    page.wait_for_function('window.heldCommit === true')
+    page.fill('#deck-name', 'Queued edit')
+    page.press('#deck-name', 'Tab')
+    expect(page.locator('#save-status')).to_contain_text('Saving')
+    page.reload()
+    expect(page.locator('#deck-name')).to_have_value('Queued edit')
+    expect(page.locator('#save-status')).to_have_text('Saved locally')
+    print('PASS Reload after an earlier commit retains the newer queued edit')
+
+
 def checkpoint_recovery(context, url):
     page = boot(context, url)
     for selector, text in [
@@ -178,7 +209,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     with sync_playwright() as pw:
         browser = getattr(pw, args.engine).launch()
-        for test in (checkpoint_recovery, cancel, failed_write, concurrent, fallback):
+        for test in (queued_reload, checkpoint_recovery, cancel, failed_write, concurrent, fallback):
             with browser.new_context(reduced_motion='reduce') as context:
                 context.set_default_timeout(7000)
                 errors = []

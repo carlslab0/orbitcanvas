@@ -36,10 +36,10 @@ async function transaction(db, work, mode = 'readwrite') {
     return writeSnapshot(JSON.stringify(deck), deck.title, deck.frames.length, row);
   }
 
-  async function writeSnapshot(json, title, count, row) {
+  async function writeSnapshot(json, title, count, row, writeId) {
     const revision = (row?.revision ?? 0) + 1;
     const id = await request(projects.put({
-      ...row, revision, title, count, modified: Date.now(), trashed: false,
+      ...row, revision, title, count, modified: Date.now(), trashed: false, writeId,
     }));
     await request(decks.put(json, id));
     return { id, revision, json };
@@ -162,7 +162,12 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     if (!interrupted || current.json === interrupted.json) return current;
     const row = await request(projects.get(interrupted.id));
     if (!row || row.trashed) return current;
-    if (row.id === id && row.revision === interrupted.revision) {
+    // IndexedDB may commit a write just as a reload interrupts its completion
+    // callback. Only continue across that revision when this exact tab's
+    // pending transaction wrote it. Never replay over a different tab's save.
+    const ownCommit = interrupted.writeId && row.writeId === interrupted.writeId &&
+      row.revision === interrupted.revision + 1;
+    if (row.id === id && (row.revision === interrupted.revision || ownCommit)) {
       return write(interrupted.deck, row);
     }
     if ((await read(row.id)).json !== interrupted.json) {
@@ -175,12 +180,13 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     try { sessionStorage.removeItem(journal); } catch { /* Unavailable storage */ }
     if (recovered) notify('An interrupted edit was restored as a separate deck in the library.');
   }
-  let inFlight;
+  let inFlight, writing;
   window.addEventListener('pagehide', () => {
     if (!inFlight) return;
     const { target, json } = inFlight;
     try {
-      sessionStorage.setItem(journal, JSON.stringify({ id: target.id, revision: target.revision, json }));
+      const writeId = writing?.target === target ? writing.writeId : undefined;
+      sessionStorage.setItem(journal, JSON.stringify({ id: target.id, revision: target.revision, json, writeId }));
     } catch { /* Browser storage is limited. The last committed version remains available. */ }
   });
   const current = () => JSON.parse(active.json);
@@ -231,13 +237,15 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     return queue(async () => {
       if (target.json === json && !unsaved) return true;
       if (target === active) unsaved = json;
+      ticket.writeId = [...crypto.getRandomValues(new Uint32Array(4))].join('-');
+      writing = ticket;
       const commit = reclaim => transaction(db, async tx => {
         const row = await request(tx.projects.get(target.id));
         if (!row || row.trashed || row.revision !== target.revision) {
           throw new DOMException('Another tab changed this deck. Keep your edits as a separate copy.', 'TabConflictError');
         }
         if (reclaim) await reclaimAutomatic(tx, target.id);
-        return tx.writeSnapshot(json, title, count, row);
+        return tx.writeSnapshot(json, title, count, row, ticket.writeId);
       });
       let next, reclaimed = false;
       try {
@@ -247,6 +255,8 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
         next = await commit(true);
         reclaimed = true;
         notify('Deck saved. Cleared automatic versions of this deck to free space.');
+      } finally {
+        writing = undefined;
       }
       const previous = { ...target };
       Object.assign(target, next);

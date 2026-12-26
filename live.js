@@ -164,7 +164,20 @@ export function setupLive({ panel, stage, portable, stops, jump }) {
     if (portable) return status('Live voting requires the hosted app. Recap works offline.');
     if (room || setup.disabled || !tools.open) return;
     const selected = new Set(checked(choices).map(box => Number(box.value)));
-    const rows = stops().filter(row => row.index !== active);
+    // Repeated visits can share a title. Show the same distinguishing
+    // suffix here and on the ballot, including for truncated titles.
+    const all = stops();
+    const seen = new Set(), repeated = new Set();
+    for (const {label} of all) {
+      if (seen.has(label)) repeated.add(label);
+      seen.add(label);
+    }
+    const rows = all.filter(row => row.index !== active);
+    for (const row of rows) {
+      if (!repeated.has(row.label)) continue;
+      const suffix = ' · stop ' + (row.index + 1);
+      row.label = Array.from(row.label).slice(0, 160 - suffix.length).join('') + suffix;
+    }
     checklist(choices, rows);
     for (const box of choices.querySelectorAll('input')) box.checked = selected.has(Number(box.value));
     status(!navigator.onLine ? 'Offline. Continue the show locally.' :

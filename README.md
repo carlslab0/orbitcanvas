@@ -1,5 +1,7 @@
 # Orbit
 
+The [Browser Studio guide](BROWSER-STUDIO.md) covers the preview, sharing roles, exports and validation. Keep a project backup before switching builds.
+
 Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on a shared canvas, put them in story order, and present by moving the camera from frame to frame. The included **Beyond the Horizon** deck demonstrates the workflow.
 
 ## Start in a minute
@@ -121,10 +123,10 @@ python3 serve.py --db ../orbit-private/decks.sqlite3
 
 For a network deployment, use an HTTPS reverse proxy with site-level access controls, request limits, and backups for the SQLite file. Anyone who can reach the sharing service can create a hosted copy. Keep the database and its directory private. The bundled Python server is intended for development and trusted deployments.
 
-1. Choose **Share**. **Fixed publication** uploads the public canvas and active story without notes or comments. Copy the viewer link. You can revoke links or delete the publication. Publish again for a new version. **Shared working deck** uploads an editable copy including notes. Open the shared editor and choose **Share** to invite viewers or editors. Editors see notes and comments. Anyone with an invitation and site access receives its role. Display names on comments are self-reported.
+1. Choose **Share**. **Fixed publication** uploads the public canvas and active story without notes or comments. Copy the viewer link. You can revoke links or delete the publication. Publish again for a new version. **Shared working deck** uploads an editable copy including notes. Open the shared editor and choose **Share** to invite viewers, reviewers or editors. Editors see notes and comments. Reviewers receive the same public canvas and media as viewers, plus access to read, post and resolve comments on stops, frames, headings and objects. Active tabs counts working owner, editor and reviewer sessions seen in the past 20 seconds. Anyone with an invitation and site access receives its role. Display names on comments are self-reported.
 2. Both options retain original media and links to external pictures. Replace sensitive assets before sharing. Local edits never update either copy. The deck library pairs each original with its hosted copies and shows the local revision they came from. Viewer tabs show the current hosted revision. Use **Download private owner link** to save access outside this browser. Keep the file private and open its URL to recover ownership. The database only stores token digests.
 3. Invitations remain valid until revoked. Sessions expire after 24 hours. The server authorizes each poll and write. Revoke a link to end future access. This cannot erase previously downloaded content.
-4. Keep the shared tab open until Synced appears. Edits retry after reconnection. A revision check and three-way merge combine separate changes. The first saved value wins simultaneous edits to a field. Deletions win over edits. Download the conflicting local draft from the sharing dialog before leaving. Undo history resets when another user's edits are applied.
+4. Keep the shared tab open until Synced appears. Edits retry after reconnection. A revision check and three-way merge combine separate changes. When edits collide, syncing pauses. Open **Share**, compare values, choose **Keep mine** or **Keep shared** for each field and select **Apply choices**. Concurrent route switches are resolved with visits and internal links as one change. Download either original from Share before closing or reloading this tab. Both files include private notes. Undo history resets when another user's edits are applied.
 
 ## Edit and present
 
@@ -208,6 +210,8 @@ done
 python3 -m unittest discover -s tests -v
 # Run against a separate server with --db pointing to a test database
 python3 tests/sharing_e2e.py http://localhost:3002/
+python3 tests/reviewer.py http://localhost:3002/
+node tests/collaboration.mjs
 python3 tests/publication.py http://localhost:3002/
 ```
 

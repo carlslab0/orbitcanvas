@@ -15,7 +15,7 @@ class BrowserAssets(unittest.TestCase):
         from tools.build_preview import files
         bundle = files()
         self.assertTrue(set(browser_assets()).issubset(bundle))
-        self.assertTrue({'serve.py', 'collab.py', 'browser_assets.py', 'offline.js'}.issubset(bundle))
+        self.assertTrue({'serve.py', 'collab.py', 'live.py', 'browser_assets.py', 'offline.js'}.issubset(bundle))
         self.assertEqual(len(bundle), len(set(bundle)))
         self.assertFalse(any(name.endswith(('.db', '.sqlite', '.json', '.log')) or
                              name.startswith(('tests/', 'examples/', '.git/')) for name in bundle))
