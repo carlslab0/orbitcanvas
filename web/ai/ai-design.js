@@ -12,7 +12,7 @@ const numbers = n => String(n).padStart(2, '0');
 const single = value => typeof value === 'string' ? value.trim().replace(/\s+/gu, ' ') : '';
 const charts = ['bar','line','donut','table'];
 const stages = ['comparison','process','diagram'];
-const layouts = ['hero','section','editorial','metric','quote','closing', ...charts, ...stages];
+const layouts = ['hero','section','editorial','statement','metric','quote','closing', ...charts, ...stages];
 
 function chooseVisual(slide, index, theme, layout, direction, variation) {
   const visual = single(slide.visual).toLowerCase();
@@ -296,7 +296,7 @@ export function designSlides(slides, {theme='Studio',motion,reducedMotion,presen
     const family = imageLayouts.includes(slide.layout) ? 'art' : slide.layout;
     const repeat = occurrences.get(family) || 0;
     occurrences.set(family, repeat + 1);
-    const composition = directed ? composeDirected({
+    const composition = directed || slide.layout === 'statement' ? composeDirected({
       slide, index, chapter, count:slides.length, theme, direction, variant:seed + repeat,
       palette:designPalette(theme), visual:chooseVisual(slide,index,theme,slide.layout,direction,seed),
       fit, photo:(...box) => picture(slide,...box), chart:box => chart(slide,designPalette(theme),box)

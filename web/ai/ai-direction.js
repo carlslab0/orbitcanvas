@@ -214,10 +214,20 @@ export function directSlides(rows,specs,plan,text) {
     specs.every(spec=>spec.animation === specs[0].animation && !spec.motionPlan) &&
     !motionCues.some(pattern=>pattern.test(text));
   const recent = [];
+  let pause = !specs.some(spec=>spec.layout === 'statement') && !uniform && rows.length >= 5;
   rows.forEach(({title,chapter,frame},i)=>{
     const spec = specs[i], count = spec.points?.length || 0;
     if (repeatedEntrance) spec.animation = 'auto';
-    const topic = title + ' ' + (frame.items[0]?.text || '');
+    const detail = frame.items[0]?.text || '';
+    const topic = title + ' ' + detail;
+    // Leave room for one quiet chapter opening in a sparse draft. Never
+    // displace an illustration, structured data or a proposed image.
+    if (pause && chapter && i > 0 && i < rows.length - 1 && !count &&
+        (!spec.layout || spec.layout === 'section') && (!spec.visual || spec.visual === 'auto') &&
+        !spec.image && !spec.imagePrompt && title.length <= 52 && detail.length <= 125) {
+      spec.layout = 'statement';
+      pause = false;
+    }
     const stage = stages.includes(spec.layout);
     const valid = count >= 2 && count <= 4 && (spec.layout !== 'comparison' || count === 2);
     if (stage && !valid) spec.layout = undefined;

@@ -8,7 +8,7 @@ import { creativeDirection, directSlides, directionPrompt, hasDirection, imageLa
 import { styleDesign, stylePrompt } from './ai-presentation-style.js';
 import { animations, draftMotionPlan } from './ai-animation.js';
 
-export const layouts = ['hero','section','editorial','comparison','process','diagram','metric','bar','line','donut','table','quote','closing'];
+export const layouts = ['hero','section','statement','editorial','comparison','process','diagram','metric','bar','line','donut','table','quote','closing'];
 export { visuals };
 export { imageLayouts, themes };
 export const transitions = ['smooth','wide','cut'];
@@ -138,7 +138,7 @@ export function storyPrompt(request) {
       (plan ? 'max 220 characters' : 'speaker cue adding context') + '), visual, transition.',
     plan ? 'Set chapter only on the first slide and at natural turns in the story. Give each chapter a short, descriptive name.' :
     'Set chapter on slide 1 and on slide ' + (Math.floor(count/2)+1) + ' to start a new section. Give the first chapter a descriptive name for the deck. Avoid generic labels like Introduction.',
-    'Layouts: ' + available.join(', ') + '. ' + (plan ? '' : 'Lead with hero, vary the interior layouts, end with closing. ') + 'Use quote only for a verbatim user quote.',
+    'Layouts: ' + available.join(', ') + '. ' + (plan ? '' : 'Lead with hero, vary the interior layouts, end with closing. ') + 'Use statement for a short turning point in large type without artwork. Use quote only for a verbatim user quote.',
     'For comparison include exactly 2 points. For process or diagram include 2 to 4 points. Use a points array of distinct short phrases (max 45 characters each).',
     'Choose a native illustration from ' + visuals.join(', ') + '. ' + (presentationStyle === 'slides' ?
       'Set transition to cut.' : 'Use a smooth transition within topics, wide for a chapter change or cut for an instant switch.'),

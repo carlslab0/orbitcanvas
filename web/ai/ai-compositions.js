@@ -21,7 +21,8 @@ export function composeDirected({slide,index,count,chapter,theme,direction,varia
   const phase = variant + (gallery ? 1 : technical ? 2 : loud ? 3 : 0);
   const night = layout === 'hero' || layout === 'quote' && !press ||
     layout === 'closing' && !loud || gallery && layout === 'section';
-  const flash = loud && !night && (feature || layout === 'metric' || layout === 'comparison' && phase%2);
+  const flash = layout === 'statement' ||
+    loud && !night && (feature || layout === 'metric' || layout === 'comparison' && phase%2);
   const pale = !flash && !night && theme !== 'Midnight' && (layout === 'section' || layout === 'editorial' && phase%3===2);
   const reverse = !flash && (night || theme === 'Midnight');
   const paper = flash ? palette.pop : night ? palette.dark : pale ? palette.tint : palette.paper;
@@ -34,9 +35,10 @@ export function composeDirected({slide,index,count,chapter,theme,direction,varia
     : {kind:'solid',color:paper};
   const frame = newFrame({w:1200,h:675,x:index*1330,title,eyebrow:chapter,backdrop});
   const builds = [], reveal = [];
-  const face = press ? 'Georgia' : gallery ? palette.font : loud ? 'Arial' : 'system-ui';
+  const face = press ? 'Georgia' : loud ? 'Arial' : technical ? 'system-ui' : palette.font;
   const display = loud ? 115 : press ? 100 : gallery ? 86 : 76;
   const book = face === 'Georgia';
+  const labelFace = technical ? 'Courier New' : 'system-ui';
   function add(type,x,y,w,h,color,props) {
     const item = newItem(type,{x,y,w,h,color,...props});
     frame.items.push(item);
@@ -86,6 +88,34 @@ export function composeDirected({slide,index,count,chapter,theme,direction,varia
       illustration(visual,x+(w-size)/2,y+(h-size)/2,size,colors,capped ? 1 : 1+phase);
     frame.items.push(...parts);
     builds.push(parts);
+  }
+
+  function statement() {
+    const centered = phase%2 === 0;
+    const align = centered ? 'center' : 'left';
+    const margin = centered ? 6 : 8, width = 100-2*margin;
+    const w = combined.length > 200 ? width*12 : centered ? 816 : 744;
+    const x = centered ? (1200-w)/2 : margin*12;
+    // Size all supporting lines together, then give each its own editable
+    // box and cue. Reserve the actual wrapped height before sizing the title.
+    const values = [detail,...points].filter(Boolean);
+    const copy = combined && fit(combined,w,320,34,{weight:480,limit:26});
+    const lines = values.map(value=>fit(value,w,copy.height,copy.size,{weight:480}));
+    const tail = lines.reduce((h,line,i)=>h+line.height+(i ? 8 : 28),0);
+    const style = measure(width,480-tail,132);
+    const height = style.height + tail;
+    const top = centered ? (chapter ? 360 : 337.5)-height/2 : 590-height;
+    heading(margin,top,width,style,align);
+    if (chapter) {
+      const kicker = fit(chapter.toUpperCase(),width*12,40,18,{font:labelFace,weight:750,limit:2,leading:1.15});
+      frame.headings.eyebrow = {x:margin,y:8,width,size:kicker.size,bold:true,fontFamily:labelFace,color:ink,align};
+    }
+    let y = top + style.height + 28;
+    lines.forEach(({height,size},i)=>{
+      builds.push([body(values[i],x,y,w,height,size,ink,480,align)]);
+      y += height + 8;
+    });
+    return {frame,content:frame.items,builds,reveal};
   }
 
   function spread() {
@@ -294,6 +324,7 @@ export function composeDirected({slide,index,count,chapter,theme,direction,varia
     });
   }
 
+  if (layout === 'statement') return statement();
   if (layout === 'quote') quote();
   else if (layout === 'metric') metric();
   else if (['bar','line','donut','table'].includes(layout)) plot();
@@ -309,7 +340,6 @@ export function composeDirected({slide,index,count,chapter,theme,direction,varia
 
   // The colophon and chapter remain visible throughout a reveal.
   const content = frame.items.slice();
-  const labelFace = technical ? 'Courier New' : 'system-ui';
   const page = number(index+1) + ' / ' + number(count);
   if (chapter) {
     const kicker = fit(chapter.toUpperCase(),840,37,17,{font:labelFace,weight:750,limit:2,leading:1.15});

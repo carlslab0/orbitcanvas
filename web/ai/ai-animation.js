@@ -243,6 +243,7 @@ const directions = {
 
 function automaticEntrance(row,profile,pick,cinematic,chart) {
   const {layout} = row;
+  if (layout === 'statement') return 'fade';
   if (layout === 'quote' || layout === 'editorial' && row.detail?.length > 260) return 'none';
   const opening = layout === 'hero' || layout === 'section';
   const steps = layout === 'process' || layout === 'diagram';
@@ -298,7 +299,7 @@ export function draftMotion(row,index=0,motion,presentationStyle,reducedMotion,o
   // Give chapter changes room to travel and settle quickly on data and
   // text. Keep paired comparisons simultaneous and dense charts compact.
   const wide = camera === 'wide';
-  const calm = chart || layout === 'quote' || layout === 'metric';
+  const calm = chart || layout === 'quote' || layout === 'metric' || layout === 'statement';
   const expansive = wide || chapterStart || feature;
   const pace = (subtle,film) => cinematic ? film : subtle;
   const stretch = options.pace === 'slow' ? 1.28 : options.pace === 'brisk' ? .76 : 1;
