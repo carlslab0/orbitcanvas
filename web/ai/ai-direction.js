@@ -101,9 +101,21 @@ export function creativeDirection(request, proposal = {}) {
   const palette = variation % 4 >= 2 ? secondaryTheme[direction] :
     topic && direction === preferred ? topic[2] : visualStyles[direction][0];
   const theme = pick('theme',named || (themes.includes(proposal?.theme) ? proposal.theme : palette));
-  const arrangement = /\btimeline\b/i.test(text) ? 'timeline' :
-    ['row','map','timeline'].includes(proposal?.arrangement) ? proposal.arrangement :
-    narrative === 'journey' ? 'timeline' : ['debate','pitch'].includes(narrative) ? 'row' : 'map';
+  const explicit = /\b(?:radial(?:e[rsnm]?)?|hub[- ]and[- ]spoke|sternförmig\w*)\b/iu.test(text) ? 'radial' :
+    /\b(?:timeline|zeitstrahl)\b/i.test(text) ? 'timeline' :
+    /\b(?:in (?:a |one )?row|in einer reihe|row layout)\b/i.test(text) ? 'row' :
+    /\b(?:zoom map|map layout|topic map|themenkarte)\b/i.test(text) ? 'map' : null;
+  const linear = ['debate','pitch'].includes(narrative);
+  const preferredPath = narrative === 'journey' ? 'timeline' : linear ? 'row' : 'map';
+  const paths = creativity === 'restrained' ? [preferredPath] :
+    [preferredPath,linear ? 'map' : 'radial',preferredPath,narrative === 'journey' ? 'map' : 'timeline'];
+  const suggested = paths[variation % paths.length];
+  const repeated = proposal?.slides?.length >= 3 && Array.isArray(proposal.slides) &&
+    proposal.slides.every(row=>row?.layout === proposal.slides[0]?.layout);
+  // A uniform reply often carries a stock map. Keep an authored path and
+  // let the local treatment arrange a repeated template as prompted.
+  const proposalPath = ['row','map','timeline','radial'].includes(proposal?.arrangement) && !repeated && proposal.arrangement;
+  const arrangement = explicit || proposalPath || suggested;
   return {direction,variation,theme,arrangement,narrative,creativity,
     audience:pick('audience','auto'),density:pick('density','auto'),pace:pick('pace','auto')};
 }
@@ -136,15 +148,21 @@ const approaches = {
     'Follow one object from the brief through a change in scale.','Invite a prediction, then test it against the facts.']
 };
 
+// Preview exactly the same outline that is sent with the brief.
+export function storyBeats({narrative,variation},count) {
+  const arc = arcs[narrative];
+  const beats = Array.from({length:count},(_,i)=>arc[Math.round(i*(arc.length-1)/Math.max(count-1,1))]);
+  return {beats,angle:focus[narrative][variation % focus[narrative].length]};
+}
+
 export function directionPrompt(plan,count,compact=false) {
   const {direction,narrative,variation,creativity,audience,density,theme,arrangement} = plan;
   const choices = approaches[creativity];
-  const arc = arcs[narrative];
-  const beats = Array.from({length:count},(_,i)=>arc[Math.round(i*(arc.length-1)/Math.max(count-1,1))]);
+  const {beats,angle} = storyBeats(plan,count);
   return [
     (audience === 'auto' ? '' : 'Audience: ' + creativeChoices.audience[audience] + '. ') + readership[audience],
     'Story (' + narrative + '), one idea per slide in order: ' + beats.join(' → ') + '. Adapt to the brief. Never print these labels.',
-    'Where supported, focus on ' + focus[narrative][variation % focus[narrative].length] + '.',
+    'Where supported, focus on ' + angle + '.',
     'Creativity (' + creativity + '): ' + choices[variation % choices.length] + ' ' + densityGuide[density],
     'Avoid generic titles, filler and invented facts. ' + visualStyles[direction][1],
     ...compact ? [] : [

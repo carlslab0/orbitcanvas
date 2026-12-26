@@ -468,6 +468,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   function show(where) {
     if (where !== 'review') reviewSlides.stopPreview();
     stage = where;
+    if (stage === 'compose') creative.suggest();
     error('');
     el('status').textContent = '';
     refresh();
@@ -483,6 +484,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   el('example').onclick = () => {
     el('text').value = exampleBrief(el('create-narrative').value,el('language').value);
     el('text').oninput();
+    creative.suggest();
     el('text').focus();
   };
   el('table').oninput = refresh;

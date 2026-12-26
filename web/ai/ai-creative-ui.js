@@ -1,3 +1,4 @@
+import { creativeDirection, storyBeats } from './ai-direction.js';
 import { t } from '../i18n/index.js';
 import { creativeChoices, creativeKeys, defaults, nextVariation, savedSettings } from './ai-creative-settings.js';
 
@@ -39,6 +40,14 @@ export const creativePanel = `
       ${creativeSelect('creativity','Creativity')}
     </div>
     <p id="ai-arc-hint" aria-live="polite"></p>
+    <details id="ai-story-outline">
+      <summary>Story outline</summary>
+      <div class="ai-line"><strong id="ai-story-angle" aria-live="polite"></strong>
+        <button type="button" class="ai-link" id="ai-change-angle">Try another angle</button>
+      </div>
+      <ol id="ai-beats"></ol>
+      <p>Suggested sequence for the model. The wording can change.</p>
+    </details>
     <details id="ai-creative-details">
       <summary>Audience, text, colors &amp; pace</summary>
       <div class="ai-creative-grid">
@@ -72,7 +81,26 @@ export function setupCreative(el,dialog) {
     return Object.fromEntries(creativeKeys.map(key => [key,
       key === 'direction' ? looks.querySelector(':checked').value : el('create-'+key).value]));
   }
+  let variation = nextVariation();
+  const outline = el('story-outline');
+  function suggest() {
+    if (!outline.open) return;
+    const plan = creativeDirection({...read(),variation,text:el('text').value.trim(),
+      table:!!el('table').value.trim(),style:el('tone').value});
+    const {beats,angle} = storyBeats(plan,Number(el('count').value));
+    const label = t('Focus on {0}',t(angle));
+    if (el('story-angle').textContent !== label) el('story-angle').textContent = label;
+    el('beats').replaceChildren(...beats.map(beat=>{
+      const li = document.createElement('li');
+      li.textContent = t(beat);
+      return li;
+    }));
+  }
+  outline.ontoggle = suggest;
+  el('change-angle').onclick = () => { variation = nextVariation(); suggest(); };
+  for (const id of ['text','table','count','tone']) el(id).addEventListener('input',suggest);
   function update() {
+    suggest();
     const settings = read();
     const hint = t(arcs[settings.narrative]);
     if (el('arc-hint').textContent !== hint) el('arc-hint').textContent = hint;
@@ -101,5 +129,9 @@ export function setupCreative(el,dialog) {
     restore({...current, direction:pick('direction'), narrative:pick('narrative'), theme:pick('theme')});
   };
   update();
-  return {restore, take:() => ({...read(),variation:nextVariation()})};
+  return {restore, suggest, take() {
+    const draft = {...read(),variation};
+    variation = nextVariation();
+    return draft;
+  }};
 }

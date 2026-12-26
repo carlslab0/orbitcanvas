@@ -1,4 +1,4 @@
-import { languageInstruction } from './ai-drafts.js';
+import { directedTone, languageInstruction } from './ai-drafts.js';
 import { visuals, localContext } from './ai-storyboard.js';
 import { helpTopics } from './ai-features.js';
 import { stylePrompt } from './ai-presentation-style.js';
@@ -44,13 +44,16 @@ export function localPlan(request, prompt) {
         visual:{type:'string',enum:visuals}});
     }
   });
+  const tone = !talk && directedTone(request);
+  const fieldsGuide = request.density === 'minimal' ? 'Give each a title and one specific sentence as its detail.'
+    : 'Give each a title under 7 words and one specific, useful sentence under 20 words as its detail.';
   const instruction = talk ? [
     'Write a ' + minutes + '-minute speech in JSON with ' + n + ' stops. For each frame, write a speaker cue with a concrete next step in one sentence under 15 words.',
     'Audience and objective: ' + JSON.stringify(text),
     ...frames.map((frame,i) => 'Frame ' + (i+1) + ': ' + JSON.stringify(frame.title))
   ] : [
-    'Create a ' + style.toLowerCase() + ' presentation on this topic: ' + JSON.stringify(text),
-    'Write ' + n + ' distinct slides in JSON. Give each a title under 7 words and one specific, useful sentence under 20 words as its detail. Stay within the supplied facts. End with a takeaway.',
+    (tone ? 'Topic: ' : 'Create a ' + style.toLowerCase() + ' presentation on this topic: ') + JSON.stringify(text),
+    'Write ' + n + ' distinct slides in JSON. ' + fieldsGuide + ' Stay within the supplied facts. ' + (tone || 'End with a takeaway.'),
     localContext(request),
     stylePrompt(request.presentationStyle),
     'Pick a relevant visual for each slide from ' + visuals.join(', ') + '.'
