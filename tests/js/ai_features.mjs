@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { featureGuide, featureMatches, featureSummary } from '../../web/ai/ai-features.js';
+import de from '../../web/i18n/de.js';
 import { FRAME_LAYOUTS } from '../../web/core/model.js';
 import { DRAW_SHAPES } from '../../web/canvas/drawing.js';
 import { layouts, visuals, themes, transitions } from '../../web/ai/ai-storyboard.js';
@@ -214,6 +215,26 @@ test('natural questions prefer the action and object together', () => {
   assert.match(mixed, /Create map/);
 });
 
+test('creative controls have searchable English and German instructions', () => {
+  for (const [question, title, instruction] of [
+    ['How do I change the slide count?', 'Create slides', /3–8 slides/],
+    ['Can I paste an outline offline?', 'Paste outline · Offline', /12 slide titles.*Preview offline.*no AI requests/],
+    ['Try another angle', 'Story outline', /suggested sequence.*changes the focus/],
+    ['How do I save a look?', 'Saved looks', /Save look.*12 designs.*exclude text/],
+    ['How do I get large text without artwork?', 'Statement', /large type without artwork/],
+    ['How do I choose a metric row?', 'Highlight a value', /Metric.*first row.*full chart/],
+    ['How do I use a radial layout?', 'Canvas layout', /Story path.*Radial.*Row and Timeline/],
+    ['How many pictures can I generate automatically?', 'Automatic slide images', /skips automatic images if the slide count differs/],
+  ]) {
+    const [item] = featureMatches(question);
+    assert.equal(item.title, title, question);
+    assert.match(item.detail, instruction);
+    assert.ok(de[item.detail], title);
+    assert.equal(top(de[title]), title, de[title]);
+  }
+  assert.equal(top('How do I paste an outline?'), 'Paste outline');
+});
+
 test('compact help retains provider choices, local chart data, image costs, motion scope and style differences', () => {
   const local = query => featureGuide(query, {compact:true});
   const provider = local('How do I change provider?');
@@ -233,7 +254,7 @@ test('compact help retains provider choices, local chart data, image costs, moti
   assert.match(image, /credits|spending limit/);
   const pictures = local('How do I generate slide images automatically?');
   assert.match(pictures, /defaults to Review suggestions/);
-  assert.match(pictures, /1 picture for 3 slides, 2 for 5 slides or 3 for 8 slides/);
+  assert.match(pictures, /1 picture for 3 slides, 2 for 4–5 slides or 3 for 6–8 slides/);
   assert.match(pictures, /applies once.*Chart data disables/);
   assert.match(pictures, /Built-in artwork only/);
   const draft = local('How do I change draft timing?');

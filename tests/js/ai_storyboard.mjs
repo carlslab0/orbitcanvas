@@ -117,7 +117,9 @@ test('brief, source data and guide reach only their selected task', () => {
   assert.match(askPrompt(query,false),/Create linked chart/);
   assert.doesNotMatch(askPrompt(query,false),/UNRELATED|April/);
   assert.ok(askPrompt(query,true).length < 4000);
-  assert.throws(()=>storyPrompt({...request,count:99}));
+  for (const count of [2,4.5,9,NaN,'6']) {
+    assert.throws(()=>storyPrompt({...request,count}),{message:'Enter a topic and choose 3 to 8 slides.'});
+  }
   assert.throws(()=>askPrompt({text:' '}));
 });
 

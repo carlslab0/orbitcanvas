@@ -1,5 +1,8 @@
 import { palettes } from './ai-palettes.js';
 
+export const slideCounts = [3, 4, 5, 6, 7, 8];
+export const slideCountError = 'Enter a topic and choose 3 to 8 slides.';
+
 // Only author-selected, enumerated settings can be stored in prompt history.
 // Presentation style and writing tone remain independent of these controls.
 export const creativeChoices = {

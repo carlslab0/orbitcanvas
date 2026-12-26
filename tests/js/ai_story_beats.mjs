@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { slideCounts } from '../../web/ai/ai-creative-settings.js';
 import { creativeDirection, narratives, storyBeats } from '../../web/ai/ai-direction.js';
 import { storyPrompt, localContext, storyboard, designInput } from '../../web/ai/ai-storyboard.js';
 import { designSlides } from '../../web/ai/ai-design.js';
@@ -18,7 +19,7 @@ test('the preview gives the exact story and focus used by cloud and local prompt
       const plan = creativeDirection(request);
       assert.equal(plan.narrative,narrative === 'auto' ? 'explain' : narrative);
       const full = storyBeats(plan,8);
-      for (const count of [3,5,8]) {
+      for (const count of slideCounts) {
         const {beats,angle} = storyBeats(plan,count);
         assert.equal(beats.length,count);
         assert.equal(new Set(beats).size,count);

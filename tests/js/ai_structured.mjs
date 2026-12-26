@@ -1,15 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { slideCounts } from '../../web/ai/ai-creative-settings.js';
 import { localPlan } from '../../web/ai/ai-structured.js';
 import { readDraft } from '../../web/ai/ai-drafts.js';
 import { readRoute } from '../../web/ai/ai-route.js';
 import { outlineSource } from '../../web/story/chapters.js';
 
-test('local slide slots preserve count, language and chapter boundaries', () => {
-  for (const count of [3,5,8]) {
+test('Qwen slide slots preserve count, language and chapter boundaries', () => {
+  for (const count of slideCounts) {
     const req = {task:'draft',text:'School garden',style:'Professional',count,language:'de'};
     const plan = localPlan(req);
     assert.match(plan.prompt,/German/);
+    assert.ok(plan.prompt.includes('Write ' + count + ' distinct slides in JSON'));
+    assert.deepEqual(plan.schema.required,Array.from({length:count},(_,i) => 'slide' + (i+1)));
     const data = Object.fromEntries(plan.schema.required.map((key,i) => [key, {
       title:'Learn ' + i,detail:'Use a pot.'
     }]));

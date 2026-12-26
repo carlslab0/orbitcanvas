@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { slideCounts } from '../../web/ai/ai-creative-settings.js';
 import { buildPrompt, readDraft } from '../../web/ai/ai-drafts.js';
 import { outlineSource } from '../../web/story/chapters.js';
 
@@ -23,11 +24,23 @@ test('only the selected input appears, quoted separately from task instructions'
   assert.match(buildPrompt({ ...rewrite, style: 'Expand' }), /Expand/);
 });
 
+test('local prompts default to five slides and request each supported slide count', () => {
+  assert.match(buildPrompt({ ...draft, count: undefined }), /exactly 5 slides/);
+  assert.deepEqual(slideCounts, [3, 4, 5, 6, 7, 8]);
+  for (const count of slideCounts) {
+    const prompt = buildPrompt({ ...draft, count });
+    assert.ok(prompt.includes('Write exactly ' + count + ' slides'));
+    assert.match(prompt, count < 7 ? /2 chapters/ : /3 chapters/);
+  }
+});
+
 test('rejects invalid requests before generation', () => {
   assert.throws(() => buildPrompt({ ...draft, task: 'unknown' }), /draft or rewrite/);
   assert.throws(() => buildPrompt({ ...draft, text: '\n' }), /topic/);
   assert.throws(() => buildPrompt({ ...rewrite, text: null }), /rewrite/);
-  assert.throws(() => buildPrompt({ ...draft, count: 4 }), /3, 5 or 8/);
+  for (const count of [2, 4.5, 9, NaN, [6]]) {
+    assert.throws(() => buildPrompt({ ...draft, count }), { message:'Enter a topic and choose 3 to 8 slides.' });
+  }
   assert.throws(() => buildPrompt({ ...draft, style: 'constructor' }), /style/);
   assert.throws(() => buildPrompt({ ...rewrite, text: 'a'.repeat(2001) }), /2,000/);
 });

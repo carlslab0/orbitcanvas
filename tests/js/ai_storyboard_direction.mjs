@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { slideCounts } from '../../web/ai/ai-creative-settings.js';
 import { creativeDirection, narratives, directions, themes } from '../../web/ai/ai-direction.js';
 import { storyPrompt, storyboard, imageSuggestions, alignSpecs, designInput, sourceTable } from '../../web/ai/ai-storyboard.js';
 import { localPlan } from '../../web/ai/ai-structured.js';
@@ -28,12 +29,13 @@ test('automatic direction follows subject, task and language without exposing th
 });
 
 test('the same story and audience reach cloud, manual and compact on-device prompts', () => {
-  for (const count of [3,5,8]) {
+  for (const count of slideCounts) {
     const prompts = new Set();
     for (const narrative of narratives.slice(1)) {
       const request = {...brief,count,narrative,audience:'specialists',creativity:'bold',density:'minimal',
         direction:'blueprint',theme:'Botanical',presentationStyle:'slides',pace:'slow',privateNote:'UNRELATED'};
       const cloud = storyPrompt(request);
+      assert.ok(cloud.includes('Build exactly ' + count + ' slides'));
       assert.match(cloud,/theme Botanical and arrangement row/);
       assert.match(cloud,/auto.*blueprint.*slow pace/);
       assert.match(cloud,/skip the agenda/);

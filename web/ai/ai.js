@@ -1,7 +1,7 @@
 import { outlinePanel, setupOutline } from './ai-outline-ui.js';
 import { exampleBrief } from './ai-examples.js';
 import { creativePanel, setupCreative } from './ai-creative-ui.js';
-import { savedSettings } from './ai-creative-settings.js';
+import { savedSettings, slideCounts } from './ai-creative-settings.js';
 import { t, language as uiLanguage, bindMarkup } from '../i18n/index.js';
 import { localPlan } from './ai-structured.js';
 import { buildPrompt, readDraft } from './ai-drafts.js';
@@ -111,7 +111,9 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
             <b>Classic slides</b><small>Present in order</small></span></label>
         </fieldset>
         <div id="ai-settings">
-          <label>Slides<select id="ai-count"><option>3</option><option selected>5</option><option>8</option></select></label>
+          <label>Slides<select id="ai-count">${
+            slideCounts.map(count => `<option${count === 5 ? ' selected' : ''}>${count}</option>`).join('')
+          }</select></label>
           <label>Tone<select id="ai-tone"><option>Professional</option><option>Conversational</option><option>Persuasive</option></select></label>
           <label>Action<select id="ai-style"><option value="Polish">Polish text</option><option>Shorten</option><option>Expand</option></select></label>
           <label>Time<select id="ai-time"><option value="3">3 minutes</option><option value="5" selected>5 minutes</option><option value="10">10 minutes</option></select></label>

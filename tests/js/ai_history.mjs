@@ -29,6 +29,17 @@ test('only author text and allowlisted settings survive reload and search', () =
   assert.equal(history.list('openai').length, 1);
 });
 
+test('distinct draft lengths survive reload and invalid counts fall back to five', () => {
+  const storage = local(), history = createHistory({ storage });
+  const counts = [3, 4, 5, 6, 7, 8];
+  for (const count of counts) history.save({ ...draft, count });
+  assert.deepEqual(createHistory({ storage }).list().map(row => row.count).sort(), counts);
+  for (const count of [2, 4.5, 9, '6']) {
+    history.save({ ...draft, text:'Invalid count', count });
+    assert.equal(createHistory({ storage }).list('Invalid count')[0].count, 5);
+  }
+});
+
 test('pinned items lead, repeat runs retain their pin and distinct settings survive', () => {
   let time = 0;
   const history = createHistory({ storage:local(), now:() => ++time });

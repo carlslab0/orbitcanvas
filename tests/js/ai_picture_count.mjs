@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CLOUD_IMAGE_MODEL } from '../../web/ai/ai-cloud.js';
 import { setupPictureOptions, setupPictureReview } from '../../web/ai/ai-pictures.js';
-import { alignSpecs, designInput, storyboard } from '../../web/ai/ai-storyboard.js';
+import { alignSpecs, designInput, imageLimit, storyboard } from '../../web/ai/ai-storyboard.js';
 
 function element() {
   return {
@@ -82,7 +82,8 @@ test('a count warning is available even without picture slots or automatic conse
 test('matching replies use only the current draft’s one-time allowance', t => {
   const {pictures,start} = review(t);
   start(5,4);
-  for (const [count,limit] of [[3,1],[5,2],[8,3]]) {
+  for (const [count,limit] of [[3,1],[4,2],[5,2],[6,3],[7,3],[8,3]]) {
+    assert.equal(imageLimit(count),limit);
     const {mismatch,request} = start(count,count);
     assert.equal(mismatch,null);
     assert.equal(request.autoImages,limit);

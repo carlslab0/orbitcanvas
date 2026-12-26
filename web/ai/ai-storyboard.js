@@ -4,6 +4,7 @@ import { parseChartTable } from '../canvas/charts.js';
 import { outlineSource } from '../story/chapters.js';
 import { readSlideDraft, languageInstruction } from './ai-drafts.js';
 import { featureGuide, featureSummary } from './ai-features.js';
+import { slideCounts, slideCountError } from './ai-creative-settings.js';
 import { creativeDirection, directSlides, directionPrompt, hasDirection, imageLayouts, themes, validVariation, visuals } from './ai-direction.js';
 import { styleDesign, stylePrompt } from './ai-presentation-style.js';
 import { animations, draftMotionPlan } from './ai-animation.js';
@@ -123,7 +124,7 @@ export function localContext(request) {
 
 export function storyPrompt(request) {
   const {text, count, style, language, table, presentationStyle, planImages} = request;
-  if (!text.trim() || text.length > 2000 || ![3,5,8].includes(count)) throw Error('Enter a topic and choose 3, 5 or 8 slides.');
+  if (typeof text !== 'string' || !text.trim() || text.length > 2000 || !slideCounts.includes(count)) throw Error(slideCountError);
   const available = layouts.filter(name => table ? name !== 'donut' || canShowParts(table) : !chartLayouts.includes(name));
   const plan = hasDirection(request) && creativeDirection(request);
   if (plan) plan.arrangement = styleDesign(presentationStyle,plan).arrangement;

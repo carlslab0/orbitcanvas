@@ -1,4 +1,4 @@
-import { creativeKeys, savedSettings } from './ai-creative-settings.js';
+import { creativeKeys, savedSettings, slideCounts } from './ai-creative-settings.js';
 
 // The caller supplies only text entered by the author. Never serialize a request,
 // a model response, or connection settings. Apply the same rules on reload.
@@ -28,7 +28,7 @@ function prompt(entry) {
   const target = action === 'translate' && typeof entry.target === 'string' ? entry.target.trim() : '';
   if (action === 'translate' && (!/^\p{L}[\p{L}\p{M} ()'’,-]{0,63}$/u.test(target) || sensitive(target))) return;
   const language = ['en','de','es','fr','ja'].includes(entry.language) ? entry.language : 'en';
-  const count = task === 'draft' && [3,5,8].includes(entry.count) ? entry.count : 5;
+  const count = task === 'draft' && slideCounts.includes(entry.count) ? entry.count : 5;
   const minutes = task === 'route' && [3,5,10].includes(entry.minutes) ? entry.minutes : 5;
   const style = styles[task]?.includes(entry.style) ? entry.style : styles[task]?.[0] || '';
   const provider = ['device','cloud','custom','manual'].includes(entry.provider) ? entry.provider : '';

@@ -1,3 +1,4 @@
+import { slideCounts, slideCountError } from './ai-creative-settings.js';
 import { creativeDirection, hasDirection } from './ai-direction.js';
 
 // The provider receives only a task and the text the user chose. Replies stay
@@ -31,20 +32,21 @@ export function directedTone(request) {
 }
 
 export function buildPrompt(request) {
-  const { task, text, count = 5, language } = request;
+  const { task, text, count: requested = 5, language } = request;
+  const count = typeof requested === 'string' ? Number(requested) : requested;
   if (!Object.hasOwn(tones, task)) throw Error('Choose a draft or rewrite.');
   if (typeof text !== 'string' || !text.trim())
     throw Error(task === 'draft' ? 'Describe your topic first.' : 'Enter some text to rewrite.');
   if (text.length > 2000) throw Error('Use up to 2,000 characters at a time.');
   const style = request.style ?? (task === 'draft' ? 'Professional' : 'Polish');
   if (!Object.hasOwn(tones[task], style)) throw Error('Choose a writing style.');
-  if (task === 'draft' && ![3, 5, 8].includes(Number(count))) throw Error('Choose 3, 5 or 8 slides.');
+  if (task === 'draft' && !slideCounts.includes(count)) throw Error(slideCountError);
 
   const tone = task === 'draft' && directedTone(request);
   const limits = request.density === 'minimal' ? 'Use distinct titles and specific details.'
     : 'Use distinct titles under 8 words and specific details under 25 words.';
   const instructions = task === 'draft'
-    ? `Write exactly ${Number(count)} slides for a presentation. Group them into ${Number(count) === 8 ? 3 : 2} chapters.
+    ? `Write exactly ${count} slides for a presentation. Group them into ${count >= 7 ? 3 : 2} chapters.
 Start each chapter with # and a short chapter name on its own line.
 Write one line per slide in this format:
 Short slide title | One concrete supporting sentence.
