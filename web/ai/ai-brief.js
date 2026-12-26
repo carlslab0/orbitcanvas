@@ -15,3 +15,34 @@ export function pictureExclusion(text='') {
       /\b(?:kein(?:e|en|em|er|es)?|ohne) (?:fotos?|bildgenerierung|ki[- ]?(?:bild(?:ern?)?|fotos?|generierte\w* bilder?))\b/.test(brief)) return 'generation';
   return '';
 }
+
+// Distinguish a request for consistency from two common counterexamples:
+// "keep every slide short" and "a different illustration on every slide".
+export function repeatedDesign(text) {
+  const request = text.normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
+  const all = /\b(?:(?:every|each|all) (?:\w+ )?slides?|throughout|across the deck|jede[rn]? folie|allen? folien|durchgehend|überall)\b|全スライド/.test(request);
+  const same = /\b(?:same|uniform|consistent|identical|repeat|dasselbe|dieselbe|das gleiche|gleich\w*|einheitlich\w*|wiederhol\w*)\b/.test(request);
+  const mixed = /\b(?:different|distinct|new|varied|vary|abwechsel\w*|andere\w*|unterschiedlich\w*|verschieden\w*) (?:\w+ )?(?:layouts?|illustrations?|motifs?|artwork|icons?|motive?|illustrationen|bilder?)\b/.test(request);
+  const layout = /\b(?:layouts?|anordnung|folienlayout)\b|レイアウト/.test(request);
+  const art = /\b(?:artwork|motifs?|illustrations?|icons?|motive?|illustrationen|grafik)\b|イラスト/.test(request);
+  const lock = (same || all) && !mixed;
+  return {layout:lock && layout, art:lock && art};
+}
+
+// Interpret style names only with a design cue. A gallery or a recording
+// studio mentioned as a subject is not a request to change styles.
+const styleNames = {
+  editorial:'magazine|magazin',gallery:'gallery|galerie',
+  blueprint:'blueprint|bauplan',kinetic:'kinetic|dynamisch'
+};
+export function requestedDesign(text,themes) {
+  const source = text.normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
+  const direction = Object.entries(styleNames).find(([,aliases])=>{
+    const term = '(?:'+aliases+')';
+    return new RegExp('\\b(?:(?:style|stil|bildstil)[: ]+'+term+'|'+term+'[ -](?:style|look|stil))\\b').test(source);
+  })?.[0];
+  const theme = themes.find(name=>new RegExp('\\b(?:(?:use|in|choose|with) (?:the )?'+name+
+    '|(?:theme|palette|farbschema|farbpalette|design)[: ]+'+name+
+    '|'+name+'[ -](?:theme|palette|deck|farbschema|farbpalette))\\b','i').test(source));
+  return {direction,theme};
+}

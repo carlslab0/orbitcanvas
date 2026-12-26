@@ -295,7 +295,7 @@ function composePage(slide,index,count,chapter,repeat,{theme='Studio',direction,
   if (!directed && slide.layout !== 'statement') return compose(slide,index,count,theme,chapter);
   const palette = designPalette(theme);
   return composeDirected({
-    slide, index, chapter, count, theme, direction, variant:seed + repeat, palette,
+    slide, index, chapter, count, theme, direction, variant:slide.fixedSpread ? seed : seed + repeat, palette,
     visual:chooseVisual(slide,index,theme,slide.layout,direction,seed),
     fit, photo:(...box) => picture(slide,...box), chart:box => chart(slide,palette,box)
   });

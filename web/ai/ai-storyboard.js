@@ -401,6 +401,7 @@ export function designInput(outline, plan) {
     const visual = meta.visual || 'auto';
     return {title, detail, chapter:chapter || undefined, layout, visual, notes:meta.notes, animation:meta.animation || 'auto',
       ...(meta.motionPlan && {motionPlan:meta.motionPlan}),
+      ...(plan.fixedSpread && {fixedSpread:true}),
       ...(validVariation(meta.variation) && {variation:meta.variation}),
       points:meta.points || [], transition:meta.transition || (chapter && i > 0 ? 'wide' : 'smooth'),
       ...(table && chartLayouts.includes(layout) ? {

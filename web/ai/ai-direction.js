@@ -1,3 +1,4 @@
+import { requestedDesign, repeatedDesign } from './ai-brief.js';
 import { storyBeats } from './ai-story-arcs.js';
 export { storyBeats } from './ai-story-arcs.js';
 import { creativeChoices, creativeKeys, defaults } from './ai-creative-settings.js';
@@ -41,7 +42,7 @@ const subjects = [
     'blueprint','Editorial',['architecture','network','layers','landscape','globe']],
   [/\b(travel|journey|mountain|ocean|river|world|earth|tourism|cruise|viaje|voyage|reise|welt)|旅行|世界|地球/i,
     'gallery','Botanical',['landscape','globe','architecture','signal','leaf']],
-  [/\b(revenue|budget|finance|funding|seed[- ](?:round|capital|financ|money)|sales|business|market|invest|profit|growth|econo|ventas|umsatz|gewinn|ventes)|売上|経済/i,
+  [/\b(revenue|budget|finance|funding|seed[- ](?:round|capital|financ|money)|sales|business|market(?:s\b|ing| share| size| growth| cap| analysis)|invest|profit|growth|econo|ventas|umsatz|gewinn|ventes)|売上|経済/i,
     'editorial','Studio',['growth','target','layers','network','signal']],
   [/\b(software|network|data|ai\b|machine learning|robot|code|computer|technolog|engineer|server|system|datos|donn[ée]es|daten)|技術|人工知能/i,
     'blueprint','Midnight',['network','layers','signal','orbit','architecture']],
@@ -73,6 +74,16 @@ const visualStyles = {
 const byArc = {
   pitch:'kinetic',explain:'blueprint',journey:'gallery',investigate:'editorial',workshop:'blueprint',debate:'editorial'
 };
+// A model may wrap the same slide in a generic cover and closing. Only
+// consider an entire deck a template, never a run of similar local slides.
+function templateReply(slides) {
+  if (!Array.isArray(slides) || slides.length < 3) return false;
+  if (slides.every(row=>row?.layout === slides[0]?.layout)) return true;
+  return slides.length >= 4 && slides[0]?.layout === 'hero' && slides.at(-1)?.layout === 'closing' &&
+    slides.slice(1,-1).every(row=>row?.layout === 'editorial') &&
+    slides.every(row=>row?.visual === slides[0]?.visual);
+}
+
 export function creativeDirection(request, proposal = {}) {
   const {text=''} = request;
   const variation = validVariation(request.variation) ? request.variation : 0;
@@ -88,13 +99,17 @@ export function creativeDirection(request, proposal = {}) {
     balanced:[preferred,secondary,preferred,alternatives.findLast(d=>d !== secondary)],
     bold:[preferred,...alternatives]
   }[creativity];
-  const direction = pick('direction',cycle[variation % cycle.length]);
-  // Avoid mistaking a subject such as "a recording studio" for a theme request.
-  const named = themes.find(name=>new RegExp('\\b(?:(?:use|in|choose|with) (?:the )?'+name+'|'+name+' (?:theme|palette|deck))\\b','i').test(text));
+  const named = requestedDesign(text,themes);
+  const direction = pick('direction',named.direction || cycle[variation % cycle.length]);
+  const suggestions = Array.isArray(proposal) ? proposal : proposal?.slides;
+  const repeated = templateReply(suggestions);
+  const stockArt = repeated && imageLayouts.includes(suggestions[0]?.layout) &&
+    suggestions.every(row=>row?.visual === suggestions[0]?.visual);
   const secondaryTheme = {editorial:'Plum',gallery:'Harbor',blueprint:'Graphite',kinetic:'Sienna'};
   const palette = variation % 4 >= 2 ? secondaryTheme[direction] :
     topic && direction === preferred ? topic[2] : visualStyles[direction][0];
-  const theme = pick('theme',named || (themes.includes(proposal?.theme) ? proposal.theme : palette));
+  const preserve = creativity === 'restrained' || !stockArt;
+  const theme = pick('theme',named.theme || (preserve && themes.includes(proposal?.theme) ? proposal.theme : palette));
   const explicit = /\b(?:radial(?:e[rsnm]?)?|hub[- ]and[- ]spoke|sternförmig\w*)\b/iu.test(text) ? 'radial' :
     /\b(?:timeline|zeitstrahl)\b/i.test(text) ? 'timeline' :
     /\b(?:in (?:a |one )?row|in einer reihe|row layout)\b/i.test(text) ? 'row' :
@@ -104,8 +119,6 @@ export function creativeDirection(request, proposal = {}) {
   const paths = creativity === 'restrained' ? [preferredPath] :
     [preferredPath,linear ? 'map' : 'radial',preferredPath,narrative === 'journey' ? 'map' : 'timeline'];
   const suggested = paths[variation % paths.length];
-  const repeated = proposal?.slides?.length >= 3 && Array.isArray(proposal.slides) &&
-    proposal.slides.every(row=>row?.layout === proposal.slides[0]?.layout);
   // A uniform reply often carries a stock map. Keep an authored path and
   // let the local treatment arrange a repeated template as prompted.
   const proposalPath = ['row','map','timeline','radial'].includes(proposal?.arrangement) && !repeated && proposal.arrangement;
@@ -182,17 +195,18 @@ const motionCues = [
 export function directSlides(rows,specs,plan,text) {
   const {direction,variation,creativity,narrative} = plan;
   const family = subjectOf(text)?.[3] || motifs[direction];
-  const repeated = specs.length >= 3 && specs.every(spec=>spec.layout === specs[0].layout);
+  const repeated = templateReply(specs);
   const sameArt = specs.length >= 3 && specs.every(spec=>spec.visual === specs[0].visual);
-  const uniform = /\b(every|each|all) (?:\w+ )?slides?\b|全スライド/i.test(text) &&
-    /\b(layout|artwork|motif|illustration|icon|same|uniform)\b|レイアウト|イラスト/i.test(text);
+  const uniform = repeatedDesign(text);
+  if (uniform.layout) plan.fixedSpread = true;
+  const pinned = uniform.art && (specs.find(spec=>spec.visual && spec.visual !== 'auto')?.visual || family[0]);
   // Only a deck-wide, untimed default is a candidate. Auto resolves the
   // actual entrance after layout repairs, including any later author edits.
   const repeatedEntrance = specs.length >= 3 && ['fade','rise'].includes(specs[0].animation) &&
     specs.every(spec=>spec.animation === specs[0].animation && !spec.motionPlan) &&
     !motionCues.some(pattern=>pattern.test(text));
   const recent = [];
-  let pause = !specs.some(spec=>spec.layout === 'statement') && !uniform && rows.length >= 5;
+  let pause = !specs.some(spec=>spec.layout === 'statement') && !uniform.layout && !uniform.art && rows.length >= 5;
   rows.forEach(({title,chapter,frame},i)=>{
     const spec = specs[i], count = spec.points?.length || 0;
     if (repeatedEntrance) spec.animation = 'auto';
@@ -209,12 +223,12 @@ export function directSlides(rows,specs,plan,text) {
     const stage = stages.includes(spec.layout);
     const valid = count >= 2 && count <= 4 && (spec.layout !== 'comparison' || count === 2);
     if (stage && !valid) spec.layout = undefined;
-    const repeatedArt = repeated && !uniform && imageLayouts.includes(spec.layout);
+    const repeatedArt = repeated && !uniform.layout && imageLayouts.includes(spec.layout);
     if ((!spec.layout || repeatedArt) && count >= 2 && !spec.imageProposed) spec.layout = pointLayout(count,topic,narrative);
     const art = imageLayouts.includes(spec.layout);
     const outOfPlace = spec.layout === 'hero' && i > 0 || spec.layout === 'closing' && i < rows.length-1;
     const run = spec.layout === 'editorial' && chapter && i > 0 && specs[i-1].layout === 'editorial';
-    if (!spec.layout || (art && !uniform && (repeated || outOfPlace || run))) {
+    if (!spec.layout || (art && !uniform.layout && (repeated || outOfPlace || run))) {
       if (!i) spec.layout = direction === 'editorial' && variation % 2 ? 'editorial' : 'hero';
       else if (i === rows.length-1) spec.layout = direction === 'gallery' && variation % 2 ? 'section' : 'closing';
       else if (chapter) spec.layout = 'section';
@@ -225,7 +239,8 @@ export function directSlides(rows,specs,plan,text) {
     }
     if (!imageLayouts.includes(spec.layout)) return;
     const duplicate = recent.length >= 2 && recent.slice(-2).every(v=>v === spec.visual);
-    if (!spec.visual || spec.visual === 'auto' || (!uniform && (duplicate || sameArt && i > 0))) {
+    if (pinned) spec.visual = pinned;
+    else if (!spec.visual || spec.visual === 'auto' || duplicate || sameArt && (i > 0 || repeated)) {
       const match = subjectOf(topic)?.[3];
       const choices = match || family;
       const start = i ? (variation + i) % choices.length : 0;
