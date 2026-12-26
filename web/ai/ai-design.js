@@ -304,7 +304,8 @@ export function designSlides(slides, {theme='Studio',motion,reducedMotion,presen
     const {frame} = composition;
     const notes = typeof slide.notes === 'string' ? slide.notes : [slide.detail,...slide.points].filter(Boolean).join('\n');
     const visit = newStop({type:'frame',frameId:frame.id},{automatic:true,notes});
-    if (presentationStyle || slide.motionPlan || directed || pace || validVariation(variation) || validVariation(slide.variation)) {
+    if (presentationStyle || slide.motionPlan || slide.timingOverrides || slide.cameraOverride ||
+        directed || pace || validVariation(variation) || validVariation(slide.variation)) {
       const options = {index,motion,presentationStyle,reducedMotion,direction,variation,pace};
       return {frame,chapter:label || undefined,...animateDraft(visit,slide,composition,options)};
     }

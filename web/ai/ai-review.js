@@ -1,3 +1,4 @@
+import { cameraTour, setupTour } from './ai-tour.js';
 import { lookControls, slideTools, setupLooks } from './ai-looks.js';
 import { t, bindMarkup } from '../i18n/index.js';
 import { designSlides, designPalette } from './ai-design.js';
@@ -63,6 +64,7 @@ export const slidePreview = `
     </div>
   </div>`;
 export const deckStyle = `<div id="ai-deck-options" hidden>
+  <p id="ai-count-warning" role="status" hidden></p>
   <div class="ai-provider-row" id="ai-style-row">
   <label>Presentation style<select id="ai-delivery">
     <option value="auto">Auto</option><option value="zoom">Zoom map</option><option value="slides">Classic slides</option></select></label>
@@ -70,11 +72,13 @@ export const deckStyle = `<div id="ai-deck-options" hidden>
   <label>Motion<select id="ai-motion"><option>Subtle</option><option>Cinematic</option><option>None</option></select></label>
   </div>
   ${lookControls}
+  ${cameraTour}
   </div>`;
 
 export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illustrate}) {
   let index = 0, plan, timer, slidePreview, cursor = 0;
   const pictures = setupPictureReview(el, {render,generate:illustrate,showSlide(i) { index = i; render(); el('prev').parentElement.scrollIntoView({block:'center'}); }});
+  const tour = setupTour(el,render);
   const looks = setupLooks(dialog,el,renderFrame,{render,goTo(i) { index = i; render(); }});
   const preview = el('preview');
   const player = setupDraftPlayback(dialog,el,renderFrame);
@@ -117,6 +121,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       el('play-draft').disabled = false;
       pictures.update(rows,plan,index);
       looks.update({plan,index,rows,options,slides});
+      const visits = tour.update(slides,rows,plan,options);
       fit();
       el('prev').disabled = index === 0;
       el('forward').disabled = index === rows.length-1;
@@ -172,7 +177,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       el('layout-tip').textContent = bad ? (t('Text layout shown. Add') + ' ') + t(slide.layout === 'comparison' ? 'two' : 'two to four') +
         (' ' + t('short points for this layout.')) : slide.layout === 'metric' ? t('Highlights the first value in your data.') : '';
       error('');
-      return {slides, theme, motion, presentationStyle, palette:designPalette(theme), arrangement:defaults.arrangement};
+      return {slides, theme, motion, presentationStyle, tour:visits, palette:designPalette(theme), arrangement:defaults.arrangement};
     } catch (reason) {
       preview.replaceChildren();
       pictures.invalidate();
@@ -277,8 +282,13 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
     start(reply,request) {
       index = 0;
       plan = storyboard(reply, request);
-      pictures.start(request,plan);
+      const mismatch = pictures.start(request,plan);
+      const warning = el('count-warning');
+      warning.hidden = !mismatch;
+      warning.textContent = mismatch ? t('Requested {0} slides, received {1}. Review the outline before applying.',mismatch.requested,mismatch.returned)
+        + (request.autoImages ? ' ' + t('Automatic images skipped.') : '') : '';
       looks.start(plan);
+      tour.start();
       el('draft-timing').open = false;
       el('illustrate').open = false;
       el('delivery').value = request.presentationStyle || 'auto';

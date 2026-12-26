@@ -18,6 +18,7 @@ const assets = [
   // ai
   './ai/ai-animate.js',
   './ai/ai-animation.js',
+  './ai/ai-closeups.js',
   './ai/ai-cloud.js',
   './ai/ai-compositions.js',
   './ai/ai-create.css',
@@ -30,6 +31,7 @@ const assets = [
   './ai/ai-device.js',
   './ai/ai-direction.js',
   './ai/ai-drafts.js',
+  './ai/ai-examples.js',
   './ai/ai-features.js',
   './ai/ai-fields.js',
   './ai/ai-history-ui.js',
@@ -52,6 +54,7 @@ const assets = [
   './ai/ai-route.js',
   './ai/ai-storyboard.js',
   './ai/ai-structured.js',
+  './ai/ai-tour.js',
   './ai/ai-visual.css',
   './ai/ai-visual.js',
   './ai/ai-webgpu.js',
@@ -127,6 +130,7 @@ const assets = [
   './present/presenter.js',
   './present/resume.js',
   // story
+  './story/camera-stops.js',
   './story/chapters.css',
   './story/chapters.js',
   './story/flightpath.js',

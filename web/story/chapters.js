@@ -1,3 +1,4 @@
+import { chapterCameraStops } from './camera-stops.js';
 import { t } from '../i18n/index.js';
 import { newFrame, newItem, newSection, newStop, newConnection, makeId } from '../core/model.js';
 import { boundsForFrames, storyEntries, storySteps, viewForStop } from '../core/story.js';
@@ -193,7 +194,8 @@ export function layoutChapters(deck, rows, mode, design) {
       index++;
     });
   });
-  return { groups, hubs, frames, edges, mode, motion: design?.motion };
+  const extraStops = chapterCameraStops(groups,frames,design);
+  return { groups, hubs, frames, edges, mode, motion: design?.motion, ...(extraStops && {extraStops}) };
 }
 
 export function assembleChapters(deck, plan, prefix = deck.story, existing = false) {
@@ -207,7 +209,8 @@ export function assembleChapters(deck, plan, prefix = deck.story, existing = fal
       const transition = plan.motion === 'None' ? {travel:'cut',duration:100} : undefined;
       story.push(newStop({ type: 'frame', frameId: hub.id }, { title: t('Chapters'), automatic: true, transition }));
     }
-    story.push({ ...newSection(title), children: rows.flatMap(row => row.nodes) });
+    const children = rows.flatMap(row => [...row.nodes, ...(plan.extraStops?.get(row.stop.id) || [])]);
+    story.push({ ...newSection(title), children });
   });
   const moved = new Map(frames.map(frame => [frame.id, frame]));
   const next = { ...deck, story, connections: [...deck.connections, ...edges],
@@ -312,7 +315,8 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
     const caption = count + (count === 1 ? ' chapter' : ' chapters') + ' · ' + rows.length +
       (rows.length === 1 ? ' slide' : ' slides') + (plan.hubs.length ? ' · ' + plan.hubs.length +
       (plan.hubs.length === 1 ? (' ' + t('linked overview')) : (' ' + t('linked overviews'))) : '');
-    el('summary').textContent = caption;
+    const stops = plan.extraStops && [...plan.extraStops.values()].flat().length;
+    el('summary').textContent = caption + (stops ? ' · ' + t(stops === 1 ? '{0} extra stop' : '{0} extra stops',stops) : '');
     el('sketch').setAttribute('aria-label', plan.mode + ' preview. ' + caption);
     apply.disabled = rows.some(row => row.chapter != null && !row.chapter.trim());
   }

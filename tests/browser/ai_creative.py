@@ -24,6 +24,75 @@ def geometry(page, selector='#ai-preview'):
         [el.style.left,el.style.top,el.style.width,el.style.height,el.textContent])""")
 
 
+def preview_stops(page, count):
+    page.click('#ai-play-draft')
+    expect(page.locator('#ai-draft-player')).to_be_visible()
+    expect(page.locator('#ai-draft-position')).to_contain_text(f' of {count}')
+    page.click('#ai-play-draft')
+    expect(page.locator('#ai-draft-player')).to_be_hidden()
+
+
+def story_path(page, original):
+    page.select_option('#ai-delivery', 'zoom')
+    page.click('#ai-tour-panel > summary')
+    closeups = page.locator('#ai-closeups')
+    wide = page.locator('#ai-wide-chapters')
+    summary = page.locator('#ai-tour-summary')
+    expect(closeups).not_to_be_checked()
+    expect(wide).not_to_be_checked()
+    closeups.check()
+    wide.check()
+    # Keep the process detail in Planting and skip the suggestion in Care.
+    process = page.get_by_label('2. Cover lightly', exact=True)
+    comparison = page.get_by_label('4. Room side', exact=True)
+    expect(process).to_be_checked()
+    expect(comparison).to_be_checked()
+    comparison.click()
+    expect(summary).to_have_text('1 close-up · Chapter pullbacks')
+
+    for selector, value, restore, count in (('#ai-delivery', 'slides', 'zoom', 5),
+                                            ('#ai-motion', 'None', 'Cinematic', 6)):
+        page.select_option(selector, value)
+        expect(closeups).to_be_disabled()
+        expect(wide).to_be_disabled()
+        expect(summary).to_be_empty()
+        preview_stops(page, count)
+        page.select_option(selector, restore)
+        expect(closeups).to_be_enabled()
+        expect(wide).to_be_enabled()
+        expect(process).to_be_checked()
+        expect(comparison).not_to_be_checked()
+
+    # One overview, five slides, one close-up and two chapter pullbacks.
+    expected_stops = 9
+    preview_stops(page, expected_stops)
+    expect(page.locator('#world .frame')).to_have_count(len(original['frames']))
+    page.select_option('#ai-destination', 'current')
+    page.click('#ai-next')
+    expect(page.locator('#chapters-summary')).to_contain_text('3 extra stops')
+    page.click('#chapters-back')
+    expect(comparison).not_to_be_checked()
+    expect(summary).to_have_text('1 close-up · Chapter pullbacks')
+    page.click('#ai-next')
+    page.click('#chapters-apply')
+    approved = save(page)
+    overview, planting, care = approved['story'][len(original['story']):]
+    stops = [overview, *planting['children'], *care['children']]
+    assert len(stops) == expected_stops
+    assert [s['target']['type'] for s in stops] == [
+        'frame', 'frame', 'frame', 'object', 'wide', 'frame', 'frame', 'frame', 'wide']
+    frames = approved['frames'][-5:]
+    point, = [item for item in frames[1]['items'] if item.get('text') == 'Cover lightly']
+    assert stops[3]['target'] == dict(type='object', frameId=frames[1]['id'], itemId=point['id'])
+    assert planting['children'][-1]['target']['frameIds'] == [f['id'] for f in frames[:2]]
+    assert care['children'][-1]['target']['frameIds'] == [f['id'] for f in frames[2:]]
+    page.click('#undo')
+    assert save(page) == original
+    approved['title'] = 'Reopened story path'
+    load(page, approved)
+    assert save(page) == approved
+
+
 def exercise(browser, url):
     with browser.new_context(locale='en-US', service_workers='block', viewport=dict(width=1366, height=820),
                              reduced_motion='no-preference') as context:
@@ -150,10 +219,12 @@ def exercise(browser, url):
         expect(page.locator('#ai-compare-looks')).to_be_visible()
         assert len(mock.prompts) == 2 and mock.prompts[1] != prompt
         assert len(mock.images) == 1 and len(history(page)) == 1
-        page.click('#ai-close')
-        assert save(page) == original
+        sent = mock.requests.copy()
+        story_path(page, original)
+        assert mock.requests == sent
         assert not mock.errors, mock.errors
         print('PASS Creative controls, local looks, image retention, pace overrides, approval, undo and prompt reuse')
+        print('PASS Optional story path, motion and style restrictions, preview, chapter stops, undo and reopen')
 
 
 if __name__ == '__main__':

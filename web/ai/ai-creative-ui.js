@@ -54,7 +54,19 @@ export const creativePanel = `
     </div>
   </section>`;
 
-export function setupCreative(el) {
+// Keep the DOM and keyboard order aligned as the desktop columns stack.
+export function arrange(dialog,query,place) {
+  const size = matchMedia(query);
+  const move = () => place(size.matches);
+  move();
+  size.addEventListener('change',move);
+  dialog.addEventListener('close',()=>size.removeEventListener('change',move));
+}
+
+export function setupCreative(el,dialog) {
+  arrange(dialog,'(max-width:850px)',narrow => {
+    el(narrow ? 'text' : 'brief').after(el('creative'));
+  });
   const looks = el('looks');
   function read() {
     return Object.fromEntries(creativeKeys.map(key => [key,

@@ -93,3 +93,26 @@
     outline:3px double Highlight; outline-offset:-4px;
   }
 }
+
+#ai-tour-panel { margin-top:10px; padding:6px 10px; border-radius:9px; background:#f6f6fc; }
+#ai-tour-summary { padding-left:6px; font-size:12px; font-weight:500; color:var(--accent-dark); }
+#orbit-ai #ai-tour-panel label {
+  display:flex; align-items:center; gap:8px; min-height:32px;
+  font-weight:490; cursor:pointer; padding:4px; overflow-wrap:anywhere;
+}
+#orbit-ai #ai-tour-panel input { width:16px; height:16px; flex:none; margin:0; }
+#ai-tour-choices:not(:empty) { max-height:158px; overflow:auto; margin:8px 0 0; padding:4px; border-radius:6px; background:white; }
+#ai-tour-choices label:has(:checked) { background:#f1eeff; border-radius:6px; }
+#orbit-ai #ai-tour-panel p { margin:4px 0; }
+
+#orbit-ai #ai-count-warning { background:#fff1cd; color:#724100; border-radius:8px; padding:9px; margin:0 0 10px; }
+#orbit-ai #ai-slide-tools { flex-wrap:wrap; }
+#orbit-ai #ai-slide-tools #ai-compare-looks { font-size:12px; padding:5px 8px; min-height:32px; }
+@media(max-width:520px) {
+  #orbit-ai #ai-looks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  #ai-looks span { font-size:11px; }
+  #ai-looks svg { max-height:52px; }
+}
+@media(max-width:420px) {
+  #orbit-ai #ai-creative .ai-creative-grid { grid-template-columns:minmax(0,1fr); }
+}

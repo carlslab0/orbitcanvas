@@ -19,21 +19,21 @@ export function hasDirection(request) {
 // Pick families of related motifs. The first is a literal reading of the
 // subject, the others offer different scales and angles on the same topic.
 const subjects = [
-  [/\b(garden|plant|flower|forest|nature|farm|seed|ecolog|habitat|climat|sustainab|jard[ií]n|pflanz|garten|fleur)|庭|植物|気候/i,
+  [/\b(garden|plant|flower|forest|nature|farm|seed(?![- ](?:fund|round|capital|financ|invest|money))|ecolog|habitat|climat|sustainab|jard[ií]n|pflanz|garten|fleur)|庭|植物|気候/i,
     'gallery','Botanical',['leaf','bloom','landscape','growth','globe']],
   [/\b(space|astronom|cosmos|lunar|moon|rocket|galax|planet|orbit|weltraum|espacio|espace)|宇宙|惑星/i,
     'gallery','Midnight',['orbit','globe','spark','signal','landscape']],
-  [/\b(music|sound|radio|dance|concert|sport|rhythm|festival|m[uú]sica|musik|musique)|音楽|スポーツ/i,
+  [/\b(music|sound|radios?\b|dance|concert|sport|rhythm|festival|m[uú]sica|musik|musique)|音楽|スポーツ/i,
     'kinetic','Midnight',['signal','spark','bloom','orbit','layers']],
-  [/\b(urban|building|architect|city|cities|housing|transport|ciudad|stadt|ville)|都市|建築/i,
+  [/\b(urban|buildings?\b(?!\s+(?:an?|the)\b)|architect|architektur|city|cities|housing|transport|ciudad|stadt|ville)|都市|建築/i,
     'blueprint','Editorial',['architecture','network','layers','landscape','globe']],
   [/\b(travel|journey|mountain|ocean|river|world|earth|tourism|cruise|viaje|voyage|reise|welt)|旅行|世界|地球/i,
     'gallery','Botanical',['landscape','globe','architecture','signal','leaf']],
-  [/\b(revenue|budget|finance|sales|business|market|invest|profit|growth|econo|ventas|umsatz|ventes)|売上|経済/i,
+  [/\b(revenue|budget|finance|funding|seed[- ](?:round|capital|financ|money)|sales|business|market|invest|profit|growth|econo|ventas|umsatz|gewinn|ventes)|売上|経済/i,
     'editorial','Studio',['growth','target','layers','network','signal']],
   [/\b(software|network|data|ai\b|machine learning|robot|code|computer|technolog|engineer|server|system|datos|donn[ée]es|daten)|技術|人工知能/i,
     'blueprint','Midnight',['network','layers','signal','orbit','architecture']],
-  [/\b(art\b|museum|photograph|histor|literatur|poem|poetry|theat|culture|design|kunst|geschichte)|美術|文学|歴史/i,
+  [/\b(art\b|museum|photograph|fotograf|malerei|histor|literatur|poem|poetry|theat|culture|design|kunst|geschichte)|美術|文学|歴史/i,
     'editorial','Editorial',['layers','architecture','bloom','spark','landscape']]
 ];
 const subjectOf = text => subjects.find(([pattern])=>pattern.test(text));
@@ -46,11 +46,13 @@ const arcs = {
   debate:['frame a genuine choice','agree on a criterion','make the first case','challenge its premise','compare both options fairly','test the strongest objection','weigh a trade-off','state when each option fits']
 };
 function suggestedArc({text,table,style,audience},variation) {
-  if (/\b(debate|versus|vs\b|compar|pros and cons|trade-?offs|vergleich)|比較/i.test(text)) return 'debate';
-  if (/\b(workshop|hands.on|tutorial|how to|step.by.step|practice|taller|atelier|anleitung)|手順|実習/i.test(text)) return 'workshop';
-  if (/\b(pitch|persuad|convince|fundrais|propos|launch|recommend|convaincre|convencer)|提案/i.test(text)) return 'pitch';
-  if (/\b(timeline|journey|histor|biograph|evolution|roadmap|itinerary|reise|geschichte)|歴史|旅程/i.test(text)) return 'journey';
-  if (table || /\b(investigat|analy|report|research|evidence|study|análisis|recherche|forschung)|研究|分析/i.test(text)) return 'investigate';
+  // An explicit instruction outweighs a topic word, e.g. "explain rocket launches".
+  if (/^\s*(?:please |bitte )?(?:explain|erklär(?:e|en)?)\b(?!\s+how to\b)/i.test(text)) return 'explain';
+  if (/\b(debate|versus|vs\b|compar|pros and cons|trade-?offs|vergleich|vor-? und nachteile)|比較/i.test(text)) return 'debate';
+  if (/\b(workshop|hands.on|tutorial|how to|step.by.step|practice|taller|atelier|anleitung|schritt[- ]für[- ]schritt)|手順|実習/i.test(text)) return 'workshop';
+  if (/\b(pitch|persuad|convince|fundrais|propos|launch|recommend|convaincre|convencer)|(?:^|[^\p{L}])überzeug(?:e|en)?\b|提案/iu.test(text)) return 'pitch';
+  if (/\b(timeline|journey|tell the story of|histor|biograph|evolution|roadmap|itinerary|reise|zeitreise|zeitstrahl|geschichte|von\b[^.!?]*\bbis heute\b)|歴史|旅程/i.test(text)) return 'journey';
+  if (table || /\b(investigat|analy|report|research|evidence|study|análisis|recherche|forschung|studien?\b|(?:jahres|quartals|monats|geschäfts|forschungs)?bericht\b)|研究|分析/i.test(text)) return 'investigate';
   if (/\b(explain|how |teach|explic|expliqu|erklär)|説明/i.test(text) || audience === 'students') return 'explain';
   if (style === 'Persuasive') return 'pitch';
   // With no stated goal, alternate between showing how it works and
@@ -158,6 +160,17 @@ function pointLayout(count,text,narrative) {
   return 'diagram';
 }
 
+// A brief can request an entrance by name or simply ask for uniform styling.
+// In either case leave the model's interpretation available in review.
+const motionCues = [
+  /\b(?:animat|motion|entrance|reveal|transition|stagger|(?:cross[- ]?)?fad(?:e|ing)|rise\b(?! of\b)|rising\b)/i,
+  /\b(?:consistent|uniform|identical|same (?:visual )?(?:style|look|effect|treatment)|style the same)\b/i,
+  /überblend|einblend|aufsteig|animier|bewegung|überg[aä]ng|einheitlich|gleich\w* stil|selben stil/i,
+  /\b(?:animaci|animar|movimiento|transici|fundid|desvanec|mismo estilo|estilo (?:coherente|uniforme))/i,
+  /\b(?:animer|mouvement|fondu|apparition|même style|style (?:cohérent|uniforme))/i,
+  /フェード|アニメーション|トランジション|動き|浮き上が|統一|一貫|同じスタイル/
+];
+
 // Repair missing or repetitive visual choices once, before review. Work only
 // with validated specs. Never turn prose into quotes, statistics or list items.
 export function directSlides(rows,specs,plan,text) {
@@ -167,9 +180,15 @@ export function directSlides(rows,specs,plan,text) {
   const sameArt = specs.length >= 3 && specs.every(spec=>spec.visual === specs[0].visual);
   const uniform = /\b(every|each|all) (?:\w+ )?slides?\b|全スライド/i.test(text) &&
     /\b(layout|artwork|motif|illustration|icon|same|uniform)\b|レイアウト|イラスト/i.test(text);
+  // Only a deck-wide, untimed default is a candidate. Auto resolves the
+  // actual entrance after layout repairs, including any later author edits.
+  const repeatedEntrance = specs.length >= 3 && ['fade','rise'].includes(specs[0].animation) &&
+    specs.every(spec=>spec.animation === specs[0].animation && !spec.motionPlan) &&
+    !motionCues.some(pattern=>pattern.test(text));
   const recent = [];
   rows.forEach(({title,chapter,frame},i)=>{
     const spec = specs[i], count = spec.points?.length || 0;
+    if (repeatedEntrance) spec.animation = 'auto';
     const topic = title + ' ' + (frame.items[0]?.text || '');
     const stage = stages.includes(spec.layout);
     const valid = count >= 2 && count <= 4 && (spec.layout !== 'comparison' || count === 2);

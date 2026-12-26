@@ -66,14 +66,21 @@ export function setupPictureOptions(el) {
 export function setupPictureReview(el, {render,generate,showSlide}) {
   const model = el('picture-model'), single = el('illustration-model');
   const list = el('picture-list'), button = el('picture-generate'), message = el('picture-message');
-  let active, entries = [], current, ready = true, seen;
+  let active, entries = [], current, ready = true, seen, allowance = 0;
   function start(request,plan) {
     active = !!request.planImages;
+    // Consent applies to the requested draft. Editing a mismatched reply
+    // back to the requested length must never restore automatic generation.
+    const requested = request.count, returned = plan.specs.length;
+    const mismatch = requested === returned ? null : {requested,returned};
+    allowance = active && !mismatch && request.autoImages > 0 ?
+      Math.min(request.autoImages,imageLimit(requested)) : 0;
     seen = new WeakSet(plan.specs.filter(spec=>!spec.layout || imageLayouts.includes(spec.layout)));
     el('picture-plan').open = false;
     model.value = single.value = request.pictureModel || model.options[0].value;
     message.textContent = '';
     entries = [];
+    return mismatch;
   }
   const pending = () => entries.filter(({spec})=>!spec.image && spec.wantImage);
   function refresh() {
@@ -170,7 +177,10 @@ export function setupPictureReview(el, {render,generate,showSlide}) {
     }));
   }
   function automatic(count) {
-    return jobs(pending().filter(({spec})=>spec.imagePrompt?.trim()).slice(0,count));
+    const limit = Math.min(count,allowance);
+    allowance = 0;
+    if (!ready || !(limit > 0)) return [];
+    return jobs(pending().filter(({spec})=>spec.imagePrompt?.trim()).slice(0,limit));
   }
   function report(text) { message.textContent = text; }
   button.onclick = () => {

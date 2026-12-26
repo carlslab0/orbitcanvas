@@ -1,7 +1,7 @@
 import { t } from '../i18n/index.js';
 import { designSlides } from './ai-design.js';
 import { creativeChoices, advanceVariation } from './ai-creative-settings.js';
-import { creativeSelect } from './ai-creative-ui.js';
+import { arrange, creativeSelect } from './ai-creative-ui.js';
 
 export const lookControls = `
   <div id="ai-look-tools">
@@ -35,6 +35,16 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
   const controls = ['compare-looks','all-slides','remix-deck','remix-slide','look'].map(el);
   const undo = el('undo-look');
   const history = [];
+  const compare = el('compare-looks'), actions = compare.parentElement;
+  arrange(dialog,'(max-width:740px)',narrow => {
+    if (narrow) {
+      el('all-slides').after(compare);
+      el('slide-tools').after(panel);
+    } else {
+      actions.prepend(compare);
+      actions.after(panel);
+    }
+  });
   let current;
   const observer = new ResizeObserver(changes => {
     for (const {target,contentRect} of changes) {
@@ -128,8 +138,9 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     undo.disabled = true;
   }
   el('compare-looks').onclick = () => {
-    toggle(el('compare-looks'),panel,panel.hidden);
+    toggle(compare,panel,panel.hidden);
     render();
+    if (!panel.hidden) panel.scrollIntoView({block:'nearest'});
   };
   el('all-slides').onclick = () => {
     toggle(el('all-slides'),film,film.hidden);

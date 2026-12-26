@@ -327,6 +327,27 @@ function draftGroups(frame,sets) {
   });
 }
 
+// Limit a generated cue after composition, when its actual build count is
+// known. Keep review edits exact and fit staggered starts into the player's
+// delay range so the last rows don't all reveal at the same instant.
+function limitDraftCue(settings,count,slide) {
+  if (count < 2 || settings.animation === 'none' || !slide.motionPlan) return;
+  const edited = draftMotionPlan(slide.timingOverrides) || {};
+  const budget = 8000;
+  if (settings.sequence === 'after' && edited.revealMs == null) {
+    settings.revealMs = Math.min(settings.revealMs,Math.floor(budget/count));
+  } else if (settings.sequence === 'stagger') {
+    const maxDelay = visitLimits.staggerMs[1];
+    if (edited.staggerMs == null) {
+      const available = Math.min(maxDelay,budget-settings.revealMs);
+      settings.staggerMs = Math.min(settings.staggerMs,Math.floor(available/(count-1)));
+    } else if (edited.revealMs == null) {
+      const delay = Math.min(maxDelay,settings.staggerMs*(count-1));
+      settings.revealMs = Math.min(settings.revealMs,budget-delay);
+    }
+  }
+}
+
 // Auto can coordinate a picture and its caption. Keep Split synchronized,
 // reserve sweeping paths for the picture and let the text settle sooner.
 // On layered drawings, reveal the ground before the linework and accents.
@@ -357,6 +378,7 @@ export function animateDraft(visit,slide,{frame,builds,content},options) {
   const sets = builds.length || !content.length ? builds : contentGroups(frame,chart.length ? chart : content);
   const groups = draftGroups(frame,sets);
   const settings = draftMotion(slide,index,motion,presentationStyle,reducedMotion,options);
+  limitDraftCue(settings,groups.length,slide);
   if (motionProfile(options.direction) && autoEntrance(slide)) directArtwork(groups,slide,settings);
   const stop = animateVisit(visit,{rect:frame},groups,settings);
   return {stop,motionSettings:{...settings,groupCount:groups.length}};

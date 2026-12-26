@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { animations, animateDraft, animateVisit, draftMotion, visitBuilds, visitSettings } from '../../web/ai/ai-animation.js';
 import { motionPlan } from '../../web/ai/ai-animate.js';
+import { designSlides } from '../../web/ai/ai-design.js';
 import { createBlankDeck, newFrame, newItem, newStop, parseDeck } from '../../web/core/model.js';
 import { timelineForStop } from '../../web/core/animation.js';
 import { viewForStop, visualBox } from '../../web/core/story.js';
@@ -169,4 +170,39 @@ test('pace clamps generated durations without mutating suggestions or accepting 
   const short = {...row,motionPlan:{duration:101,revealMs:52,staggerMs:0}};
   assert.deepEqual(fields(plan(short,{pace:'brisk'})),[100,50,0]);
   assert.deepEqual(fields(plan({...row,timingOverrides:{duration:1245}},{pace:'slow'})),[1245,5000,5000]);
+});
+
+test('standalone timing and camera edits activate draft controls without a style or model plan',()=>{
+  const row = {layout:'hero',title:'Opening',detail:'A fresh perspective.'};
+  const timingOverrides = {duration:899,revealMs:1749,sequence:'click'};
+  const [timed,cut] = designSlides([{...row,timingOverrides},{...row,cameraOverride:'cut'}],{direction:'auto'});
+  assert.equal(timed.stop.transition.duration,899);
+  assert.equal(timed.motionSettings.revealMs,1749);
+  assert.equal(timelineForStop({frames:[timed.frame]},timed.stop).cues.length,2);
+  assert.ok(timed.stop.effects.every(effect=>effect.duration===1749));
+  assert.equal(cut.stop.transition.travel,'cut');
+});
+
+test('long model reveals fit one eight-second cue while clicks and review edits keep their timing',()=>{
+  const data = Array.from({length:10},(_,i)=>({label:'Row '+i,value:i+1}));
+  function chart(sequence,timingOverrides,revealMs=5000) {
+    const motionPlan = {sequence,revealMs,staggerMs:5000};
+    const row = {title:'Ten values',layout:'bar',data,motionPlan,timingOverrides};
+    const [{frame,stop,motionSettings}] = designSlides([row],{direction:'gallery',pace:'slow'});
+    const {cues} = timelineForStop({frames:[frame]},stop);
+    const {groupCount,revealMs:duration,staggerMs} = motionSettings;
+    assert.equal(groupCount,10);
+    assert.equal(cues.length,sequence==='click' ? 10 : 1);
+    assert.ok(cues.flat().every(e=>e.duration===duration));
+    const starts = [...new Set(cues[0].map(e=>e.wait))];
+    if (sequence !== 'click') assert.deepEqual(starts,data.map((_,i)=>i*(sequence==='after' ? duration : staggerMs)));
+    return {duration,staggerMs,end:starts.at(-1)+duration};
+  }
+  assert.equal(chart('after').end,8000);
+  assert.equal(chart('stagger').end,7997);
+  assert.equal(chart('stagger',undefined,300).staggerMs,555);
+  assert.equal(chart('click').duration,5000);
+  assert.equal(chart('after',{revealMs:1800}).end,18000);
+  assert.equal(chart('stagger',{staggerMs:500}).end,8000);
+  assert.equal(chart('stagger',{staggerMs:500,revealMs:4950}).end,9450);
 });

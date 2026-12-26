@@ -1,3 +1,4 @@
+import { exampleBrief } from './ai-examples.js';
 import { creativePanel, setupCreative } from './ai-creative-ui.js';
 import { savedSettings } from './ai-creative-settings.js';
 import { t, language as uiLanguage, bindMarkup } from '../i18n/index.js';
@@ -201,7 +202,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   const changes = setupRevisionReview(dialog,el,{deck,renderFrame,canCopy:library && !shared,onChange:refresh});
   let saving = false, connecting = false, returnStage;
   const canIllustrate = () => imageReady(mode,manual(),providers.connection());
-  const creative = setupCreative(el);
+  const creative = setupCreative(el,dialog);
   const pictures = setupPictureOptions(el);
   const reviewSlides = setupReview(dialog,el,renderFrame,error,{canIllustrate,illustrate});
   const movement = setupAnimate(dialog,el,{deck,selection,renderFrame,renderScene,selectedStopId,refresh});
@@ -382,7 +383,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     for (const {title,detail,command} of items) {
       const row = document.createElement('details'), label = document.createElement('summary'), description = document.createElement('p');
       label.textContent = t(title);
-      description.textContent = detail;
+      description.textContent = t(detail);
       row.append(label,description);
       const target = command && document.getElementById(command);
       if (target && !target.hidden && !target.disabled && target.tagName === 'BUTTON') {
@@ -472,7 +473,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     refresh();
   };
   el('example').onclick = () => {
-    el('text').value = modes.draft[1];
+    el('text').value = exampleBrief(el('create-narrative').value,el('language').value);
     el('text').oninput();
     el('text').focus();
   };
@@ -773,7 +774,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       if (request.autoImages) {
         const jobs = reviewSlides.automatic(request.autoImages);
         if (jobs.length) await drawBatch(jobs,request.pictureModel,reviewSlides.report,signal);
-        else el('status').textContent = t('This draft uses built-in artwork. No image requests were sent.');
+        else if (el('count-warning').hidden) el('status').textContent = t('This draft uses built-in artwork. No image requests were sent.');
       }
     } catch (reason) {
       if (!signal.aborted) {
