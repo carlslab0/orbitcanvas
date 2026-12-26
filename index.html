@@ -15,29 +15,39 @@
   <link rel="stylesheet" href="./drawing.css">
   <link rel="stylesheet" href="./media.css">
   <link rel="stylesheet" href="./topics.css">
+  <link rel="stylesheet" href="./chapters.css">
   <link rel="stylesheet" href="./templates.css">
   <link rel="stylesheet" href="./creative.css">
+  <link rel="stylesheet" href="./conversion.css">
   <link rel="stylesheet" href="./workspace.css">
   <link rel="stylesheet" href="./collection.css">
   <link rel="stylesheet" href="./stylesets.css">
   <link rel="stylesheet" href="./finder.css">
   <link rel="stylesheet" href="./checks.css">
   <link rel="stylesheet" href="./trail.css">
+  <link rel="stylesheet" href="./visits.css">
   <link rel="stylesheet" href="./storyboard.css">
+  <link rel="stylesheet" href="./routes.css">
+  <link rel="stylesheet" href="./views.css">
   <link rel="stylesheet" href="./photo.css">
   <link rel="stylesheet" href="./headings.css">
+  <link rel="stylesheet" href="./layouts.css">
   <link rel="stylesheet" href="./versions.css">
   <link rel="stylesheet" href="./backdrop.css">
   <link rel="stylesheet" href="./navigator.css">
   <link rel="stylesheet" href="./pace.css">
+  <link rel="stylesheet" href="./live.css">
   <link rel="stylesheet" href="./layers.css">
   <link rel="stylesheet" href="./publish.css">
+  <link rel="stylesheet" href="./sanitized.css">
   <link rel="stylesheet" href="./richtext.css">
   <link rel="stylesheet" href="./charts.css">
+  <link rel="stylesheet" href="./ai.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M10 3c1.4 7.3 2.7 8.6 9 10-6.3 1.4-7.6 2.7-9 9-1.4-6.3-2.7-7.6-9-9 6.3-1.4 7.6-2.7 9-10Z"/><path d="M19 1v7m-3.5-3.5h7"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="3" width="4" height="18" rx="1"/><rect x="17" y="8" width="4" height="13" rx="1"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 19V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 10h18"/></symbol>
     <symbol id="i-template" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="14" y="3" width="7" height="6" rx="1"/><rect x="3" y="16" width="8" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/></symbol>
@@ -88,7 +98,7 @@
     <div class="brand"><span class="brand-icon"><svg class="icon"><use href="#i-orbit"/></svg></span><strong>Orbit</strong></div>
     <div class="header-divider"></div>
     <div class="project-menu">
-      <input id="deck-name" disabled class="deck-name" aria-label="Presentation name" maxlength="160" spellcheck="false">
+      <input id="deck-name" dir="auto" disabled class="deck-name" aria-label="Presentation name" maxlength="160" spellcheck="false">
       <button id="file-toggle" disabled class="icon-button file-toggle" aria-label="File and project menu" aria-controls="file-menu" aria-expanded="false" title="Project menu"><span class="file-label">File</span><svg class="icon"><use href="#i-chevron-down"/></svg></button>
       <div id="file-menu" class="file-menu" role="group" aria-label="Project actions" hidden>
         <div class="project-quick">
@@ -100,10 +110,13 @@
         <div class="project-sections"><div>
           <section aria-label="Create &amp; import"><h2>Create &amp; import</h2>
             <button id="new-deck"><svg class="icon"><use href="#i-plus"/></svg>New presentation</button>
+            <button id="menu-ai" aria-haspopup="dialog"><svg class="icon"><use href="#i-spark"/></svg>Orbit AI</button>
             <button id="new-template"><svg class="icon"><use href="#i-template"/></svg>Start from a template</button>
             <button id="open-sample"><svg class="icon"><use href="#i-orbit"/></svg>Open sample deck</button>
             <button id="import-deck"><svg class="icon"><use href="#i-upload"/></svg>Import .orbit.json</button>
             <button id="import-pptx"><svg class="icon"><use href="#i-upload"/></svg>Insert PowerPoint slides</button>
+            <button id="ppt-report" hidden><svg class="icon"><use href="#i-check"/></svg>Last PowerPoint report</button>
+            <button id="paste-outline"><svg class="icon"><use href="#i-text"/></svg>Paste outline</button>
           </section>
           <section aria-label="Workspace"><h2>Workspace</h2>
             <button id="open-library" hidden><svg class="icon"><use href="#i-layers"/></svg>Deck library</button>
@@ -118,12 +131,14 @@
             <button id="canvas-background"><svg class="icon"><use href="#i-image"/></svg>Canvas background</button>
             <button id="deck-styles"><svg class="icon"><use href="#i-palette"/></svg>Deck styles</button>
             <button id="open-storyboard"><svg class="icon"><use href="#i-template"/></svg>Storyboard</button>
+            <button id="organize-chapters"><svg class="icon"><use href="#i-topic"/></svg>Organize chapters</button>
             <button id="open-layers"><svg class="icon"><use href="#i-layers"/></svg>Object layers</button>
+            <button id="resume-menu" hidden aria-keyshortcuts="Shift+P"></button>
             <button id="open-checks"><svg class="icon"><use href="#i-check"/></svg>Check presentation</button>
           </section>
           <section aria-label="Export"><h2>Export</h2>
             <button id="export-options"><svg class="icon"><use href="#i-download"/></svg>Export options…</button>
-            <button id="export-html"><svg class="icon"><use href="#i-play"/></svg>Offline presentation (.html)</button>
+            <button id="export-html"><svg class="icon"><use href="#i-play"/></svg><span>Offline presentation (.html)<small>Original media · no notes or comments</small></span></button>
             <button id="export-pdf"><svg class="icon"><use href="#i-download"/></svg>Download PDF</button>
             <button id="export-pptx"><svg class="icon"><use href="#i-download"/></svg>PowerPoint slides (.pptx)</button>
             <button id="export-pptx-editable" title="Keep supported text, shapes and images editable. Other artwork becomes a picture."><svg class="icon"><use href="#i-layers"/></svg>Editable PowerPoint (.pptx)</button>
@@ -133,13 +148,26 @@
       </div>
     </div>
     <div class="header-actions">
-      <span class="save-status" id="save-status" role="status"><svg class="icon"><use href="#i-check"/></svg><span>Saved locally</span></span>
+      <span class="save-status" id="save-status" role="status"><svg class="icon"><use href="#i-check"/></svg><span>Opening…</span></span>
+      <button id="open-ai" aria-label="Orbit AI" title="Orbit AI · Create slides, rewrite, shorten a talk or ask for help" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>AI</button>
       <button id="templates" class="templates-button" aria-label="Templates" title="Browse templates"><svg class="icon"><use href="#i-template"/></svg><span>Templates</span></button>
       <a id="open-help" class="help-link" href="./help.html" rel="noopener" aria-label="Help" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
+      <button id="share-now" hidden title="Share and manage access" aria-label="Share"><svg class="icon" aria-hidden="true"><use href="#i-topic"/></svg><span>Share</span></button>
       <button id="open-export" aria-label="Export presentation" title="Export presentation"><svg class="icon"><use href="#i-download"/></svg><span>Export</span></button>
+      <button id="check-now" title="Check presentation and preview" aria-label="Check and preview"><svg class="icon"><use href="#i-check"/></svg><span>Check</span></button>
       <button id="present" class="primary-button"><svg class="icon"><use href="#i-play"/></svg> Present</button>
     </div>
   </header>
+
+  <section id="welcome" aria-label="Start a presentation" hidden>
+    <strong>New to Orbit?</strong>
+    <button id="welcome-tour"><svg class="icon"><use href="#i-play"/></svg>Try a talk</button>
+    <button id="welcome-blank">Blank slides</button>
+    <button id="welcome-outline" hidden>Paste outline</button>
+    <button id="welcome-import" title="Start a new deck from PowerPoint" aria-label="Import PowerPoint">Import<span> PPTX</span></button>
+    <button id="welcome-dismiss" title="Keep editing" aria-label="Dismiss welcome"><svg class="icon"><use href="#i-close"/></svg></button>
+    <input id="welcome-file" type="file" accept=".pptx" hidden>
+  </section>
 
   <nav class="app-toolbar" aria-label="Editor tools">
     <div class="toolbar-group">
@@ -152,6 +180,7 @@
     <div class="toolbar-group">
       <button id="free-canvas" class="toolbar-button" aria-pressed="false" aria-label="Free canvas" title="Place objects anywhere"><svg class="icon"><use href="#i-orbit"/></svg><span>Free<span class="wide-name"> canvas</span></span></button>
       <button id="add-frame" class="toolbar-button" title="Add frame (F)"><svg class="icon"><use href="#i-frame"/></svg><span>Frame</span></button>
+      <button id="layout-gallery" class="toolbar-button" title="Layout gallery" aria-label="Layout gallery" aria-haspopup="dialog"><svg class="icon"><use href="#i-chevron-down"/></svg></button>
       <button id="topics-tool" class="toolbar-button" title="Add topic or subtopic" aria-label="Topic"><svg class="icon"><use href="#i-topic"/></svg><span>Topic</span></button>
       <button id="add-text" class="toolbar-button" title="Add text (T)"><svg class="icon"><use href="#i-text"/></svg><span>Text</span></button>
       <button id="add-shape" class="toolbar-button" title="Add shape"><svg class="icon"><use href="#i-shape"/></svg><span>Shape</span></button>
@@ -159,7 +188,7 @@
       <button id="add-arrow" class="toolbar-button" aria-label="Add arrow" title="Add arrow"><svg class="icon"><use href="#i-arrow-right"/></svg><span>Arrow</span></button>
       <button id="draw-tool" class="toolbar-button" title="Draw with a pen, finger or mouse (D)" aria-label="Draw"><svg class="icon"><use href="#i-draw"/></svg><span>Draw</span></button>
       <button id="add-image" class="toolbar-button" title="Add image"><svg class="icon"><use href="#i-image"/></svg><span>Image</span></button>
-      <button id="chart-tool" class="toolbar-button" title="Insert an editable chart" aria-label="Chart"><svg class="icon"><use href="#i-chart"/></svg><span>Chart</span></button>
+      <button id="chart-tool" class="toolbar-button" title="Insert an editable chart or table" aria-label="Chart or table"><svg class="icon"><use href="#i-chart"/></svg><span>Chart</span></button>
       <button id="media-tool" class="toolbar-button" title="Insert video, audio or PDF" aria-label="Media"><svg class="icon"><use href="#i-media"/></svg><span>Media</span></button>
     </div>
     <div class="toolbar-divider"></div>
@@ -177,12 +206,50 @@
   <main class="app-layout">
     <aside id="story-panel" class="story-panel" aria-label="Story path">
       <div class="panel-heading"><h1>Story path</h1><span id="story-count" class="story-count"></span></div>
+      <div id="route-bar">
+        <select id="active-route" aria-label="Active route"></select>
+        <button id="manage-routes" aria-haspopup="dialog" title="Copy, rename or print a route">Routes</button>
+      </div>
+      <button id="resume-show" hidden aria-keyshortcuts="Shift+P"></button>
       <div id="story-list" class="story-list"></div>
       <div class="story-footer"><button id="new-frame" class="secondary-button"><svg class="icon"><use href="#i-plus"/></svg> Add frame</button><button id="board-shortcut" class="secondary-button" aria-label="Open storyboard" title="Storyboard (B)"><svg class="icon"><use href="#i-template"/></svg></button></div>
     </aside>
 
     <section class="editor-area" aria-label="Canvas editor">
-      <div class="workspace-meta"><svg class="icon"><use href="#i-layout"/></svg><span>Workspace</span><svg class="icon workspace-chevron"><use href="#i-chevron-right"/></svg><span class="canvas-label">Canvas</span></div>
+      <div class="editor-views" role="group" aria-label="Editor view">
+        <button id="view-slides" aria-pressed="false" title="Edit one slide"><svg class="icon"><use href="#i-layout"/></svg>Slides</button>
+        <button id="view-map" aria-pressed="true" title="Arrange topics, paths and connections"><svg class="icon"><use href="#i-map"/></svg>Map</button>
+        <button id="view-storyboard" aria-haspopup="dialog" title="Arrange story stops (B)"><svg class="icon"><use href="#i-template"/></svg>Storyboard</button>
+      </div>
+      <div id="slide-tools" role="group" aria-label="Slide tools" hidden>
+        <label id="slide-layout-label"><svg class="icon"><use href="#i-plus"/></svg>Layout<svg class="icon"><use href="#i-chevron-down"/></svg>
+          <select id="slide-layout" aria-label="New slide from layout" title="New slide from layout">
+            <option value="" disabled selected>New slide from layout</option>
+            <option value="gallery">Layout gallery…</option><option value="change">Change layout…</option>
+            <option value="cover">Title</option><option value="article">Title and text</option><option value="split">Text and photo</option>
+            <option value="blank">Blank</option><option value="compare">Compare</option><option value="process">Process</option>
+            <option value="chart">Chart</option><option value="closing">Closing</option>
+          </select>
+        </label>
+        <button id="slide-headings">Headings</button>
+        <button id="slide-text"><svg class="icon"><use href="#i-text"/></svg>Text</button>
+        <div id="slide-type" role="group" aria-label="Format text box" hidden>
+          <button id="slide-smaller" aria-label="Decrease font size" title="Decrease font size">A−</button>
+          <button id="slide-larger" aria-label="Increase font size" title="Increase font size">A+</button>
+          <button id="slide-italic" aria-label="Toggle italic" title="Italic"><i>I</i></button>
+          <button id="slide-underline" aria-label="Toggle underline" title="Underline"><u>U</u></button>
+        </div>
+      </div>
+      <div id="slide-preview" hidden>
+        <div id="slide-preview-label" role="status"></div>
+        <div class="board-screen" aria-hidden="true" inert></div>
+        <button id="slide-edit-map">Edit in Map</button>
+      </div>
+      <div id="slide-stepper" role="group" aria-label="Browse story stops" hidden>
+        <button id="slide-prev" aria-label="Previous stop"><svg class="icon"><use href="#i-arrow-left"/></svg></button>
+        <span id="slide-position" role="status"></span>
+        <button id="slide-next" aria-label="Next stop"><svg class="icon"><use href="#i-arrow-right"/></svg></button>
+      </div>
       <div id="viewport" class="viewport"><div id="world" class="world"></div>
         <div id="blank-guide" hidden><strong>Start anywhere</strong>Double-tap to write, drop an image or choose a shape.<span><br>Draw a view when you’re ready to tell the story.</span></div></div>
       <div class="canvas-authoring" aria-label="Canvas authoring">
@@ -226,7 +293,8 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.34.0</span>
+    <span class="build-version">v0.35.0</span>
+    <span id="mobile-save" role="status"></span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>
 
@@ -271,6 +339,7 @@
   <dialog id="shortcuts-dialog" class="utility-dialog" aria-labelledby="shortcuts-title">
     <div class="dialog-heading"><h2 id="shortcuts-title">Keyboard shortcuts</h2><form method="dialog"><button class="icon-button" aria-label="Close shortcuts"><svg class="icon"><use href="#i-close"/></svg></button></form></div>
     <dl><div><dt>Select tool</dt><dd><kbd>V</kbd></dd></div><div><dt>Hand tool</dt><dd><kbd>H</kbd></dd></div><div><dt>Pan temporarily</dt><dd><kbd>Space</kbd> + drag</dd></div><div><dt>Fit canvas</dt><dd><kbd>0</kbd></dd></div><div><dt>Add a frame</dt><dd><kbd>F</kbd></dd></div><div><dt>Add text</dt><dd><kbd>T</kbd></dd></div><div><dt>Draw / shapes</dt><dd>D / S</dd></div>
+    <div><dt>Resume after leaving Present</dt><dd>Shift + P</dd></div>
     <div><dt>Find a stop in Present</dt><dd>G or a stop number</dd></div>
     <div><dt>Quick actions</dt><dd>Right-click or Shift + F10</dd></div>
     <div><dt>Drag a copy</dt><dd>Ctrl / Cmd + drag</dd></div>
@@ -292,7 +361,10 @@
     <form>
       <p role="status"></p>
       <label class="field-label">Slides in order<input id="ppt-range" placeholder="1, 3-5" required></label>
-      <p>Choose up to 24 slides. Each becomes a frame with editable text, simple shapes and embedded pictures. Formatting may change. For embedded charts and complex layouts, try importing a PDF.</p>
+      <p>Choose up to 24 slides. Review fonts, editable objects and omissions, or replace individual slides with PNG or JPEG files. Charts and media may be lost.</p>
+      <button id="ppt-review-button" type="button" disabled>Review conversion</button>
+      <div id="ppt-review" class="ppt-review" hidden></div>
+      <label><input id="ppt-chapters" type="checkbox">Plan chapters before inserting</label>
       <button class="primary-button" id="ppt-add" type="submit">Insert slides</button>
     </form>
   </dialog>

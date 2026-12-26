@@ -1,0 +1,389 @@
+import { newFrame, newItem, newSection, newStop, newConnection, makeId } from './model.js';
+import { boundsForFrames, storyEntries, storySteps, viewForStop } from './story.js';
+
+const colors = ['#b2f6df', '#ffda94', '#ffd1df', '#b6e4ff', '#ded6ff', '#f7efa0'];
+const number = i => String(i + 1).padStart(2, '0');
+const shortName = value => Array.from(value).slice(0, 60).join('');
+
+// Parse locally. Top-level bullets and numbered lists are also valid slide titles.
+export function outlineSource(text) {
+  const slides = [];
+  let chapter = '', current;
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    if (/^#\s+/.test(line)) {
+      if (chapter) throw Error('Add a slide under “' + chapter + '”.');
+      chapter = line.slice(1).trim();
+      if (chapter.length > 60) throw Error('Keep each chapter name within 60 characters.');
+      current = null;
+    } else if (current && /^\s/.test(line)) {
+      current.details.push(line.trim());
+    } else {
+      const title = line.trim().replace(/^(?:#{2,6}|[-*•]|\d+[.)])\s+/, '');
+      if (title.length > 120) throw Error('Keep slide titles within 120 characters. Indent a line to add details.');
+      current = { title, chapter, details: [] };
+      slides.push(current);
+      chapter = '';
+    }
+  }
+  if (chapter) throw Error('Add a slide under “' + chapter + '”.');
+  if (!slides.length) throw Error('Paste at least one slide title.');
+  if (slides.length > 100) throw Error('Use up to 100 slides in one outline.');
+  return slides.map(({ title, details, chapter }, i) => {
+    const length = Array.from(title).length;
+    const size = Math.min(64, Math.floor((details.length ? 1540 : 1850) / length));
+    const frame = newFrame({ w: 960, h: 540, title, eyebrow: 'SLIDE  /  ' + number(i),
+      theme: ['aqua', 'white', 'amber'][i % 3],
+      headings: { eyebrow: { y: 10 }, title: { y: details.length ? 20 : 32, size, width: 86 } } });
+    if (details.length) {
+      // Fit wrapped text as well as many short lines. Reject excess instead of truncating it.
+      let fontSize = 32;
+      while (fontSize >= 14 && details.reduce((lines, line) =>
+        lines + Math.ceil(Array.from(line).length * fontSize / 800), 0) * fontSize * 1.25 > 208) fontSize--;
+      if (fontSize < 14) throw Error('Split the details of slide ' + (i + 1) + ' across more slides.');
+      frame.items.push(newItem('text', { text: details.join('\n'), x: 68, y: 278, w: 820, h: 216,
+        fontSize, weight: 480, lineHeight: 1.2, color: '#26233e' }));
+    }
+    const stop = newStop({ type: 'frame', frameId: frame.id }, { automatic: true });
+    return { title, chapter, frame, stop, nodes: [stop] };
+  });
+}
+
+// Keep authored sections intact. A section is one unit, and additional visits,
+// camera views and reveals travel with their original neighbors without cloning.
+function currentSource(deck, selected) {
+  const entries = storyEntries(deck);
+  if (entries.some(entry => entry.depth >= 12)) throw Error('Reduce the nesting in Storyboard before adding chapters.');
+  const available = new Map(deck.frames.filter(f => !f.free && (!selected.size || selected.has(f.id))).map(f => [f.id, f]));
+  const rows = [], prefix = [];
+  for (const node of deck.story) {
+    const visits = node.type === 'section' ? storySteps({ story: [node] }) : [node];
+    const stop = visits.find(s => s.target.type === 'frame' && available.has(s.target.frameId));
+    if (stop) {
+      const frame = available.get(stop.target.frameId);
+      rows.push({ title: node.title || stop.title || frame.title || 'Untitled slide', frame, stop, nodes: [] });
+      for (const visit of visits) if (visit.target.type === 'frame') available.delete(visit.target.frameId);
+    }
+    (rows.at(-1)?.nodes ?? prefix).push(node);
+  }
+  for (const frame of available.values()) {
+    const stop = newStop({ type: 'frame', frameId: frame.id }, { automatic: true });
+    rows.push({ title: frame.title || 'Untitled slide', frame, stop, nodes: [stop] });
+  }
+  if (!rows.length) throw Error('Add a slide or paste an outline first.');
+  const regions = storySteps(deck).filter(s => s.target.type === 'region');
+  const fixed = new Set(regions.flatMap(s => viewForStop(deck, s).frameIds));
+  for (const row of rows) {
+    row.fixed = fixed.has(row.frame.id) || row.frame.items.some(item => item.locked) || row.nodes[0].type === 'section';
+    row.pinned = row.fixed;
+  }
+  return { rows, prefix };
+}
+
+function overview(groups, offset, palette) {
+  const frame = newFrame({ w: 960, h: 540, theme: 'violet', title: 'Chapters',
+    headings: { title: { y: 8, size: 52 } } });
+  if (palette) {
+    frame.backdrop = {kind:'gradient',color:palette.dark,color2:palette.deep,angle:135,ink:'light'};
+    frame.headings.title.color = '#ffffff';
+  }
+  const columns = Math.min(groups.length, 3);
+  const width = (852 - (columns - 1) * 18) / columns;
+  const height = groups.length > 3 ? 160 : 290;
+  groups.forEach(({ title, rows }, i) => {
+    const x = 54 + i % columns * (width + 18), y = 144 + Math.floor(i / columns) * (height + 18);
+    const groupId = makeId('group'), jumpId = rows[0].stop.id;
+    const link = { groupId, jumpId };
+    frame.items.push(newItem('shape', { x, y, w: width, h: height, color: palette ? (i % 2 ? palette.light : palette.tint) : colors[i], ...link }),
+      newItem('text', { x: x + 20, y: y + 18, w: width - 40, h: 26, text: number(i + offset) + '   ↗',
+        fontSize: 17, color: '#363158', ...link }),
+      newItem('text', { x: x + 20, y: y + 56, w: width - 40, h: height - 68, text: title,
+        weight: 750, fontSize: Math.min(34, Math.floor(Math.sqrt((width - 40) * (height - 72) / (title.length * 1.55)))),
+        color: '#201c44', ...link }));
+  });
+  return frame;
+}
+
+// Calculate geometry and links against detached frames. The live deck remains
+// untouched through every preview, including reflows of existing slides.
+function layout(deck, rows, mode, palette) {
+  const groups = [];
+  for (const row of rows) {
+    if (row.chapter != null) groups.push({ title: row.chapter.trim() || 'Untitled', rows: [] });
+    groups.at(-1).rows.push(row);
+  }
+  const moving = new Set(rows.filter(row => !row.pinned).map(row => row.frame.id));
+  const obstacles = deck.frames.filter(frame => !moving.has(frame.id));
+  for (const stop of storySteps(deck)) if (stop.target.type === 'region') obstacles.push(stop.target.rect);
+  const bounds = boundsForFrames(obstacles);
+  const left = obstacles.length ? bounds.x + bounds.w + 160 : 0;
+  const dx = Math.max(960, ...rows.map(r => r.frame.w)) + 130;
+  const dy = Math.max(540, ...rows.map(r => r.frame.h)) + 130;
+  const hubs = [], frames = [], edges = [];
+  const connect = (a, b) => {
+    if (!deck.connections.some(link => link.from === a.id && link.to === b.id))
+      edges.push(newConnection(a.id, b.id, '', { color: '#8274ca', weight: 7 }));
+  };
+  let index = 0, previous;
+  groups.forEach((group, i) => {
+    if (i % 6 === 0) {
+      const hub = overview(groups.slice(i, i + 6), i, palette);
+      const slot = mode === 'map' ? i + (Math.min(groups.length - i, 6) - 1) / 2 : index++;
+      Object.assign(hub, { x: left + slot * dx, y: bounds.y });
+      hubs.push(hub);
+      if (mode !== 'map') previous = hub;
+    }
+    group.rows.forEach((row, j) => {
+      const frame = { ...row.frame };
+      if (palette && frame.eyebrow !== group.title) {
+        frame.eyebrow = group.title;
+        const eyebrow = {...frame.headings.eyebrow, x:10, y:8, width:72, size:14};
+        frame.headings = {...frame.headings, eyebrow};
+      }
+      if (!row.pinned) {
+        frame.x = left + (mode === 'map' ? i : index) * dx;
+        frame.y = bounds.y + dy * (mode === 'map' ? j + 1 : mode === 'row' ? 0 : (index % 2 ? .5 : -.5));
+      }
+      frames.push(frame);
+      if (mode === 'map' && !j) previous = hubs.at(-1);
+      if (mode !== 'row') connect(previous, frame);
+      previous = frame;
+      index++;
+    });
+  });
+  return { groups, hubs, frames, edges };
+}
+
+function assemble(deck, plan, prefix, existing) {
+  const { groups, hubs, frames, edges } = plan;
+  if ([...hubs, ...frames].some(frame => Math.max(Math.abs(frame.x), Math.abs(frame.y)) > 1e7))
+    throw Error('The layout extends beyond the canvas. Move the slides closer to the center.');
+  const story = [...prefix];
+  groups.forEach(({ title, rows }, i) => {
+    if (i % 6 === 0) {
+      const hub = hubs[i / 6];
+      story.push(newStop({ type: 'frame', frameId: hub.id }, { title: 'Chapters', automatic: true }));
+    }
+    story.push({ ...newSection(title), children: rows.flatMap(row => row.nodes) });
+  });
+  const moved = new Map(frames.map(frame => [frame.id, frame]));
+  const next = { ...deck, story, connections: [...deck.connections, ...edges],
+    frames: existing ? [...deck.frames.map(f => moved.get(f.id) ?? f), ...hubs] : [...deck.frames, ...hubs, ...frames] };
+  if (new Blob([JSON.stringify(next, null, 2)]).size > 25 * 1024 ** 2)
+    throw Error('The project would be too large to reopen. Try fewer slides.');
+  return next;
+}
+
+const sample = `# The question
+Who gets left behind?
+  One in five commuters misses the last bus.
+Where the gaps are
+# The experiment
+Two routes after midnight
+  Friday and Saturday · six weeks
+What riders told us
+# Next steps
+A decision for September`;
+
+function sketch(target, { groups, hubs, frames, edges }) {
+  const all = [...hubs, ...frames];
+  const bounds = boundsForFrames(all);
+  const byId = new Map(all.map(f => [f.id, f]));
+  const segments = edges.map(({ from, to }) => {
+    const a = byId.get(from), b = byId.get(to);
+    return `<line x1="${a.x + a.w / 2}" x2="${b.x + b.w / 2}" y1="${a.y + a.h / 2}"
+      y2="${b.y + b.h / 2}" stroke="#9385d5" stroke-width="16"/>`;
+  });
+  const tile = ({ x, y, w, h }, fill, value, pinned) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"
+    fill="${fill}" rx="40" stroke="${pinned ? '#4332d5' : '#2c234333'}" stroke-width="${pinned ? 26 : 8}"/>
+    <text x="${x + w / 2}" y="${y + h / 2}" font-size="${Math.min(h * .48, w * .32)}"
+    fill="${fill === '#5545ed' ? 'white' : '#292449'}" text-anchor="middle" dominant-baseline="central"
+    font-weight="680">${value}</text>`;
+  const tiles = hubs.map(hub => tile(hub, '#5545ed', '↗'));
+  let n = 0;
+  groups.forEach(({ rows }, i) => rows.forEach(row => {
+    tiles.push(tile(frames[n], colors[i % 6], number(n), row.pinned));
+    n++;
+  }));
+  target.setAttribute('viewBox', [bounds.x - 56, bounds.y - 56, bounds.w + 112, bounds.h + 112].join(' '));
+  target.innerHTML = segments.join('') + tiles.join('');
+}
+
+export function openChapters({ deck, fresh, slides, existing, selected, commit, skipped, icon, design }) {
+  const dialog = document.createElement('dialog');
+  dialog.id = 'chapters';
+  dialog.className = 'utility-dialog';
+  dialog.setAttribute('aria-labelledby', 'chapters-heading');
+  dialog.innerHTML = `
+    <header>${icon('topic')}<h2 id="chapters-heading">Paste outline</h2>
+      <button class="icon-button" id="chapters-close" aria-label="Close">${icon('close')}</button></header>
+    <div id="chapters-input">
+      <label for="chapters-text">Write one slide title per line. Indent details beneath it.</label>
+      <p>Start a chapter with # and a space, or group the slides in the next step.</p>
+      <textarea id="chapters-text" rows="10" dir="auto" placeholder="# Opening&#10;The big idea&#10;  Why it matters"></textarea>
+      <button class="secondary-button" id="chapters-example">Try an example</button>
+    </div>
+    <div id="chapters-editor" hidden>
+      <section>
+        <h3>Slides in order</h3>
+        <p id="chapters-hint"></p>
+        <div id="chapters-list"></div>
+      </section>
+      <section id="chapters-preview">
+        <fieldset><legend>Canvas layout</legend>
+          <label><input type="radio" name="arrangement" value="map" checked>Map</label>
+          <label><input type="radio" name="arrangement" value="row">Row</label>
+          <label><input type="radio" name="arrangement" value="timeline">Timeline</label></fieldset>
+        <svg role="img" aria-label="Preview of slide positions" id="chapters-sketch"></svg>
+        <p id="chapters-summary" role="status"></p>
+        <p id="chapters-scope"></p>
+      </section>
+    </div>
+    <p role="alert" id="chapters-error"></p>
+    <footer><button class="secondary-button" id="chapters-back">Cancel</button>
+      <button class="primary-button" id="chapters-apply">Preview chapters</button></footer>`;
+  const el = key => dialog.querySelector('#chapters-' + key);
+  const outline = !slides && !existing;
+  const list = el('list'), error = el('error'), apply = el('apply');
+  let rows, plan, prefix = deck.story, lastText;
+  if (existing) ({ rows, prefix } = currentSource(deck, selected));
+  if (slides) rows = slides.map(({ frame, stop, chapter }) => ({ title: stop.title || frame.title, chapter, stop, frame, nodes: [stop] }));
+  if (design) {
+    const choice = [...dialog.querySelectorAll('input[name=arrangement]')].find(input => input.value === design.arrangement);
+    if (choice) choice.checked = true;
+  }
+
+  function preview() {
+    error.textContent = '';
+    const mode = dialog.querySelector('fieldset input:checked').value;
+    plan = layout(deck, rows, mode, design?.palette);
+    sketch(el('sketch'), plan);
+    const count = plan.groups.length;
+    const caption = count + (count === 1 ? ' chapter' : ' chapters') + ' · ' + rows.length +
+      (rows.length === 1 ? ' slide' : ' slides') + ' · ' + plan.hubs.length +
+      (plan.hubs.length === 1 ? ' linked overview' : ' linked overviews');
+    el('summary').textContent = caption;
+    el('sketch').setAttribute('aria-label', mode + ' preview. ' + caption);
+    apply.disabled = rows.some(row => row.chapter != null && !row.chapter.trim());
+  }
+
+  function edit(focus = 0) {
+    list.replaceChildren();
+    let chapter = 0;
+    rows.forEach((row, i) => {
+      const starts = row.chapter != null;
+      if (starts) {
+        const head = document.createElement('div');
+        head.className = 'chapter-name';
+        head.innerHTML = `<span>${number(chapter)}</span><input aria-label="Chapter ${chapter + 1} name"
+          dir="auto" maxlength="60" required placeholder="Chapter name">`;
+        head.firstChild.style.background = colors[chapter++ % 6];
+        const name = head.querySelector('input');
+        name.value = row.chapter;
+        name.oninput = () => { row.chapter = name.value; preview(); };
+        list.append(head);
+      }
+      const line = document.createElement('div');
+      line.className = 'chapter-slide';
+      line.innerHTML = `<small>${number(i)}</small><span dir="auto"></span>`;
+      line.querySelector('span').textContent = row.title;
+      if (existing) {
+        const pin = document.createElement('label');
+        pin.innerHTML = '<input type="checkbox">Pin';
+        pin.title = row.fixed ? 'Locked content, an existing section or a camera region keeps this slide in place.' : 'Keep this slide in place';
+        const checkbox = pin.firstChild;
+        checkbox.checked = row.pinned;
+        checkbox.disabled = row.fixed;
+        checkbox.setAttribute('aria-label', 'Pin slide ' + (i + 1));
+        checkbox.onchange = () => { row.pinned = checkbox.checked; preview(); };
+        line.append(pin);
+      }
+      if (i) {
+        const action = document.createElement('button');
+        action.textContent = starts ? 'Merge ↑' : 'Split';
+        action.setAttribute('aria-label', (starts ? 'Merge with previous at slide ' : 'Split before slide ') + (i + 1));
+        action.onclick = () => {
+          row.chapter = starts ? undefined : shortName(row.title);
+          edit(i);
+        };
+        line.append(action);
+      }
+      list.append(line);
+    });
+    preview();
+    const row = list.querySelectorAll('.chapter-slide')[focus];
+    const input = row.previousElementSibling.querySelector('.chapter-name input');
+    (input ?? row.querySelector('button')).focus();
+    input?.select();
+  }
+
+  function review() {
+    if (outline && lastText !== el('text').value) {
+      rows = outlineSource(el('text').value);
+      lastText = el('text').value;
+    }
+    if (!rows.some(r => r.chapter != null && r.chapter !== '')) {
+      const stride = Math.ceil(rows.length / Math.min(3, Math.ceil(rows.length / 3)));
+      rows.forEach((row, i) => { if (i % stride === 0) row.chapter = shortName(row.title); });
+    }
+    rows.forEach((row, i) => {
+      if (row.chapter === '') row.chapter = undefined;
+      if (!i && row.chapter == null) row.chapter = shortName(row.title);
+    });
+    el('heading').textContent = 'Organize chapters';
+    el('input').hidden = true;
+    el('editor').hidden = false;
+    el('hint').textContent = existing
+      ? 'Pin slides to keep their positions. Existing sections stay together. Locked slides and camera regions stay in place.'
+      : 'Rename a chapter, split before a slide or merge with the chapter above.';
+    el('scope').textContent = (fresh ? 'Creates a new deck.' : existing ? 'Updates this deck in story order.' : 'Adds slides at the end of this deck.') +
+      ' Select a card on the overview during playback to jump to a chapter.' +
+      (skipped ? ' PowerPoint skipped ' + skipped + ' unsupported objects.' : '');
+    if (design) el('back').textContent = 'Back to design';
+    if (outline) el('back').textContent = 'Edit outline';
+    apply.textContent = fresh ? 'Create deck' : 'Apply chapters';
+    edit();
+  }
+
+  el('example').onclick = () => {
+    el('text').value = sample;
+    el('text').oninput();
+    el('text').focus();
+  };
+  el('text').oninput = () => { error.textContent = ''; el('example').hidden = !!el('text').value; };
+  el('close').onclick = () => dialog.close();
+  el('back').onclick = () => {
+    if (!outline || el('editor').hidden) return dialog.close();
+    el('editor').hidden = true;
+    el('input').hidden = false;
+    el('heading').textContent = 'Paste outline';
+    el('back').textContent = 'Cancel';
+    apply.textContent = 'Preview chapters';
+    apply.disabled = false;
+    error.textContent = '';
+    el('text').focus();
+  };
+  dialog.querySelector('fieldset').onchange = preview;
+  apply.onclick = async () => {
+    try {
+      if (el('editor').hidden) return review();
+      const next = assemble(deck, plan, prefix, existing);
+      if (fresh && (outline || design)) next.title = plan.groups[0].title;
+      apply.disabled = true;
+      if (await commit(next, plan) === false) throw Error('Could not create the deck. Check local storage and try again.');
+      dialog.close('applied');
+    } catch (reason) {
+      error.textContent = reason.message;
+      apply.disabled = false;
+    }
+  };
+  dialog.onclose = () => {
+    dialog.remove();
+    design?.onClose?.(dialog.returnValue === 'applied');
+  };
+  dialog.addEventListener('keydown', event => event.stopPropagation());
+  document.body.append(dialog);
+  dialog.showModal();
+  if (outline) el('text').focus();
+  else review();
+}

@@ -69,6 +69,9 @@ def extract(page, kind, work):
     page.click('#file-toggle')
     with page.expect_download(timeout=40000) as event:
         page.click('#export-'+kind)
+        if kind == 'html':
+            expect(page.locator('#export-originals')).to_contain_text('2 background photos')
+            page.click('#export-save')
     path = work / event.value.suggested_filename
     event.value.save_as(path)
     event.value.delete()

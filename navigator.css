@@ -69,3 +69,18 @@
   #finder-list { max-height: 30dvh; }
   .finder-result { padding-block: 4px; }
 }
+
+/* The explorer already has a single "Back to story" control. While
+   exploring, leave older detours on the stack behind that action. */
+.presentation.exploring .story-return, .presentation .story-return[hidden] { display: none; }
+.presentation .story-return {
+  flex: none; min-height: 32px; border: 0; border-radius: 6px; padding: 0 10px;
+  background: #d3cbff; color: #281e54; cursor: pointer; white-space: nowrap;
+  font: 600 12px/1.2 system-ui, sans-serif;
+}
+.presentation .story-return::before { content: '↩ '; }
+.presentation .story-return:hover { background: #f0edff; }
+.presentation .story-return:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 550px) {
+  .presentation .story-return { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); }
+}

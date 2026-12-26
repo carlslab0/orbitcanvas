@@ -1,5 +1,6 @@
 #viewport:not(.pan-mode,.path-mode,.picking-mode) .frame:not(.free-layer) [data-heading] {
   pointer-events:auto;
+  cursor:text;
 }
 @media (hover:hover) {
   #viewport:not(.pan-mode,.path-mode,.picking-mode) .frame [data-heading]:hover {
@@ -7,6 +8,30 @@
     outline-offset:3px;
   }
 }
+#viewport .frame [data-heading].selected[data-heading-id] {
+  outline:2px solid #8065ff;
+  outline-offset:3px;
+  box-shadow:0 0 0 3px #ffffffad;
+}
+#viewport [data-heading]:has(#inline-heading) {
+  display:block;
+  overflow:visible;
+  z-index:12;
+}
+#inline-heading {
+  display:block; min-width:0; width:100%; margin:0; padding:0; border:0; outline:none;
+  background:#e6deff40; color:inherit; font:inherit; text-align:inherit; text-transform:inherit;
+  word-spacing:inherit; letter-spacing:inherit; text-wrap:inherit; resize:none; overflow:hidden;
+  user-select:text; touch-action:auto;
+}
+.heading-format {
+  display:grid; grid-template-columns:32px 32px 34px minmax(0,1fr); gap:5px;
+}
+.heading-format :is(button,input,select) {
+  min-width:0; width:100%; min-height:32px; border:1px solid var(--rule); border-radius:7px;
+  padding:3px; background:white;
+}
+.heading-format [aria-pressed=true] { color:#4931cd; background:#eeeaff; border-color:#c3b9ff; }
 #headings-dialog {
   width:min(950px,96vw); max-width:none; max-height:94dvh;
   padding:0; border-radius:18px; overflow:hidden; color:#22223e; font-size:13px;

@@ -1,3 +1,13 @@
+# Orbit 0.35.0 · Browser Studio and Orbit AI
+
+- **Create a presentation with AI.** Open **AI** or **File → Orbit AI**. Generate on your device, select a text model with OpenRouter, or connect a compatible Chat Completions server. You can also copy a prompt into ChatGPT and paste the response back. [Orbit AI setup](README.md#orbit-ai) explains downloads, credentials, costs and browser requirements.
+- **Review every slide.** Choose from four themes and 13 slide layouts. Edit illustrations, notes and camera moves before approving the chapter layout. Supply your own values for charts. Rewrite selected text, make a shorter route or use **Ask Orbit** to find a tool. Help suggestions work offline.
+- **Build and rehearse a story.** Paste an outline or bring in PowerPoint slides, create linked chapter overviews and switch between Map, Slides and Storyboard. Link a chart to a table, move artwork for one visit and reuse frames across named routes. Resume a rehearsal after an interruption.
+- **Prepare an audience copy.** Preview framing and reveals, check the PowerPoint conversion report, export a reading view or tagged PDF, or render selected views for a sanitized audience file. Review retained media and off-route content before sharing.
+- **Present and collaborate.** On a compatible Orbit server, create a fixed publication or a working deck. Invite reviewers to comment, compare conflicting edits and let an audience vote on the next stop. The presenter confirms each jump.
+
+The editable project format remains **version 8**. Older editors can discard newer optional fields when saving. Keep a backup, use the same release across collaborators and close existing editor tabs to let an offline update activate. The editor, offline cache and optional MCP tools use version 0.35.0. See the [Browser Studio guide](BROWSER-STUDIO.md) for what each export contains and how to verify the packages.
+
 # Orbit 0.34.0 · Portable MCP launcher
 
 - Download **Orbit-MCP.zip** in **File → MCP workspace → Client setup**. The archive includes launchers for Mac, Windows and Linux, a local test and the read-only Claude Desktop extension. Use uv or Python 3.11+ with internet access for initial setup.

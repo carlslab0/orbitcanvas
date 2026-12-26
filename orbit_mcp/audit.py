@@ -6,7 +6,7 @@ speaker notes, embedded assets and extension fields stay out of the report.
 from collections import Counter
 from urllib.parse import urlsplit
 
-from .operations import in_view, visible_bounds
+from .operations import heading_targets, in_view, visible_bounds
 
 
 _LIMIT = 100
@@ -58,6 +58,7 @@ def audit(deck: dict) -> dict:
             groups[severity].append(dict(code=code, severity=severity, message=message, **location))
 
     frames = {f["id"]: f for f in deck["frames"]}
+    headings = heading_targets(frames.values())
     objects = {}
     for frame in frames.values():
         for item in frame.get("items", []):
@@ -93,7 +94,7 @@ def audit(deck: dict) -> dict:
             continue
         playable.add(key)
         for effect in stop.get("effects", []):
-            pair = objects.get(effect["itemId"])
+            pair = objects.get(effect["itemId"]) or headings.get(effect["itemId"])
             if not pair or not in_view(*pair, target):
                 where = {"frameId": pair[0]["id"], "itemId": pair[1]["id"]} if pair else {}
                 report("warning", "unused_effect", "Reassign or remove the effect. Its object "

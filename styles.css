@@ -580,10 +580,12 @@ input.deck-name:hover, button.deck-name:hover { border-color: var(--rule); }
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-  font-size: clamp(9px, min(10.1cqw, 16cqh), 86px);
-  font-weight: 770;
-  letter-spacing: -.075em;
-  line-height: .96;
+  font-size: clamp(9px, min(9.2cqw, 14.5cqh), 80px);
+  font-weight: 740;
+  letter-spacing: -.008em;
+  word-spacing: .035em;
+  line-height: 1.12;
+  padding-bottom: .09em;
   text-wrap: pretty;
 }
 
@@ -602,7 +604,7 @@ input.deck-name:hover, button.deck-name:hover { border-color: var(--rule); }
   text-wrap: pretty;
 }
 
-.frame.theme-violet.illustrated .frame-title { top: 26%; width: 64%; font-size: clamp(10px, min(11.6cqw, 18cqh), 116px); }
+.frame.theme-violet.illustrated .frame-title { top: 26%; width: 64%; font-size: clamp(10px, min(10.4cqw, 16.3cqh), 104px); }
 .frame.theme-violet.illustrated .frame-subtitle { width: 54%; }
 .frame.theme-coral.illustrated .frame-title { top: 33%; }
 .frame-art {
@@ -1042,6 +1044,8 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
 .frame-jump { position: absolute; z-index: 3; inset: 0; width: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; }
 .frame-jump:disabled { pointer-events: none; }
 .presentation .world { transition: transform 620ms cubic-bezier(.27, .73, .26, 1); }
+/* Keep compositor preparation limited to the live stage, excluding thumbnails. */
+body > .presentation > .viewport > .world { will-change: transform; }
 #presentation-overview[aria-pressed="true"] { background: #7a68bb5c; }
 
 @media (min-width: 761px) {
@@ -1261,6 +1265,26 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
 .presentation .outside-step,
 .presentation.hide-story-path .route-lines,
 .presentation.is-group .frame:not(.is-current) { opacity: 0; }
+.presentation.clean-stage > .viewport > .world.stage-flight .outside-step,
+.presentation.clean-stage > .viewport > .world.stage-flight:not(.stage-explore) > .frame.outside-flight,
+.presentation.clean-stage > .viewport > .world:not(.stage-flight, .stage-explore) > :is(.frame:not(.is-current), .route-lines, .connection-layer) {
+  display: none;
+}
+.presentation.clean-stage > .viewport > .world > .frame.is-current {
+  border-radius: 0;
+  border-color: transparent;
+  box-shadow: none;
+}
+.presentation.clean-stage > .viewport > .world:not(.stage-flight, .stage-explore) > .frame.is-current {
+  transition: none;
+}
+@media (hover: hover) {
+  .presentation.clean-stage.stage-idle:not(.exploring, [data-presenter-tool]):not(:has(#presenter-panel:not([hidden]), .story-return:not([hidden])))
+    > :is(.presentation-header, .presentation-controls, .playback-tools):not(:hover, :has(:focus-visible)) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
 #presentation-path[aria-pressed="true"] { background: #7a68bb5c; }
 
 @media (max-width: 940px) { .canvas-authoring { top: 11px; right: 10px; } }
@@ -1316,7 +1340,7 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
 .help-link .icon { width: 15px; height: 15px; }
 .presentation-counter { display: grid; justify-items: center; gap: 1px; min-width: 39px; }
 #presentation-effect-progress { color: #ddd1ff; font-size: 9px; white-space: nowrap; }
-.presentation .frame-item.effect-hidden { opacity: 0; pointer-events: none; }
+.presentation :is(.frame-item,[data-heading-id]).effect-hidden { opacity: 0; pointer-events: none; }
 .effect-list { display: grid; gap: 7px; padding: 0; margin: 0; list-style: none; }
 .effect-list li { display: grid; gap: 4px; padding: 7px; border: 1px solid #e6e1f4; border-radius: 7px; background: #faf8fe; }
 .effect-actions { display: flex; justify-content: flex-end; gap: 3px; }
@@ -1451,7 +1475,7 @@ main.presentation .frame-item { transition: none; }
 }
 
 /* These rules also travel with the audience window and exported presentations. */
-.frame-item { opacity: var(--item-opacity, 1); }
+.frame-item, [data-heading-id] { opacity: var(--item-opacity, 1); }
 .presentation .frame-item:is([data-jump-id], [data-link]):not(.effect-hidden),
 .presentation .frame-item:has(audio,video):not(.effect-hidden) { pointer-events: auto; }
 .presentation .frame-item:is([data-jump-id], [data-link]) { cursor: pointer; }
@@ -1522,6 +1546,16 @@ main.presentation > .playback-tools { position:absolute; z-index:2; right:14px; 
 @media (max-width: 365px) {
   .presentation-header .playback-tools :is(button,select) { min-width: 26px; padding: 0 2px; }
   .presentation-header #presenter-toggle { width: auto; padding: 0 6px; }
+}
+
+/* Let the motion controls occupy their own row on compact presenter screens. */
+@media (max-width:455px) {
+  .presentation-header { flex-wrap:wrap; }
+  .presentation-header .playback-tools { order:1; margin:0 auto; }
+  .presentation-header #presenter-toggle { margin-left:auto; }
+  #presenter-panel { top:90px; max-height:calc(100% - 155px); }
+  main.presentation > .playback-tools { right:6px; top:10px; }
+  main.presentation .playback-tools .reduce-motion { max-width:56px; line-height:12px; }
 }
 
 .explore-dock #capture-view { padding: 0 10px; font-size: 12px; }

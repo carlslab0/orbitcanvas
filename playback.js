@@ -37,17 +37,143 @@ export function trailKeyframes(path,exit,opacity) {
     ({offset,translate:x + 'px ' + y + 'px',opacity}));
 }
 
+// Serialized with readerScript, including the projector opened from a local file.
+export function motionReduced(world) {
+  return world.orbitReduced || matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export function runningMotion(world) {
+  return world.getAnimations({subtree:true}).filter(animation => {
+    const node = animation.effect?.target;
+    return (animation === world.orbitFlight || animation === node?.orbitMove || animation === node?.orbitEffect)
+      && ['running','paused'].includes(animation.playState);
+  });
+}
+
+export function controlMotion(world, action, elapsed) {
+  const animations = runningMotion(world);
+  for (const animation of animations) {
+    if (action === 'pause') {
+      // Pin the presentation clock immediately. WAAPI pause alone takes
+      // effect on a future frame, which can differ between displays.
+      const time = elapsed ?? animation.currentTime ?? 0;
+      animation.pause();
+      animation.currentTime = Math.min(time, animation.effect.getComputedTiming().endTime);
+    } else if (action === 'resume') animation.play();
+    else animation.finish();
+  }
+  world.orbitPaused = action === 'pause' && !!animations.length;
+  world.refreshMotion?.();
+  return animations[0]?.currentTime;
+}
+
+export function setupMotionControls(world, panel, stop) {
+  const system = matchMedia('(prefers-reduced-motion: reduce)');
+  const pause = document.createElement('button'), reduce = document.createElement('button');
+  pause.className = 'pause-motion';
+  reduce.className = 'reduce-motion';
+  reduce.textContent = 'Reduce motion';
+  panel.append(pause, reduce);
+  function refresh() {
+    pause.textContent = world.orbitPaused ? '▶' : 'Ⅱ';
+    pause.title = world.orbitPaused ? 'Resume motion' : 'Pause motion';
+    pause.setAttribute('aria-label', pause.title);
+    pause.setAttribute('aria-pressed', String(!!world.orbitPaused));
+    reduce.setAttribute('aria-pressed', String(!!motionReduced(world)));
+    reduce.disabled = system.matches;
+    reduce.title = system.matches ? 'Reduced motion enabled by your device' : 'Reduce motion';
+    reduce.setAttribute('aria-label', reduce.title);
+  }
+  world.refreshMotion = refresh;
+  function change(action) {
+    const elapsed = controlMotion(world, action);
+    world.dispatchEvent(new CustomEvent('orbit-motion', {detail:{action, elapsed, reduced: !!motionReduced(world)}}));
+  }
+  function preference() {
+    change(motionReduced(world) ? 'finish' : 'resume');
+  }
+  reduce.onclick = () => {
+    world.orbitReduced = !world.orbitReduced;
+    preference();
+  };
+  pause.onclick = () => {
+    stop();
+    change(world.orbitPaused ? 'resume' : 'pause');
+  };
+  system.addEventListener('change', preference);
+  refresh();
+}
+
+export function poseTransform(pose, base) {
+  return pose
+      ? 'translate(' + (pose.dx || 0) + 'px,' + (pose.dy || 0) + 'px) rotate(' + (pose.rotation || 0)
+          + 'deg) scale(' + ((pose.scale ?? 100) / 100) + ') ' + base.transform
+      : base.transform;
+}
+
+// A long unscripted jump should not sweep several screens of unrelated slides
+// past the audience. Keep authored consecutive moves and overview zooms intact.
+export function distantJump(from, to, previous, index) {
+  if (previous < 0 || index < 0 || Math.abs(previous - index) <= 1 || from.wide || to.wide) return false;
+  const a = from.rect, b = to.rect;
+  const dx = (a.x - b.x + (a.w - b.w) / 2) / Math.max(1, a.w, b.w);
+  const dy = (a.y - b.y + (a.h - b.h) / 2) / Math.max(1, a.h, b.h);
+  return Math.hypot(dx, dy) > 3;
+}
+
+// Only shared objects move. A newly appearing frame starts at its destination.
+// The source transform is preserved so rotations on the artwork survive resets.
+// A visit's transform stays separate from the translate/scale of reveal effects.
+export function paintPoses(world, poses, visible, previousFrames, timing) {
+  if (!poses?.length && !world.orbitPosed) return;
+  const next = new Map((poses || []).map(p => [p.itemId, p]));
+  const previous = new Set(previousFrames);
+  world.orbitPosed = !!next.size;
+  for (const node of world.querySelectorAll('.frame-item,[data-heading-id]')) {
+    const id = node.dataset.itemId ?? node.dataset.headingId;
+    const pose = next.get(id);
+    if (!pose && !node.orbitBase) continue;
+    const css = node.style;
+    const base = node.orbitBase ??= { transform:css.transform, opacity:css.getPropertyValue('--item-opacity') };
+    const transform = poseTransform(pose, base);
+    const opacity = pose?.opacity == null ? base.opacity : String(pose.opacity / 100);
+    const frame = node.closest('.frame');
+    const animate = timing && previous.has(frame.dataset.frameId) && frame.classList.contains('is-current')
+      && !node.classList.contains('effect-hidden') && visible.get(id) !== false;
+    const interrupted = animate && node.orbitMove?.playState === 'running';
+    const before = interrupted && getComputedStyle(node);
+    // Keep the transform functions in the same order during travel, even
+    // when the original artwork already has its own rotation.
+    const neutral = 'translate(0px, 0px) rotate(0deg) scale(1) ' + base.transform;
+    const start = animate && {
+      transform:interrupted ? before.transform : css.transform === base.transform ? neutral : css.transform,
+      opacity:interrupted ? before.opacity : css.getPropertyValue('--item-opacity') || '1',
+    };
+    node.orbitMove?.cancel();
+    node.orbitMove = null;
+    css.transform = transform;
+    css.setProperty('--item-opacity', opacity);
+    if (animate) {
+      const end = {transform:pose ? css.transform : neutral, opacity:opacity || '1'};
+      if (start.transform !== end.transform || +start.opacity !== +end.opacity) {
+        node.orbitMove = node.animate([start, end], timing);
+        world.orbitPosed = true;
+      }
+    }
+  }
+}
+
 // These functions are also embedded in the offline HTML file. Keep them self-contained.
 // The editor, live audience and offline reader share the same rendering rules.
 // Settle to the previous cue before advancing so a quick double click cannot
 // leave an invisible object interactive or a partial animation running.
 export function paintEffects(world, visible, cue, overview = false) {
   const playing = new Map((cue || []).map(effect => [effect.itemId, effect]));
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  for (const item of world.querySelectorAll('.frame-item')) {
+  const reduced = motionReduced(world);
+  for (const item of world.querySelectorAll('.frame-item,[data-heading-id]')) {
     item.orbitEffect?.cancel();
     item.orbitEffect = null;
-    const id = item.dataset.itemId;
+    const id = item.dataset.itemId ?? item.dataset.headingId;
     const wasHidden = item.classList.contains('effect-hidden');
     const hidden = visible.get(id) === false;
     item.classList.toggle('effect-hidden', hidden);
@@ -86,18 +212,64 @@ export function paintEffects(world, visible, cue, overview = false) {
   }
 }
 
-export function paintView(stage, view, cursor, width, height, revealAll = false, cue) {
-  const { rect, wide, frameIds, initial, effects } = view;
-  const pad = wide ? 90 : 75;
-  const scale = Math.min(view.maxScale, (width - 2 * Math.min(pad, width * .12)) / (rect.w || 1),
+// Shared by the editor player, projector, portable player and every export.
+// Clean fits the complete slide, including small slides on large projectors.
+export function stageCamera(view, width, height) {
+  const { rect, wide, clean } = view;
+  const pad = clean ? 0 : wide ? 90 : 75;
+  const scale = Math.min(clean ? Infinity : view.maxScale, (width - 2 * Math.min(pad, width * .12)) / (rect.w || 1),
     (height - 2 * Math.min(pad, height * .12)) / (rect.h || 1));
   const x = width / 2 - (rect.x + rect.w / 2) * scale;
   const y = height / 2 - (rect.y + rect.h / 2) * scale;
+  return { x, y, scale };
+}
+
+// Keep the spatial context during a flight, even when landing on a clean
+// slide. An interrupted flight must never end the next flight early.
+export function stageFlight(world, motion, width, height) {
+  // A Clean landing hides neighbours at rest. During travel only reveal
+  // artwork the camera could cross, including bends, pullbacks and the
+  // actual start of an interrupted flight. Between adjacent translate/scale
+  // keys each inverse viewport edge stays between its endpoint values.
+  const frames = world.querySelectorAll('.frame:not(.free-layer)');
+  if (frames.length >= 24 && width && height) {
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const key of motion.effect.getKeyframes()) {
+      const m = new DOMMatrixReadOnly(key.transform);
+      left = Math.min(left, -m.e / m.a);
+      top = Math.min(top, -m.f / m.d);
+      right = Math.max(right, (width - m.e) / m.a);
+      bottom = Math.max(bottom, (height - m.f) / m.d);
+    }
+    // Include a margin for the frame shadow. Free artwork can extend
+    // beyond its wrapper, so never exclude the free layer by its bounds.
+    for (const frame of frames) {
+      const {style} = frame;
+      const x = parseFloat(style.left), y = parseFloat(style.top);
+      frame.classList.toggle('outside-flight', x > right + 64 || y > bottom + 64 ||
+        x + parseFloat(style.width) < left - 64 || y + parseFloat(style.height) < top - 64);
+    }
+  }
+  world.classList.add('stage-flight');
+  world.orbitFlight = motion;
+  const settle = () => {
+    if (world.orbitFlight !== motion) return;
+    world.classList.remove('stage-flight');
+    for (const frame of world.querySelectorAll('.outside-flight')) frame.classList.remove('outside-flight');
+    world.orbitFlight = null;
+  };
+  motion.finished.then(settle, settle);
+}
+
+export function paintView(stage, view, cursor, width, height, revealAll = false, cue, previousFrames, timing) {
+  const { wide, frameIds, initial, effects } = view;
+  const { x, y, scale } = stageCamera(view, width, height);
   const world = stage.querySelector('.world');
   world.style.setProperty('--edge-font', 13 / scale + 'px');
   world.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')';
   stage.classList.toggle('is-group', wide && !view.overview);
   stage.classList.toggle('is-overview', !!view.overview);
+  stage.classList.toggle('clean-stage', !!view.clean);
   const frames = new Set(frameIds);
   for (const frame of world.querySelectorAll('.frame')) {
     frame.classList.toggle('is-current', frames.has(frame.dataset.frameId));
@@ -111,12 +283,14 @@ export function paintView(stage, view, cursor, width, height, revealAll = false,
   for (const group of effects.slice(0, cursor)) {
     for (const effect of group) visible.set(effect.itemId, effect.kind !== 'fade-out');
   }
+  paintPoses(world, view.poses, visible, previousFrames, timing);
   paintEffects(world, revealAll ? new Map() : visible, cue, view.overview);
 }
 
 // Store a world-space focal point so projector and presenter can have different aspect ratios.
 // Individual transforms compose outside the animated story transform, leaving the stop untouched.
 export function paintExploration(world, state) {
+  world.classList.toggle('stage-explore', !!state);
   world.style.scale = '';
   world.style.translate = '';
   if (!state) return;
@@ -155,11 +329,11 @@ export function setupExploration(stage, panel, pause, report) {
     plus.disabled = state.zoom >= 12;
     if (report && !notification) notification = requestAnimationFrame(() => { notification = null; report(); });
   }
-  function begin() {
+  function begin(saved) {
     if (state) return;
     pause();
     const base = new DOMMatrixReadOnly(world.style.transform);
-    state = {
+    state = saved ? { ...saved } : {
       x: (viewport.clientWidth / 2 - base.e) / base.a,
       y: (viewport.clientHeight / 2 - base.f) / base.a,
       zoom: 1,
@@ -249,7 +423,7 @@ export function setupExploration(stage, panel, pause, report) {
   });
   stage.addEventListener('close', () => reset(false));
   stage.querySelector('.presentation-controls').addEventListener('click', event => {
-    if (event.target.closest('button:not(#presentation-path,.stop-finder)')) reset();
+    if (event.target.closest('button:not(#presentation-path,.stop-finder,#presentation-overview)')) reset();
   }, true);
   window.addEventListener('keydown', event => {
     if (!stage.isConnected || (stage.matches('dialog') && !stage.open) ||
@@ -259,13 +433,13 @@ export function setupExploration(stage, panel, pause, report) {
     else if (['=', '+', '-'].includes(key)) move(key === '-' ? 1 / 1.4 : 1.4);
     else if (!state) return;
     else if (['escape', '0', 'arrowright', 'arrowleft', 'pageup', 'pagedown'].includes(key)) reset();
-    else if (key === 'o') return reset();
+    else if (key === 'o') return; // Overview records the current exploration before clearing it.
     else if (key === ' ' && !event.target.closest('button')) reset();
     else return;
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
-  return { get state() { return state; }, reset, paint };
+  return { get state() { return state; }, reset, paint, restore: begin };
 }
 
 // Shared by Present, the standalone HTML reader and the hosted viewer.
@@ -287,6 +461,18 @@ export function setupPlaybackTools(stage, next, back, ended, restart, report) {
   else stage.append(panel);
   const [toggle, speed, repeat, screen] = panel.children;
   const canvas = stage.querySelector('.viewport');
+  // A full-bleed slide may have artwork underneath the navigation bars.
+  // Leave them available while operating a keyboard or a pointer control.
+  let idleTimer;
+  function showControls() {
+    stage.classList.remove('stage-idle');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => stage.classList.add('stage-idle'), 2400);
+  }
+  for (const event of ['pointermove', 'pointerdown', 'keydown', 'focusin']) {
+    stage.addEventListener(event, showControls, true);
+  }
+  showControls();
   let timer, start, ownsScreen = false;
   function showPlayIcon(playing) {
     toggle.innerHTML = '<svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15" fill="currentColor"><path d="' +
@@ -302,8 +488,7 @@ export function setupPlaybackTools(stage, next, back, ended, restart, report) {
     toggle.setAttribute('aria-pressed', String(active));
     if (!active) return;
     let interval = Number(speed.value) * 1000;
-    for (const animation of canvas.getAnimations({ subtree: true })) {
-      if (animation.playState !== 'running' || animation.effect?.target?.orbitEffect !== animation) continue;
+    for (const animation of runningMotion(canvas.querySelector('.world'))) {
       const remaining = animation.effect.getComputedTiming().endTime - (animation.currentTime || 0);
       interval = Math.max(interval, remaining + 250);
     }
@@ -317,10 +502,16 @@ export function setupPlaybackTools(stage, next, back, ended, restart, report) {
     }, interval);
   }
   function stop() { if (timer) play(false); }
-  const explore = setupExploration(stage, panel, stop, report);
+  const world = canvas.querySelector('.world');
+  setupMotionControls(world, panel, stop);
+  const explore = setupExploration(stage, panel, () => {
+    stop();
+    controlMotion(world, 'finish');
+  }, report);
   toggle.onclick = () => {
     explore.reset();
     if (timer) return stop();
+    if (world.orbitPaused) panel.querySelector('.pause-motion').click();
     if (ended()) restart();
     play(true);
   };
@@ -391,55 +582,67 @@ export function startReader(data, live = false, localSession) {
     if (data.surface) world.insertAdjacentHTML('beforebegin', data.surface);
     world.innerHTML = data.html;
   }
-  function draw(animateCue = false) {
+  function draw(animateCue = false, returning = false) {
     if (!data) return;
     const view = detail || data.steps[index] || data.overview;
+    if (world.orbitPaused || (lastView === view && world.orbitFlight)) controlMotion(world, 'finish');
     const initial = new DOMMatrixReadOnly(getComputedStyle(world).transform);
-    paintView(stage, view, cursor, innerWidth, innerHeight, false,
-      animateCue ? view.effects[cursor - 1] : undefined);
     if (lastView !== view) {
       if (!live && lastView) presenterTools.clearInk();
       motion?.cancel();
       world.querySelectorAll('audio,video').forEach(player => player.pause());
-      if (lastView && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (lastView && !motionReduced(world)) {
         const reverse = lastIndex === index + 1;
         const settings = reverse ? lastView : view;
-        if (settings.travel !== 'cut') {
-          const destination = new DOMMatrixReadOnly(world.style.transform);
+        if (settings.travel !== 'cut' && !distantJump(lastView, view, lastIndex, index)) {
+          const destination = stageCamera(view, innerWidth, innerHeight);
           motion = world.animate(...cameraFlight(lastView.rect, view.rect, initial,
-            destination.a, innerWidth, innerHeight, settings, reverse));
+            destination.scale, innerWidth, innerHeight, settings, reverse));
+          stageFlight(world, motion, innerWidth, innerHeight);
         }
       }
     }
+    paintView(stage, view, cursor, innerWidth, innerHeight, false,
+      animateCue ? view.effects[cursor - 1] : undefined, lastView?.frameIds,
+      lastView !== view && motion?.playState === 'running' ? motion.effect.getTiming() : undefined);
     if (live) paintExploration(world, liveZoom);
     else if (explore?.state) explore.paint();
-    syncMedia(world, view, live);
+    syncMedia(world, view, live, returning);
     lastView = view;
     lastIndex = index;
     if (!live) {
       previous.disabled = !detail && !cursor && index < 0;
       forward.disabled = !detail && index === data.steps.length - 1 && cursor >= view.effects.length;
+      progress.dataset.stopId = view.id || '';
       progress.textContent = detail ? 'Frame detail' : index < 0 ? 'Overview' : (index + 1) + ' / ' + data.steps.length;
     }
   }
   window.addEventListener('resize', () => { motion?.cancel(); draw(); });
   if (live) {
+    matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+      if (motionReduced(world)) controlMotion(world, 'finish');
+    });
     const session = localSession || location.hash.slice(1);
     const receive = event => {
       const msg = event.data;
       if (msg?.session !== session ||
           !Number.isInteger(msg.sequence) || msg.sequence <= lastSequence) return;
       lastSequence = msg.sequence;
+      if (msg.reduced != null) world.orbitReduced = msg.reduced;
+      if (msg.clock) return controlMotion(world, msg.clock.action, msg.clock.elapsed);
       if (msg.toolsOnly) return paintPresenterTools(stage, msg.presenter);
       if (!msg.motionOnly) paintPresenterTools(stage, msg.presenter);
       liveZoom = msg.explore;
-      if (msg.motionOnly && data) return paintExploration(world, liveZoom);
+      if (msg.motionOnly && data) {
+        if (liveZoom) controlMotion(world, 'finish');
+        return paintExploration(world, liveZoom);
+      }
       if (msg.snapshot) load(msg.snapshot);
       index = msg.index;
       cursor = msg.cursor;
       detail = msg.detail;
       stage.classList.toggle('hide-story-path', msg.hidePath);
-      draw(msg.animateCue === true);
+      draw(msg.animateCue === true, msg.returning === true);
     };
     if (localSession) {
       const channel = new MessageChannel();
@@ -458,16 +661,14 @@ export function startReader(data, live = false, localSession) {
   controls.className = 'presentation-controls';
   controls.innerHTML = '<button class="presentation-button" aria-label="Previous">←</button><span id="presentation-progress"></span><button class="presentation-button" aria-label="Next">→</button><button class="presentation-button" aria-label="Overview">⌂</button>';
   stage.append(controls);
+  const overview = controls.lastElementChild;
+  overview.id = 'presentation-overview';
   [previous, progress, forward] = controls.children;
   const presenterTools = setupPresenterTools(stage, () => {});
   const blank = () => presenterTools.state?.mode === 'blank';
   function advance(delta) {
     if (blank()) return;
-    if (detail) {
-      detail = undefined;
-      draw();
-      return;
-    }
+    if (detail) return journey.back();
     const animateCue = delta > 0 && cursor < (data.steps[index]?.effects.length || 0);
     if (animateCue) cursor++;
     else if (delta < 0 && cursor) cursor--;
@@ -479,17 +680,21 @@ export function startReader(data, live = false, localSession) {
   }
   explore = setupPlaybackTools(stage, () => advance(1), () => advance(-1),
     () => forward.disabled, () => { if (!blank()) { index = 0; cursor = 0; draw(); } });
-  setupNavigator(stage, () => ({ data, index, cursor }), (number, reveal) => {
+  const journey = setupNavigator(stage, () => ({
+    steps: data.steps, index, cursor, details: data.details || [],
+    detailId: detail?.frameId, exploration: explore.state, exitExplore: explore.reset, routeId: data.activeRouteId,
+  }), (number, reveal, options) => {
     if (blank()) return;
     explore.reset();
-    detail = undefined;
+    detail = options.detail;
     index = number;
     cursor = Math.min(reveal, data.steps[index]?.effects.length || 0);
-    draw();
-  }, paintView);
+    draw(false, options.returning);
+    if (options.exploration) explore.restore(options.exploration);
+  }, paintView, () => data);
   previous.onclick = () => advance(-1);
   forward.onclick = () => advance(1);
-  controls.lastElementChild.onclick = () => { if (!blank()) { detail = undefined; index = -1; cursor = 0; draw(); } };
+  overview.onclick = () => journey.jump(-1);
   stage.querySelector('.viewport').onclick = event => {
     if (blank()) return;
     if (event.target.closest('audio,video')) return;
@@ -502,22 +707,16 @@ export function startReader(data, live = false, localSession) {
     if (link?.dataset.jumpId) {
       const destination = data.steps.findIndex(step => step.id === link.dataset.jumpId);
       if (destination >= 0 && (detail || destination !== index)) {
-        detail = undefined;
-        index = destination;
-        cursor = 0;
-        draw();
-        return;
+        return journey.jump(destination, 0, { fromMap: true });
       }
     }
     if (detail) return advance(1);
     const frameId = event.target.closest('.frame:not(.free-layer)')?.dataset.frameId;
     const wide = data.steps[index]?.wide && data.steps[index].frameIds.includes(frameId);
     const jump = (index < 0 || wide) && frameId ? data.steps.findIndex(step => step.frameId === frameId) : -1;
-    if (jump >= 0) { index = jump; cursor = 0; draw(); }
+    if (jump >= 0) journey.jump(jump, 0, { fromMap: true });
     else if ((wide || index < 0) && frameId && data.details?.some(view => view.frameId === frameId)) {
-      // Preserve the story cursor. A click, Next or Back returns to this exact reveal.
-      detail = data.details.find(view => view.frameId === frameId);
-      draw();
+      journey.jump(index, 0, { fromMap: true, detail: data.details.find(view => view.frameId === frameId) });
     } else advance(1);
   };
   window.onkeydown = event => {
@@ -525,10 +724,11 @@ export function startReader(data, live = false, localSession) {
     if (event.key === 'Enter' && event.target.matches('[role="link"]')) return event.target.click();
     if (event.key === 'ArrowLeft' || event.key === 'PageUp') advance(-1);
     if (event.key === 'ArrowRight' || event.key === 'PageDown' || (event.key === ' ' && event.target === document.body)) advance(1);
-    if (event.key.toLowerCase() === 'o') controls.lastElementChild.click();
+    if (event.key.toLowerCase() === 'o') overview.click();
   };
   draw();
   return snapshot => {
+    journey.dismiss();
     detail = undefined;
     const id = data.steps[index]?.id;
     const updated = snapshot.steps.findIndex(step => step.id === id);
@@ -537,6 +737,7 @@ export function startReader(data, live = false, localSession) {
     explore.reset();
     presenterTools.clearInk();
     load(snapshot);
+    journey.refresh();
     draw();
   };
 }
@@ -569,7 +770,7 @@ export async function embedPictures(snapshot) {
 }
 
 export function readerScript() {
-  return [setupNavigator, motionCurve, pointOnCurve, cameraFlight, trailPoints, trailKeyframes, paintEffects, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, bindClipRange, syncMedia, mapPresenterPoint, presenterInkConfig, paintPresenterTools, setupPresenterTools, startReader].join('\n');
+  return [motionReduced, runningMotion, controlMotion, setupMotionControls, poseTransform, distantJump, paintPoses, setupNavigator, motionCurve, pointOnCurve, cameraFlight, trailPoints, trailKeyframes, paintEffects, stageCamera, stageFlight, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, bindClipRange, syncMedia, mapPresenterPoint, presenterInkConfig, paintPresenterTools, setupPresenterTools, startReader].join('\n');
 }
 
 export function offlineFile(data, css) {
@@ -580,12 +781,20 @@ export function offlineFile(data, css) {
 
 // A plan entry with no cursor shows all the artwork, matching classic PDF
 // and PowerPoint exports. A numeric cursor captures that reveal exactly.
-export function staticSlides(snapshot, plan, hidePath = false) {
+export function staticSlides(snapshot, plan, hidePath = false, textOnly = false) {
   const stage = document.createElement('div');
   stage.className = 'presentation';
-  stage.innerHTML = (snapshot.surface || '') + '<div class="world" style="transition:none">' + snapshot.html + '</div>';
+  const template = document.createElement('template');
+  template.innerHTML = (snapshot.surface || '') + '<div class="world" style="transition:none">' + snapshot.html + '</div>';
+  if (textOnly) {
+    for (const media of template.content.querySelectorAll('[src]')) media.removeAttribute('src');
+    for (const surface of template.content.querySelectorAll('[style*="url("]')) surface.style.backgroundImage = 'none';
+  }
+  stage.append(template.content);
   stage.querySelectorAll('audio,video').forEach(player => {
-    if (player.tagName === 'AUDIO') player.parentElement.remove();
+    const card = player.parentElement;
+    card.dataset.mediaLabel = player.getAttribute('aria-label') || '';
+    if (!textOnly && player.tagName === 'AUDIO') card.remove();
     else player.remove();
   });
   stage.classList.toggle('hide-story-path', hidePath);
@@ -600,7 +809,8 @@ export function staticSlides(snapshot, plan, hidePath = false) {
         paintView(stage, view, cursor ?? 0, 1280, 720, cursor == null);
         const copy = cursor == null ? stage : stage.cloneNode(true);
         if (copy !== stage) copy.querySelectorAll('.effect-hidden').forEach(element => element.remove());
-        yield { html: copy.innerHTML, width: 1280, height: 720, className: stage.className };
+        yield { html: copy.innerHTML, width: 1280, height: 720, className: stage.className,
+          stop: { id: view.id, label: view.label, section: view.section, cursor } };
       }
     },
   };

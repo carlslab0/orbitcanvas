@@ -14,15 +14,8 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-
-# Keep the wheel limited to the editor inputs used by portable.py. Do not copy
-# local decks, secrets, exports or other files from a developer's checkout.
-SCRIPTS = """app model story animation library sharing playback exports editable topics drawing
-             media templates creative powerpoint workspace richtext charts collection stylesets flightpath frameset focus presenter publish layers pace navigator backdrop versions revisions film webm headings photo storyboard trail checks finder bloom"""
-STYLES = """styles library sharing polish topics templates creative drawing media
-            workspace richtext charts collection stylesets presenter publish layers pace navigator backdrop versions headings photo storyboard trail checks finder"""
-ASSETS = """orbit-connect.py jszip.min.js pptxgen.min.js media-pdf.js media-pdf-worker.js
-            EXPORT-LICENSES.txt media-LICENSE.txt"""
+sys.path.insert(0, str(ROOT))
+from browser_assets import browser_assets
 
 
 def replace_once(text, old, new):
@@ -54,17 +47,21 @@ def stage(folder):
     (package / "__main__.py").write_text(launcher, encoding="utf-8")
     (package / "engine").mkdir()
     shutil.copyfile(ROOT / "orbit_mcp/native.mjs", package / "engine/native.mjs")
-    shutil.copyfile(ROOT / "orbit_mcp/story_map.html", package / "story_map.html")
 
-    # portable.py resolves all inputs relative to itself.
-    (package / "assets").mkdir()
-    for name in ("collab.py", "portable.py", "LICENSE", "index.html", "help.html",
-                 *(f"{name}.js" for name in SCRIPTS.split()),
-                 *(f"{name}.css" for name in STYLES.split()),
-                 *(f"assets/{name}" for name in ASSETS.split())):
-        shutil.copyfile(ROOT / name, package / name)
-    # Fail the build if a newly added editor dependency is missing.
-    subprocess.run([sys.executable, "-I", "orbit_mcp/portable.py", "check.html"], cwd=folder, check=True)
+    # Stage only the service worker's allowlist and the extra inputs portable.py
+    # needs. The story map is already under orbit_mcp in the source checkout.
+    for name in (*browser_assets(), "offline.js", "browser_assets.py", "collab.py", "LICENSE",
+                 "assets/orbit-connect.py", "assets/EXPORT-LICENSES.txt", "assets/media-LICENSE.txt"):
+        target = package / name.removeprefix("orbit_mcp/")
+        target.parent.mkdir(exist_ok=True)
+        shutil.copyfile(ROOT / name, target)
+    portable = (ROOT / "portable.py").read_text(encoding="utf-8")
+    portable = replace_once(portable, "from browser_assets import ", "from .browser_assets import ")
+    (package / "portable.py").write_text(portable, encoding="utf-8")
+
+    # Exercise the staged package in isolation, without imports from the checkout.
+    check = "import sys, runpy; sys.path.insert(0, '.'); runpy.run_module('orbit_mcp.portable', run_name='__main__')"
+    subprocess.run([sys.executable, "-I", "-c", check, "check.html"], cwd=folder, check=True)
 
 
 def main():

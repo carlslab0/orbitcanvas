@@ -37,7 +37,7 @@ In Orbit open **File → MCP workspace → Client setup**. Choose the app on you
 - **Codex** — copy the setup command. It uses the Codex CLI when available. Without it, the installer can add a new Orbit entry to the user configuration, preserving existing contents and backing up the file.
 - **Claude Code** — install the Claude CLI, then copy the setup command. Orbit registers at user scope so it works across projects.
 
-On a trusted HTTPS host with [uv](https://docs.astral.sh/uv/getting-started/installation/) installed locally, run the single command shown in Orbit. For example, after deploying the 0.34.0 website to orbit.carlslab.de, choose one of these commands.
+On a trusted HTTPS host with [uv](https://docs.astral.sh/uv/getting-started/installation/) installed locally, run the single command shown in Orbit. The commands below assume a trusted installation at orbit.carlslab.de. Replace the hostname and path with those of your own Orbit installation.
 
 ```sh
 uv run --no-project https://orbit.carlslab.de/assets/orbit-connect.py codex
@@ -81,13 +81,13 @@ In Orbit, open the menu next to the presentation title and choose **MCP workspac
 
 ## Install from the included wheel
 
-The release kit contains the editor, a Python wheel, an example deck folder and the source. Extract the kit and run the following in its root. Use Python 3.11 or newer. An internet connection is needed once for dependencies unless you have them cached.
+The optional wheel includes the editor and renderer. If you have a source checkout, [build the wheel](#test-the-interactive-host-and-packaged-server) first. Run the following in the folder containing the wheel, with a dedicated `decks` directory for shared copies. Use Python 3.11 or newer. An internet connection is needed once for dependencies unless you have them cached.
 
 **macOS or Linux**
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install orbitcanvas_mcp-0.34.0-py3-none-any.whl
+.venv/bin/python -m pip install orbitcanvas_mcp-0.35.0-py3-none-any.whl
 .venv/bin/orbit-mcp --workspace decks --check
 .venv/bin/orbit-mcp --workspace decks --print-config
 ```
@@ -96,7 +96,7 @@ python3 -m venv .venv
 
 ```powershell
 py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.34.0-py3-none-any.whl
+.venv\Scripts\python.exe -m pip install orbitcanvas_mcp-0.35.0-py3-none-any.whl
 .venv\Scripts\orbit-mcp.exe --workspace decks --check
 .venv\Scripts\orbit-mcp.exe --workspace decks --print-config
 ```
@@ -403,13 +403,17 @@ node tests/mcp_client.mjs ../orbit-sdk-test
 
 ### Test the interactive host and packaged server
 
+Use Python 3.11 or newer with the MCP dependencies and Playwright installed. Run `python tools/build_connect.py --check` before building to verify the installer matches the source. The wheel takes its editor files from the same asset list as the offline build.
+
 ```sh
 npm install --prefix ../orbit-apps-test --ignore-scripts @modelcontextprotocol/ext-apps@2.0.4 @modelcontextprotocol/sdk@1.32.2 esbuild@0.27.4
 python tests/apps_bridge.py ../orbit-apps-test
 python -m pip install setuptools wheel
 python tools/build_mcp.py --out-dir dist
-python tests/wheel_install.py dist/orbitcanvas_mcp-0.34.0-py3-none-any.whl
+python tests/wheel_install.py dist/orbitcanvas_mcp-0.35.0-py3-none-any.whl
 ```
+
+To test installer downloads, run `python tests/quick_connect.py URL` with the URL of the extracted static site or the file URL of the standalone editor. The hosted check simulates a blocked Python download and requires the `Orbit-MCP.zip` supplied by `tools/build_site.py`.
 
 The packaged-server smoke test installs into an isolated environment with access to the test interpreter's packages. It runs outside the checkout. The wheel includes the editor and its third-party license files. No user presentations are bundled in the wheel.
 

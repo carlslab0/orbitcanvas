@@ -1,6 +1,6 @@
 """Install a local Orbit wheel and exercise it outside the checkout.
 
-    python tests/wheel_install.py dist/orbitcanvas_mcp-0.34.0-py3-none-any.whl
+    python tests/wheel_install.py dist/orbitcanvas_mcp-0.35.0-py3-none-any.whl
 
 Requires the MCP dependencies, Node 22.7+, Python Playwright and its Chromium
 browser. No downloads. A disposable venv inherits the test environment.
@@ -15,6 +15,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import tomllib
 
@@ -97,6 +98,14 @@ def install(wheel):
         subprocess.run([sys.executable, "-m", "venv", "--system-site-packages", "env"], cwd=root, check=True)
         subprocess.run([python, "-I", "-m", "pip", "install", "--no-index", "--no-deps", "--no-cache-dir",
                         "--force-reinstall", wheel.resolve(strict=True)], cwd=root, check=True)
+        # A nested venv only inherits the base Python's packages. Make the
+        # caller's installed test dependencies available after the local wheel.
+        if sys.prefix != sys.base_prefix:
+            site = subprocess.check_output(
+                [python, "-I", "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
+                cwd=root, text=True).strip()
+            paths = dict.fromkeys(sysconfig.get_path(name) for name in ("purelib", "platlib"))
+            (Path(site) / "orbit-test-deps.pth").write_text("\n".join(paths) + "\n", encoding="utf-8")
         shutil.copyfile(__file__, root / "client.py")
         subprocess.run([python, "-I", "-u", "client.py", "--client"], cwd=root, timeout=120, check=True)
 

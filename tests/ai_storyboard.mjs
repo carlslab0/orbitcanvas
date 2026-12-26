@@ -1,0 +1,119 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { askPrompt, localContext, storyPrompt, storyboard, sourceTable, designInput, alignSpecs } from '../ai-storyboard.js';
+import { designSlides } from '../ai-design.js';
+import { localPlan } from '../ai-structured.js';
+
+const request = {task:'draft', text:'Plan a herb garden', language:'en', count:5, style:'Professional'};
+const table = sourceTable('Month,Plants\nApril,36\nMay,70');
+const slides = [
+  {chapter:'A garden', title:'Make a plan',detail:'Ask the class.',layout:'hero',visual:'leaf'},
+  {title:'Tools', detail:'Start small.', layout:'process', points:['Get a pot','Add soil'],notes:'Bring a pot.'},
+  {title:'Growth',detail:'Count the plants.',layout:'line',data:[{label:'fake',value:999}]},
+  {title:'Place',detail:'Choose a sunny spot.',layout:'comparison',points:['Window','Garden']},
+  {title:'Grow',detail:'Water regularly.',layout:'closing',transition:'wide'}
+];
+const json = JSON.stringify({theme:'Botanical',arrangement:'timeline',slides});
+
+test('native planner uses source data, presenter cues and a second chapter when the model omits one', () => {
+  const plan = storyboard('```json\n' + json + '\n```',{...request,table});
+  assert.equal(plan.theme,'Botanical');
+  assert.equal(plan.arrangement,'timeline');
+  const rows = designInput(plan.outline,plan);
+  assert.deepEqual(rows.filter(row => row.chapter).map(row=>row.chapter), ['A garden','Growth']);
+  assert.deepEqual(rows[1].points,['Get a pot','Add soil']);
+  assert.equal(rows[1].notes,'Bring a pot.');
+  assert.equal(rows[4].transition,'wide');
+  assert.equal(rows[0].visual,'leaf');
+  assert.equal(rows[2].layout,'line');
+  assert.deepEqual(rows[2].data, table.rows);
+  const design = designSlides(rows,{theme:plan.theme});
+  const data = design[2].frame.items.find(item => item.chartData).chartData;
+  assert.deepEqual(data.cells,[['April','36'],['May','70']]);
+  assert.deepEqual(data.head,['Month','Plants']);
+  assert.equal(design[1].stop.notes,rows[1].notes);
+  assert.ok(design[1].stop.effects.length);
+});
+
+test('unknown output cannot create objects, navigation, networking, data or false quotations', () => {
+  const invalid = {title:'Start',detail:'Stay safe.',visual:'image',layout:'quote',transition:'execute',
+    notes:{html:'no'},points:[{},true,'x'.repeat(71)],image:'https://example.com/',jumpId:'foreign',target:{id:'foreign'}};
+  const plan = storyboard(JSON.stringify({theme:'constructor',arrangement:'__proto__',slides:[invalid,slides[2]]}),request);
+  assert.equal(plan.theme,'Studio');
+  assert.equal(plan.arrangement,'map');
+  const rows = designInput(plan.outline,plan);
+  assert.equal(rows[0].layout,'editorial');
+  assert.deepEqual(rows[0].points,[]);
+  assert.equal(rows[0].visual,'auto');
+  assert.equal(rows[0].transition,'smooth');
+  assert.equal(rows[1].layout,'closing');
+  assert.doesNotMatch(JSON.stringify(designSlides(rows)),/example.com|foreign|fake|execute/);
+  const ok = storyboard(JSON.stringify([invalid]),{...request,text:'Quote “Stay safe.”'});
+  assert.equal(ok.specs[0].layout,'quote');
+  assert.throws(()=>storyboard(JSON.stringify([{...invalid,title:'<script>bad</script>'}]),request));
+  assert.throws(()=>storyboard('{"slides":',request));
+  assert.throws(()=>storyboard('x'.repeat(12001),request));
+});
+
+test('moved and inserted slides keep their own visual settings and cues', () => {
+  const plan = storyboard(json,{...request,table});
+  const changed = '# Growth\nGrowth\n  Count the plants.\nNew\n  New detail.\nGet tools\n  Start small.';
+  const edited = alignSpecs(changed,plan);
+  edited.specs[1].visual = 'globe';
+  const rows = designInput(changed,edited);
+  assert.equal(rows[0].layout,'line');
+  assert.equal(rows[1].visual,'globe');
+  assert.equal(rows[1].notes,undefined);
+  assert.equal(rows[2].notes,'Bring a pot.');
+  assert.equal(rows[2].layout,'process');
+  assert.throws(()=>designInput('Too many\n'.repeat(13),plan),/12 slides/);
+});
+
+test('plain responses, signed values and invalid chart requests have safe defaults', () => {
+  assert.equal(sourceTable(' '),null);
+  assert.throws(()=>sourceTable('Month,A,B\nApr,1,2\nMay,3,4'));
+  assert.throws(()=>sourceTable('One,2'));
+  assert.throws(()=>sourceTable('One,2\nTwo,NaN'));
+  const signed = sourceTable('April,-1\nMay,3');
+  for (const layout of ['donut','metric']) {
+    const plan = storyboard(JSON.stringify([slides[0],{...slides[2],layout},slides[4]]),{...request,table:signed});
+    const rows = designInput(plan.outline,plan);
+    assert.equal(rows[1].layout,'bar');
+    assert.deepEqual(rows[1].data,signed.rows);
+  }
+  const plan = storyboard('A | Open\nB | Inspect\nC | Close',{...request,text:'Use Midnight and a timeline',table});
+  assert.equal(plan.theme,'Midnight');
+  assert.equal(plan.arrangement,'timeline');
+  assert.equal(designInput(plan.outline,plan)[1].layout,'bar');
+});
+
+test('brief, source data and guide reach only their selected task', () => {
+  const data = {...request,table,privateText:'UNRELATED DECK NOTE'};
+  const prompt = storyPrompt(data);
+  assert.match(prompt,/linked chapter/);
+  assert.match(prompt,/exactly 5 slides/);
+  assert.match(prompt,/April/);
+  assert.match(prompt,/Botanical/);
+  assert.doesNotMatch(prompt,/UNRELATED/);
+  assert.match(localContext(data),/April/);
+  assert.doesNotMatch(storyPrompt(request),/April/);
+  const query = {...data,text:'How do I create a linked chart?'};
+  assert.match(askPrompt(query,false),/Create linked chart/);
+  assert.doesNotMatch(askPrompt(query,false),/UNRELATED|April/);
+  assert.ok(askPrompt(query,true).length < 4000);
+  assert.throws(()=>storyPrompt({...request,count:99}));
+  assert.throws(()=>askPrompt({text:' '}));
+});
+
+test('small on-device models can only select existing help instructions and artwork', () => {
+  const plan = localPlan({...request,task:'ask',text:'How do I create a linked chart?'});
+  assert.ok(plan.schema.properties.topic.enum.includes('Create linked chart'));
+  const answer = plan.decode(JSON.stringify({topic:'Create linked chart',detail:'Fake instruction'}));
+  assert.match(answer,/Inspector → Create linked chart/);
+  assert.doesNotMatch(answer,/Fake instruction/);
+  assert.throws(()=>plan.decode('{"topic":"Export all credentials"}'));
+  const local = localPlan({...request,table});
+  assert.match(local.prompt,/April/);
+  const reply = local.decode(JSON.stringify(Object.fromEntries(slides.map((row,i)=>['slide'+(i+1),{...row,visual:'spark'}]))));
+  assert.equal(storyboard(reply,request).specs[1].visual,'spark');
+});

@@ -1,7 +1,8 @@
 // Frame geometry is in world coordinates. Objects stay in their frame's local
 // coordinates. The editor wraps each gesture in its existing history transaction.
 import { duplicateItems } from './creative.js';
-import { newConnection, newEffect, newFrame, newSection, newStop } from './model.js';
+import { mapHeadingIds } from './animation.js';
+import { copyPoses, newConnection, newEffect, newFrame, newSection, newStop } from './model.js';
 import { boundsForFrames, canvasBoxes, viewForStop } from './story.js';
 
 const LIMIT = 1e7; // model.js positionOr
@@ -105,6 +106,7 @@ export function duplicateFrames(deck, frames, dx, dy = 0) {
     const copy = newFrame(source);
     frameIds.set(source.id, copy.id);
     copy.items = duplicateItems(source.items);
+    mapHeadingIds(source, copy, itemIds);
     source.items.forEach((item, index) => itemIds.set(item.id, copy.items[index].id));
     return copy;
   });
@@ -142,8 +144,9 @@ export function duplicateFrames(deck, frames, dx, dy = 0) {
       if (!target) return [];
       // This copy stays inside the same private deck, like duplicateFrame.
       const { title, notes, transition, automatic } = node;
-      const copy = newStop(target, { title, notes, transition, automatic });
+      const copy = newStop(target, { title, notes, transition, automatic, stage: node.stage ?? null });
       stopIds.set(node.id, copy.id);
+      copyPoses(node, copy, itemIds);
       copy.effects = node.effects.filter(effect => itemIds.has(effect.itemId))
         .map(effect => newEffect(itemIds.get(effect.itemId), effect.kind, effect));
       copy.visibility = node.visibility.filter(entry => itemIds.has(entry.itemId))

@@ -29,6 +29,14 @@ def run(browser, url, work, mobile, screenshots):
             page.touchscreen.tap(*point)
         else:
             title.dblclick()
+        inline=page.locator('#inline-heading')
+        expect(inline).to_be_focused()
+        inline.fill('Cancel this')
+        inline.press('Escape')
+        expect(title).to_have_text('Beyond the Horizon')
+        if mobile:
+            page.click('#toggle-inspector')
+        page.click('#edit-headings')
         expect(dialog).to_be_visible()
         expect(page.locator('#headings-text')).to_have_value('Beyond the Horizon')
         page.fill('#headings-text','Sky above')
@@ -66,6 +74,8 @@ def run(browser, url, work, mobile, screenshots):
         page.fill('#headings-text','East of the moon')
         page.fill('#headings-x','19')
         page.click('#headings-apply')
+        if mobile:
+            page.click('#toggle-inspector')
         expect(title).to_have_text('Sky above')
         expect(title).to_have_css('font-style','italic')
         expect(title).to_have_css('font-size','58px')

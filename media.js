@@ -250,7 +250,7 @@ export function bindClipRange(player) {
 
 // Embedded verbatim in exported readers. Start once per visit or reveal,
 // preserving manual pause, seek and mute across resizes and unrelated cues.
-export function syncMedia(stage, stop, live = false) {
+export function syncMedia(stage, stop, live = false, returning = false) {
   const target = stop?.target;
   for (const player of stage.querySelectorAll('audio,video')) {
     const range = bindClipRange(player);
@@ -278,6 +278,14 @@ export function syncMedia(stage, stop, live = false) {
       continue;
     }
     const effect = item.orbitEffect;
+    // Resuming a detour must not restart sound or a delayed entrance.
+    // Record a handled visit so that the next resize cannot start it either.
+    if (returning) {
+      entry?.hint?.remove();
+      player.pause();
+      player.orbitEntry = { key, started: true };
+      continue;
+    }
     if (entry && entry.key === key && (entry.started || entry.effect === effect)) continue;
     entry?.hint?.remove();
     const visit = player.orbitEntry = { key, effect };

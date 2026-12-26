@@ -5,6 +5,8 @@ from pathlib import Path
 import re
 import sys
 
+from browser_assets import browser_assets
+
 ROOT = Path(__file__).resolve().parent
 
 
@@ -20,12 +22,12 @@ def build():
     # Keep modules isolated. The import map replaces relative file requests,
     # which browsers normally block for ES modules opened from disk.
     modules = {}
-    for name in ("app", "model", "story", "animation", "library", "sharing", "playback", "exports", "editable", "topics", "drawing", "media", "templates", "creative", "powerpoint", "workspace", "richtext", "charts", "collection", "stylesets", "flightpath", "frameset", "focus", "presenter", "publish", "layers", "pace", "navigator", "backdrop", "versions", "revisions", "film", "webm", "headings", "photo", "storyboard", "trail", "checks", "finder", "bloom"):
+    for name in (path[:-3] for path in browser_assets() if '/' not in path and path.endswith('.js')):
         source = read(name + ".js")
-        source = re.sub(r"(from |import\()'\./([a-z]+)\.js'", r"\1'orbit/\2'", source)
+        source = re.sub(r"(from |import\()'\./([a-z0-9_-]+)\.js'", r"\1'orbit/\2'", source)
         modules["orbit/" + name] = uri(source)
     html = read("index.html")
-    for name in ("styles", "library", "sharing", "polish", "topics", "templates", "creative", "drawing", "media", "workspace", "richtext", "charts", "collection", "stylesets", "presenter", "publish", "layers", "pace", "navigator", "backdrop", "versions", "headings", "photo", "storyboard", "trail", "checks", "finder"):
+    for name in (path[:-4] for path in browser_assets() if '/' not in path and path.endswith('.css')):
         html = html.replace(f'<link rel="stylesheet" href="./{name}.css">',
                             f'<style id="portable-{name}">' + read(name + ".css") + '</style>')
     vendors = ''.join('<script src="' + uri(read('assets/' + name + '.min.js')) + '"></script>'

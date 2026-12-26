@@ -1,12 +1,25 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.34.0-connect';
+const version = prefix + '0.35.0';
 const assets = [
+  './ai-custom.js', './ai-providers.js', './ai-storyboard.js', './ai-review.js',
+  './ai-features.js', './ai-design.js', './ai-design-art.js',
+  './ai.js', './ai-structured.js', './ai.css', './ai-drafts.js', './ai-device.js', './ai-webgpu.js',
+  './ai-cloud.js', './ai-cloud.html', './ai-route.js',
+  './live.js', './live.css', './vote.html',
+  './resume.js', './routes.js', './routes.css',
+  './sanitized.js', './sanitized.css', './audience-clips.js',
+  './visits.js', './visits.css',
+  './layouts.js', './layouts.css',
+  './chapters.js', './chapters.css',
+  './views.js', './views.css',
   './', './index.html', './help.html', './orbit_mcp/story_map.html', './audience.html', './app.js', './model.js',
   './story.js', './animation.js', './playback.js', './library.js', './sharing.js',
   './styles.css', './library.css', './sharing.css', './exports.js', './editable.js',
   './flightpath.js', './focus.js', './frameset.js', './presenter.js', './bloom.js', './finder.js', './checks.js', './trail.js', './storyboard.js', './photo.js', './headings.js', './webm.js', './film.js', './revisions.js', './versions.js', './backdrop.js', './navigator.js', './pace.js', './layers.js', './publish.js', './presenter.css', './finder.css', './checks.css', './trail.css', './storyboard.css', './photo.css', './headings.css', './versions.css', './backdrop.css', './navigator.css', './pace.css', './layers.css', './publish.css', './stylesets.js', './stylesets.css', './collection.js', './collection.css', './workspace.js', './workspace.css', './charts.js', './charts.css', './richtext.js', './richtext.css',
+  './reading.js', './tagged-pdf.js',
+  './conversion.js', './conversion.css',
   './powerpoint.js', './topics.js', './topics.css', './creative.js', './creative.css', './polish.css',
   './templates.js', './templates.css', './media.js', './media.css', './drawing.js', './drawing.css',
   './assets/media-pdf.js', './assets/media-pdf-worker.js',
@@ -21,7 +34,8 @@ self.addEventListener('install', event => {
     await cache.addAll(assets.map(url => new Request(url, { cache: 'reload', redirect: 'error' })));
     // Some hosts block Python downloads. Editor availability takes priority.
     try { await cache.add(new Request(installer, {cache:'reload', redirect:'error'})); } catch {}
-    await self.skipWaiting();
+    // A running show must finish on its current bundle, including lazy exports.
+    // Let the browser activate this release once the old clients close.
   })());
 });
 self.addEventListener('activate', event => {
@@ -39,4 +53,20 @@ self.addEventListener('fetch', event => {
   url.hash = '';
   if (url.href !== installer && !assets.includes(url.href)) return;
   event.respondWith((async () => (await (await caches.open(version)).match(url.href)) || fetch(event.request))());
+});
+
+// Check the cache actually serving this tab, without downloading remote media
+// or transmitting any part of the current presentation.
+self.addEventListener('message', event => {
+  const port = event.ports[0];
+  if (event.data !== 'offline-check' || !port) return;
+  event.waitUntil((async () => {
+    try {
+      const cache = await caches.open(version);
+      const urls = new Set((await cache.keys()).map(request => request.url));
+      port.postMessage({ ready: assets.every(url => urls.has(url)) });
+    } catch {
+      port.postMessage({ ready: false });
+    }
+  })());
 });

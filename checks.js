@@ -1,5 +1,6 @@
 import { storySteps, viewForStop, visualBox } from './story.js';
 import { objectsInStop } from './animation.js';
+import { paintView, stageCamera } from './playback.js';
 
 const labels = ['Fix', 'Review', 'Tips'];
 // Tight heading line heights leave a few pixels of glyph ink beyond a
@@ -24,6 +25,16 @@ export function checkPresentation(deck, world, title) {
       return;
     }
     playable.add(stop.id);
+    // A user who explicitly chose Context has already opted into neighbors.
+    // Review legacy visits where another slide intrudes on the HD picture.
+    if (stop.target.type === 'frame' && !stop.stage && !view.rect.free) {
+      const {x, y, scale} = stageCamera(view, 1280, 720);
+      const neighbor = deck.frames.some(frame => !frame.free && frame.id !== stop.target.frameId &&
+        frame.x * scale + x < 1280 && (frame.x + frame.w) * scale + x > 0 &&
+        frame.y * scale + y < 720 && (frame.y + frame.h) * scale + y > 0);
+      if (neighbor) groups[1].push({ ...target, problem:'Neighboring frame visible', field:'stop-stage',
+        advice:'In a 16∶9 preview another frame is visible. Choose Clean to hide it or Context to keep it.' });
+    }
     if (stop.target.type === 'wide' && view.frameIds.length < stop.target.frameIds.length) {
       groups[1].push({ ...target, problem:'Incomplete zoom-out', advice:'Select the frames to include in this view again.' });
     }
@@ -85,7 +96,145 @@ export function checkPresentation(deck, world, title) {
   return { groups, stops:steps.length, playable:playable.size };
 }
 
-export function openChecks({deck, world, title, inspect, icon}) {
+// Build only on request. The public snapshot excludes presenter notes.
+// Inert artwork and a fixed 1280 × 720 stage reproduce the audience crop
+// without executing media or connecting to a second window.
+function audiencePreview({ steps, html, surface }, active, icon) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'utility-dialog';
+  dialog.id = 'checks-preview';
+  dialog.setAttribute('aria-labelledby', 'preview-heading');
+  dialog.innerHTML = `<div class="dialog-heading">
+    <h2 id="preview-heading">Audience preview</h2>
+    <button class="icon-button" aria-label="Close preview">${icon('close')}</button></div>
+    <div class="checks-screen" inert aria-hidden="true">
+      <div class="presentation"><div class="viewport"><div class="world"></div></div></div>
+    </div>
+    <div class="checks-nav">
+      <button class="secondary-button" aria-label="Previous moment">${icon('arrow-left')}</button>
+      <span role="status"></span>
+      <button class="secondary-button" aria-label="Next moment">${icon('arrow-right')}</button>
+    </div>
+    <p>16∶9 · Step through each reveal. Rehearse in Present to test motion, sound and links.</p>`;
+  const screen = dialog.querySelector('.checks-screen');
+  const stage = screen.firstElementChild;
+  const content = document.createElement('template');
+  content.innerHTML = html;
+  content.content.querySelectorAll('audio,video,source,button').forEach(n => n.remove());
+  content.content.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  stage.querySelector('.world').append(content.content);
+  if (surface) stage.querySelector('.viewport').insertAdjacentHTML('afterbegin', surface);
+  const [close, prev, next] = dialog.querySelectorAll('button');
+  let i = Math.max(0, steps.findIndex(step => step.id === active)), cursor = 0;
+  function show(delta = 0) {
+    if (delta < 0 && !prev.disabled) {
+      if (cursor) cursor--;
+      else cursor = steps[--i].effects.length;
+    } else if (delta > 0 && !next.disabled) {
+      if (cursor < steps[i].effects.length) cursor++;
+      else { i++; cursor = 0; }
+    }
+    const step = steps[i];
+    prev.disabled = i === 0 && cursor === 0;
+    next.disabled = i + 1 === steps.length && cursor === step.effects.length;
+    dialog.querySelector('[role=status]').textContent = (i+1) + ' / ' + steps.length + ' · ' + step.label +
+      (step.effects.length ? ' · Reveal ' + cursor + ' / ' + step.effects.length : '');
+    paintView(stage, step, cursor, 1280, 720);
+  }
+  prev.onclick = () => show(-1);
+  next.onclick = () => show(1);
+  close.onclick = () => dialog.close();
+  dialog.onkeydown = event => {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      show(event.key === 'ArrowLeft' ? -1 : 1);
+    }
+  };
+  const observer = new ResizeObserver(() => {
+    stage.style.transform = 'scale(' + screen.clientWidth / 1280 + ')';
+  });
+  dialog.onclose = () => { observer.disconnect(); dialog.remove(); };
+  document.body.append(dialog);
+  dialog.showModal();
+  observer.observe(screen);
+  show();
+}
+
+// Probe embedded sources only. A successful metadata read alone cannot establish
+// that a video frame decodes. Avoid starting playback or issuing remote requests.
+function decodeLocal(kind, src, signal) {
+  return new Promise(resolve => {
+    const node = document.createElement(kind === 'image' ? 'img' : kind);
+    const timeout = setTimeout(() => finish(false), 6000);
+    const abort = () => finish(false);
+    function finish(ok) {
+      clearTimeout(timeout);
+      signal.removeEventListener('abort', abort);
+      node.onerror = node.onload = node.onloadeddata = null;
+      node.removeAttribute('src');
+      if (kind !== 'image') node.load();
+      resolve(ok);
+    }
+    if (signal.aborted) return finish(false);
+    signal.addEventListener('abort', abort, {once:true});
+    node.onerror = () => finish(false);
+    if (kind === 'image') node.onload = () => finish(node.naturalWidth > 0);
+    else {
+      node.preload = 'auto';
+      node.muted = true;
+      node.onloadeddata = () => finish(kind !== 'video' || node.videoWidth > 0);
+    }
+    node.src = src;
+  });
+}
+
+async function localResources(deck, signal) {
+  const media = new Map(), fonts = new Map(), failures = [];
+  let external = 0, missing = 0;
+  const addFont = (name, where) => {
+    if (name && name !== 'system-ui' && !fonts.has(name)) fonts.set(name, where);
+  };
+  function addMedia(kind, src, where) {
+    if (!src) missing++;
+    else if (!src.startsWith('data:')) external++;
+    else if (!media.has(src)) media.set(src, {kind, where});
+  }
+  if (deck.backdrop?.src) addMedia('image', deck.backdrop.src, {name:'Canvas background'});
+  for (const frame of deck.frames) {
+    const where = {frame, name:frame.free ? 'Free canvas' : frame.title || 'Untitled frame'};
+    if (frame.backdrop?.src) addMedia('image', frame.backdrop.src, where);
+    addFont(frame.layout?.fontFamily, where);
+    for (const heading of Object.values(frame.headings || {})) addFont(heading.fontFamily, where);
+    for (const item of frame.items) {
+      const target = {...where, item};
+      addFont(item.fontFamily, target);
+      if (['image','audio','video'].includes(item.type)) addMedia(item.type, item.src, target);
+    }
+  }
+  // Only test families explicitly requested by the author. Never enumerate
+  // installed fonts, register the probe with the document or store results.
+  for (const [family, where] of fonts) {
+    if (signal.aborted) return;
+    try { await new FontFace('OrbitCheck', 'local(' + JSON.stringify(family) + ')').load(); }
+    catch {
+      failures.push({...where, problem:'Check font · ' + family,
+        advice:'This browser could not confirm the local font. Review line breaks or use System.'});
+    }
+  }
+  const queue = media.entries();
+  async function next() {
+    for (const [src, {kind, where}] of queue) {
+      if (signal.aborted) return;
+      if (!await decodeLocal(kind, src, signal)) failures.push({...where,
+        problem:'Check embedded ' + kind,
+        advice:'This browser could not decode the start of this file. Test it here or replace it before presenting.'});
+    }
+  }
+  await Promise.all([next(),next()]);
+  return {failures, external, missing, count:media.size};
+}
+
+export function openChecks({deck, world, title, inspect, icon, snapshot, active}) {
   const { groups, stops, playable } = checkPresentation(deck, world, title);
   const dialog = document.createElement('dialog');
   dialog.id = 'deck-checks';
@@ -95,16 +244,20 @@ export function openChecks({deck, world, title, inspect, icon}) {
     <h2 id="checks-heading">${icon('check')} Check presentation</h2>
     <button class="icon-button" aria-label="Close">${icon('close')}</button></div>
     <div class="checks-summary"></div>
+    <div class="checks-resources" role="status">Checking local fonts and media…</div>
     <div class="checks-filter" role="group" aria-label="Filter results"></div>
     <div class="checks-list" tabindex="0" aria-label="Results"></div>
-    <div class="checks-foot">Checks run on this device. Reopen after editing to check again.</div>`;
+    <div class="checks-foot"><span>Checks run on this device. Reopen after editing to check again.</span>
+      <button class="secondary-button" id="preview-audience">Audience preview</button></div>`;
   const summary = dialog.querySelector('.checks-summary');
   summary.textContent = playable + ' of ' + stops + ' stops playable · ' +
     (groups[0].length ? 'Fix playback issues before presenting.' : 'No blocking issues found.');
   const filters = dialog.querySelector('.checks-filter');
   const list = dialog.querySelector('.checks-list');
-  const all = groups.flat();
+  const rowsByTile = new WeakMap();
+  let all = groups.flat(), selected = 0;
   function filter(index) {
+    selected = index;
     for (const [i, button] of Array.from(filters.children).entries()) button.setAttribute('aria-pressed',String(i===index));
     list.replaceChildren();
     list.scrollTop = 0;
@@ -123,6 +276,7 @@ export function openChecks({deck, world, title, inspect, icon}) {
         const level = index ? index-1 : count <= groups[0].length ? 0 : count <= groups[0].length+groups[1].length ? 1 : 2;
         const canOpen = row.stop || row.frame;
         const tile = document.createElement(canOpen?'button':'div');
+        rowsByTile.set(tile, row);
         tile.className = 'checks-row';
         tile.dataset.level = level;
         tile.innerHTML = '<span class="checks-level"></span><span class="checks-detail"><strong></strong><span></span><small></small></span>';
@@ -159,8 +313,41 @@ export function openChecks({deck, world, title, inspect, icon}) {
     filters.append(button);
   });
   filter(0);
+  const preview = dialog.querySelector('#preview-audience');
+  preview.disabled = !playable || !snapshot;
+  preview.onclick = () => audiencePreview(snapshot(), active, icon);
   document.body.append(dialog);
   dialog.querySelector('.icon-button').onclick = () => dialog.close();
-  dialog.onclose = () => dialog.remove();
+  const controller = new AbortController();
+  dialog.onclose = () => { controller.abort(); dialog.remove(); };
   dialog.showModal();
+  const resources = dialog.querySelector('.checks-resources');
+  localResources(deck, controller.signal).then(result => {
+    if (!dialog.open || !result) return;
+    const { failures, external, missing, count } = result;
+    const problems = failures.length + external + missing;
+    resources.textContent = problems
+      ? 'Offline playback needs review · ' + problems + (problems === 1 ? ' issue' : ' issues')
+      : 'Local fonts and media checked' + (count ? ' · ' + count + ' embedded' : '') + ' · Rehearse on this device';
+    if (!failures.length) return;
+    groups[1].push(...failures);
+    all = groups.flat();
+    for (const i of [0,2]) {
+      const button = filters.children[i];
+      button.disabled = false;
+      button.textContent = (i ? labels[1] : 'All') + ' ' + (i ? groups[1] : all).length;
+    }
+    // Keep keyboard focus, scroll and any already expanded result pages.
+    if (selected === 0 || selected === 2) {
+      const focused = rowsByTile.get(document.activeElement);
+      const index = (selected ? groups[1] : all).indexOf(focused);
+      const scroll = list.scrollTop, length = list.children.length;
+      filter(selected);
+      while (list.children.length < Math.max(length, index + 2) && list.lastElementChild?.matches('.secondary-button')) {
+        list.lastElementChild.click();
+      }
+      if (index >= 0) list.children[index]?.focus({preventScroll:true});
+      list.scrollTop = scroll;
+    }
+  }).catch(() => { resources.textContent = 'Local playback unconfirmed · Rehearse on this device'; });
 }

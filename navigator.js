@@ -1,6 +1,6 @@
 // Shared by Present, the hosted viewer and the portable audience file.
 // Keep dependencies explicit. A connected projector has no navigation UI.
-export function setupNavigator(stage, read, go, paint) {
+export function setupNavigator(stage, read, go, paint, snapshot, onExit) {
   const marker = stage.querySelector('.presentation-counter') || stage.querySelector('#presentation-progress');
   const button = document.createElement('button');
   button.className = 'stop-finder';
@@ -12,7 +12,75 @@ export function setupNavigator(stage, read, go, paint) {
   marker.replaceWith(button);
   button.append(marker);
   button.insertAdjacentHTML('beforeend', '<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>');
-  let modal, saved;
+  // Keep history local to this show. Only the resulting view is sent to
+  // the projector. A normal detour never needs to clone the deck's HTML.
+  const history = [];
+  const resume = stage.querySelector('#return-story') || document.createElement('button');
+  if (!resume.isConnected) stage.querySelector('.presentation-controls').append(resume);
+  resume.id = 'return-story';
+  resume.type = 'button';
+  resume.className = 'story-return';
+  resume.hidden = true;
+  resume.onclick = back;
+  let modal;
+  function destination() {
+    const saved = history.at(-1);
+    if (!saved) return;
+    const { steps, details, routeId } = read();
+    const index = saved.index < 0 ? -1 : steps.findIndex(step => step.id === saved.id);
+    const detail = saved.detail && details.find(frame => frame.id === saved.detail || frame.frameId === saved.detail);
+    const missing = saved.changed || routeId !== saved.routeId || (saved.index >= 0 && index < 0) || (saved.detail && !detail);
+    const target = index < 0 && saved.index >= 0 ? Math.min(saved.index, steps.length - 1) : index;
+    const label = detail ? 'frame detail' : target < 0 ? 'overview' : 'stop ' + (target + 1);
+    return { target, detail, missing, label: (saved.changed ? 'View changed · ' : missing ? 'View removed · ' : '') + 'Return to ' + label };
+  }
+  function refreshReturn() {
+    const previous = destination();
+    resume.hidden = !previous;
+    if (!previous) return;
+    resume.title = previous.label;
+    resume.setAttribute('aria-label', previous.label);
+    resume.textContent = previous.label;
+  }
+  function jump(number, reveal = 0, { detail, fromMap = false, focus = document.activeElement } = {}) {
+    if (!active()) return;
+    const { steps, index, cursor, detailId, exploration, routeId } = read();
+    const same = number === index && cursor === reveal && !detailId && !detail && !exploration;
+    if (same) return;
+    // Opening the map and choosing a card is one detour. The overview
+    // itself can still be a destination, e.g. via Previous or the finder.
+    const origin = history.at(-1);
+    if (fromMap && index < 0 && !detailId && !exploration && origin?.map) {
+      // Explicitly selecting a card starts its first reveal. Keep the
+      // previous cue available via Return when this is a restart.
+      if (!detail && !origin.detail && origin.id === steps[number]?.id &&
+          origin.cursor === reveal && !origin.exploration) return back();
+      origin.map = false;
+    } else {
+      history.push({ id: steps[index]?.id, index, cursor, detail: detailId, routeId,
+        exploration: exploration && { ...exploration }, focus, map: number < 0 && !detail });
+    }
+    go(number, reveal, { detail });
+    refreshReturn();
+  }
+  function back() {
+    if (!active()) return;
+    // Free exploration is an overlay on the current visit. Leave that
+    // overlay first, without consuming the confirmed jump underneath it.
+    const { exploration, exitExplore } = read();
+    if (exploration) return exitExplore();
+    const previous = destination();
+    if (!previous) return;
+    const saved = history.pop();
+    go(previous.target, previous.missing ? 0 : saved.cursor, {
+      detail: previous.detail, returning: true,
+      exploration: previous.missing ? null : saved.exploration,
+    });
+    refreshReturn();
+    const { focus } = saved;
+    if (stage.contains(focus) && !focus.closest('[hidden],[inert],:disabled')) focus.focus({ preventScroll: true });
+    else button.focus({ preventScroll: true });
+  }
   // close events run on a later animation frame. A presenter can press G
   // immediately after a jump, before that event has arrived.
   function dismiss() {
@@ -21,13 +89,24 @@ export function setupNavigator(stage, read, go, paint) {
     current.close();
     current.onclose();
   }
-  stage.addEventListener('close', () => { saved = undefined; dismiss(); });
+  function restore(entries = []) {
+    history.length = 0;
+    for (const entry of entries) history.push(entry);
+    refreshReturn();
+  }
+  stage.addEventListener('close', () => {
+    onExit?.(history);
+    restore();
+    dismiss();
+  });
   const active = () => stage.isConnected && (!stage.matches('dialog') || stage.open) &&
     stage.dataset.presenterTool !== 'blank';
   function open(initial = '') {
     if (!active() || modal) return;
     stage.querySelector('.auto-toggle[aria-pressed="true"]')?.click();
-    const { data, index, cursor } = read();
+    const focus = document.activeElement;
+    const { index, cursor, exploration } = read();
+    const data = snapshot();
     const { steps } = data;
     const entries = steps.map((step, i) => ({
       index: i, title: step.label || 'Stop ' + (i + 1), section: step.section || '', type: step.target.type,
@@ -63,8 +142,8 @@ export function setupNavigator(stage, read, go, paint) {
         <button type="button" id="finder-go">Go to stop</button>
       </div>`;
     const el = key => panel.querySelector('#finder-' + key);
-    const query = el('query'), list = el('list'), back = el('back');
-    const moment = el('moment'), preview = el('preview'), jump = el('go');
+    const query = el('query'), list = el('list'), restore = el('back');
+    const moment = el('moment'), preview = el('preview'), confirm = el('go');
     const canvas = preview.firstElementChild, world = canvas.querySelector('.world');
     const template = document.createElement('template');
     template.innerHTML = data.html;
@@ -84,17 +163,11 @@ export function setupNavigator(stage, read, go, paint) {
     let highlighted = index, choices = [], selected;
     const normalize = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const rows = new Map();
-    const stopIndex = saved ? steps.findIndex(step => step.id === saved.id) : -1;
-    if (stopIndex < 0 && !saved?.overview) saved = undefined;
-    back.hidden = !saved;
-    if (saved) {
-      back.textContent = stopIndex < 0 ? 'Return to overview' : 'Return to stop ' + (stopIndex + 1);
-      back.onclick = () => {
-        const previous = saved;
-        saved = undefined;
-        dismiss();
-        go(stopIndex, previous.cursor);
-      };
+    const previous = exploration ? { label: 'Back to story' } : destination();
+    restore.hidden = !previous;
+    if (previous) {
+      restore.textContent = previous.label;
+      restore.onclick = () => { dismiss(); back(); };
     }
     function refresh() {
       const current = steps[highlighted] || data.overview;
@@ -105,7 +178,7 @@ export function setupNavigator(stage, read, go, paint) {
       const entry = entries[number + 1];
       selected?.setAttribute('aria-selected', 'false');
       selected = rows.get(number);
-      jump.disabled = !selected;
+      confirm.disabled = !selected;
       preview.style.visibility = selected ? '' : 'hidden';
       moment.hidden = true;
       el('title').textContent = selected ? entry.title : '';
@@ -122,7 +195,7 @@ export function setupNavigator(stage, read, go, paint) {
       moment.hidden = !count;
       for (let n = 1; n <= count; n++) moment.add(new Option('Reveal ' + n, String(n)));
       if (number === index) moment.value = String(Math.min(cursor, count));
-      jump.textContent = number < 0 ? 'Show overview' : 'Go to stop ' + (number + 1);
+      confirm.textContent = number < 0 ? 'Show overview' : 'Go to stop ' + (number + 1);
       refresh();
     }
     function filter() {
@@ -148,7 +221,7 @@ export function setupNavigator(stage, read, go, paint) {
         extra.textContent = entry.section || ({frame: 'Frame', wide: 'Zoom out', object: 'Object', canvas: 'Canvas', region: 'View'})[entry.type];
         row.append(number, title, extra);
         row.onclick = () => choose(entry.index);
-        row.ondblclick = () => jump.click();
+        row.ondblclick = () => confirm.click();
         list.append(row);
         rows.set(entry.index, row);
       }
@@ -159,21 +232,18 @@ export function setupNavigator(stage, read, go, paint) {
     query.onkeydown = event => {
       if (event.key === 'Enter' && !event.isComposing) {
         event.preventDefault();
-        jump.click();
+        confirm.click();
       } else if (['ArrowDown', 'ArrowUp'].includes(event.key) && choices.length) {
         event.preventDefault();
         const pos = choices.findIndex(entry => entry.index === highlighted);
         choose(choices[(pos + (event.key === 'ArrowUp' ? -1 : 1) + choices.length) % choices.length].index);
       }
     };
-    jump.onclick = () => {
+    confirm.onclick = () => {
       if (!selected) return;
       const next = Number(moment.value);
-      if (index !== highlighted || cursor !== next) {
-        saved = { id: steps[index]?.id, overview: index < 0, cursor };
-      }
       dismiss();
-      go(highlighted, next);
+      jump(highlighted, next, { focus });
     };
     el('close').onclick = dismiss;
     panel.onkeydown = event => {
@@ -204,4 +274,5 @@ export function setupNavigator(stage, read, go, paint) {
       open(event.key.length === 1 && /[1-9]/.test(event.key) ? event.key : '');
     }
   }, true);
+  return { jump, back, refresh: refreshReturn, dismiss, restore };
 }

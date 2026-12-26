@@ -123,14 +123,16 @@ function addMap(deck, { title, theme, details, between, map, parent, layout, anc
       title: '', w, h, theme,
     });
     deck.frames.push(frame);
-    opening = newStop({ type: 'frame', frameId: frame.id }, { title, automatic: true });
+    opening = newStop({ type: 'frame', frameId: frame.id }, { title, automatic: true, stage: 'context' });
     topic.children.push(opening);
     addHeading(frame, title, palette, parent);
     if (parent) {
       const { item } = parent;
       label(parent.frame, 'Explore  →', item.x + item.w - 144, item.y + item.h - 38, 120, 22, 14,
         '#202044', { jumpId: opening.id, groupId: item.groupId, align: 'right' });
-      parent.node.children.push(topic, newStop({ ...parent.opening.target }, { title: 'Back to ' + parent.node.title }));
+      parent.node.children.push(topic, newStop({ ...parent.opening.target }, {
+        title: 'Back to ' + parent.node.title, stage: parent.opening.stage ?? null,
+      }));
     } else {
       const entry = storyEntries(deck).find(e => e.node.id === anchor);
       const after = entry?.ancestors[0] ?? anchor;
@@ -140,7 +142,7 @@ function addMap(deck, { title, theme, details, between, map, parent, layout, anc
   }
 
   const zoomOut = () => newStop({ ...opening.target }, {
-    title: 'Back to ' + topic.title, automatic: true, transition: { duration: 820 },
+    title: 'Back to ' + topic.title, automatic: true, transition: { duration: 820 }, stage: opening.stage ?? null,
   });
   const siblings = topic.children;
   const previous = siblings.at(-1);

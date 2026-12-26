@@ -66,7 +66,8 @@ export function viewForStop(deck, stop) {
   const frame = deck.frames.find(({ id }) => id === target.frameId);
   switch (target.type) {
     case 'frame':
-      return frame ? { rect: frame, frameIds: [frame.id], wide: false, maxScale: 2.2 } : null;
+      return frame ? { rect: frame, frameIds: [frame.id], wide: false, maxScale: 2.2,
+        clean: stop.stage === 'clean' && !frame.free } : null;
     case 'object': {
       const item = frame?.items.find(({ id }) => id === target.itemId);
       const box = item && visualBox(item);

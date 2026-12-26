@@ -41,6 +41,9 @@ def save(page, folder, kind):
     page.click("#file-toggle")
     with page.expect_download() as downloaded:
         page.click("#export-" + kind)
+        if kind == "html":
+            expect(page.locator("#export-originals")).to_contain_text("2 trimmed clips")
+            page.click("#export-save")
     path = folder / downloaded.value.suggested_filename
     downloaded.value.save_as(path)
     return path

@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from collab import APIError, audience_deck, identifier
 
-from .operations import visible_bounds
+from .operations import heading_ids, visible_bounds
 from .render import _donut
 from .views import walk
 
@@ -130,11 +130,15 @@ def insert_layout(deck: dict, source: dict, frame_id: str, x=None, y=None, title
         raise ValueError("Choose a regular frame from the source deck, not the free canvas.")
     frame = public["frames"][index]
     frame.pop("free", None)
+    previous_headings = heading_ids(frame)
+    frame.pop("headingIds", None)
     frame["id"] = _id("frame")
     frame["x"], frame["y"] = _position(deck, x, y)
     if title and frame.get("title"):
         frame["title"] = title
     ids = _remap_items(frame, source["frames"][index])
+    for field, key in heading_ids(frame).items():
+        ids.setdefault(previous_headings[field], key)
     stop = _frame_stop(public["story"], frame_id, frame, ids, title)
     result = deepcopy(deck)
     if any(item.get("runs") for item in frame["items"]):

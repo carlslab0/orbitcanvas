@@ -9,12 +9,16 @@ from playwright.sync_api import expect, sync_playwright
 
 
 COMMON = {
-    'Editor': [], 'Project menu': ['file-toggle'], 'Templates': ['templates'],
+    'Resume': ['present', 'exit-presentation', 'file-toggle'],
+    'Orbit AI': ['open-ai'], 'Editor': [], 'Project menu': ['file-toggle'], 'Templates': ['templates'],
     'Library': ['file-toggle', 'open-library'], 'Find': ['find-tools'],
     'Export': ['open-export'], 'Text': ['add-text'], 'Draw': ['draw-tool'],
     'Shapes': ['shapes-tool'], 'Layers': ['layers-tab'], 'Present': ['present'],
 }
 DESKTOP = {
+    'Routes': ['manage-routes'],
+    'Slides': ['view-slides'], 'Layout gallery': ['layout-gallery'],
+    'Chapter planner': ['file-toggle', 'paste-outline'], 'Audience preview': ['check-now', 'preview-audience'],
     'Presenter': ['present', 'presenter-toggle'], 'Board': ['board-shortcut'],
     'Keyboard': ['show-shortcuts'], 'Styles': ['file-toggle', 'deck-styles'],
     'MCP workspace': ['file-toggle', 'mcp-workspace'],
@@ -37,6 +41,8 @@ def audit(browser, url, script, mobile, steps):
             page.tap('#toggle-story')
         for action in steps:
             (page.tap if mobile else page.click)('#' + action)
+        if 'exit-presentation' in steps:
+            expect(page.locator('#resume-menu')).to_be_visible()
         page.add_script_tag(path=str(script))
         return page.evaluate("""async () => {
           await document.fonts.ready;

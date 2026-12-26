@@ -67,7 +67,9 @@ def run(browser, url, work, mobile, screenshots):
         expect(page.locator('#item-text')).to_be_focused()
         page.keyboard.type('/')
         expect(panel).to_have_count(0)
-        page.keyboard.press('Control+z')
+        # Use the platform's native undo shortcut in a focused textarea.
+        page.keyboard.press('ControlOrMeta+z')
+        expect(page.locator('#item-text')).to_have_value('Reveal 54')
         page.keyboard.press('Tab')
         page.click('#find-tools')
         for _ in range(10):

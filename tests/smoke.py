@@ -143,6 +143,8 @@ def exercise_zoom_step(page, url):
     page.locator("#exit-presentation").click()
 
     picture.click()
+    # A click in the center may land on the selectable built-in title.
+    page.locator("#frame-tab").click()
     page.locator("#delete-frame").click()
     expect(canvas.locator(".connection")).to_have_count(0)
     expect(story).to_have_count(3)
@@ -526,7 +528,9 @@ def exercise_help(page, url):
     assert page.url.endswith("help.html#animate")
     expect(page.locator("#animate")).to_contain_text("Preview animations")
     sections = page.locator(".help-topics section")
-    expect(sections).to_have_count(12)
+    anchors = page.locator(".help-index a").evaluate_all("links => links.map(link => link.hash.slice(1))")
+    assert sections.evaluate_all("topics => topics.map(topic => topic.id)") == anchors
+    expect(page.locator("#ai")).to_contain_text("Ask Orbit")
     expect(page.locator("#workspace")).to_contain_text("Client setup")
     expect(page.locator("#topics")).to_contain_text("Zoom out between subtopics")
     expect(page.locator("#create")).to_contain_text("Insert PowerPoint slides")
@@ -609,6 +613,8 @@ def exercise_editor(page, url, directory):
     page.keyboard.insert_text("Frame restored from a portable file")
     frame_subtitle.press("Tab")
     expect(page.locator("#edit-headings")).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(page.locator("#change-layout")).to_be_focused()
     page.keyboard.press("Tab")
     expect(page.locator("#frame-background")).to_be_focused()
     expect(page.locator("#field-x")).to_be_editable()

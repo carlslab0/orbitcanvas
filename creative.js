@@ -6,6 +6,8 @@ export function duplicateItems(items, dx = 0, dy = 0) {
   const groups = new Map();
   return items.map(item => {
     const copy = newItem(item.type, { ...item, x: item.x + dx, y: item.y + dy });
+    // Ordinary copies own independent data. Reuse data explicitly links cards.
+    delete copy.dataId;
     if (item.groupId) {
       const chart = item.groupId.startsWith('chart-');
       if (chart && item.id.startsWith('plot-')) copy.id = makeId(item.id.split('-').slice(0, 2).join('-'));
@@ -42,7 +44,11 @@ export function groupSelection(frame, items, release) {
   const groupId = makeId('group');
   const ids = new Set(items.map(item => item.groupId).filter(Boolean));
   for (const item of frame.items) {
-    if (ids.has(item.groupId)) delete item.groupId;
+    if (ids.has(item.groupId)) {
+      delete item.groupId;
+      delete item.chartData;
+      delete item.dataId;
+    }
   }
   if (!release) for (const item of items) item.groupId = groupId;
 }
