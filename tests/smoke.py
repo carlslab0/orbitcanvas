@@ -612,6 +612,8 @@ def exercise_editor(page, url, directory):
     frame_subtitle.press("Tab")
     expect(page.locator("#edit-headings")).to_be_focused()
     page.keyboard.press("Tab")
+    expect(page.locator("#change-layout")).to_be_focused()
+    page.keyboard.press("Tab")
     expect(page.locator("#frame-background")).to_be_focused()
     expect(page.locator("#field-x")).to_be_editable()
     expect(story.last).to_contain_text("Release notes")
