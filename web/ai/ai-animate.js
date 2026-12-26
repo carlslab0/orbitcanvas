@@ -1,5 +1,5 @@
 import { t } from '../i18n/index.js';
-import { animateVisit, pathEntrances, visitBuilds, visitChoices, visitLimits, visitSettings } from './ai-animation.js';
+import { animateVisit, maxStagger, pathEntrances, visitBuilds, visitChoices, visitLimits, visitSettings } from './ai-animation.js';
 import { cameraFlight, storySteps, viewForStop } from '../core/story.js';
 import { objectsInStop, timelineForStop, visibilityAt } from '../core/animation.js';
 import { motionReduced, paintEffects, paintView, stageCamera, stageFlight } from '../present/playback.js';
@@ -147,6 +147,12 @@ function choice(key,value,name) {
 function editFields(host,row,update) {
   const {settings,groups} = row;
   host.replaceChildren();
+  function updateStep(input) {
+    if (!input) return;
+    input.max = maxStagger(groups.length-row.skip.size);
+    input.value = Math.min(input.max,settings.staggerMs);
+    input.title = t(fieldLabels.staggerMs) + ' · ' + t('{0} to {1}',0,input.max);
+  }
   function addFields(title,keys) {
     const section = document.createElement('fieldset');
     const legend = document.createElement('legend');
@@ -167,11 +173,12 @@ function editFields(host,row,update) {
         input.title = name + ' · ' + t('{0} to {1}', ...limits);
       } else input = choice(key,settings[key],name);
       input.id = 'ai-animate-' + key;
+      if (key === 'staggerMs') updateStep(input);
       input.onchange = () => {
         if (limits) {
           const value = input.valueAsNumber;
           input.value = Number.isFinite(value) ?
-            Math.min(limits[1],Math.max(limits[0],Math.round(value))) : settings[key];
+            Math.min(input.max,Math.max(input.min,Math.round(value))) : Math.min(input.max,settings[key]);
         }
         settings[key] = limits ? input.valueAsNumber : input.value;
         const rebuild = key === 'sequence';
@@ -210,6 +217,7 @@ function editFields(host,row,update) {
     box.onchange = () => {
       if (box.checked) row.skip.delete(i); else row.skip.add(i);
       labelCount();
+      updateStep(host.querySelector('#ai-animate-staggerMs'));
       update(false);
     };
     label.append(box,document.createTextNode((i+1) + '. ' + name + (parts.length > 1 ? ' · ' + count(parts.length,'object') : '')));

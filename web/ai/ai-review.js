@@ -4,7 +4,7 @@ import { lookControls, slideTools, setupLooks } from './ai-looks.js';
 import { t, bindMarkup } from '../i18n/index.js';
 import { designSlides, designPalette } from './ai-design.js';
 import { styleDesign } from './ai-presentation-style.js';
-import { animations, visitLimits, pathEntrances } from './ai-animation.js';
+import { animations, maxStagger, visitLimits, pathEntrances } from './ai-animation.js';
 import { setupPictureReview } from './ai-pictures.js';
 import { playBuilds, setupDraftPlayback } from './ai-animate.js';
 import { draftImagePanel,imageProvider } from './ai-image.js';
@@ -167,6 +167,10 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
         duration:moving,easing:moving,bend:moving,pullback:details.camera==='smooth'})) {
         const field = el('draft-'+key);
         field.parentElement.hidden = !visible;
+        if (key === 'staggerMs') {
+          field.max = maxStagger(details.groupCount);
+          field.title = t('{0} to {1}',0,field.max);
+        }
         field.value = details[key];
       }
       const stage = ['comparison','diagram','process'].includes(slide.layout);
@@ -208,6 +212,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
   el('animation').onchange = event => change('animation',event.target.value);
   el('draft-timing').onchange = event => {
     const field = event.target, key = field.id.slice('ai-draft-'.length);
+    if (key === 'staggerMs' && field.validity.rangeOverflow) field.value = field.max;
     if (!field.value || !field.checkValidity()) { render(); return; }
     change('timingOverrides',{...plan.specs[index].timingOverrides,[key]:field.type==='number' ? field.valueAsNumber : field.value});
   };

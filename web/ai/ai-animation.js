@@ -21,6 +21,12 @@ export const visitLimits = {
   revealMs:[50,5000], staggerMs:[0,5000], distance:[1,100]
 };
 
+// Each delay is measured from the cue start. Fit every gap into the
+// player's delay range before assigning times to individual groups.
+export function maxStagger(groupCount) {
+  return Math.floor(visitLimits.staggerMs[1]/Math.max(1,groupCount-1));
+}
+
 // Draft directions are optional. Keep usable fields from a partial answer.
 // The slide's own controls are the sole source of animation and camera choices.
 export function draftMotionPlan(value) {
@@ -327,22 +333,24 @@ function draftGroups(frame,sets) {
   });
 }
 
-// Limit a generated cue after composition, when its actual build count is
-// known. Keep review edits exact and fit staggered starts into the player's
-// delay range so the last rows don't all reveal at the same instant.
+// Only the composed slide knows the actual group count. Apply the player's
+// limit to all staggered starts, then shorten only generated timings to fit
+// the eight-second budget. Keep the author's original edits on the slide.
 function limitDraftCue(settings,count,slide) {
-  if (count < 2 || settings.animation === 'none' || !slide.motionPlan) return;
+  if (count < 2 || settings.animation === 'none') return;
+  if (settings.sequence === 'stagger')
+    settings.staggerMs = Math.min(settings.staggerMs,maxStagger(count));
+  if (!slide.motionPlan) return;
   const edited = draftMotionPlan(slide.timingOverrides) || {};
   const budget = 8000;
   if (settings.sequence === 'after' && edited.revealMs == null) {
     settings.revealMs = Math.min(settings.revealMs,Math.floor(budget/count));
   } else if (settings.sequence === 'stagger') {
-    const maxDelay = visitLimits.staggerMs[1];
     if (edited.staggerMs == null) {
-      const available = Math.min(maxDelay,budget-settings.revealMs);
+      const available = budget-settings.revealMs;
       settings.staggerMs = Math.min(settings.staggerMs,Math.floor(available/(count-1)));
     } else if (edited.revealMs == null) {
-      const delay = Math.min(maxDelay,settings.staggerMs*(count-1));
+      const delay = settings.staggerMs*(count-1);
       settings.revealMs = Math.min(settings.revealMs,budget-delay);
     }
   }
@@ -484,8 +492,9 @@ export function animateVisit(stop,view,groups,settings,timeline) {
   if (order === 'reverse') sequenceGroups.reverse();
   if (order === 'across') sequenceGroups.sort((a,b)=>a.x-b.x || a.y-b.y);
   const sides = animation === 'split' && splitSides(sequenceGroups);
+  const step = sequence === 'stagger' ? Math.min(staggerMs,maxStagger(groups.length)) : 0;
   sequenceGroups.forEach((group,i)=>{
-    const delay = sequence === 'stagger' ? Math.min(5000,i*staggerMs) : 0;
+    const delay = i*step;
     const entrance = group.caption || animation;
     const path = pathEntrances.includes(entrance) ?
       visitPath(group,view,sides ? {...settings,direction:sides[i]} : settings) : undefined;
