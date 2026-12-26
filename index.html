@@ -123,7 +123,7 @@
           </section>
           <section aria-label="Export"><h2>Export</h2>
             <button id="export-options"><svg class="icon"><use href="#i-download"/></svg>Export options…</button>
-            <button id="export-html"><svg class="icon"><use href="#i-play"/></svg>Offline presentation (.html)</button>
+            <button id="export-html"><svg class="icon"><use href="#i-play"/></svg><span>Offline presentation (.html)<small>Original media · no notes or comments</small></span></button>
             <button id="export-pdf"><svg class="icon"><use href="#i-download"/></svg>Download PDF</button>
             <button id="export-pptx"><svg class="icon"><use href="#i-download"/></svg>PowerPoint slides (.pptx)</button>
             <button id="export-pptx-editable" title="Keep supported text, shapes and images editable. Other artwork becomes a picture."><svg class="icon"><use href="#i-layers"/></svg>Editable PowerPoint (.pptx)</button>
@@ -137,9 +137,20 @@
       <button id="templates" class="templates-button" aria-label="Templates" title="Browse templates"><svg class="icon"><use href="#i-template"/></svg><span>Templates</span></button>
       <a id="open-help" class="help-link" href="./help.html" rel="noopener" aria-label="Help" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
       <button id="open-export" aria-label="Export presentation" title="Export presentation"><svg class="icon"><use href="#i-download"/></svg><span>Export</span></button>
+      <button id="check-now" title="Check presentation and preview" aria-label="Check and preview"><svg class="icon"><use href="#i-check"/></svg><span>Check</span></button>
       <button id="present" class="primary-button"><svg class="icon"><use href="#i-play"/></svg> Present</button>
     </div>
   </header>
+
+  <section id="welcome" aria-label="Start a presentation" hidden>
+    <strong>New to Orbit?</strong>
+    <button id="welcome-tour"><svg class="icon"><use href="#i-play"/></svg>Try a talk</button>
+    <button id="welcome-blank">Blank slides</button>
+    <button id="welcome-outline" hidden>Paste outline</button>
+    <button id="welcome-import" title="Start a new deck from PowerPoint" aria-label="Import PowerPoint">Import<span> PPTX</span></button>
+    <button id="welcome-dismiss" title="Keep editing" aria-label="Dismiss welcome"><svg class="icon"><use href="#i-close"/></svg></button>
+    <input id="welcome-file" type="file" accept=".pptx" hidden>
+  </section>
 
   <nav class="app-toolbar" aria-label="Editor tools">
     <div class="toolbar-group">

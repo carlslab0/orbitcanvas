@@ -46,21 +46,26 @@ def exercise(browser, url):
         edit(local, "stop-notes", "This line is for speakers only")
         local.set_viewport_size({"width": 390, "height": 844})
         share(local)
+        expect(local.locator("#share-start")).to_contain_text("Local deck")
+        expect(local.locator("#share-start")).to_contain_text("Owners and editors")
+        expect(local.locator("#share-start")).to_contain_text("without notes or comments")
         local.locator("#share-create").click()
+        expect(local.locator("#share-created")).to_contain_text("still editing locally")
         expect(local.locator("#share-owner")).to_be_visible()
         assert local.locator("#sharing-dialog").evaluate("el => el.scrollWidth <= el.clientWidth")
         with creator.expect_page() as popup:
             local.locator("#share-owner").click()
         owner = popup.value
         owner.set_viewport_size({"width": 1440, "height": 900})
-        expect(owner.locator("#save-status")).to_contain_text("Owner")
+        expect(owner.locator("#save-status")).to_contain_text("Hosted · Owner")
         share(owner)
+        expect(owner.locator("#sharing-dialog")).to_contain_text("Owners and editors can read speaker notes and comments")
         edit_id, edit_url = invite(owner, "editor")
         view_id, view_url = invite(owner, "viewer")
         owner.keyboard.press("Escape")
         editor = writer.new_page()
         editor.goto(edit_url)
-        expect(editor.locator("#save-status")).to_contain_text("Editor")
+        expect(editor.locator("#save-status")).to_contain_text("Hosted · Editor")
         viewer = reader.new_page()
         with viewer.expect_response(lambda response: response.url.endswith("/api/session")) as response:
             viewer.goto(view_url)
@@ -103,7 +108,12 @@ def exercise(browser, url):
         expect(owner.locator("#share-comments")).to_contain_text("Editor A", timeout=10000)
         owner.locator("[data-resolve]").click()
         expect(editor.locator("[data-resolve]")).to_have_text("Reopen", timeout=10000)
-        print("PASS Post and resolve a comment anchored to the current stop")
+        with viewer.expect_response(lambda response: response.url.endswith("/api/session")) as response:
+            viewer.reload()
+        payload = response.value.text()
+        assert "Can we shorten this title?" not in payload and "This line is for speakers only" not in payload
+        expect(viewer.locator("main.presentation")).to_be_visible()
+        print("PASS Post and resolve a comment anchored to the current stop, hidden from viewers")
 
         for key, page in ((edit_id, editor), (view_id, viewer)):
             owner.locator(f'[data-revoke="{key}"]').click()

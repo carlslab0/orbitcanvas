@@ -580,10 +580,12 @@ input.deck-name:hover, button.deck-name:hover { border-color: var(--rule); }
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
-  font-size: clamp(9px, min(10.1cqw, 16cqh), 86px);
-  font-weight: 770;
-  letter-spacing: -.075em;
-  line-height: .96;
+  font-size: clamp(9px, min(9.2cqw, 14.5cqh), 80px);
+  font-weight: 740;
+  letter-spacing: -.008em;
+  word-spacing: .035em;
+  line-height: 1.12;
+  padding-bottom: .09em;
   text-wrap: pretty;
 }
 
@@ -602,7 +604,7 @@ input.deck-name:hover, button.deck-name:hover { border-color: var(--rule); }
   text-wrap: pretty;
 }
 
-.frame.theme-violet.illustrated .frame-title { top: 26%; width: 64%; font-size: clamp(10px, min(11.6cqw, 18cqh), 116px); }
+.frame.theme-violet.illustrated .frame-title { top: 26%; width: 64%; font-size: clamp(10px, min(10.4cqw, 16.3cqh), 104px); }
 .frame.theme-violet.illustrated .frame-subtitle { width: 54%; }
 .frame.theme-coral.illustrated .frame-title { top: 33%; }
 .frame-art {

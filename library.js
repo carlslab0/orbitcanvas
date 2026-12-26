@@ -141,11 +141,14 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     const record = JSON.parse(sessionStorage.getItem(journal));
     if (record) interrupted = { ...record, deck: parseDeck(record.json) };
   } catch { /* The library also works with session storage disabled. */ }
-  let recovered = false;
+  let recovered = false, firstProject = false;
   // Read and seed under the same lock so opening two tabs imports the old deck only once.
   let active = await transaction(db, async ({ settings, projects, read, write, activate }) => {
     const id = await request(settings.get('active'));
-    if (id === undefined) return activate(await write(initialDeck));
+    if (id === undefined) {
+      firstProject = true;
+      return activate(await write(initialDeck));
+    }
     const current = await read(id);
     if (!interrupted || current.json === interrupted.json) return current;
     const row = await request(projects.get(interrupted.id));
@@ -618,5 +621,5 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       switchTo(entry);
     }),
   };
-  return { open, save, current, newProject, versions };
+  return { open, save, current, newProject, versions, firstProject };
 }

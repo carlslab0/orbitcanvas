@@ -568,11 +568,61 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
     const steps = storySteps(deck);
     let cursor = 0;
     const prev = find('template-prev'), next = find('template-next');
+    const map = designs[i].recipe === neighborhood;
+    const hotspots = [];
+    let backToMap, origin;
+    if (map) {
+      // Keep artwork inert. Accessible targets use the same bounds as the
+      // camera, so pointer, keyboard and touch users can choose a branch.
+      const bounds = viewForStop(deck, steps[0]).rect;
+      const screen = content.querySelector('.tpl-screen');
+      // Carry the map's paper color into the margins of edge destinations.
+      screen.style.background = deck.frames[0].items[0].color;
+      const instruction = document.createElement('p');
+      instruction.className = 'tpl-map-instruction';
+      instruction.textContent = 'Choose a destination to zoom in. Return to the map to try another.';
+      screen.before(instruction);
+      content.querySelector('.tpl-footer p').textContent = 'This preview leaves your deck untouched.';
+      const percent = n => n * 100 + '%';
+      for (const [index, step] of steps.entries()) {
+        if (step.target.type === 'canvas') continue;
+        const rect = viewForStop(deck, step).rect;
+        const button = document.createElement('button');
+        button.className = 'tpl-hotspot';
+        button.setAttribute('aria-label', 'Zoom to ' + step.title);
+        Object.assign(button.style, {
+          left: percent((rect.x - bounds.x) / bounds.w),
+          top: percent((rect.y - bounds.y) / bounds.h),
+          width: percent(rect.w / bounds.w),
+          height: percent(rect.h / bounds.h),
+        });
+        button.onclick = () => {
+          origin = { cursor, button };
+          navigate(index - cursor);
+          backToMap.focus({ preventScroll: true });
+        };
+        screen.append(button);
+        hotspots.push(button);
+      }
+      backToMap = document.createElement('button');
+      backToMap.id = 'template-map';
+      backToMap.innerHTML = icon('map') + ' Return to map';
+      backToMap.onclick = () => {
+        navigate((origin?.cursor ?? 0) - cursor);
+        (origin?.button ?? hotspots[0]).focus({ preventScroll: true });
+      };
+      screen.append(backToMap);
+    }
     navigate = delta => {
       const index = Math.min(steps.length - 1, Math.max(0, cursor + delta));
       const focused = document.activeElement;
       player.show(index);
       cursor = index;
+      if (map) {
+        const overview = steps[index].target.type === 'canvas';
+        for (const button of hotspots) button.hidden = !overview;
+        backToMap.hidden = overview;
+      }
       find('template-position').textContent = `${cursor + 1} / ${steps.length}  ·  ${steps[cursor].title}`;
       prev.disabled = cursor === 0;
       next.disabled = cursor === steps.length - 1;

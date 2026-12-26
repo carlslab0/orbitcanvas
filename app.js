@@ -25,7 +25,7 @@ import {
   selectionHandles, snapMove, snapTargets,
 } from './creative.js';
 import { setupLibrary } from './library.js';
-import { setupSharing } from './sharing.js';
+import { setupSharing, mediaDisclosure } from './sharing.js';
 import { paintEffects, paintView, stageCamera, stageFlight, setupPlaybackTools, readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
 import {
   ARROW_DIRECTIONS, FONT_FAMILIES, backdropFill, backdropStyle, backdropInk, normalizeBackdrop, makeId, webLink, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
@@ -2427,16 +2427,19 @@ async function exportPresentation(format, options = {}) {
     return false;
   }
 }
-byId('open-export').onclick = byId('export-options').onclick = async () => {
+async function exportOptions(initialFormat = 'pdf') {
   openMenu(false);
   try {
     const { openExport } = await import('./publish.js');
     const stops = storySteps(deck).filter(stop => viewForStop(deck, stop));
-    openExport({ snapshot: audienceSnapshot(), labels: stops.map(storyTitle),
+    openExport({ snapshot: audienceSnapshot(), labels: stops.map(storyTitle), initialFormat,
+      mediaWarning: mediaDisclosure(deck), hosted: remotePage,
       index: Math.max(0, stops.indexOf(activeStop())), exportPresentation, exportDeck, icon });
   } catch (error) { notify('Could not open export options. ' + error.message); }
-};
-for (const format of ['html', 'pdf', 'pptx', 'pptx-editable']) byId('export-' + format).onclick = () => exportPresentation(format);
+}
+byId('open-export').onclick = byId('export-options').onclick = () => exportOptions();
+byId('export-html').onclick = () => mediaDisclosure(deck) ? exportOptions('html') : exportPresentation('html');
+for (const format of ['pdf', 'pptx', 'pptx-editable']) byId('export-' + format).onclick = () => exportPresentation(format);
 
 function startPresentation(index = 0) {
   drawing.cancel();
@@ -2656,6 +2659,7 @@ document.addEventListener('focusin', event => {
 byId('menu-search').onclick = findTools;
 
 function loadProject(nextDeck, initial = true) {
+  byId('welcome').hidden = true;
   frameSet.clear();
   insertionPoint = lastBlankTap = undefined;
   saveNumber++;
@@ -2822,6 +2826,17 @@ function inspectResult({frame, item, stop, field, tab}) {
     const view = viewForStop(deck, stop);
     if (view) focusFrame(view.rect, view.maxScale);
     restoreStoryFocus(stop.id);
+    if (field && byId(field)) {
+      revealInspector();
+      // Legacy stops show context by default. Allow an explicit choice of
+      // either option from Review, even when the picture should stay as is.
+      if (field === 'stop-stage' && !stop.stage) {
+        const prompt = new Option('Showing neighbors · choose stage', '', false, true);
+        prompt.disabled = true;
+        byId(field).prepend(prompt);
+      }
+      byId(field).focus();
+    }
     return;
   }
   if (!deck.frames.includes(frame) || (item && !frame.items.includes(item))) {
@@ -2836,9 +2851,9 @@ function inspectResult({frame, item, stop, field, tab}) {
   input?.scrollIntoView({block:'nearest'});
 }
 
-byId('open-checks').onclick = () => {
+byId('check-now').onclick = byId('open-checks').onclick = () => {
   openMenu(false);
-  openChecks({deck, world, title:storyTitle, icon, inspect:inspectResult});
+  openChecks({deck, world, title:storyTitle, icon, inspect:inspectResult, snapshot:audienceSnapshot, active:activeStop()?.id});
 };
 
 function findTools() {
@@ -3196,7 +3211,8 @@ byId('import-pptx').onclick = () => {
 };
 byId('ppt-cancel').onclick = () => byId('ppt-import').close();
 byId('ppt-import').onclose = () => { byId('ppt-import').querySelector('form').onsubmit = null; };
-byId('ppt-file').onchange = async event => {
+byId('welcome-file').onchange = byId('ppt-file').onchange = async event => {
+  const fresh = event.target.id === 'welcome-file';
   const file = event.target.files[0];
   event.target.value = '';
   if (!file) return;
@@ -3204,35 +3220,48 @@ byId('ppt-file').onchange = async event => {
   drawing.cancel();
   try {
     const { importPowerPoint } = await import('./powerpoint.js');
-    await importPowerPoint(file, project, pages => {
+    const target = fresh ? createBlankDeck() : project;
+    await importPowerPoint(file, target, async pages => {
       if (deck !== project) throw new Error('The deck changed. Please reopen your file.');
-      insertPages(pages);
+      if (fresh) {
+        target.title = file.name.replace(/\.pptx$/i, '').slice(0, 160) || target.title;
+        target.frames = pageFrames(pages, []);
+        target.story = pageStops(pages, target.frames);
+        if (await replaceDeck(target) === false) return;
+      } else insertPages(pages);
       const skipped = pages.reduce((total, page) => total + page.skipped, 0);
       notify('Added ' + pages.length + ' slides' + (skipped ? ' · Skipped ' + skipped + ' unsupported objects' : ''));
     });
   } catch (error) { notify(error.message); }
 };
 
-function insertPages(pages) {
-  if (!pages.length) return;
-  setTool('select');
-  const bounds = boundsForFrames(deck.frames);
-  const x = deck.frames.length ? bounds.x + bounds.w + 100 : 0;
+function pageFrames(pages, existingFrames) {
+  const bounds = boundsForFrames(existingFrames);
+  const x = existingFrames.length ? bounds.x + bounds.w + 100 : 0;
   const cols = Math.ceil(Math.sqrt(pages.length));
   const cellW = Math.max(...pages.map(page => page.w)) + 70;
   const cellH = Math.max(...pages.map(page => page.h)) + 70;
-  const frames = pages.map((page, i) => {
+  return pages.map((page, i) => {
     const { w, h, src, title } = page;
     const frame = newFrame({ title: '', w, h, x: x + i % cols * cellW, y: bounds.y + Math.floor(i / cols) * cellH });
     if (page.items) frame.items = page.items;
     else frame.items.push(newItem('image', { src, text: title, x: 0, y: 0, w, h }));
     return frame;
   });
+}
+
+function pageStops(pages, frames) {
+  return frames.map((frame, i) =>
+    newStop({ type: 'frame', frameId: frame.id }, { title: pages[i].title, automatic: true }));
+}
+
+function insertPages(pages) {
+  if (!pages.length) return;
+  setTool('select');
+  const frames = pageFrames(pages, deck.frames);
   mutate(() => {
     deck.frames.push(...frames);
-    for (const [index, frame] of frames.entries()) {
-      deck.story.push(newStop({ type: 'frame', frameId: frame.id }, { title: pages[index].title, automatic: true }));
-    }
+    deck.story.push(...pageStops(pages, frames));
     selectedStoryId = selectedItemId = selectedConnectionId = undefined;
     selectedFrameId = frames[0].id;
     inspectorTab = 'frame';
@@ -4162,6 +4191,30 @@ if (demo) {
   }
   byId('open-library').hidden = !library;
   byId('history-open').hidden = !library;
+  // The library seeds the example under a write lock. Only its first tab
+  // offers a trial. Never replace a returning user's project or a deep link.
+  const welcome = byId('welcome');
+  if (library?.firstProject && !savedDeck.deck && !location.search && !location.hash) {
+    welcome.hidden = false;
+    byId('welcome-tour').onclick = () => showTemplates('mind-map');
+    byId('welcome-blank').onclick = () => {
+      const blank = createBlankDeck();
+      const frame = newFrame({ w: 960, h: 540, title: '' });
+      blank.frames.push(frame);
+      blank.story.push(newStop({ type: 'frame', frameId: frame.id }, { automatic: true }));
+      replaceDeck(blank);
+    };
+    byId('welcome-import').onclick = () => byId('welcome-file').click();
+    const outline = byId('paste-outline');
+    if (outline) {
+      byId('welcome-outline').hidden = false;
+      byId('welcome-outline').onclick = () => outline.dispatchEvent(new CustomEvent('click', { detail: { fresh: true } }));
+    }
+    byId('welcome-dismiss').onclick = () => {
+      welcome.hidden = true;
+      byId('deck-name').focus();
+    };
+  }
   persist();
   render();
   fitCanvas();

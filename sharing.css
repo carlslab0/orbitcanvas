@@ -62,3 +62,5 @@
   .sharing :is(input,textarea) { font-size: 16px; }
   .share-content button { min-height: 42px; }
 }
+
+.sharing [hidden] { display: none; }

@@ -111,7 +111,10 @@ def failed_write(context, url):
         }
         return put.apply(this, arguments);
       };
-      if (navigator.storage) navigator.storage.estimate = async () => ({usage:95, quota:100});
+      // WebKit can recreate the StorageManager wrapper between calls.
+      if (navigator.storage) Object.defineProperty(navigator, 'storage', {
+        configurable: true, value: {estimate: async () => ({usage:95, quota:100})},
+      });
     }""")
     page.set_viewport_size(dict(width=390, height=844))
     expect(page.locator('#mobile-save')).to_be_visible()

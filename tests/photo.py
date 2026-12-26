@@ -113,6 +113,8 @@ def run(browser, url, work, mobile, screenshots):
             page.click('#file-toggle')
             with page.expect_download() as downloaded:
                 page.click('#export-html')
+                expect(page.locator('#export-originals')).to_contain_text('1 cropped or masked image')
+                page.click('#export-save')
             path=work/'show.html'
             downloaded.value.save_as(path)
             player=context.new_page()

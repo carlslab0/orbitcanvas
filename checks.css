@@ -37,3 +37,44 @@ button.checks-row:hover,button.checks-row:focus-visible { background:#f5f4ff; ou
   .checks-row { gap:8px; padding-inline:2px; }
   .checks-foot,.checks-summary { padding:10px 12px; }
 }
+
+.app-header #check-now {
+  min-height:34px; border-color:var(--rule); font-size:12px; color:var(--chrome-ink);
+}
+@media (max-width:1100px) {
+  .app-header #check-now span { display:none; }
+  .app-header #check-now { min-width:33px; border-color:transparent; padding-inline:5px; }
+}
+.checks-foot, .checks-nav { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.checks-foot button, .checks-nav button {
+  flex:none; display:inline-flex; align-items:center; justify-content:center;
+  border:1px solid var(--rule); border-radius:9px; color:var(--accent-dark);
+  font-size:13px; font-weight:650; background:white; min-height:40px; min-width:40px;
+}
+.checks-foot button { padding:7px 13px; background:var(--accent); color:white; }
+.checks-foot button:enabled:hover { background:var(--accent-dark); }
+.checks-nav button:enabled:hover { background:var(--accent-soft); }
+.checks-nav button .icon { width:18px; height:18px; }
+#checks-preview {
+  width:min(94vw, 1050px); max-width:none; padding:0; max-height:94dvh;
+  overflow:auto; color:var(--ink); border-radius:16px;
+}
+#checks-preview .dialog-heading { padding:12px 18px; }
+#preview-heading { margin:0; font-size:17px; }
+#checks-preview p { margin:0; padding:0 12px 14px; text-align:center; font-size:12px; color:var(--muted); }
+.checks-screen { position:relative; isolation:isolate; overflow:hidden; width:min(100%, max(300px, (94dvh - 185px) * 16 / 9)); margin:auto; aspect-ratio:16/9; }
+.checks-screen .presentation {
+  position:absolute; width:1280px; height:720px; text-align:initial; font-size:14px; font-weight:400;
+  transform-origin:0 0;
+}
+.checks-screen :is(.presentation, .presentation *) { transition:none!important; animation:none!important; pointer-events:none!important; }
+.checks-nav { justify-content:center; padding:12px; }
+.checks-nav span { font-size:13px; font-weight:650; overflow-wrap:anywhere; text-align:center; }
+@media (max-width:460px), (max-height:520px) {
+  .checks-foot span { display:none; }
+  .checks-foot button { width:100%; }
+  #deck-checks .checks-summary { padding-block:5px; }
+  #deck-checks .checks-list { min-height:40px; }
+  #deck-checks .dialog-heading, .checks-foot { padding-block:6px; }
+  .checks-filter { padding-bottom:6px; }
+}

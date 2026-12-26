@@ -364,8 +364,8 @@ export async function importPowerPoint(file, deck, insert) {
           pages.push(page);
         }
         if (!pages.some(page => page.items.length)) throw new Error('No supported slide objects. Try importing a PDF instead.');
-        insert(pages);
-        dialog.close();
+        await insert(pages);
+        if (active()) dialog.close();
       } catch (error) {
         if (active()) {
           status.textContent = error.message;

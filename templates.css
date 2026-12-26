@@ -125,3 +125,57 @@
   #template-position { flex: 1; min-width: 0; font-size: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .tpl-hover { transition: none; } }
+
+/* A first visit starts in the editor. These optional shortcuts take no
+   space after switching projects or reopening a saved presentation. */
+body:has(> #welcome:not([hidden])) {
+  grid-template-rows: var(--header-height) auto var(--tools-height) minmax(0, 1fr) var(--status-height);
+}
+#welcome {
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  min-width:0; padding:7px 12px; background:#eeecff; border-bottom:1px solid #dcd7fa;
+  color:#342c65; font-size:13px;
+}
+#welcome strong { margin-right:6px; }
+#welcome button {
+  display:inline-flex; align-items:center; justify-content:center;
+  padding:6px 12px; min-height:34px; font-size:13px; font-weight:600;
+  color:#4538a4; background:white; border:1px solid #d9d4fb; border-radius:8px;
+}
+#welcome #welcome-tour { color:white; background:#5543d9; border-color:#4333c1; gap:6px; }
+#welcome-import span { margin-left:.3em; }
+#welcome #welcome-dismiss { border:none; background:none; padding:6px; }
+#welcome button:hover { filter:brightness(.94); box-shadow:0 1px 5px #1e12531a; }
+#welcome #welcome-dismiss:hover { background:#e2dfff; }
+@media (max-width:660px) {
+  #welcome { gap:5px; padding:4px; }
+  #welcome strong, #welcome-import span { display:none; }
+  #welcome button { min-height:38px; font-size:12px; padding-inline:9px; }
+}
+@media (max-width:420px) {
+  #welcome { gap:3px; }
+  #welcome #welcome-tour .icon { display:none; }
+  #welcome button { font-size:11px; padding-inline:5px; }
+}
+@media (max-height:500px) {
+  #welcome { padding-block:2px; }
+  #welcome button { min-height:30px; padding-block:3px; }
+}
+
+.tpl-map-instruction { margin:0 0 12px; color:var(--muted); font-size:14px; text-align:center; }
+.tpl-detail:has(.tpl-map-instruction) .tpl-screen { width:min(100%, max(300px, (90dvh - 264px) * 16 / 9)); }
+#template-dialog .tpl-hotspot {
+  position:absolute; border-radius:50%; min-width:0; min-height:0;
+}
+#template-dialog .tpl-hotspot:is(:hover,:focus-visible) {
+  background:#ffffff20; outline:3px solid white; outline-offset:0;
+}
+#template-dialog #template-map {
+  position:absolute; bottom:10px; left:10px; padding:7px 13px;
+  background:white; color:#153d3f; font-size:13px; font-weight:650;
+  box-shadow:0 2px 9px #0f173336;
+}
+#template-dialog #template-map:hover { background:#e6fff6; }
+@media (max-width:520px) {
+  #template-dialog #template-map { font-size:11px; left:5px; bottom:5px; min-height:30px; padding:5px 7px; }
+}

@@ -5,6 +5,29 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const normalize = deck => parseDeck(JSON.stringify(deck));
 const titleCase = word => word[0].toUpperCase() + word.slice(1);
 
+// Audience HTML and hosted viewers both receive the original media bytes.
+// Include every frame, even when it has no stop in the current story.
+export function mediaDisclosure(deck) {
+  let images = 0, clips = 0;
+  let backgrounds = Number(deck.backdrop?.kind === 'photo');
+  for (const frame of deck.frames) {
+    if (frame.backdrop?.kind === 'photo') backgrounds++;
+    for (const item of frame.items) {
+      if (!item.src) continue;
+      if (item.type === 'image' && (item.zoom != null || item.cropX != null ||
+          item.cropY != null || item.mask)) images++;
+      if ((item.type === 'audio' || item.type === 'video') && (item.clipStart || item.clipEnd)) clips++;
+    }
+  }
+  const sources = [
+    images && (images + ' cropped or masked image' + (images === 1 ? '' : 's')),
+    backgrounds && (backgrounds + ' background photo' + (backgrounds === 1 ? '' : 's')),
+    clips && (clips + ' trimmed clip' + (clips === 1 ? '' : 's')),
+  ].filter(Boolean);
+  return sources.length ? 'Originals included for ' + sources.join(', ') +
+    '. Recipients can recover hidden areas or trimmed sections. Replace sensitive files first.' : '';
+}
+
 // Match ordered objects by identity, not array index. Persisted edits win a
 // simultaneous change to one property. Deletion wins over editing a removed row.
 export function mergeDecks(base, local, remote) {
@@ -108,10 +131,11 @@ export function setupSharing({ getDeck, replaceRemote, notify, getStopId, showVi
   const find = id => dialog.querySelector('#' + id);
   const status = document.getElementById('save-status');
   const statusText = (message, warning = false) => {
-    status.querySelector('span').textContent = message;
-    status.title = message;
+    const label = 'Hosted · ' + message;
+    status.querySelector('span').textContent = label;
+    status.title = label;
     status.classList.toggle('save-error', warning);
-    if (find('share-sync')) find('share-sync').textContent = message;
+    if (find('share-sync')) find('share-sync').textContent = label;
   };
   const message = text => { if (find('share-message')) find('share-message').textContent = text; };
   function button(label, fn) {
@@ -193,27 +217,56 @@ export function setupSharing({ getDeck, replaceRemote, notify, getStopId, showVi
   }
   function localDialog() {
     shell('Share this presentation', `
-      <p>Upload a separate copy to this server. Your local deck stays independent. Only people with a link can open the hosted copy.</p>
-      <p>Editors can see speaker notes and comments. Viewers see the presentation only. Recipients also need access to this site.</p>
-      <button id="share-create" class="share-primary">Create hosted copy</button>
+      <div id="share-start" class="share-card">
+        <h3>Local deck · <span id="share-title"></span></h3>
+        <p>Upload a separate copy to this server. Changes here stay local. Open the hosted copy to make live edits.</p>
+        <p id="share-roles"><strong>Owners and editors</strong> can read speaker notes and comments. <strong>Viewers</strong> receive the whole canvas and original media, without notes or comments. Anyone with the link and site access can use it.</p>
+        <p id="share-originals" class="share-media" hidden></p>
+        <div class="share-row"><button id="share-cancel">Cancel</button>
+          <button id="share-create" aria-describedby="share-roles share-originals" class="share-primary">Create hosted copy</button></div>
+      </div>
       <div class="share-card" id="share-created" hidden>
-        <h3>Keep your owner link private</h3>
-        <p>Bookmark it to manage access later. Invite people from the shared editor.</p>
+        <h3>Hosted copy created · you’re still editing locally</h3>
+        <p>Keep your owner link private. Bookmark it to manage access later. Invite people from the shared editor.</p>
         <a id="share-owner" class="share-primary" target="_blank" rel="noopener">Open shared editor ↗</a>
       </div>
       <div id="share-owners"></div>`);
+    const source = getDeck();
+    find('share-title').textContent = source.title;
+    showMedia(source);
     showOwners();
+    find('share-cancel').onclick = () => dialog.close();
     bind('share-create', async () => {
-      const deck = normalize(getDeck());
-      const { token } = await request('decks', 'POST', { deck });
+      const deck = normalize(source);
+      // A completed upload may return the only copy of the owner's link.
+      const close = dialog.querySelector('.icon-button');
+      const cancel = find('share-cancel');
+      cancel.disabled = close.disabled = true;
+      dialog.oncancel = event => event.preventDefault();
+      message('Uploading hosted copy…');
+      let token;
+      try {
+        ({ token } = await request('decks', 'POST', { deck }));
+      } finally {
+        cancel.disabled = close.disabled = false;
+        dialog.oncancel = null;
+        message('');
+      }
       const saved = remember(token, deck.title);
-      localDialog();
+      showOwners();
       if (!saved) message('Bookmark the owner link now. This browser could not save it.');
-      find('share-create').hidden = true;
+      find('share-start').hidden = true;
       find('share-created').hidden = false;
       find('share-owner').href = shareURL(token);
       find('share-owner').focus();
     });
+  }
+
+  function showMedia(deck) {
+    const warning = dialog.querySelector('.share-media');
+    if (!warning) return;
+    warning.textContent = mediaDisclosure(deck);
+    warning.hidden = !warning.textContent;
   }
 
   function showLinks() {
@@ -272,15 +325,18 @@ export function setupSharing({ getDeck, replaceRemote, notify, getStopId, showVi
 
   function remoteDialog() {
     const owner = role === 'owner';
-    shell('Share &amp; comments', `
+    shell('Hosted copy · Share &amp; comments', `
       <div class="share-row"><span id="share-sync"></span><a href="./">Local decks</a></div>
       <p>Separate edits merge automatically. When edits collide, the saved value or deletion wins. Keep this tab open until synced.</p>
       ${owner ? `<section class="share-card"><h3>Invite people</h3>
-        <p>Anyone with a link and site access can use it. Editors can also read notes and comments.</p>
+        <p>Anyone with the link and site access can use it. Owners and editors can read speaker notes and comments. Viewers receive the whole canvas and original media without notes or comments.</p>
+        <p class="share-media" hidden></p>
         <div class="share-row"><button id="share-viewer">Viewer link</button><button id="share-editor">Editor link</button></div>
         <div id="share-issued" hidden><label id="share-kind" for="share-link"></label>
           <div class="share-row"><input readonly id="share-link"><button id="share-copy">Copy link</button></div>
-        </div><div id="share-links"></div></section>` : ''}
+        </div><div id="share-links"></div></section>` : `
+        <p>Owners and editors can read your speaker notes and comments. Viewers receive the whole canvas and original media without notes or comments.</p>
+        <p class="share-media" hidden></p>`}
       <form id="share-form"><h3>Comments</h3><p id="share-stop"></p>
         <input aria-label="Display name" placeholder="Display name" maxlength="80" id="share-author" required>
         <textarea id="share-text" aria-label="Comment" rows="2" placeholder="Leave a comment on this stop" required maxlength="2000"></textarea>
@@ -288,6 +344,7 @@ export function setupSharing({ getDeck, replaceRemote, notify, getStopId, showVi
       </form><div id="share-comments"></div>
       ${owner ? '<button class="share-danger" id="share-delete">Delete hosted copy</button>' : ''}`);
     find('share-sync').textContent = status.title;
+    showMedia(getDeck());
     if (recovery) {
       const save = button('Download conflicting edits', () => {
         const link = node('a');
@@ -388,6 +445,7 @@ export function setupSharing({ getDeck, replaceRemote, notify, getStopId, showVi
         if (role === 'viewer') showViewer(structuredClone(deck), false);
         else if (!same(deck, pending)) replaceRemote(structuredClone(deck), false);
         base = incoming;
+        if (dialog.open) showMedia(deck);
         revision = state.revision;
         pending = same(deck, incoming) ? undefined : deck;
         showComments();
@@ -399,7 +457,7 @@ export function setupSharing({ getDeck, replaceRemote, notify, getStopId, showVi
         delay = error.code === 403 ? 0 : 3000;
         const text = error.code === 413 ? 'Deck too large · export a backup' :
           pending ? 'Unsynced · retrying' : 'Offline · retrying';
-        if (role !== 'viewer' && status.title !== text && delay) notify(text);
+        if (role !== 'viewer' && status.title !== 'Hosted · ' + text && delay) notify(text);
         statusText(text, true);
       }
     } finally {

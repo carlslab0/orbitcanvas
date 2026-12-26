@@ -34,7 +34,7 @@ export function printPlan(steps, indices, build = false) {
     : [{ index }]);
 }
 
-export function openExport({ snapshot, labels, index, exportPresentation, exportDeck, icon }) {
+export function openExport({ snapshot, labels, index, exportPresentation, exportDeck, icon, initialFormat = 'pdf', mediaWarning, hosted }) {
   if (document.getElementById('export-dialog')) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog';
@@ -82,8 +82,10 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
         <div id="export-notes"></div>
       </div>
     </div>
+    <p id="export-originals" role="status" hidden></p>
     <div class="out-footer">
       <div id="export-message" role="status" aria-live="polite"></div>
+      <button id="export-dismiss" hidden>Cancel</button>
       <button id="export-cancel" hidden>Cancel video</button>
       <button id="export-save">${icon('download')} <span>Download</span></button>
     </div>`;
@@ -121,7 +123,9 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     option.disabled = !steps.length && key !== 'deck';
     format.add(option);
   }
-  format.value = steps.length ? 'pdf' : 'deck';
+  format.value = steps.length ? initialFormat : 'deck';
+  el('originals').textContent = mediaWarning || '';
+  el('dismiss').onclick = () => dialog.close();
   inclusion.options[0].text = 'All stops (' + steps.length + ')';
   inclusion.options[1].text = 'Current stop (' + (current + 1) + ')';
   const fit = () => {
@@ -197,7 +201,13 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     el('scope').hidden = full || image;
     el('range-group').hidden = inclusion.value !== 'custom';
     el('path-row').hidden = full;
-    el('notes').textContent = key === 'deck' ? 'Includes private presenter notes.' : 'Presenter notes stay private.';
+    el('notes').textContent = key === 'deck' ? 'Includes private presenter notes.'
+      : key === 'html' ? (hosted ? 'Hosted copy' : 'Local deck') +
+        ' · Recipients get the whole canvas and original media. Speaker notes and comments stay private.'
+      : 'Presenter notes stay private.';
+    el('dismiss').hidden = key !== 'html';
+    el('originals').hidden = key !== 'html' || !mediaWarning;
+    save.setAttribute('aria-describedby', el('originals').hidden ? 'export-notes' : 'export-notes export-originals');
     el('notes').classList.toggle('out-warning', key === 'deck');
     const indices = full || image || inclusion.value === 'all' ? all :
       inclusion.value === 'one' ? [current] : stopRange(range.value, steps.length);

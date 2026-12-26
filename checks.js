@@ -1,5 +1,6 @@
 import { storySteps, viewForStop, visualBox } from './story.js';
 import { objectsInStop } from './animation.js';
+import { paintView, stageCamera } from './playback.js';
 
 const labels = ['Fix', 'Review', 'Tips'];
 // Tight heading line heights leave a few pixels of glyph ink beyond a
@@ -24,6 +25,16 @@ export function checkPresentation(deck, world, title) {
       return;
     }
     playable.add(stop.id);
+    // A user who explicitly chose Context has already opted into neighbors.
+    // Review legacy visits where another slide intrudes on the HD picture.
+    if (stop.target.type === 'frame' && !stop.stage && !view.rect.free) {
+      const {x, y, scale} = stageCamera(view, 1280, 720);
+      const neighbor = deck.frames.some(frame => !frame.free && frame.id !== stop.target.frameId &&
+        frame.x * scale + x < 1280 && (frame.x + frame.w) * scale + x > 0 &&
+        frame.y * scale + y < 720 && (frame.y + frame.h) * scale + y > 0);
+      if (neighbor) groups[1].push({ ...target, problem:'Neighboring frame visible', field:'stop-stage',
+        advice:'In a 16∶9 preview another frame is visible. Choose Clean to hide it or Context to keep it.' });
+    }
     if (stop.target.type === 'wide' && view.frameIds.length < stop.target.frameIds.length) {
       groups[1].push({ ...target, problem:'Incomplete zoom-out', advice:'Select the frames to include in this view again.' });
     }
@@ -85,7 +96,71 @@ export function checkPresentation(deck, world, title) {
   return { groups, stops:steps.length, playable:playable.size };
 }
 
-export function openChecks({deck, world, title, inspect, icon}) {
+// Build only on request. The public snapshot excludes presenter notes.
+// Inert artwork and a fixed 1280 × 720 stage reproduce the audience crop
+// without executing media or connecting to a second window.
+function audiencePreview({ steps, html, surface }, active, icon) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'utility-dialog';
+  dialog.id = 'checks-preview';
+  dialog.setAttribute('aria-labelledby', 'preview-heading');
+  dialog.innerHTML = `<div class="dialog-heading">
+    <h2 id="preview-heading">Audience preview</h2>
+    <button class="icon-button" aria-label="Close preview">${icon('close')}</button></div>
+    <div class="checks-screen" inert aria-hidden="true">
+      <div class="presentation"><div class="viewport"><div class="world"></div></div></div>
+    </div>
+    <div class="checks-nav">
+      <button class="secondary-button" aria-label="Previous moment">${icon('arrow-left')}</button>
+      <span role="status"></span>
+      <button class="secondary-button" aria-label="Next moment">${icon('arrow-right')}</button>
+    </div>
+    <p>16∶9 · Step through each reveal. Rehearse in Present to test motion, sound and links.</p>`;
+  const screen = dialog.querySelector('.checks-screen');
+  const stage = screen.firstElementChild;
+  const content = document.createElement('template');
+  content.innerHTML = html;
+  content.content.querySelectorAll('audio,video,source,button').forEach(n => n.remove());
+  content.content.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+  stage.querySelector('.world').append(content.content);
+  if (surface) stage.querySelector('.viewport').insertAdjacentHTML('afterbegin', surface);
+  const [close, prev, next] = dialog.querySelectorAll('button');
+  let i = Math.max(0, steps.findIndex(step => step.id === active)), cursor = 0;
+  function show(delta = 0) {
+    if (delta < 0 && !prev.disabled) {
+      if (cursor) cursor--;
+      else cursor = steps[--i].effects.length;
+    } else if (delta > 0 && !next.disabled) {
+      if (cursor < steps[i].effects.length) cursor++;
+      else { i++; cursor = 0; }
+    }
+    const step = steps[i];
+    prev.disabled = i === 0 && cursor === 0;
+    next.disabled = i + 1 === steps.length && cursor === step.effects.length;
+    dialog.querySelector('[role=status]').textContent = (i+1) + ' / ' + steps.length + ' · ' + step.label +
+      (step.effects.length ? ' · Reveal ' + cursor + ' / ' + step.effects.length : '');
+    paintView(stage, step, cursor, 1280, 720);
+  }
+  prev.onclick = () => show(-1);
+  next.onclick = () => show(1);
+  close.onclick = () => dialog.close();
+  dialog.onkeydown = event => {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      show(event.key === 'ArrowLeft' ? -1 : 1);
+    }
+  };
+  const observer = new ResizeObserver(() => {
+    stage.style.transform = 'scale(' + screen.clientWidth / 1280 + ')';
+  });
+  dialog.onclose = () => { observer.disconnect(); dialog.remove(); };
+  document.body.append(dialog);
+  dialog.showModal();
+  observer.observe(screen);
+  show();
+}
+
+export function openChecks({deck, world, title, inspect, icon, snapshot, active}) {
   const { groups, stops, playable } = checkPresentation(deck, world, title);
   const dialog = document.createElement('dialog');
   dialog.id = 'deck-checks';
@@ -97,7 +172,8 @@ export function openChecks({deck, world, title, inspect, icon}) {
     <div class="checks-summary"></div>
     <div class="checks-filter" role="group" aria-label="Filter results"></div>
     <div class="checks-list" tabindex="0" aria-label="Results"></div>
-    <div class="checks-foot">Checks run on this device. Reopen after editing to check again.</div>`;
+    <div class="checks-foot"><span>Checks run on this device. Reopen after editing to check again.</span>
+      <button class="secondary-button" id="preview-audience">Audience preview</button></div>`;
   const summary = dialog.querySelector('.checks-summary');
   summary.textContent = playable + ' of ' + stops + ' stops playable · ' +
     (groups[0].length ? 'Fix playback issues before presenting.' : 'No blocking issues found.');
@@ -159,6 +235,9 @@ export function openChecks({deck, world, title, inspect, icon}) {
     filters.append(button);
   });
   filter(0);
+  const preview = dialog.querySelector('#preview-audience');
+  preview.disabled = !playable || !snapshot;
+  preview.onclick = () => audiencePreview(snapshot(), active, icon);
   document.body.append(dialog);
   dialog.querySelector('.icon-button').onclick = () => dialog.close();
   dialog.onclose = () => dialog.remove();
