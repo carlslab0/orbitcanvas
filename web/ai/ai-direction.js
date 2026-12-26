@@ -21,10 +21,10 @@ export function hasDirection(request) {
 // Pick families of related motifs. The first is a literal reading of the
 // subject, the others offer different scales and angles on the same topic.
 const subjects = [
-  [/\b(?:route map|linienplan|streckennetz|transit map|metro map|netzplan)\b/i,
-    'blueprint','Studio',['network','layers','skyline','architecture','signal']],
   [/\b(?:trams?|tramways?|streetcars?|straßenbahn\w*|strassenbahn\w*|trolleybus|light rail|tramlinien?)\b|路面電車/i,
     'gallery','Midnight',['tram','skyline','network','architecture','signal']],
+  [/\b(?:route map|linienplan|streckennetz|transit map|metro map|netzplan)\b/i,
+    'blueprint','Studio',['network','layers','skyline','architecture','signal']],
   [/\b(?:fox(?:es)?|fuchs|füchse|renards?|zorros?)\b|キツネ/iu,
     'gallery','Sienna',['fox','landscape','leaf','bloom','globe']],
   [/\b(?:skyline|stadtlichter|city lights|hochhäuser|skyscrapers?|cityscape|stadtbild)\b/i,
