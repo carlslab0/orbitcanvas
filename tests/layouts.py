@@ -82,6 +82,26 @@ def run(browser, url):
     expect(page.locator('#world .slide-focus .item-image')).to_have_count(1)
     photo = download(page)['frames'][-1]['items'][-1]
     assert photo['layoutRole']=='photo' and photo['x']>280
+    page.select_option('#slide-layout','chart')
+    chart = download(page)['frames'][-1]
+    card = next(i for i in chart['items'] if i.get('chartData'))
+    assert chart['layout']['id'] == 'chart' and card['x'] > chart['w'] / 3
+    assert card['chartData']['cells'][-1] == ['Q4','26']
+    page.locator('#world .slide-focus [data-item-id^="plot-title-"]').click()
+    page.click('#edit-chart')
+    page.fill('#chart-title','Annual sales')
+    page.click('#chart-submit')
+    changed = download(page)['frames'][-1]
+    assert any(i.get('text') == 'Annual sales' for i in changed['items'])
+    updated = next(i for i in changed['items'] if i.get('chartData'))
+    assert updated['id'] == card['id'] and abs(updated['x'] - card['x']) < 1
+    page.select_option('#slide-layout','closing')
+    final = download(page)['frames'][-1]
+    assert final['title'] == 'Questions?' and final['layout']['id'] == 'closing'
+    page.reload()
+    assert download(page)['frames'][-1] == final
+    page.click('#view-slides')
+    print('PASS Editable chart layout, shared chart identity and closing frame after reload')
     page.select_option('#slide-layout','gallery')
     page.set_viewport_size(dict(width=390,height=844))
     assert page.locator('#layouts').evaluate('e=>e.scrollWidth<=e.clientWidth')

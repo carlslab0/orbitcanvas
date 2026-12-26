@@ -208,6 +208,18 @@ def run(browser, options, folder):
         expect(table.get_by_role('cell')).to_have_text(['20','30','21','31'] if name == 'line' else ['20','21'])
     expect(reader.get_by_role('table',name='Monthly line').get_by_role('columnheader')).to_have_text(['Category','East','West'])
     print('PASS Bar, multi-series line and donut chart data tables')
+    lists = dict(version=8, title='List test',frames=[dict(id='list',title='Agenda', x=0,y=0,w=800,h=450,
+        items=[dict(id='rows',type='text',x=55,y=150,w=650,h=270,fontSize=22,
+                    text='1. First\n    • Detail <one>\n    • Detail & two\n2. Last')])],
+        story=[dict(type='stop',id='start',target=dict(type='frame',frameId='list'))])
+    page.set_input_files('#import-file', dict(name='lists.orbit.json',mimeType='application/json',
+        buffer=json.dumps(lists).encode()))
+    expect(page.locator('#deck-name')).to_have_value('List test')
+    reader.goto(export('reading').as_uri())
+    expect(reader.locator('section ol > li')).to_have_count(2)
+    expect(reader.locator('section ol > li').last).to_have_attribute('value','2')
+    expect(reader.locator('section ol ul li')).to_have_text(['Detail <one>', 'Detail & two'])
+    print('PASS Nested reading lists, numbering and safe labels')
     assert not errors, errors
     context.close()
 

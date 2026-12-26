@@ -149,6 +149,40 @@ export function linkTarget(block, pages) {
 const escape = text => String(text).replace(/[&<>"]/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
+// Reconstruct list structure from the visible text alone. Never inspect a
+// source text box for missing lines. All text may be clipped or redacted.
+function listMarkup(text) {
+  const entries = text.split('\n').map(line => {
+    const match = /^([ \t]*)(?:•|(\d{1,6})\.)[ \t]+(.+)$/.exec(line);
+    if (!match) return;
+    return { depth: match[1].replaceAll('\t', '    ').length, order: match[2], label: match[3] };
+  });
+  if (!entries.every(Boolean)) return;
+  let index = 0;
+  function level(depth, nesting) {
+    if (nesting > 8) return;
+    let html = '';
+    while (entries[index]?.depth === depth) {
+      const tag = entries[index].order ? 'ol' : 'ul';
+      html += '<' + tag + '>';
+      while (entries[index]?.depth === depth && Boolean(entries[index].order) === (tag === 'ol')) {
+        const { order, label } = entries[index++];
+        html += '<li dir="auto"' + (order ? ' value="' + Number(order) + '"' : '') + '>' + escape(label);
+        while (entries[index]?.depth > depth) {
+          const children = level(entries[index].depth, nesting + 1);
+          if (!children) return;
+          html += children;
+        }
+        html += '</li>';
+      }
+      html += '</' + tag + '>';
+    }
+    return html;
+  }
+  const html = level(entries[0].depth, 0);
+  if (index === entries.length) return html;
+}
+
 function markup(block, pages) {
   const content = part => {
     const target = linkTarget(part, pages);
@@ -165,6 +199,10 @@ function markup(block, pages) {
   }
   if (block.kind === 'figure') {
     return `<figure><figcaption>${block.medium} · <bdi>${content(block)}</bdi></figcaption></figure>`;
+  }
+  if (block.kind === 'text' && !block.href && !block.jumpId && block.text) {
+    const list = listMarkup(block.text);
+    if (list) return list;
   }
   const value = content(block);
   if (!value) return '';
@@ -198,6 +236,7 @@ h1,h2,h3,caption{line-height:1.2;text-wrap:pretty;margin:.6em 0}
 h1{font-size:clamp(2rem,7vw,3.2rem)}h2{font-size:1.75rem;scroll-margin-block-start:5rem}
 a{color:#4433ac;text-underline-offset:.2em}
 :focus{outline:3px solid #095cad;outline-offset:3px}
+section :is(ul,ol){padding-inline-start:min(2em,6vw)}
 li{margin-block:.45em;padding-inline-start:.3em}
 nav,section{padding-block:1.8rem;border-top:1px solid #cdcbe0}
 .meta,.kicker,footer{font-weight:600;font-size:1rem;color:#524975}

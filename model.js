@@ -26,7 +26,7 @@ const ITEM_DEFAULTS = {
 export const ARROW_DIRECTIONS = ['right', 'down', 'left', 'up'];
 
 export const FONT_FAMILIES = ['system-ui', 'Georgia', 'Verdana', 'Arial', 'Courier New', 'Trebuchet MS', 'Times New Roman'];
-export const FRAME_LAYOUTS = { cover:'Title', article:'Title and text', split:'Text and photo', compare:'Compare', process:'Process' };
+export const FRAME_LAYOUTS = { cover:'Title', article:'Title and text', split:'Text and photo', compare:'Compare', process:'Process', chart:'Chart', closing:'Closing' };
 
 export function webLink(value) {
   if (typeof value !== 'string' || value.length > 2048) return '';

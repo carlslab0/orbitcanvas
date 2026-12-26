@@ -1,8 +1,9 @@
+import { chartItems } from './charts.js';
 import { FRAME_LAYOUTS, FONT_FAMILIES, headingObjects, newItem } from './model.js';
 
 // Frame headings always keep authored overrides in frame.headings. Resolve
 // the inherited geometry at render time so it scales when a frame is resized.
-const columns = { cover:0, article:1, split:1, compare:2, process:3 };
+const columns = { cover:0, article:1, split:1, compare:2, process:3, chart:0, closing:1 };
 const unit = frame => Math.min(frame.w / 560, frame.h / 320);
 const points = (frame, size) => Math.min(480, Math.max(6, Math.round(unit(frame)*size)));
 
@@ -17,6 +18,14 @@ export function inheritedHeading(frame, field) {
     y:({ eyebrow:cover ? 15 : 5, title:cover ? 29 : 12, subtitle:cover ? 67 : 31 })[field],
     size:points(frame, ({ eyebrow:12, title:cover ? 44 : narrow ? 28 : 33, subtitle:cover ? 20 : 16 })[field]),
   };
+  if (id === 'chart') Object.assign(style, {
+    x:5, width:28, y:({ eyebrow:19, title:29, subtitle:57 })[field],
+    size:points(frame, ({ eyebrow:11, title:25, subtitle:15 })[field]),
+  });
+  if (id === 'closing') Object.assign(style, {
+    x:8, width:84, y:({ eyebrow:14, title:26, subtitle:50 })[field],
+    size:points(frame, ({ eyebrow:12, title:42, subtitle:19 })[field]),
+  });
   if (color) style.color = color;
   if (fontFamily) style.fontFamily = fontFamily;
   return style;
@@ -30,7 +39,18 @@ export function layoutDefaults(id, frames) {
 }
 
 export function seedLayout(frame, id, layoutItems) {
-  if (id === 'compare' || id === 'process') {
+  if (id === 'chart') {
+    frame.eyebrow = 'Quarterly review';
+    frame.title = 'Growth';
+    frame.subtitle = 'What changed this quarter?';
+    frame.items = chartItems({ type:'bar', title:'Quarterly sales', color:'#6447db',
+      rows:[12, 19, 17, 26].map((value,i) => ({label:'Q'+(i+1),value})) });
+  } else if (id === 'closing') {
+    frame.eyebrow = 'Discussion';
+    frame.title = 'Questions?';
+    frame.subtitle = 'What would you like to explore?';
+    frame.items = [newItem('text', {text:'Add contact details', layoutRole:'body'})];
+  } else if (id === 'compare' || id === 'process') {
     frame.title = id === 'compare' ? 'Compare' : 'Our process';
     frame.items = layoutItems(id);
     frame.items.forEach((item, i) => { item.layoutRole = ['panel','number','body'][i%3]; });
@@ -51,6 +71,10 @@ function slot(frame, role, index, numbered) {
   if (role === 'photo') return id === 'split' && !index && box(frame,53,10,40,78);
   const n = columns[id];
   if (index >= n || (role !== 'body' && n < 2)) return;
+  if (id === 'closing') return {
+    ...box(frame,8,77,80,13), fontSize:points(frame,15), align:'left',
+    fontFamily:fontFamily || 'system-ui', color:color || (frame.theme === 'violet' ? '#ffffff' : '#584292'),
+  };
   const stride = 90/n, x = 6+stride*index;
   if (role === 'panel') return box(frame,x,46,stride-2,41);
   const number = role === 'number';
@@ -81,6 +105,28 @@ export function placeInLayout(frame, item) {
   return true;
 }
 
+// Fit the first intact chart as one group. Scale the existing parts rather
+// than regenerating them so links, formatting and effect IDs survive reflow.
+function chartSlot(frame, source, reset) {
+  const card = frame.items.find(i => i.chartData && i.groupId?.startsWith('chart-'));
+  if (!card || frame.layout.id !== 'chart') return;
+  const parts = frame.items.filter(i => i.groupId === card.groupId);
+  if (parts.some(i => i.locked) || card.rotation) return;
+  if (source.layout?.id === 'chart' && !reset) return card.groupId;
+  const scale = Math.min(frame.w * .60 / card.w, frame.h * .72 / card.h);
+  const x = frame.w * .66 - card.w * scale / 2, y = (frame.h - card.h * scale) / 2;
+  const left = card.x, top = card.y;
+  for (const part of parts) {
+    part.x = x + (part.x - left) * scale;
+    part.y = y + (part.y - top) * scale;
+    part.w *= scale;
+    part.h *= scale;
+    if (part.fontSize) part.fontSize = Math.max(6, Math.min(500, part.fontSize * scale));
+    if (part.strokeWidth) part.strokeWidth *= scale;
+  }
+  return card.groupId;
+}
+
 // A retained baseline makes an ordinary inspector edit a local override.
 // First placement preserves explicit text styling and uses the new geometry.
 // Subsequent placements can distinguish a manual move from a layout position.
@@ -91,9 +137,11 @@ export function planLayout(source, { layout, reset, logo }) {
   for (const { field, role, text } of headingObjects(frame)) {
     if (text && frame.headings?.[field]) overrides.push(role);
   }
+  const plot = chartSlot(frame, source, reset);
   const seen = { number:0, panel:0, body:0, photo:0 };
   const numbered = frame.items.some(i => i.layoutRole === 'number');
   for (const item of frame.items) {
+    if (plot && item.groupId === plot) continue;
     if (item.layoutRole === 'brand' && item.locked) continue;
     const label = (item.text || item.layerName || item.type).slice(0,55);
     const role = item.layoutRole || (item.type === 'text' ? 'body' : item.type === 'image' ? 'photo' : '');
@@ -142,6 +190,10 @@ async function logoFile(file) {
 
 function swatch(id) {
   const n = columns[id];
+  if (id === 'chart') return '<svg viewBox="0 0 100 56" aria-hidden="true" fill="currentColor">' +
+    '<path d="M5 18h25v5H5zM5 29h20v2H5z"/><path opacity=".6" d="M38 43V31h10v12zM53 43V14h10v29zM68 43V22h10v21zM83 43V8h10v35z"/></svg>';
+  if (id === 'closing') return '<svg viewBox="0 0 100 56" aria-hidden="true" fill="currentColor">' +
+    '<path d="M8 16h65v8H8z"/><path opacity=".5" d="M8 29h80v3H8zM8 43h38v3H8z"/></svg>';
   const title = id === 'cover' ? [17,20,66] : [8,8,id === 'split' ? 32 : 54];
   return '<svg viewBox="0 0 100 56" aria-hidden="true"><rect fill="currentColor" x="'+ title[0] +
     '" y="'+ title[1] +'" width="'+ title[2] +'" height="5" rx="1"/><rect fill="currentColor" opacity=".5" x="'+
@@ -225,6 +277,8 @@ export function openLayouts({ frames, selected, add, make, render, icon, apply }
     el('details').textContent = [
       plan.unmatched.length ? 'Unmatched, kept in place · '+plan.unmatched.join(', ') : '',
       plan.overrides.length ? 'Local overrides kept · '+plan.overrides.join(', ') : '',
+      plan.frame.layout.id === 'chart' && !plan.frame.items.some(i => i.chartData) ?
+        'Changing layout preserves the existing content. Add a new Chart frame for editable sample data.' : '',
       plan.frame.layout.id === 'split' && !plan.frame.items.some(i => i.layoutRole === 'photo') ?
         'Use Image after applying to fill the photo slot on the right.' : '',
     ].filter(Boolean).join('\n');

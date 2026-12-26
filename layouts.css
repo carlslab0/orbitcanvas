@@ -11,7 +11,7 @@
 #layouts :is(button:not(.icon-button),select,input[type=color]) { padding:7px 10px; background:white; border:1px solid var(--rule); border-radius:8px; color:inherit }
 #layouts button:hover { background:#f6f5ff }
 #layouts button[aria-pressed=true] { border-color:#6555df; box-shadow:inset 0 0 0 1px #6555df; background:#eeebff; color:#4134c4 }
-.layout-picks { display:grid; grid-template-columns:repeat(5,1fr); gap:8px }
+.layout-picks { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px }
 #layouts .layout-picks button { padding:8px 4px; font-size:12px; font-weight:600 }
 .layout-picks svg { width:100%; height:53px; display:block; margin-bottom:5px; color:#6756cf }
 .layout-target,.layout-row { display:flex; gap:8px; align-items:center }

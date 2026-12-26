@@ -151,6 +151,13 @@ def record(browser, folder, url, case, legacy, resolution):
     output.set_viewport_size(size)
     page.click('#presenter-toggle')
     expect(output.locator('main.presentation')).to_be_visible()
+    # A reconnected popup can be resized while Chromium is still painting
+    # tiles at the old scale. Compare two settled views at the same size.
+    output.wait_for_function('([w,h]) => innerWidth === w && innerHeight === h', arg=[size['width'], size['height']])
+    output.evaluate('''async () => {
+        await document.fonts.ready;
+        for (let i=0; i<3; i++) await new Promise(resolve => requestAnimationFrame(resolve));
+    }''')
     result = dict(fixture=case, build=page.locator('.build-version').text_content(), audience=size,
                   connection='cache after disconnection' if case == 'disconnected' else 'online localhost',
                   private_fields=['stop notes', 'layer names', 'comments', 'presenter controls', 'next cue', 'finder'],
