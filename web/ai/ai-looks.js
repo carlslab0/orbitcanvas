@@ -45,7 +45,7 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
       actions.after(panel);
     }
   });
-  let current;
+  let current, undoPlan;
   const observer = new ResizeObserver(changes => {
     for (const {target,contentRect} of changes) {
       const frame = target.firstElementChild;
@@ -85,6 +85,7 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     toggle(el('all-slides'),film,false);
     modes.querySelector('[value=direction]').checked = true;
     history.length = 0;
+    undoPlan = plan;
     current = null;
     undo.disabled = true;
     el('look').value = plan.direction;
@@ -147,7 +148,9 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
   }
   modes.onchange = () => render();
   function update({plan,index,rows,options,slides}) {
+    if (current && index !== current.index) el('look-status').textContent = t('Try different looks locally without using AI credits.');
     current = {plan,index,rows,options,slides};
+    undoPlan = plan;
     el('saved-looks').inert = false;
     controls.forEach(button => { button.disabled = false; });
     if (!history.length && document.activeElement === undo) el('remix-deck').focus({preventScroll:true});
@@ -171,13 +174,16 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     });
     if (active) active.children[position]?.focus({preventScroll:true});
   }
-  function invalidate() {
+  function invalidate(plan) {
+    // A different slide may overflow after a deck-wide change. Retain the
+    // aligned specs for Undo while disabling previews of the invalid deck.
+    undoPlan = plan;
     current = null;
     clear(film);
     clear(list);
     el('saved-looks').inert = true;
     controls.forEach(button => { button.disabled = true; });
-    undo.disabled = true;
+    undo.disabled = !undoPlan || !history.length;
   }
   el('compare-looks').onclick = () => {
     toggle(compare,panel,panel.hidden);
@@ -211,8 +217,8 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     render();
   };
   undo.onclick = () => {
-    if (!current || !history.length) return;
-    const {plan} = current;
+    if (!undoPlan || !history.length) return;
+    const plan = undoPlan;
     const before = history.pop();
     plan.direction = el('look').value = before.direction;
     plan.variation = before.variation;

@@ -199,7 +199,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
     } catch (reason) {
       preview.replaceChildren();
       pictures.invalidate();
-      looks.invalidate();
+      looks.invalidate(plan);
       slidePreview = null;
       el('play').disabled = el('play-draft').disabled = el('image-generate').disabled = true;
       // The cause may be an overlong key point. Keep editing possible.
@@ -276,7 +276,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
   el('result').oninput = () => {
     if (el('slide-review').hidden) return;
     pictures.invalidate();
-    looks.invalidate();
+    looks.invalidate(plan);
     clearTimeout(timer);
     timer = setTimeout(() => render(),220);
   };
