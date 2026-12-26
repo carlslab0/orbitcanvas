@@ -1,7 +1,7 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.36.0-ai-revisions.4';
+const version = prefix + '0.36.0';
 const assets = [
   './ai-presentation-style.js', './ai-animation.js', './ai-animate.js', './ai-image.js', './ai-create.css',
   './ai-history.js', './ai-history-ui.js', './ai-history.css', './ai-fields.js', './ai-revision-plan.js',

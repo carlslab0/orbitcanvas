@@ -1,6 +1,8 @@
-# Orbit 0.36.0-ai-revisions.4 · Development build
+# Orbit 0.36.0 · AI revisions, images and animation
 
-The latest stable release is **Orbit 0.35.0**.
+The editor and offline cache use version 0.36.0. Close all Orbit tabs and reopen the editor to finish an offline update.
+
+Orbit no longer includes the local folder integration. Open existing projects with **File → Import .orbit**. No file conversion is needed. When updating a self-hosted installation, replace the previous static files to remove obsolete downloads.
 
 - **Choose a presentation style.** In **AI → Create slides**, choose **Zoom map** for linked topics, **Classic slides** for a full-screen sequence with cuts or **Auto** for a suggested layout. Edit the outline, switch styles or preview entrances during review without another request.
 - **Generate one picture at a time.** Open **AI → Image** or expand **Generate image** on a supported draft slide. Each request uses Gemini 2.5 Flash Image through OpenRouter and can cost extra. Review and describe the picture before inserting it. See [image setup and costs](README.md#image).

@@ -1,6 +1,6 @@
 # Orbit
 
-**Orbit 0.36.0-ai-revisions.4 · Browser Studio** is a development build. See the [release notes](RELEASE.md) for changes and compatibility, or follow the [Browser Studio guide](BROWSER-STUDIO.md) for a walkthrough of AI slides, images, animation, revisions and exports.
+**Orbit 0.36.0 · Browser Studio** is the current stable release. See the [release notes](RELEASE.md) for changes and compatibility, or follow the [Browser Studio guide](BROWSER-STUDIO.md) for a walkthrough of AI slides, images, animation, revisions and exports.
 
 Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on a shared canvas, put them in story order, and present by moving the camera from frame to frame. The included **Beyond the Horizon** deck demonstrates the workflow.
 
