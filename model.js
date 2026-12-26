@@ -281,11 +281,13 @@ export function createSampleDeck() {
   };
 }
 
-export function newStop(target, { title = '', notes = '', transition, automatic = false } = {}) {
+export function newStop(target, { title = '', notes = '', transition, automatic = false, stage = 'clean' } = {}) {
   const stop = {
     type: 'stop', id: makeId('stop'), title, target, notes: stringOr(notes).slice(0, 10000), transition: normalizeMove(transition), effects: [], visibility: [],
   };
   if (automatic) stop.automatic = true;
+  // Stage is per visit. A saved stop with no preference keeps its original framing.
+  if (target.type === 'frame' && ['clean', 'context'].includes(stage)) stop.stage = stage;
   return stop;
 }
 
@@ -415,7 +417,7 @@ function migrateStory(frames, sources, overviews, ids) {
   const story = [...(byAnchor.get(null) ?? [])];
   frames.forEach((frame, index) => {
     const transition = story.at(-1)?.target.type === 'frame' ? sources[index].transition : undefined;
-    story.push(newStop({ type: 'frame', frameId: frame.id }, { automatic: true, transition }));
+    story.push(newStop({ type: 'frame', frameId: frame.id }, { automatic: true, transition, stage: null }));
     story.push(...(byAnchor.get(frame.id) ?? []));
   });
   return story;
@@ -459,7 +461,8 @@ function normalizeStory(nodes, ids, depth = 0) {
       node.id = reserveId(source.id, node.id, ids);
       node.children = normalizeStory(source.children, ids, depth + 1);
     } else if (source.type === 'stop') {
-      node = newStop(normalizeTarget(source.target), { ...source, title, automatic: source.automatic === true });
+      node = newStop(normalizeTarget(source.target), { ...source, title, automatic: source.automatic === true,
+        stage: source.stage ?? null });
       node.id = reserveId(source.id, node.id, ids);
       normalizeEffects(node, source, ids);
     } else {
@@ -512,8 +515,8 @@ export function saveDeck(deck, expected, storage) {
     const snapshot = JSON.stringify(deck);
     if (snapshot !== expected) storage.setItem(STORAGE_KEY, snapshot);
     return { snapshot };
-  } catch {
-    return { unavailable: true };
+  } catch (error) {
+    return { unavailable: true, full: error.name === 'QuotaExceededError' };
   }
 }
 

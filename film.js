@@ -174,6 +174,7 @@ export async function renderFilm(snapshot, plan, {
       paintView(stage, view, cursor ?? 0, width, height, cursor == null);
       const destination = world.style.transform;
       if (count) {
+        world.classList.toggle('stage-flight', !group);
         const sample = group ? effectSampler(world, group) : cameraSampler(world, previous, event, initial);
         for (let i=0; i<count; i++) {
           const ms = Math.round(duration * i / count);
@@ -181,6 +182,7 @@ export async function renderFilm(snapshot, plan, {
           await frame(start + ms, Math.round(duration * (i+1) / count) - ms, i === 0);
         }
         sample(duration);
+        world.classList.remove('stage-flight');
         world.style.transform = destination;
       }
       await frame(start + duration, hold, true);

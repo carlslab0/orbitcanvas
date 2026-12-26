@@ -120,9 +120,12 @@ function libraryDialog() {
       <span id="library-count" role="status"></span>
     </div>
     <p class="library-message" role="status"></p>
-    <button id="library-recover" hidden>Save as copy</button>
+    <div class="library-recovery" hidden>
+      <button id="library-recover" class="lib-primary">Save as copy</button>
+      <button id="library-download">Download unsaved deck</button>
+    </div>
     <div id="library-list"></div>
-    <p class="library-note">Decks, folders and favorites stay in this browser. Export your decks as JSON for backups.</p>`;
+    <p class="library-note"><span id="library-space"></span>Decks and versions stay in this browser. Export a JSON backup before changing devices. Backups include private notes.</p>`;
   dialog.querySelector('.icon-button').onclick = () => dialog.close();
   document.body.append(dialog);
   return dialog;
@@ -173,19 +176,33 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
   const list = dialog.querySelector('#library-list');
   const message = dialog.querySelector('.library-message');
   const recover = dialog.querySelector('#library-recover');
+  const space = dialog.querySelector('#library-space');
+  async function showSpace() {
+    space.textContent = '';
+    try {
+      const { usage, quota } = await navigator.storage.estimate();
+      if (!Number.isFinite(usage) || !Number.isFinite(quota) || !quota) return;
+      const low = usage / quota >= 0.9;
+      space.classList.toggle('low', low);
+      space.textContent = (low ? 'Low browser storage. ' : '') +
+        'Estimated site usage: ' + Math.ceil(usage / 1048576).toLocaleString() +
+        ' of ' + Math.ceil(quota / 1048576).toLocaleString() + ' MB. ';
+    } catch { /* Estimates are optional on file URLs and private browsers. */ }
+  }
   const search = dialog.querySelector('#library-search');
   const folder = dialog.querySelector('#library-folder');
   const sort = dialog.querySelector('#library-sort');
   const views = dialog.querySelectorAll('[data-view]');
   let view = 'decks';
   let rows = [], folders = [];
-  let unsaved;
+  let unsaved, saveFailure;
   const archive = versionStore(work => transaction(db, work), notify);
   let pending = Promise.resolve();
   function queue(task) {
     pending = pending.then(task).catch(error => {
       message.textContent = describe(error);
-      onError(message.textContent);
+      if (unsaved) saveFailure = message.textContent;
+      onError(message.textContent, error.name);
       return false;
     });
     return pending;
@@ -205,7 +222,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       const commit = reclaim => transaction(db, async tx => {
         const row = await request(tx.projects.get(target.id));
         if (!row || row.trashed || row.revision !== target.revision) {
-          throw new Error('Another tab changed this deck. Open Library to save your copy.');
+          throw new DOMException('Another tab changed this deck. Keep your edits as a separate copy.', 'TabConflictError');
         }
         if (reclaim) await reclaimAutomatic(tx, target.id);
         return tx.writeSnapshot(json, title, count, row);
@@ -473,8 +490,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     }).sort(sorts[sort.value]);
     for (const tab of views) tab.setAttribute('aria-pressed', String(tab.dataset.view === view));
     dialog.querySelector('#library-count').textContent = visible.length + (visible.length === 1 ? ' deck' : ' decks');
-    message.textContent = unsaved ? 'Your latest changes are unsaved. Save a separate copy before switching decks.' : '';
-    recover.hidden = !unsaved;
+    showRecovery();
     if (visible.length) list.replaceChildren(...visible.map(projectCard));
     else list.replaceChildren(emptyState(query || folder.value !== 'all'));
   }
@@ -500,6 +516,9 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     const deck = JSON.parse(unsaved);
     deck.title = deck.title.slice(0, 155) + ' copy';
     newProject(deck, true);
+  };
+  dialog.querySelector('#library-download').onclick = () => {
+    if (unsaved) download(unsaved, 'orbit-unsaved.orbit.json');
   };
   for (const tab of views) tab.onclick = () => {
     view = tab.dataset.view;
@@ -536,11 +555,18 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     }
   };
 
+  function showRecovery() {
+    message.textContent = unsaved ? (saveFailure || 'Your latest changes are unsaved.') : '';
+    recover.parentElement.hidden = !unsaved;
+  }
+
   function open() {
     view = 'decks';
     resetFilters();
     list.replaceChildren();
+    showRecovery(); // Remain able to download even if the storage read itself fails.
     dialog.showModal();
+    showSpace();
     if (matchMedia('(pointer: fine)').matches) search.focus();
     return queue(refresh);
   }

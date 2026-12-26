@@ -1261,6 +1261,24 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
 .presentation .outside-step,
 .presentation.hide-story-path .route-lines,
 .presentation.is-group .frame:not(.is-current) { opacity: 0; }
+.presentation.clean-stage > .viewport > .world:not(.stage-flight, .stage-explore) > :is(.frame:not(.is-current), .route-lines, .connection-layer) {
+  display: none;
+}
+.presentation.clean-stage > .viewport > .world > .frame.is-current {
+  border-radius: 0;
+  border-color: transparent;
+  box-shadow: none;
+}
+.presentation.clean-stage > .viewport > .world:not(.stage-flight, .stage-explore) > .frame.is-current {
+  transition: none;
+}
+@media (hover: hover) {
+  .presentation.clean-stage.stage-idle:not(.exploring, [data-presenter-tool]):not(:has(#presenter-panel:not([hidden]), .story-return:not([hidden])))
+    > :is(.presentation-header, .presentation-controls, .playback-tools):not(:hover, :has(:focus-visible)) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
 #presentation-path[aria-pressed="true"] { background: #7a68bb5c; }
 
 @media (max-width: 940px) { .canvas-authoring { top: 11px; right: 10px; } }

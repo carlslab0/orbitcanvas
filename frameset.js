@@ -142,7 +142,7 @@ export function duplicateFrames(deck, frames, dx, dy = 0) {
       if (!target) return [];
       // This copy stays inside the same private deck, like duplicateFrame.
       const { title, notes, transition, automatic } = node;
-      const copy = newStop(target, { title, notes, transition, automatic });
+      const copy = newStop(target, { title, notes, transition, automatic, stage: node.stage ?? null });
       stopIds.set(node.id, copy.id);
       copy.effects = node.effects.filter(effect => itemIds.has(effect.itemId))
         .map(effect => newEffect(itemIds.get(effect.itemId), effect.kind, effect));

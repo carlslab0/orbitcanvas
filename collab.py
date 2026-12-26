@@ -259,6 +259,8 @@ def audience_deck(deck):
             require(isinstance(frame_ids, list) and all(map(identifier, frame_ids)))
             view["frameIds"] = frame_ids
         result["target"] = view
+        if kind == "frame" and node.get("stage") in ("clean", "context"):
+            result["stage"] = node["stage"]
         move = pick(node.get("transition", {}), "bend duration travel easing pullback")
         require(move.get("travel", "direct") in ("direct", "wide", "custom", "cut"))
         require(move.get("easing", "classic") in ("classic", "linear", "smooth"))

@@ -104,7 +104,7 @@ Double-click empty space and type. Tap a spot before choosing Shape or Arrow. Dr
 
 ## Save and collaborate
 
-**Editing…** marks a text draft. Leave the field to save the edit. The local editor also finishes the active draft when the page is hidden or reloaded. Recovery from interrupted database saves uses this tab’s session storage when available. Keep backups for important work. Editable copies include notes.
+**Editing…** marks a text draft. **Draft saved locally** means the local editor saved the current text in this browser while the field was still focused. Leave the field to finish the edit. Press Escape in inline canvas text to restore the previous value. A reload or background switch also finishes the active draft. Text entered after the last checkpoint can still be lost in a crash. If **Storage full** or **Tab conflict** appears, choose **Recover** to download the unsaved deck or save a separate copy. Editable backups include private notes.
 
 Choose **Project menu → Version history** to name a checkpoint, download its editable JSON or reopen it as an independent copy. The browser library stores versions separately from the deck. Sharing the current deck or exporting a player excludes version history. Downloads of editable versions include their own notes and original media.
 

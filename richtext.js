@@ -240,6 +240,7 @@ export function bindRichText({ item, input, mutate, notify, inline = false, onCa
     if (runs.length > LIMIT) return notify('Too many styles in one box. Try splitting the text.');
     storeRuns(draft, runs);
     if (!inline) commit();
+    else preview?.(draft);
     input.focus({ preventScroll: true });
     input.setSelectionRange(start, end);
     refresh();

@@ -26,7 +26,7 @@ import {
 } from './creative.js';
 import { setupLibrary } from './library.js';
 import { setupSharing } from './sharing.js';
-import { paintEffects, paintView, setupPlaybackTools, readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
+import { paintEffects, paintView, stageCamera, stageFlight, setupPlaybackTools, readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
 import {
   ARROW_DIRECTIONS, FONT_FAMILIES, backdropFill, backdropStyle, backdropInk, normalizeBackdrop, makeId, webLink, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
   loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
@@ -95,7 +95,6 @@ let presentationIndex = -1;
 let presentationSteps = [];
 let presentationTimeline = timelineForStop(deck);
 let effectCursor = 0;
-let returnCursor = 0;
 let animationObject, animationSelection = [];
 let animationKind = 'fade-in';
 let showContext = true;
@@ -172,7 +171,9 @@ function editCanvasText(item) {
   input.maxLength = 500;
   input.value = item.text;
   element.replaceChildren(input);
-  bindRichText({ item, input, mutate, notify, inline: true, onCancel: () => renderWorld(world, true) });
+  bindRichText({ item, input, mutate, notify, inline: true, onCancel: () => renderWorld(world, true),
+    preview: draft => trackTextDraft(input, item, draft, true),
+  });
   input.focus({ preventScroll: true });
   input.select();
 }
@@ -513,19 +514,71 @@ function notify(message) {
   toastTimer = setTimeout(() => { toast.hidden = true; }, 3500);
 }
 
-// The inspector commits on change and the inline editor commits on blur.
-// Finish the current text edit before the library captures in-flight saves
-// on pagehide, including when a tablet sends the browser to the background.
-let draftInput;
-let savedLabel = byId('save-status').querySelector('span').textContent;
+// Checkpoint local text while the field is still focused. Keep the live model
+// untouched so the normal change handler still creates just one undo step.
+let draftInput, draftTimer, draftDeadline, readDraft, checkpointed, savedDraft;
+const saveLabel = byId('save-status').querySelector('span');
+const mobileSave = byId('mobile-save');
+let savedLabel = saveLabel.textContent;
+// Phone headers hide the status except on error. Keep local and shared save
+// states available in the footer even when a text field stays focused.
+new MutationObserver(() => {
+  mobileSave.textContent = saveLabel.textContent;
+}).observe(saveLabel, { childList: true });
 function draftStatus(input) {
   draftInput = input;
   const status = byId('save-status');
   const editing = input?.isConnected && !status.classList.contains('save-error');
-  status.classList.toggle('editing', Boolean(editing));
-  const label = editing ? 'Editing…' : savedLabel;
-  if (status.querySelector('span').textContent !== label) status.querySelector('span').textContent = label;
-  if (!status.classList.contains('save-error')) status.title = label;
+  status.classList.toggle('editing', Boolean(editing && !savedDraft));
+  const label = editing ? (savedDraft ? 'Draft saved locally' : 'Editing…') : savedLabel;
+  if (saveLabel.textContent !== label) saveLabel.textContent = label;
+  if (!status.classList.contains('save-error')) status.title = label === 'Saved locally'
+    ? 'Saved in this browser on this device. Download a copy for a backup.' : label;
+}
+function clearDraftTimers() {
+  clearTimeout(draftTimer);
+  clearTimeout(draftDeadline);
+  draftTimer = draftDeadline = undefined;
+}
+function finishDraft(event) {
+  if (event.target !== draftInput) return;
+  clearDraftTimers();
+  readDraft = savedDraft = undefined;
+  draftStatus(null);
+  // Escape and editing back to the original value can skip the change
+  // handler. Restore the original snapshot if a checkpoint already ran.
+  if (checkpointed) persist();
+}
+function checkpointDraft() {
+  clearDraftTimers();
+  if (!draftInput?.isConnected || !readDraft) return;
+  const { target, patch } = readDraft();
+  // Copy only the edited object and its containers. Embedded media is shared.
+  const update = row => row === target ? { ...row, ...patch } : row;
+  const story = nodes => nodes.map(node => node.children
+    ? { ...update(node), children: story(node.children) } : update(node));
+  const snapshot = target === deck ? update(deck) : {
+    ...deck, frames: deck.frames.map(frame => ({ ...update(frame), items: frame.items.map(update) })),
+    story: story(deck.story), connections: deck.connections.map(update),
+  };
+  persist(snapshot, readDraft);
+}
+function trackDraft(input, read) {
+  if (remotePage) return;
+  if (draftInput !== input) input.addEventListener('blur', finishDraft, { once: true });
+  readDraft = read;
+  savedDraft = undefined;
+  draftStatus(input);
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(checkpointDraft, 450);
+  draftDeadline ??= setTimeout(checkpointDraft, 1500);
+}
+function trackTextDraft(input, item, draft, inline = false) {
+  trackDraft(input, () => {
+    const patch = { text: draft.text, runs: draft.runs };
+    if (inline && item.text !== draft.text) patch.h = Math.max(item.h, input.scrollHeight);
+    return { target: item, patch };
+  });
 }
 function flushEditorDraft() {
   const input = draftInput;
@@ -533,49 +586,61 @@ function flushEditorDraft() {
   input.blur();
 }
 if (!remotePage) {
-  document.addEventListener('input', event => {
-    if (event.target.matches('#deck-name,#inline-text,#inspector-content textarea,#inspector-content input[type=text]')) {
-      draftStatus(event.target);
-    }
-  }, true);
-  document.addEventListener('blur', event => {
-    if (event.target === draftInput) draftStatus(null);
-  }, true);
   window.addEventListener('pagehide', flushEditorDraft, true);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) flushEditorDraft();
   });
 }
 
+const rescue = document.createElement('button');
+rescue.id = 'save-rescue';
+rescue.hidden = true;
+// Blurring a failed edit starts a retry and can hide the button before click.
+rescue.onpointerdown = event => event.preventDefault();
+rescue.onclick = () => {
+  flushEditorDraft();
+  if (library) library.open();
+  else exportDeck();
+};
+if (!remotePage) byId('save-status').append(rescue);
+
 function saveStatus(message, failed = false) {
   const status = byId('save-status');
   status.classList.toggle('save-error', failed);
+  rescue.hidden = !failed;
+  rescue.textContent = failed ? (library ? 'Recover' : 'Download backup') : '';
   savedLabel = message;
   status.title = message;
   draftStatus(draftInput);
 }
 
-function persist() {
+function persist(snapshot = deck, draft) {
   if (remotePage) return sharing?.changed(deck);
+  checkpointed = Boolean(draft);
   if (library) {
     const number = ++saveNumber;
     saveStatus('Saving…');
-    pendingSave = library.save(deck).then(ok => {
+    pendingSave = library.save(snapshot).then(ok => {
       if (number === saveNumber) {
         pendingSave = undefined;
-        if (ok) saveStatus('Saved locally');
+        if (ok) {
+          savedDraft = draft && draft === readDraft;
+          saveStatus('Saved locally');
+        }
       }
       return ok;
     });
     return;
   }
   const status = byId('save-status');
-  const result = savedDeck.error || saveConflict ? {} : saveDeck(deck, savedDeck.snapshot);
+  const result = savedDeck.error || saveConflict ? {} : saveDeck(snapshot, savedDeck.snapshot);
   if (result.snapshot !== undefined) savedDeck.snapshot = result.snapshot;
   if (result.conflict) saveConflict = true;
   const message = savedDeck.error ? 'Autosave paused · saved deck needs recovery'
     : saveConflict ? 'Autosave paused · another tab saved a deck'
+    : result.full ? 'Storage full · Local save unavailable'
     : result.unavailable ? 'Local save unavailable' : 'Saved locally';
+  savedDraft = draft && draft === readDraft;
   saveStatus(message, Boolean(savedDeck.error || saveConflict || result.unavailable));
   if (savedDeck.error) status.title = savedDeck.error;
   byId('recover-saved').hidden = !savedDeck.error;
@@ -924,8 +989,7 @@ function geometryFields(target, sizing) {
     ${field('H', 'field-h', Math.round(target.h), { type: 'number', min: sizing })}</div>`;
 }
 
-// Preview the draft right on the canvas. Keep keystrokes out of undo
-// history and autosave until the field commits its complete value.
+// Preview the draft right on the canvas without adding undo entries.
 function bindHeading(id, frame, key) {
   bindField(id, frame, key);
   const input = byId(id);
@@ -946,6 +1010,12 @@ function bindHeading(id, frame, key) {
 }
 
 function bindField(id, target, key, convert = (value) => value) {
+  const field = byId(id);
+  if (field.matches('textarea,input[type=text]')) {
+    field.addEventListener('input', () => trackDraft(field, () => ({
+      target, patch: { [key]: convert(field.value, target[key]) },
+    })));
+  }
   byId(id).addEventListener('change', (event) => {
     const value = convert(event.target.value, target[key]);
     if (value !== target[key]) {
@@ -976,7 +1046,12 @@ function motionFields(stop) {
   const select = (label, key, values) => `<label class="field-label"><span>${label}</span>
     <select id="motion-${key}">${Object.entries(values).map(([id, name]) =>
       `<option value="${id}"${move[key] === id ? ' selected' : ''}>${name}</option>`).join('')}</select></label>`;
-  return `<div class="field-group motion-fields"><h3>${label}</h3>
+  const stage = stop.target.type === 'frame' ? `<label class="field-label"><span>Stage</span>
+    <select id="stop-stage">
+      <option value="clean"${stop.stage === 'clean' ? ' selected' : ''}>Clean · fit this frame</option>
+      <option value="context"${stop.stage !== 'clean' ? ' selected' : ''}>Context · show neighbors</option>
+    </select></label>` : '';
+  return `<div class="field-group motion-fields">${stage}<h3>${label}</h3>
     ${select('Travel', 'travel', {direct: 'Direct', wide: 'Zoom out to fit both', custom: 'Custom zoom out', cut: 'Instant cut'})}
     <div id="motion-options" class="motion-options"${move.travel === 'cut' ? ' hidden' : ''}>
       <div id="motion-pullback-row"${move.travel === 'custom' ? '' : ' hidden'}>
@@ -995,6 +1070,7 @@ function motionFields(stop) {
 
 function bindMotionFields(stop) {
   if (!byId('motion-bend')) return;
+  if (byId('stop-stage')) bindField('stop-stage', stop, 'stage');
   bindField('motion-travel', stop.transition, 'travel');
   byId('motion-travel').addEventListener('change', ({target}) => {
     byId('motion-options').hidden = target.value === 'cut';
@@ -1103,6 +1179,7 @@ function renderStoryInspector(node) {
 
 function repeatStop(node) {
   const copy = newStop(structuredClone(node.target), {
+    stage: node.stage ?? null,
     title: `${storyTitle(node).slice(0,155)} copy`, transition: node.transition, notes: node.notes,
   });
   copy.effects = node.effects.map(effect => newEffect(effect.itemId, effect.kind, effect));
@@ -1469,6 +1546,7 @@ function renderInspector() {
     if (item.type === 'text') bindRichText({
       item, input: byId('item-text'), mutate, notify,
       preview(draft) {
+        trackTextDraft(byId('item-text'), item, draft);
         const node = world.querySelector('.item-text.selected');
         if (node?.dataset.itemId === item.id && !node.querySelector('#inline-text')) {
           node.innerHTML = textMarkup(draft);
@@ -1861,7 +1939,9 @@ function duplicateFrame() {
   mutate(() => {
     deck.frames.splice(deck.frames.indexOf(frame) + 1, 0, clone);
     const beside = storyEntry(frameStop(deck, frame.id)?.id);
-    const next = newStop({ type: 'frame', frameId: clone.id }, { automatic: true });
+    const next = newStop({ type: 'frame', frameId: clone.id }, {
+      automatic: true, stage: beside ? beside.node.stage ?? null : 'clean',
+    });
     if (beside) {
       const ids = new Map(frame.items.map((item, index) => [item.id, clone.items[index].id]));
       next.notes = beside.node.notes;
@@ -2084,6 +2164,7 @@ function finishOverview() {
   if (stop) {
     mutate(() => {
       stop.target = target;
+      delete stop.stage;
       if (fromDialog) stop.automatic = false;
       selectedStoryId = stop.id;
     });
@@ -2129,9 +2210,10 @@ function animateCamera(from, to, destination, settings, reverse) {
   transform(presentationWorld, destination);
   cameraAnimation = presentationWorld.animate(...cameraFlight(
     from.rect, to.rect, rendered, destination.scale, width, height, settings, reverse));
+  stageFlight(presentationWorld, cameraAnimation);
 }
 
-function movePresentation(index, { frame, immediate = false, resize = false, atEnd = false, cursor = 0 } = {}) {
+function movePresentation(index, { frame, immediate = false, resize = false, atEnd = false, cursor = 0, exploration, returning = false } = {}) {
   if (!resize && presenterTools.state?.mode === 'blank') return;
   if (!resize) explore.reset(false);
   if (!resize && (index !== presentationIndex || frame || temporaryFrame)) {
@@ -2140,7 +2222,6 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
   presentedSize = [presentationViewport.clientWidth, presentationViewport.clientHeight];
   const previous = presentationIndex;
   const wasTemporary = Boolean(temporaryFrame);
-  if (frame && !wasTemporary) returnCursor = effectCursor;
   presentationIndex = clamp(index, -1, presentationSteps.length - 1);
   if (!resize && (previous !== presentationIndex || frame !== temporaryFrame)) presenterTools.clearInk(false);
   if (!resize && !frame) pace.visit(presentationIndex);
@@ -2151,7 +2232,8 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
   const group = Boolean(step && view.wide);
   presentation.classList.toggle('is-overview', !step);
   presentation.classList.toggle('is-group', group);
-  const destination = fitView(presentationViewport, view.rect, view.wide ? 90 : 75, view.maxScale);
+  presentation.classList.toggle('clean-stage', !!view.clean);
+  const destination = stageCamera(view, ...presentedSize);
   const reverse = !wasTemporary && !frame && previous === presentationIndex + 1;
   const settings = (reverse ? presentationSteps[previous]?.transition : step?.transition) ?? DEFAULT_MOVE;
   const animate = settings.travel !== 'cut' && currentPresentationView && !immediate && !resize &&
@@ -2162,7 +2244,8 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
     cameraAnimation?.cancel();
     transform(presentationWorld, destination);
   }
-  if (resize && explore.state) explore.paint();
+  if (exploration) explore.restore(exploration);
+  else if (resize && explore.state) explore.paint();
   currentPresentationView = view;
   presentationWorld.querySelectorAll('.frame').forEach((element) => {
     const inView = visible.has(element.dataset.frameId);
@@ -2181,16 +2264,15 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
   byId('presentation-progress').textContent = frame ? 'Frame detail' :
     step ? `${presentationIndex + 1} / ${presentationSteps.length}` : 'Overview';
   byId('presentation-name').textContent = frame?.title || (step ? storyTitle(step) : deck.title);
-  byId('return-story').hidden = !frame;
   byId('presentation-overview').setAttribute('aria-pressed', String(!step));
   presentationTimeline = timelineForStop(deck, step);
   effectCursor = atEnd ? presentationTimeline.cues.length : Math.min(cursor, presentationTimeline.cues.length);
-  syncPresentationEffects();
+  syncPresentationEffects(undefined, returning);
 }
 
-function syncPresentationEffects(cue) {
+function syncPresentationEffects(cue, returning = false) {
   paintEffects(presentationWorld, visibilityAt(presentationTimeline, effectCursor), cue, presentationIndex < 0 && !temporaryFrame);
-  syncMedia(presentationWorld, temporaryFrame ? { target: { type: 'frame', frameId: temporaryFrame.id } } : presentationSteps[presentationIndex]);
+  syncMedia(presentationWorld, temporaryFrame ? { target: { type: 'frame', frameId: temporaryFrame.id } } : presentationSteps[presentationIndex], false, returning);
   const count = presentationTimeline.cues.length;
   const pending = effectCursor < count;
   const progress = byId('presentation-effect-progress');
@@ -2200,7 +2282,7 @@ function syncPresentationEffects(cue) {
   byId('previous-frame').disabled = !temporaryFrame && presentationIndex < 0;
   byId('previous-frame').setAttribute('aria-label', effectCursor ? 'Previous effect' : 'Previous frame');
   byId('next-frame').disabled = !temporaryFrame && !pending && presentationIndex >= presentationSteps.length - 1;
-  syncAudience(false, !!cue);
+  syncAudience(false, !!cue, returning);
   byId('next-frame').setAttribute('aria-label', pending ? 'Next effect' : 'Next frame');
 }
 
@@ -2209,10 +2291,10 @@ let sequence = 0;
 
 // Project only rendered content, camera geometry and effects. Notes stay in the editor.
 function publicView(stop) {
-  const { rect: { x, y, w, h }, frameIds, wide, maxScale } = viewForStop(deck, stop);
+  const { rect: { x, y, w, h }, frameIds, wide, maxScale, clean } = viewForStop(deck, stop);
   const { initial, cues } = timelineForStop(deck, stop);
   return {
-    rect: { x, y, w, h }, frameIds, wide, maxScale, overview: !stop, id: stop?.id,
+    rect: { x, y, w, h }, frameIds, wide, maxScale, clean, overview: !stop, id: stop?.id,
     bend: stop?.transition?.bend ?? 0, duration: stop?.transition?.duration ?? 620,
     travel: stop?.transition?.travel, easing: stop?.transition?.easing, pullback: stop?.transition?.pullback,
     frameId: stop?.target.type === 'frame' ? stop.target.frameId : undefined,
@@ -2239,14 +2321,14 @@ export function audienceSnapshot() {
   };
 }
 
-function syncAudience(initial = false, animateCue = false) {
+function syncAudience(initial = false, animateCue = false, returning = false) {
   const current = presentationSteps[presentationIndex];
   byId('private-notes').textContent = temporaryFrame ? 'Frame detail' : current?.notes || 'No notes for this stop.';
   const next = presentationSteps[presentationIndex + 1];
   byId('next-cue').textContent = next ? storyTitle(next) : 'End of story';
   if (!audienceWindow || audienceWindow.closed) return;
   const message = {
-    session, sequence: ++sequence, index: presentationIndex, cursor: effectCursor, animateCue,
+    session, sequence: ++sequence, index: presentationIndex, cursor: effectCursor, animateCue, returning,
     explore: explore.state, presenter: presenterTools.state,
     hidePath: presentation.classList.contains('hide-story-path'),
     detail: temporaryFrame && publicView({ target: { type: 'frame', frameId: temporaryFrame.id } }),
@@ -2372,10 +2454,7 @@ function startPresentation(index = 0) {
 
 function navigatePresentation(delta) {
   if (presenterTools.state?.mode === 'blank') return;
-  if (temporaryFrame) {
-    movePresentation(presentationIndex, { cursor: returnCursor });
-    return;
-  }
+  if (temporaryFrame) return journey.back();
   if (delta > 0 && effectCursor < presentationTimeline.cues.length) {
     const effect = presentationTimeline.cues[effectCursor++];
     syncPresentationEffects(effect);
@@ -2428,6 +2507,8 @@ function updateStopDialog() {
 function assignTarget(stop, target, anchor) {
   if (stop) {
     mutate(() => {
+      if (target.type !== 'frame') delete stop.stage;
+      else if (stop.target.type !== 'frame') stop.stage = 'clean';
       stop.target = target;
       stop.automatic = false;
       selectedStoryId = stop.id;
@@ -2516,7 +2597,10 @@ function openMenu(open) {
   else if (projectMenu.contains(document.activeElement)) fileToggle.focus({ preventScroll: true });
   projectMenu.hidden = !open;
   fileToggle.setAttribute('aria-expanded', open);
-  if (open) projectMenu.scrollTop = 0;
+  if (open) {
+    projectMenu.scrollTop = 0;
+    refreshOfflineStatus();
+  }
 }
 
 // Keep normal Tab order. Arrows navigate the visible grid, including when
@@ -2832,6 +2916,9 @@ function syncPanelButtons() {
 compactPanels.addEventListener('change', syncPanelButtons);
 syncPanelButtons();
 
+byId('deck-name').addEventListener('input', ({ target }) => {
+  trackDraft(target, () => ({ target: deck, patch: { title: target.value.trim() || 'Untitled presentation' } }));
+});
 byId('deck-name').addEventListener('change', (event) => {
   const title = event.target.value.trim() || 'Untitled presentation';
   if (title !== deck.title) mutate(() => { deck.title = title; });
@@ -3728,9 +3815,12 @@ reducedMotion.addEventListener('change', () => {
 });
 const pace = setupPace({ panel: byId('presenter-panel'), elapsed: byId('elapsed') });
 setupStageFocus(presentation);
-setupNavigator(presentation, () => ({
-  data: audienceSnapshot(), index: presentationIndex, cursor: temporaryFrame ? returnCursor : effectCursor,
-}), (index, cursor) => movePresentation(index, { cursor }), paintView);
+const journey = setupNavigator(presentation, () => ({
+  steps: presentationSteps, index: presentationIndex, cursor: effectCursor, details: deck.frames,
+  detailId: temporaryFrame?.id, exploration: explore.state, exitExplore: explore.reset, routeId: deck.activeRouteId,
+}), (index, cursor, { detail, exploration, returning }) => {
+  movePresentation(index, { cursor, frame: detail, exploration, returning });
+}, paintView, audienceSnapshot);
 const presenterTools = setupPresenterTools(presentation, state => {
   if (audienceWindow && !audienceWindow.closed) {
     sendAudience({ session, sequence: ++sequence, toolsOnly: true, presenter: state });
@@ -3808,7 +3898,6 @@ if (!remotePage) {
 
 byId('previous-frame').onclick = () => navigatePresentation(-1);
 byId('next-frame').onclick = () => navigatePresentation(1);
-byId('return-story').onclick = () => movePresentation(presentationIndex, { cursor: returnCursor });
 byId('skip-effects').onclick = () => {
   if (presenterTools.state?.mode === 'blank') return;
   if (presentationIndex < presentationSteps.length - 1) movePresentation(presentationIndex + 1);
@@ -3817,7 +3906,7 @@ byId('skip-effects').onclick = () => {
     syncPresentationEffects();
   }
 };
-byId('presentation-overview').onclick = () => movePresentation(-1);
+byId('presentation-overview').onclick = () => journey.jump(-1);
 byId('presentation-path').onclick = () => {
   const hidden = presentation.classList.toggle('hide-story-path');
   byId('presentation-path').setAttribute('aria-pressed', String(!hidden));
@@ -3834,7 +3923,9 @@ presentationViewport.addEventListener('click', (event) => {
   }
   if (link?.dataset.jumpId) {
     const target = presentationSteps.findIndex(step => step.id === link.dataset.jumpId);
-    if (target >= 0 && target !== presentationIndex) return movePresentation(target);
+    if (target >= 0 && (temporaryFrame || target !== presentationIndex)) {
+      return journey.jump(target, 0, { fromMap: true });
+    }
   }
   const card = event.target.closest('.frame:not(.free-layer)');
   const frameId = card?.querySelector('.frame-jump:not(:disabled)') && card.dataset.frameId;
@@ -3843,8 +3934,8 @@ presentationViewport.addEventListener('click', (event) => {
     return;
   }
   const index = presentationSteps.findIndex(({ target }) => target.type === 'frame' && target.frameId === frameId);
-  if (index >= 0) movePresentation(index);
-  else movePresentation(presentationIndex, { frame: deck.frames.find(({ id }) => id === frameId) });
+  if (index >= 0) journey.jump(index, 0, { fromMap: true });
+  else journey.jump(presentationIndex, 0, { fromMap: true, detail: deck.frames.find(({ id }) => id === frameId) });
 });
 
 document.addEventListener('click', (event) => {
@@ -3859,7 +3950,7 @@ document.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowRight' || event.key === 'PageDown' ||
         (event.code === 'Space' && !event.target.closest('button'))) navigatePresentation(1);
     else if (event.key === 'ArrowLeft' || event.key === 'PageUp') navigatePresentation(-1);
-    else if (event.key.toLowerCase() === 'o') movePresentation(-1);
+    else if (event.key.toLowerCase() === 'o') journey.jump(-1);
     else return;
     event.preventDefault();
     return;
@@ -4053,7 +4144,13 @@ if (demo) {
     try {
       library = await setupLibrary({
         initialDeck: deck, replaceLocal: loadProject, notify, download: downloadFile,
-        onError(message) { saveStatus('Autosave paused · ' + message, true); notify(message); },
+        onError(message, name) {
+          const reason = name === 'QuotaExceededError' ? 'Storage full'
+            : name === 'TabConflictError' ? 'Tab conflict' : 'Autosave paused';
+          saveStatus(reason === 'Autosave paused' ? reason : reason + ' · Autosave paused', true);
+          byId('save-status').title = message;
+          notify(message);
+        },
       });
       deck = library.current();
       selectedFrameId = deck.frames[0]?.id;
@@ -4097,13 +4194,53 @@ if (!viewerOnly) {
 }
 if (savedDeck.error) notify('Autosave is paused. Open the project menu to download or back up the stored deck.');
 
+let offlineRegistration, offlineCheck = 0;
+async function refreshOfflineStatus() {
+  if (demo || remotePage) return;
+  const status = byId('offline-state');
+  if (portable) {
+    status.textContent = 'Offline editor · save a JSON backup before moving this file';
+  } else {
+    if (!offlineRegistration) return;
+    const generation = ++offlineCheck;
+    const worker = navigator.serviceWorker.controller || offlineRegistration.active;
+    const ready = await new Promise(resolve => {
+      const {port1, port2} = new MessageChannel();
+      function finish(result) {
+        clearTimeout(timeout);
+        port1.close();
+        resolve(result);
+      }
+      const timeout = setTimeout(() => finish(false), 3500);
+      port1.onmessage = event => finish(event.data?.ready === true);
+      try { worker.postMessage('offline-check', [port2]); }
+      catch { finish(false); }
+    });
+    if (generation !== offlineCheck) return;
+    status.classList.toggle('ready', ready);
+    status.textContent = ready ? '✓ Ready offline · editor & exports'
+      : 'Offline cache incomplete · keep this tab open and download a backup';
+    if (offlineRegistration.waiting) status.textContent += ' · Update after closing Orbit tabs';
+  }
+  let missing = 0, remote = 0, links = 0;
+  for (const frame of deck.frames) for (const item of frame.items) {
+    if (item.href) links++;
+    if (!['audio', 'image', 'video'].includes(item.type)) continue;
+    if (!item.src) missing++;
+    else if (!item.src.startsWith('data:')) remote++;
+  }
+  if (remote || missing) {
+    status.classList.remove('ready');
+    status.textContent += ' · Check presentation before going offline (' +
+      [remote && remote + ' external', missing && missing + ' missing'].filter(Boolean).join(', ') + ')';
+  }
+  if (links) status.textContent += ' · Web links need internet';
+}
+
 async function prepareOfflineTools() {
   const status = byId('offline-state');
   if (demo) return;
-  if (portable) {
-    status.textContent = 'Offline editor · save a JSON backup before moving this file';
-    return;
-  }
+  if (portable) return refreshOfflineStatus();
   if (!status || remotePage) {
     if (status) status.hidden = true;
     return;
@@ -4115,9 +4252,9 @@ async function prepareOfflineTools() {
     if (worker) worker.addEventListener('statechange', () => {
       if (worker.state === 'redundant' && !registration.active) status.textContent = 'Offline setup failed · reload online to retry';
     });
-    await navigator.serviceWorker.ready;
-    status.textContent = '✓ Ready offline · editor & exports';
-    status.classList.add('ready');
+    offlineRegistration = await navigator.serviceWorker.ready;
+    navigator.serviceWorker.addEventListener('controllerchange', refreshOfflineStatus);
+    await refreshOfflineStatus();
   } catch {
     status.textContent = 'Offline cache unavailable · use HTTPS or localhost';
   }
