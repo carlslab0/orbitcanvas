@@ -5,12 +5,12 @@ The static website stays a separate distribution for hosting without Python.
 """
 import argparse
 from pathlib import Path
-import sys
 from zipfile import ZIP_DEFLATED, ZipFile
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from browser_assets import site_files
+if __package__:
+    from .browser_assets import ROOT, site_files, source_path
+else:
+    from browser_assets import ROOT, site_files, source_path
 
 
 START = """Orbit · Local team preview
@@ -36,7 +36,9 @@ without running this server. Shared sessions require the matching API.
 
 def files():
     # Explicit distribution boundary. Never recurse over a development folder.
-    return (*site_files(), 'serve.py', 'collab.py', 'live.py', 'browser_assets.py')
+    web_files = (source_path(name).relative_to(ROOT).as_posix() for name in site_files())
+    return (*web_files, 'serve.py', 'server/__init__.py', 'server/collab.py',
+            'server/live.py', 'tools/browser_assets.py')
 
 
 def pack(output):

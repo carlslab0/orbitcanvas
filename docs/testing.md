@@ -1,0 +1,115 @@
+[Orbit](../README.md) / [Guides](README.md)
+
+# Test Orbit
+
+## Core checks
+
+Run these commands from the repository root with Python 3.11+ and Node.js 22.18+.
+
+```sh
+node --test tests/js/*.mjs
+python3 -m unittest discover -s tests -v
+```
+
+## Browser setup
+
+Use an isolated Python environment. Install Playwright and its Chromium build, then keep the development server running in one terminal.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install playwright
+python3 -m playwright install chromium
+python3 serve.py
+```
+
+In another terminal, activate the same environment. Start with `python3 tests/browser/smoke.py http://127.0.0.1:3000/`. The standalone build is also covered by the [packaging checks](development.md#build-and-check-a-release).
+
+## AI checks
+
+With the server running, use the Chromium smoke suite. The suite requires Python Playwright and either system Chromium or Playwright’s Chromium build. Use Node.js for the JavaScript checks. The Orbit AI checks below simulate providers and require no account or model download.
+
+```sh
+node --test tests/js/ai_*.mjs
+python3 tests/browser/ai_cloud.py
+for scenario in ai_editor ai_editor_cloud ai_providers ai_ask ai_rich ai_create ai_smart_draft ai_visual ai_animate ai_history ai_revise ai_revision_stress project_files
+do
+  python3 "tests/browser/$scenario.py" http://127.0.0.1:3000/ || exit 1
+done
+python3 tools/portable.py Orbit.html
+python3 tests/browser/ai_portable_smart.py Orbit.html
+```
+
+For a live local check, generate a sample, wait for the offline indicator, disconnect from the network and reload. Choose **Change provider → On this device** and try the seven local tasks, including Visual, animation planning and a revision on selected frames. The image test uses a simulated OpenRouter reply. Check prompt reuse and paused history. Verify approval, export, reopening and undo. To opt in to a single paid synthetic request, set `OPENROUTER_API_KEY_ORBITTESTING` in the environment and run `node tests/js/ai_cloud_smoke.mjs --live` with an authorized account.
+
+**Optional paid OpenRouter test.** Build a fresh standalone editor with `python3 tools/portable.py Orbit.html`. Set `OPENROUTER_API_KEY` to a restricted key in your environment and run `python3 tests/browser/ai_studio_live.py Orbit.html --live`. The default run requests a flowchart, an animation plan and an image using a sample deck. Each request can cost credits, including a separate charge for the image. Add `--cases process` to request only the flowchart or `--cases illustrated` to test a three-slide draft and its cover picture in two requests.
+
+## Editor and collaboration checks
+
+The broader editor and sharing checks follow.
+
+```sh
+python3 tests/browser/smoke.py http://127.0.0.1:3000/
+python3 tests/browser/editor_polish.py http://127.0.0.1:3000/
+python3 tests/browser/pencil.py http://127.0.0.1:3000/
+python3 tests/browser/playback_highlights.py http://127.0.0.1:3000/
+python3 tests/browser/presenter.py http://127.0.0.1:3000/
+python3 tests/browser/free_canvas.py http://127.0.0.1:3000/
+python3 tests/browser/studio.py http://127.0.0.1:3000/
+python3 tests/browser/movie.py http://127.0.0.1:3000/
+python3 tests/browser/video_show.py http://127.0.0.1:3000/
+python3 tests/browser/headings.py http://127.0.0.1:3000/
+python3 tests/browser/heading_roles.py http://127.0.0.1:3000/
+node --test tests/js/heading_roles.mjs
+python3 tests/browser/photo.py http://127.0.0.1:3000/
+python3 tests/browser/storyboard.py http://127.0.0.1:3000/
+python3 tests/browser/chapters.py http://127.0.0.1:3000/
+python3 tests/browser/resume.py http://127.0.0.1:3000/
+python3 tests/browser/trails.py http://127.0.0.1:3000/
+python3 tests/browser/connections.py http://127.0.0.1:3000/
+python3 tests/browser/presenter_ink.py http://127.0.0.1:3000/
+python3 tests/browser/camera_flight.py http://127.0.0.1:3000/
+python3 tests/browser/media_trim.py http://127.0.0.1:3000/
+python3 tests/browser/backdrop.py http://127.0.0.1:3000/
+python3 tests/browser/background_exports.py http://127.0.0.1:3000/ --engine chromium --rounds 3
+python3 tests/browser/richtext.py http://127.0.0.1:3000/
+python3 tests/browser/charts.py http://127.0.0.1:3000/
+python3 tests/browser/explore.py http://127.0.0.1:3000/
+python3 tests/browser/rehearsal.py http://127.0.0.1:3000/
+python3 tests/browser/stylesets.py http://127.0.0.1:3000/
+python3 tests/browser/collection.py http://127.0.0.1:3000/
+python3 tests/browser/drawing.py http://127.0.0.1:3000/
+python3 tests/browser/media.py http://127.0.0.1:3000/
+python3 tests/browser/powerpoint.py http://127.0.0.1:3000/
+python3 tests/browser/library_e2e.py http://127.0.0.1:3000/
+python3 tests/browser/versions.py http://127.0.0.1:3000/
+node tests/js/frame_selection.mjs
+for scenario in bloom finder checks layers gestures navigator pace publish editable_slides first_flight frame_sets choreography presenter_tools stage_focus story_safety library_organize multiseries media_controls
+do
+  python3 "tests/browser/$scenario.py" http://127.0.0.1:3000/ || exit 1
+done
+python3 -m unittest discover -s tests -v
+# Run against a separate server with --db pointing to a test database
+python3 tests/browser/sharing_e2e.py http://localhost:3002/
+python3 tests/browser/reviewer.py http://localhost:3002/
+node tests/js/collaboration.mjs
+python3 tests/browser/publication.py http://localhost:3002/
+```
+
+Read [the product research brief](history/research.md) for the Prezi workflows and open-source projects that informed Orbit’s design. See [LICENSE](../LICENSE) for reuse terms.
+
+The editor polish, Pencil and highlight checks also accept a standalone file URL and `--engine webkit` or `--engine firefox`. Run `python3 tests/browser/editor_accessibility.py http://127.0.0.1:3000/ /path/to/axe.min.js` with a local copy of axe-core 4.10.3 for optional desktop and mobile accessibility scans. Check stylus behavior on physical hardware and test assistive technologies separately.
+
+## Extended export checks
+
+Run `python3 tests/browser/routes.py http://127.0.0.1:3000/` with PyMuPDF and Playwright for route isolation and public exports. Run `python3 tests/browser/sanitized.py http://127.0.0.1:3000/` with Pillow and Playwright to inspect the images and clips in an audience handout.
+
+With PyMuPDF and Playwright installed, run `python3 tests/browser/reading.py http://127.0.0.1:3000/ --axe /path/to/axe.min.js`. This checks keyboard navigation, the browser accessibility tree, text selection and PDF structure with PyMuPDF and PDF.js. Repeat using `--engine firefox` and `--engine webkit`.
+
+Also verify with a screen reader and a PDF reader that supports tags. Open the exported HTML, use the headings list to choose a stop, follow the return link, and navigate a chart by row and column. Compare spoken headers and values with the source. In the PDF, follow bookmarks and internal links, listen through a page with several objects and an image, then copy multilingual text into a plain text editor. Review overlapping or rotated labels and check the pasted text against the original. Automated tests cannot verify speech or clipboard behavior in other applications.
+
+With Playwright installed, run `python3 tests/browser/publish.py file:///absolute/path/to/Orbit.html firefox`. Change the last argument to `chromium` or `webkit` to test another engine. Run `python3 tests/browser/editable_slides.py` for OOXML and reimport checks. If LibreOffice is on your path, `python3 tests/browser/office_compare.py Orbit.html --rounds 4` renders the exported slides and compares them with the picture-based PDF. That optional test also uses PyMuPDF, NumPy and Pillow. Use `python3 tests/browser/endurance.py Orbit.html --seconds 3600 --interval 32` to check repeated local saves, undo, reopening and note-free audience exports with an isolated, disconnected Chromium profile.
+
+Run `python3 tests/browser/path_workflow.py Orbit.html --engine webkit --rounds 7` for randomized checks of custom motion paths. The test edits the points, duplicates a visit, undoes and redoes it, reopens the editor, exports both formats and verifies each point in the HTML player. Firefox and Chromium are also supported. Use `python3 tests/browser/continuous_show.py file:///absolute/path/to/Orbit.html --interval 10 --loops 2 --ink` for a timed two-window rehearsal with presenter ink.
+
+For a normal-speed rehearsal, export **Bloom** to an offline presentation and run `python3 tests/browser/bloom_rehearsal.py Bloom.html --engine firefox --loops 4`. This exercises the moving illustration, interrupted cues, resize handling, zoom-out and replay links at four screen sizes.

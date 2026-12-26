@@ -1,3 +1,16 @@
 __pycache__/
-
 .venv/
+.DS_Store
+
+# Generated browser builds
+/dist/
+/Orbit*.html
+/Orbit*.zip
+
+# Local sharing data and private configuration
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+.env
+.env.*

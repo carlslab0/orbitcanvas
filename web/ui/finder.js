@@ -1,0 +1,205 @@
+import { storySteps } from '../core/story.js';
+
+// Commands reuse the current editor actions so host, portable and shared
+// projects expose only the tools already available in their own menus.
+const commands = [
+  ['menu-ai','Orbit AI','spark','generate draft slides presentation rewrite shorten talk Ask Orbit OpenAI ChatGPT OpenRouter custom provider Ollama LM Studio private on device Qwen Gemini'],
+  ['add-text','Text','text','write type label','T'],
+  ['add-frame','Frame','frame','slide page','F'],
+  ['shapes-tool','Shapes','shape','gallery polygon star triangle','S'],
+  ['add-image','Image','image','photo picture upload'],
+  ['draw-tool','Draw','draw','pen marker highlighter freehand sketch Apple Pencil handwriting stylus pressure lasso eraser','D'],
+  ['chart-tool','Chart','chart','table graph bars donut data'],
+  ['media-tool','Video, audio or PDF','media','clip music sound slides'],
+  ['topics-tool','Topic or subtopic','topic','mind map'],
+  ['add-arrow','Arrow','arrow-right','shape direction'],
+  ['add-shape','Rectangle','shape','box square'],
+  ['circle','Circle','shape','round ellipse'],
+  ['line','Line','shape','stroke'],
+  ['connect-tool','Connect frames','route','arrow bend link relation'],
+  ['group-tool','Zoom out to several frames','fit','wide view overview relation'],
+  ['draw-view','Draw a camera view','frame','region zoom'],
+  ['add-stop','Add story stop','plus','target camera visit'],
+  ['open-storyboard','Storyboard','template','rearrange repeat preview reorder sequence','B'],
+  ['path-tool','Build a camera path','route','travel sequence'],
+  ['animation-tab','Animate','play','fade timing reveal motion draw path'],
+  ['edit-photo','Crop, shape and color','image','picture filter mask replace'],
+  ['edit-headings','Move and style headings','text','title subtitle font'],
+  ['frame-background','Frame background','palette','color gradient photo'],
+  ['canvas-background','Canvas background','palette','color gradient photo'],
+  ['deck-styles','Deck styles','palette','theme palette fonts'],
+  ['templates','Templates','template','starter examples designs'],
+  ['collection','My collection','folder','saved reusable assets'],
+  ['open-layers','Layers','layers','select reorder rename lock','L'],
+  ['free-canvas','Free canvas','orbit','canvas objects'],
+  ['fit','Fit canvas','fit','zoom reset','0'],
+  ['open-checks','Check presentation','check','audit broken issues offline'],
+  ['present','Present','play','rehearse play slideshow','P'],
+  ['open-export','Export','download','video webm movie powerpoint pptx pdf png html slides'],
+  ['export-deck','Save editable file','download','export .orbit json backup'],
+  ['import-deck','Import Orbit file','upload','.orbit json open'],
+  ['import-pptx','Insert PowerPoint slides','upload','import pptx'],
+  ['open-library','Deck library','folder','open projects'],
+  ['history-open','Version history','undo','restore checkpoint'],
+  ['show-shortcuts','Keyboard shortcuts','keyboard','hotkeys'],
+  ['open-help','Help','help','guide how tutorial'],
+];
+
+const fold = text => text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+const byId = id => document.getElementById(id);
+const available = id => {
+  const button = byId(id);
+  return button && !button.hidden && !button.disabled;
+};
+
+export function openFinder({ deck, icon, insert, visit, title, labels }) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'utility-dialog';
+  dialog.id = 'finder';
+  dialog.setAttribute('aria-label','Find tools and content');
+  dialog.innerHTML = `
+    <div class="editor-search-input">${icon('search')}
+      <input id="editor-search-query" type="text" autocomplete="off" spellcheck="false" autofocus
+        placeholder="Find tools and content" aria-label="Find tools and content"
+        role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="editor-search-list" aria-expanded="true">
+      <button class="icon-button" aria-label="Close">${icon('close')}</button>
+    </div>
+    <div class="editor-search-filters" role="group" aria-label="Search in">
+      <button aria-pressed="true">All</button><button aria-pressed="false">Tools</button><button aria-pressed="false">This deck</button>
+      <span role="status" id="editor-search-count"></span>
+    </div>
+    <div id="editor-search-list" role="listbox" aria-label="Results"></div>
+    <div class="editor-search-footer">↑ ↓ to browse · Enter to choose · Esc to close</div>`;
+  const entries = [];
+  function add(name, group, symbol, hint, run, keywords='', key='') {
+    const value = name.trim() || group;
+    entries.push({name:value, group, symbol, hint, run, key, start:fold(value),
+      words:fold(group+' '+value+' '+hint+' '+keywords)});
+  }
+  for (const [id,name,symbol,keywords,key] of commands) {
+    const direct = id==='circle' || id==='line';
+    if (!available(direct ? 'add-shape' : id)) continue;
+    add(name,'Tool',symbol,'',()=>direct ? insert(id) : byId(id)?.click(),keywords,key);
+  }
+  for (const frame of deck.frames) {
+    const name = frame.free ? 'Free canvas' : (frame.title || 'Untitled frame');
+    if (!frame.free) add(name,'Frame','frame',frame.subtitle || frame.eyebrow || '',()=>visit({frame}),frame.eyebrow || '');
+    for (const item of frame.items) {
+      const type = labels[item.type] || 'Object';
+      const hint = item.layerName && item.text ? name+' · '+item.layerName : name;
+      add(item.text || item.layerName || type, type, item.type==='text' ? 'text' : 'layers',
+        hint,()=>visit({frame,item}));
+    }
+  }
+  storySteps(deck).forEach((stop,i)=>{
+    const label = title(stop);
+    add(label,'Stop','route','Stop '+(i+1),()=>visit({stop}));
+  });
+
+  document.body.append(dialog);
+  const input = byId('editor-search-query'), list = byId('editor-search-list');
+  const filters = [...dialog.querySelectorAll('.editor-search-filters button')];
+  let filter = 0, index = -1, results = [], shown = 0;
+  function showMore() {
+    const fragment = document.createDocumentFragment();
+    const limit = Math.min(results.length,shown+40);
+    for (;shown<limit;shown++) {
+      const result = results[shown];
+      const row = document.createElement('div');
+      row.setAttribute('role','option');
+      row.setAttribute('aria-selected','false');
+      row.id = 'editor-search-item-'+shown;
+      row.dataset.index = shown;
+      row.innerHTML = icon(result.symbol) + '<span><strong></strong><small></small></span><kbd></kbd>';
+      row.querySelector('strong').textContent = result.name.slice(0,200);
+      row.querySelector('small').textContent = result.hint.slice(0,120);
+      row.querySelector('kbd').textContent = result.key || (result.group==='Tool'?'':result.group);
+      fragment.append(row);
+    }
+    list.append(fragment);
+  }
+  function select(next, scroll=true) {
+    if (!results.length) return;
+    index = Math.max(0,Math.min(next,results.length-1));
+    while (index >= shown) showMore();
+    const row = list.children[index];
+    list.querySelector('[aria-selected=true]')?.setAttribute('aria-selected','false');
+    row.setAttribute('aria-selected','true');
+    input.setAttribute('aria-activedescendant',row.id);
+    if (scroll) row.scrollIntoView({block:'nearest'});
+  }
+  function render() {
+    const query = fold(input.value.trim());
+    const words = query.split(/\s+/u);
+    results = entries.filter(entry => (!filter || (entry.group==='Tool')===(filter===1)) &&
+      words.every(word=>entry.words.includes(word)));
+    if (query) {
+      const rank = entry => entry.start===query ? 0 : entry.start.startsWith(query) ? 1 :
+        entry.start.includes(query) ? 2 : 3;
+      results.sort((a,b)=>rank(a)-rank(b));
+    }
+    shown = 0;
+    list.replaceChildren();
+    byId('editor-search-count').textContent = results.length + (results.length===1 ? ' result' : ' results');
+    input.removeAttribute('aria-activedescendant');
+    if (results.length) {
+      showMore();
+      list.scrollTop = 0;
+      select(0,false);
+    } else {
+      const help = document.createElement('p');
+      help.textContent = 'No results. Try a tool, a frame title or a word on the canvas.';
+      list.append(help);
+    }
+  }
+  function choose(i) {
+    const entry = results[i];
+    if (!entry) return;
+    dialog.close();
+    dialog.remove();
+    entry.run();
+  }
+  for (const [i,button] of filters.entries()) button.onclick = () => {
+    filter = i;
+    filters.forEach((b,j)=>b.setAttribute('aria-pressed',String(j===i)));
+    render();
+    input.focus();
+  };
+  input.oninput = render;
+  input.onkeydown = e => {
+    if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key==='Enter') { e.preventDefault(); choose(index); return; }
+    const offset = {ArrowDown:1,ArrowUp:-1,PageDown:6,PageUp:-6};
+    if (!Object.hasOwn(offset,e.key)) return;
+    e.preventDefault();
+    select(index+offset[e.key]);
+  };
+  list.onscroll = () => {
+    if (shown<results.length && list.scrollTop+list.clientHeight >= list.scrollHeight-60) showMore();
+  };
+  list.onclick = e => {
+    const row = e.target.closest('[role=option]');
+    if (row) choose(+row.dataset.index);
+  };
+  dialog.querySelector('.icon-button').onclick = () => dialog.close();
+  // A soft keyboard can cover the lower part of a fixed dialog even
+  // though the layout viewport and CSS viewport units are unchanged.
+  const viewport = window.visualViewport;
+  function fit() {
+    if (viewport && viewport.height < innerHeight*.9) {
+      dialog.style.maxHeight = Math.max(130,viewport.height-24)+'px';
+      dialog.style.marginTop = Math.max(8,viewport.offsetTop+8)+'px';
+    } else {
+      dialog.style.maxHeight = dialog.style.marginTop = '';
+    }
+  }
+  viewport?.addEventListener('resize', fit);
+  dialog.onclose = () => {
+    viewport?.removeEventListener('resize', fit);
+    dialog.remove();
+  };
+  dialog.showModal();
+  fit();
+  render();
+  input.focus();
+}

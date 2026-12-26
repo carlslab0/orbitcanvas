@@ -5,23 +5,19 @@ Existing API routes and any private data belong outside this archive.
 """
 import argparse
 from pathlib import Path
-import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from browser_assets import site_files
+if __package__:
+    from .browser_assets import site_files, source_path
+else:
+    from browser_assets import site_files, source_path
 
 
 def pack(output):
     paths = site_files()
     with ZipFile(output, 'w', compression=ZIP_DEFLATED) as site:
         for name in sorted(paths):
-            source = (ROOT / name).resolve(strict=True)
-            if (not source.is_relative_to(ROOT) or not source.is_file()
-                    or source.suffix not in ('', '.js', '.html', '.txt', '.css')):
-                raise ValueError(f'Unexpected file {name}')
-            site.write(source, name)
+            site.write(source_path(name), name)
     with ZipFile(output) as site:
         if site.testzip():
             raise ValueError('Damaged site archive')

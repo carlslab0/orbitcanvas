@@ -3,8 +3,8 @@
 Run against a local Orbit server with Chromium and Playwright installed.
 
 ```sh
-python tests/conversion.py http://127.0.0.1:8790/
-python tests/exchange.py http://127.0.0.1:8790/ --keep ../exchange
+python tests/browser/conversion.py http://127.0.0.1:8790/
+python tests/browser/exchange.py http://127.0.0.1:8790/ --keep ../exchange
 ```
 
 Add `--office /path/to/soffice` to the second command for a local render comparison. This requires LibreOffice, PyMuPDF and NumPy. The script starts LibreOffice with a separate temporary profile. It converts only the generated fixtures and their round trips. Both tests disconnect Chromium after the editor has cached its assets.

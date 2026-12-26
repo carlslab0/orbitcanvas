@@ -5,14 +5,14 @@
 From the repository root, serve the candidate with `python3 serve.py --port 8790`. Use a separate checkout on port 8794 for comparisons. The baseline was Browser Studio 4 at `a17858df4320ce5dc4aefa216867a7eb6012fe5c`. Always run the test scripts from the candidate checkout. Install Python Playwright and its Chromium, Firefox and WebKit engines. The fixture and all images are generated locally.
 
 ```sh
-python3 tests/scale.py http://127.0.0.1:8794/ --output ../baseline.json
-python3 tests/scale.py http://127.0.0.1:8794/ --profile --output ../profile-before.json
-python3 tests/scale.py http://127.0.0.1:8790/ --profile --output ../profile-after.json
+python3 tests/browser/scale.py http://127.0.0.1:8794/ --output ../baseline.json
+python3 tests/browser/scale.py http://127.0.0.1:8794/ --profile --output ../profile-before.json
+python3 tests/browser/scale.py http://127.0.0.1:8790/ --profile --output ../profile-after.json
 for engine in chromium firefox webkit
 do
-  python3 tests/scale.py http://127.0.0.1:8790/ --browser "$engine" --check-flight --enforce \
+  python3 tests/browser/scale.py http://127.0.0.1:8790/ --browser "$engine" --check-flight --enforce \
     --fixture ../scale.orbit --output "../scale-$engine.json"
-  python3 tests/document_compatibility.py http://127.0.0.1:8790/ --browser "$engine"
+  python3 tests/browser/document_compatibility.py http://127.0.0.1:8790/ --browser "$engine"
 done
 ```
 

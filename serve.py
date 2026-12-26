@@ -1,16 +1,22 @@
 """Serve Orbit's static files for development or a local preview."""
 
 import argparse
-from collab import handle_api
-from live import Rooms, handle_live
-from browser_assets import browser_assets
+from server.collab import handle_api
+from server.live import Rooms, handle_live
+from tools.browser_assets import WEB, browser_assets
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
 
-APP_ROOT = Path(__file__).resolve().parent
+APP_ROOT = WEB
 APP_FILES = {"/", "/offline.js", *("/" + asset for asset in browser_assets())}
+
+
+class OrbitServer(ThreadingHTTPServer):
+    # Reloading multiple editors at once opens bursts of parallel module
+    # requests. The default backlog of five is smaller than one browser pool.
+    request_queue_size = 64
 
 
 class OrbitHandler(SimpleHTTPRequestHandler):
@@ -57,7 +63,7 @@ def main():
     args = parser.parse_args()
     if args.db and APP_ROOT in args.db.resolve().parents:
         parser.error("Use a private database path outside the web root.")
-    with ThreadingHTTPServer((args.bind, args.port), OrbitHandler) as server:
+    with OrbitServer((args.bind, args.port), OrbitHandler) as server:
         server.db_path = args.db
         server.rooms = Rooms()
         server.service_actions = server.rooms.expire

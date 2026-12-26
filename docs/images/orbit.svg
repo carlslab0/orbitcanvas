@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="174" viewBox="0 0 1040 174" role="img" aria-labelledby="title">
+  <title id="title">Orbit — three views on a single canvas</title>
+  <defs>
+    <linearGradient id="sky" x2="1" y2=".3">
+      <stop stop-color="#21175a"/>
+      <stop offset="1" stop-color="#4534ad"/>
+    </linearGradient>
+    <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="11" cy="11" r="1.2" fill="#ddd9ff" opacity=".23"/>
+    </pattern>
+    <clipPath id="round"><rect width="1040" height="174" rx="18"/></clipPath>
+  </defs>
+  <g clip-path="url(#round)">
+    <path fill="url(#sky)" d="M0 0h1040v174H0z"/>
+    <path fill="url(#grid)" d="M352 0h688v174H352z"/>
+    <g transform="translate(90 87)">
+      <ellipse rx="54" ry="23" transform="rotate(-42)" fill="none" stroke="#fff" stroke-width="6"/>
+      <circle r="13" fill="#e1ff85"/>
+    </g>
+    <text x="159" y="115" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-size="80" font-weight="700" letter-spacing="-3" fill="#fff">Orbit</text>
+    <path d="M365 143C461 142 449 63 529 63S635 168 737 112 860 42 918 65 1011 138 1076 106"
+          fill="none" stroke="#d3cbff" stroke-width="2.8" stroke-dasharray="3 9" stroke-linecap="round"/>
+    <g transform="translate(454 27) rotate(-8 63 38)">
+      <rect width="126" height="76" rx="8" fill="#ffc4d4"/>
+      <circle cx="83" cy="38" r="26" fill="#ed4463"/>
+      <path d="M14 53H110M14 62H69" stroke="#47205c" stroke-width="5"/>
+    </g>
+    <g transform="translate(649 83) rotate(6 60 34)">
+      <rect width="114" height="68" rx="8" fill="#dfff82"/>
+      <path fill="#164c40" d="M15 54 43 14 67 54zM55 54 78 24 99 54z"/>
+      <circle cx="61" cy="22" r="10" fill="#ff956e"/>
+    </g>
+    <g transform="translate(854 24) rotate(-5 67 40)">
+      <rect width="136" height="81" rx="8" fill="#a9ebdc"/>
+      <path d="M20 61V44h17v17zm26 0V30h17v31zm26 0V40h17v21zm26 0V15h17v46z" fill="#302376"/>
+    </g>
+  </g>
+</svg>
