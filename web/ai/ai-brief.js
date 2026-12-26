@@ -77,3 +77,27 @@ export function requestedDesign(text,themes) {
     '|'+name+'[ -](?:theme|palette|deck|farbschema|farbpalette))\\b','i').test(source));
   return {direction,theme,lead:source.replace(leadingStyle,'')};
 }
+
+// Apply only deck-wide instructions in the author's brief. A slide title,
+// pasted outline or model response never opts the rest of the deck into motion.
+const localizedEntrances = {
+  aufsteigen:'rise', hervorheben:'focus', kaskade:'cascade', bogen:'trace',
+  gleiten:'glide', 'von beiden seiten':'split', pulsieren:'pulse',
+  überblenden:'fade', einblenden:'fade', wischen:'wipe', aufspringen:'pop'
+};
+export function requestedMotion(text,entrances) {
+  const effects = new Set();
+  for (const phrase of text.normalize('NFKC').toLowerCase().split(/[.!?;,\n]/)) {
+    const line = phrase.trim().replace(/\s+/g,' ');
+    // Keep instructions for individual slides available to the model.
+    if (/\b(?:slide|folie) \d|\b(?:first|last|opening|closing|erste\w*|letzte\w*) (?:slide|folie)|\b(?:except|außer)\b/.test(line)) continue;
+    if (/\b(?:without|no|skip|avoid) (?:any )?(?:motion|animations?)(?! on | for )\b|\b(?:ohne|keine?) (?:animation(?:en)?|bewegung)(?! auf | für )\b/.test(line))
+      return {still:true};
+    if (!all.test(line) || /\b(?:avoid|never|not|don['’]t|ohne|kein\w*|nicht|vermeide)\b/.test(line)) continue;
+    const match = line.match(/\b(?:use|apply|choose|nutze|verwende|wähle) (?:the |die )?(?:animation[: ]+)?[„“"']?([\p{L}]+|von beiden seiten)[“”"']?(?= (?:entrance|animation|on|for|throughout|across|auf|für|durchgehend|überall)|$)/u);
+    if (!match) continue;
+    const name = localizedEntrances[match[1]] || match[1];
+    if (entrances.includes(name)) effects.add(name);
+  }
+  return effects.size === 1 ? {animation:[...effects][0]} : {};
+}

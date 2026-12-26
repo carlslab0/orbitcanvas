@@ -255,8 +255,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       t('Next build ({0} of {1})',cursor+1,step.total);
   };
   el('delivery').onchange = () => {
-    const defaults = styleDesign(el('delivery').value,plan);
-    if (el('motion').value !== 'None') el('motion').value = defaults.motion;
+    if (el('motion').value !== 'None') el('motion').value = styleDesign(el('delivery').value).motion;
     render();
   };
   el('image-prompt').oninput = event => {
@@ -371,7 +370,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       el('layout').innerHTML = options(layouts.filter(name => !chartLayouts.includes(name) || plan.table));
       bindMarkup(el('layout'));
       el('theme').value = plan.theme;
-      el('motion').value = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'None' :
+      el('motion').value = plan.still || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'None' :
         request.savedMotion || styleDesign(request.presentationStyle,plan).motion;
       el('result').value = plan.outline;
       render(true);

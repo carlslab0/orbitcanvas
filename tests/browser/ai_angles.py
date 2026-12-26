@@ -104,6 +104,32 @@ def german(page):
     assert f'Where supported, focus on {focus}.' in prompt
 
 
+def check_motion(page):
+    page.emulate_media(reduced_motion='no-preference')
+    page.select_option('#ai-count', '3')
+    page.select_option('#ai-formats', 'zoom')
+    for instruction in ['No animations.', 'Use fade on every slide.']:
+        page.fill('#ai-text', 'A trip on the tram. ' + instruction)
+        page.click('#ai-next')
+        expect(page.locator('#ai-handoff')).to_be_visible()
+        page.fill('#ai-paste', 'Board | At the platform.\nSee | Outside the window.\nArrive | After dark.')
+        page.click('#ai-next')
+        expect(page.locator('#ai-review')).to_be_visible()
+        if instruction.startswith('No'):
+            expect(page.locator('#ai-motion')).to_have_value('None')
+            expect(page.locator('#ai-play')).to_be_disabled()
+            expect(page.locator('#ai-move')).to_have_value('cut')
+            page.select_option('#ai-motion', 'Subtle')
+            expect(page.locator('#ai-animation')).to_be_enabled()
+        else:
+            for index in range(3):
+                if index:
+                    page.click('#ai-forward')
+                expect(page.locator('#ai-animation')).to_have_value('fade')
+        page.click('#ai-back')
+        page.click('#ai-back')
+
+
 def exercise(browser, url):
     for locale, check in [('en-US', english), ('de-DE', german)]:
         with browser.new_context(locale=locale, service_workers='block', reduced_motion='reduce',
@@ -119,6 +145,8 @@ def exercise(browser, url):
             page.click('#ai-providers > summary')
             page.check('#ai-manual')
             check(page)
+            if locale == 'en-US':
+                check_motion(page)
             assert not mock.requests and not mock.auth and not mock.exchanges
             assert not mock.errors, mock.errors
             print('PASS', locale, 'story outline, angle changes and manual prompt')

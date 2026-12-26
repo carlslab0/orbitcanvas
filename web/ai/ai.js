@@ -20,7 +20,6 @@ import { historyButton, historyPanel, setupHistory } from './ai-history-ui.js';
 import { revisionPreflight, setupRevision } from './ai-revise.js';
 import { revisionOptions, setupRevisionOptions } from './ai-revision-options.js';
 import { revisionReview, setupRevisionReview } from './ai-revision-ui.js';
-import { stylePrompt } from './ai-presentation-style.js';
 import { setupAnimate, animateOptions, animateReview } from './ai-animate.js';
 import { imageProvider,imageModelSelect,imagePanel,imageReady,makeImage } from './ai-image.js';
 import { setupVisual, visualOptions, visualReview } from './ai-visual.js';
@@ -790,7 +789,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       }
       const prompt = task === 'animate' ? motion.prompt : task === 'visual' ? visualRequest.prompt :
         task === 'ask' ? askPrompt(request,device) : task === 'route' ? routePrompt(request) :
-        task === 'draft' ? (device ? [stylePrompt(request.presentationStyle),localContext(request),buildPrompt(request)].filter(Boolean).join('\n') :
+        task === 'draft' ? (device ? [localContext(request),buildPrompt(request)].filter(Boolean).join('\n') :
           storyPrompt(request)) : buildPrompt(request);
       remember(request);
       if (manual()) {

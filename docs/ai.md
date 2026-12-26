@@ -32,6 +32,8 @@ To skip the code exchange, choose **Use existing API key** or **Change provider 
 
 **Try the sample without credits.** Choose **AI → Create slides → Paste outline · Offline → Load sample**. Try **Gallery** and **Midnight**, then **Preview offline** to follow a fox on the last tram. Click the slide counter to see all five slides or [compare looks](#compare-looks). This path needs no sign-in or model, sends no AI requests and skips prompt history.
 
+Use **Back** from an offline preview to edit the source. When you select **Preview offline** again, matching slides keep their photos, notes and design changes. This draft stays in memory until you close the dialog.
+
 For your own offline draft, paste up to 12 slide titles, one per line. Indent details beneath each title. Start chapters with `#` and a space. The outline determines the slide count.
 
 ### Draft with AI
@@ -54,9 +56,9 @@ With OpenRouter, check **Slide images** before drafting. Pictures cost extra.
 - **Generate automatically** authorizes paid requests before prompt review for one draft only. Check the estimate on the draft button. The limit is **1 picture for 3 slides, 2 for 4–5 slides or 3 for 6–8 slides**. Chart data disables this option. If the returned slide count differs, Orbit warns you and skips automatic images. Even after correcting the count, you need to choose **Generate** to request pictures.
 - **Built-in artwork only** skips picture suggestions and uses editable Orbit graphics.
 
-### Review slides
-
 Orbit recognizes phrases such as “text only”, “no images” and “keine Bilder” in the brief and turns off automatic image requests. For a guaranteed choice regardless of wording, select **Built-in artwork only** before drafting.
+
+### Review slides
 
 Click an outline title or a thumbnail under the slide counter. Edit the outline, **Slide layout**, artwork, points and speaker notes locally. Check facts before applying.
 
@@ -73,6 +75,8 @@ Orbit resizes the photo to a JPEG on your device. Transparent areas become white
 ### Compare looks
 
 Open **Compare looks** to preview the selected slide locally without credits. Compare up to four styles under **Visual style** or eight palettes under **Color theme**. Orbit shows the choices that fit. Either choice applies to the whole draft. **This slide** changes only the selected slide, offering up to four arrangements depending on what fits.
+
+For a recurring illustration, try “Use the same fox on every slide, with different layouts.” This applies to Orbit’s built-in illustrations. Charts and photos keep their own content.
 
 **Remix deck** tries another arrangement while keeping text, notes and pictures. **Undo look** reverses remixes, comparison choices, visual style changes and applied saved looks.
 
@@ -91,6 +95,8 @@ Change **Presentation style** in review without regenerating. Under **Story path
 In **Zoom map**, moving a chapter break moves the automatic camera pullback. A camera move you set under **Speaker notes & camera** stays on that slide.
 
 With **Auto** or **Zoom map** and motion enabled, choose **Add close-ups** and check details to visit after their slides. **Pull back after each chapter** adds a wide view for chapters with at least two slides. Recheck fixed camera regions after moving frames.
+
+To specify an effect for the whole draft, try “Use fade on every slide” or “Nutze Überblenden auf jeder Folie.” “No animations” or “Keine Animationen” starts with **Motion → None**. You can still change this in review.
 
 Choose **Subtle** or **Cinematic** under **Motion**, then set **Motion pace**. Pick a slide’s camera move under **Speaker notes & camera**. Expand the timing summary below **Animation** to adjust entrance duration, camera travel and bend. **Smooth** adds a zoom-out setting. **Motion → None** removes entrances and uses cuts throughout.
 
