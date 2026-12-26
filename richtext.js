@@ -139,9 +139,75 @@ function format(runs, start, end, key, color) {
   return output;
 }
 
+// Keep prefixes as text so the same markers, nesting and numbers travel
+// through clipboard, audience HTML and editable PowerPoint. Remap emphasis
+// by prefix offsets rather than treating a multi-line edit as replacement.
+export function editList(draft, start, end, command) {
+  const { text } = draft;
+  const from = start ? text.lastIndexOf('\n', start - 1) + 1 : 0;
+  let pos = 0;
+  const lines = text.split('\n').map(line => {
+    const [prefix, indent, marker = ''] = /^([ \t]*)((?:•|-|\d+[.)])[ \t]+)?/.exec(line);
+    const selected = pos >= from && pos <= (start === end ? start : end - 1);
+    const entry = { pos, selected, prefix, indent, marker, content: line.slice(prefix.length) };
+    pos += line.length + 1;
+    return entry;
+  });
+  const targets = lines.filter(line => line.selected && (line.content || line.marker || start === end));
+  const numbered = command === 'numbers';
+  const remove = targets.every(line => numbered ? /^\d/.test(line.marker) : /^[•-]/.test(line.marker));
+  for (const line of targets) {
+    if (command === 'indent') line.indent = '    ' + line.indent;
+    else if (command === 'outdent') line.indent = line.indent.replace(/^(?:\t| {1,4})/, '');
+    else line.marker = remove ? '' : numbered ? '1. ' : '• ';
+  }
+  // Renumber only the touched list, restarting children after each parent.
+  const counters = new Map();
+  let active = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.marker) {
+      counters.clear();
+      active = false;
+      continue;
+    }
+    const depth = line.indent.replaceAll('\t', '    ').length;
+    for (const key of counters.keys()) if (key > depth) counters.delete(key);
+    active ||= line.selected || lines[i-1]?.selected;
+    if (/^\d/.test(line.marker)) {
+      const n = active ? (counters.get(depth) || 0) + 1 : parseInt(line.marker, 10);
+      counters.set(depth, n);
+      if (active) line.marker = n + '. ';
+    }
+  }
+  const offsets = [];
+  let delta = 0;
+  draft.text = lines.map(line => {
+    const next = line.indent + line.marker;
+    delta += next.length - line.prefix.length;
+    offsets.push({ pos: line.pos, content: line.pos + line.prefix.length, delta });
+    return next + line.content;
+  }).join('\n');
+  function remap(index) {
+    let lo = 0, hi = offsets.length;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (offsets[mid].pos <= index) lo = mid;
+      else hi = mid;
+    }
+    const row = offsets[lo];
+    return Math.max(index, row.content) + row.delta;
+  }
+  const runs = [];
+  for (const run of draft.runs || []) append(runs, remap(run.start), remap(run.end), run);
+  storeRuns(draft, runs);
+  return [remap(start), remap(end)];
+}
+
 // Both the inspector and the free canvas edit a draft. Canvas changes commit
 // together on blur, so Escape can discard the entire edit, including marks.
 export function bindRichText({ item, input, mutate, notify, inline = false, onCancel, preview }) {
+  input.dir = 'auto';
   // A textarea can lose its first newline when parsed from HTML.
   input.value = item.text;
   const panel = document.createElement('div');
@@ -158,6 +224,12 @@ export function bindRichText({ item, input, mutate, notify, inline = false, onCa
           <path d="M3 5V3h14v2M10 3v12M7 15h5M3 17 17 3"/>
         </svg>
       </button>
+    </div>
+    <div role="group" class="list-tools" aria-label="Format selected lines">
+      <button type="button" id="${prefix}-bullets" aria-label="Bulleted list" title="Bulleted list">• ≡</button>
+      <button type="button" id="${prefix}-numbers" aria-label="Numbered list" title="Numbered list">1. ≡</button>
+      <button type="button" id="${prefix}-outdent" aria-label="Decrease indent" title="Decrease indent">← ≡</button>
+      <button type="button" id="${prefix}-indent" aria-label="Increase indent" title="Increase indent">→ ≡</button>
     </div>`;
   const control = key => panel.querySelector('#' + prefix + '-' + key);
   const color = control('color');
@@ -276,6 +348,20 @@ export function bindRichText({ item, input, mutate, notify, inline = false, onCa
   for (const key of [...marks, 'clear']) {
     control(key).onmousedown = event => event.preventDefault();
     control(key).onclick = () => apply(key);
+  }
+  for (const command of ['bullets', 'numbers', 'indent', 'outdent']) {
+    control(command).onmousedown = event => event.preventDefault();
+    control(command).onclick = () => {
+      updateDraft();
+      const { start, end } = selection();
+      const range = editList(draft, start, end, command);
+      input.value = draft.text;
+      if (!inline) commit();
+      else preview?.(draft);
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(...range);
+      refresh();
+    };
   }
   color.onchange = () => apply('color');
   refresh();

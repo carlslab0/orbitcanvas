@@ -1,3 +1,4 @@
+import { clearConversion, rememberConversion } from './conversion.js';
 import { openVersions } from './versions.js';
 import { editTrail } from './trail.js';
 import { openFinder } from './finder.js';
@@ -6,6 +7,8 @@ import { openStoryboard } from './storyboard.js';
 import { setupEditorViews } from './views.js';
 import { editPhoto, photoMarkup } from './photo.js';
 import { editHeadings, editHeadingText, headingMarkup, headingInspector, headingNames } from './headings.js';
+import { openLayouts, planLayout, layoutDefaults, seedLayout, placeInLayout } from './layouts.js';
+import { FRAME_LAYOUTS } from './model.js';
 import { openBackdrop } from './backdrop.js';
 import { setupStyles, styleFontStack } from './stylesets.js';
 import { installLayers } from './layers.js';
@@ -389,9 +392,15 @@ function addArrangeControls(frame) {
     const edit = document.createElement('button');
     edit.id = 'edit-chart';
     edit.className = 'primary-button';
-    edit.textContent = 'Edit chart';
+    const table = frame.items.some(i => i.groupId === groupId && i.id.startsWith('plot-card-') && i.text === 'Table chart');
+    edit.textContent = table ? 'Edit table' : 'Edit chart';
     edit.onclick = () => charts.open(frame, groupId);
-    group.prepend(edit);
+    const reuse = document.createElement('button');
+    reuse.id = 'reuse-chart';
+    reuse.className = 'secondary-button';
+    reuse.textContent = table ? 'Create linked chart' : 'Reuse data in a new view';
+    reuse.onclick = () => charts.open(frame, groupId, true);
+    group.prepend(edit, reuse);
   }
   if (!remotePage) {
     group.insertAdjacentHTML('beforeend', actionButton('save-to-collection', 'template', 'Save to collection'));
@@ -825,7 +834,7 @@ function itemMarkup(item, editing) {
     (item.valign && item.valign !== 'top' ? 'align-content:' + (item.valign === 'middle' ? 'center;' : 'end;') : '') +
     (item.fontSize ? 'font-size:' + px(item.fontSize) + ';' : '') +
     (item.weight ? 'font-weight:' + item.weight + ';' : '') +
-    'letter-spacing:' + px(item.spacing ?? 0) + ';text-align:' + (item.align ?? 'left');
+    'letter-spacing:' + px(item.spacing ?? 0) + ';text-align:' + (item.align ?? 'start');
   const color = item.type === 'text' ? 'color' : item.type === 'arrow' ? '--arrow-color' :
     item.type === 'drawing' ? '--drawing-fill' : 'background-color';
   const geometry = (item.rotation ? 'transform:rotate(' + item.rotation + 'deg);' : '') +
@@ -842,6 +851,7 @@ function itemMarkup(item, editing) {
   return `<div class="frame-item item-${item.type}${selected ? ' selected' : ''}" data-item-id="${item.id}" ${item.groupId ? 'data-group-id="' + escapeHtml(item.groupId) + '"' : ''} ${link} ${accessible}
     ${item.type === 'drawing' ? `data-variant="${escapeHtml(item.variant || '')}"` : ''}
     ${item.type === 'arrow' ? `data-direction="${item.direction}"` : ''}
+    ${item.type === 'text' ? 'dir="auto"' : ''}
     style="left:${px(item.x)};top:${px(item.y)};width:${px(item.w)};height:${px(item.h)};${color}:${item.type === 'image' && item.src ? 'transparent' : item.color};${geometry}${typography}">${content}</div>`;
 }
 
@@ -1549,6 +1559,7 @@ function renderFrameSelection() {
     ${actionButton('frame-wide', 'plus', 'Add zoom-out stop')}
     ${actionButton('frame-copy-set', 'copy', 'Duplicate with story')}
     ${actionButton('frame-set-focus', 'fit', 'Fit selection')}
+    ${actionButton('change-layout', 'layout', 'Change layout')}
     ${actionButton('frame-background', 'palette', 'Background')}
     <p class="inspector-hint">Drag the selected frames to move them together. Shift-click or use Multi to change the selection.</p>
     </div><div class="field-group"><h3>Align frames</h3><div class="arrange">${buttons(align)}</div></div>
@@ -1559,6 +1570,7 @@ function renderFrameSelection() {
   });
   byId('frame-background').onclick = () => editBackdrop('frames');
   byId('frame-set-clear').onclick = () => setSelection();
+  byId('change-layout').onclick = () => layoutGallery(false);
   byId('frame-set-focus').onclick = () => focusFrame(frameBounds(frames));
   byId('frame-copy-set').onclick = duplicateFrameSet;
   byId('frame-wide').onclick = () => {
@@ -1689,6 +1701,7 @@ function renderInspector() {
       ${field('Title', 'frame-title', frame.title)}
       ${field('Subtitle', 'frame-subtitle', frame.subtitle, { multiline: true })}
       ${actionButton('edit-headings', 'text', 'Move and style headings')}
+      ${actionButton('change-layout', 'layout', 'Change layout')}
     </div>
     <div class="field-group"><h3>Appearance</h3>
       ${actionButton('frame-background', 'palette', frame.backdrop ? 'Edit background' : 'Background')}
@@ -1727,6 +1740,7 @@ function renderInspector() {
   bindGeometry(frame, 48);
   byId('frame-background').onclick = () => editBackdrop('frames');
   byId('edit-headings').onclick = () => changeHeadings(frame);
+  byId('change-layout').onclick = () => layoutGallery(false);
   inspector.querySelectorAll('[data-theme]').forEach((button) => {
     button.onclick = () => {
       if (frame.backdrop || button.dataset.theme !== frame.theme) mutate(() => {
@@ -1867,18 +1881,52 @@ function renderMinimap() {
     </span><span class="minimap-caption">${icon('map')} Overview</span>`;
 }
 
-function addFrame(layout) {
-  drawing.cancel();
-  const template = ['compare', 'process'].includes(layout);
-  setTool('select');
+function frameForLayout(id) {
   const bounds = boundsForFrames(deck.frames);
   const frame = newFrame({
-    title: template ? (layout === 'compare' ? 'Compare' : 'Our process') : `Frame ${regularFrames().length + 1}`,
+    title: `Frame ${regularFrames().length + 1}`,
     x: deck.frames.length ? bounds.x + bounds.w + 80 : -280,
     y: deck.frames.length ? bounds.y + 48 : -160,
   });
-  if (template) frame.items = layoutItems(layout);
-  placeFrame(frame);
+  return id ? seedLayout(frame, id, layoutItems) : frame;
+}
+
+function layoutGallery(add) {
+  const sessionDeck = deck;
+  const selected = frameSet.size ? frameSelection() :
+    selectedFrame() && !selectedFrame().free ? [selectedFrame()] : [];
+  openLayouts({
+    frames:regularFrames(), selected, add, make:frameForLayout, icon,
+    render(frame) {
+      return `<article class="frame theme-${frame.theme}${frame.illustration && !frame.backdrop ? ' illustrated' : ''}"
+        style="width:${px(frame.w)};height:${px(frame.h)};${backdropStyle(frame.backdrop)}">
+        <div class="frame-content">${artMarkup(!frame.backdrop && frame.illustration)}
+        ${headingMarkup(frame,escapeHtml)}${frame.items.map(item => itemMarkup(item,false)).join('')}</div></article>`;
+    },
+    apply(frames, inserting) {
+      if (deck !== sessionDeck) return 'Project changed. Reopen the gallery.';
+      const updates = new Map(frames.map(f => [f.id,f]));
+      const next = inserting ? [...deck.frames,...frames] : deck.frames.map(f => updates.get(f.id) || f);
+      if (new Blob([JSON.stringify({...deck,frames:next},null,2)]).size > 25*1024*1024-512)
+        return 'This exceeds 25 MB. Choose fewer frames or a smaller logo.';
+      drawing.cancel();
+      if (inserting) {
+        setTool('select');
+        placeFrame(frames[0]);
+      } else mutate(() => { deck.frames = next; });
+    },
+  });
+}
+
+function addFrame(layout) {
+  if (layout === 'gallery' || layout === 'change') return layoutGallery(layout === 'gallery');
+  drawing.cancel();
+  setTool('select');
+  const id = typeof layout === 'string' && Object.hasOwn(FRAME_LAYOUTS,layout) ? layout : undefined;
+  const frame = frameForLayout(id);
+  if (!id) return placeFrame(frame);
+  const defaults = layoutDefaults(id,[selectedFrame(),...regularFrames()].filter(Boolean));
+  placeFrame(planLayout(frame,defaults).frame);
 }
 
 function placeFrame(frame) {
@@ -1999,7 +2047,7 @@ function addItem(type, properties = {}) {
   item.h = Math.min(item.h, frame.h);
   item.x = clamp(item.x, 0, frame.w - item.w);
   item.y = clamp(item.y, 0, frame.h - item.h);
-  if (properties.x == null && properties.y == null) suggestPlacement(frame, item, frameObstacles(frame));
+  if (properties.x == null && properties.y == null && !placeInLayout(frame,item)) suggestPlacement(frame, item, frameObstacles(frame));
   mutate(() => {
     frame.items.push(item);
     selectedStoryId = undefined;
@@ -2524,9 +2572,11 @@ async function exportPresentation(format, options = {}) {
       const { exportSlides } = await import('./exports.js');
       const { plan, hidePath, scale = 1 } = options;
       const name = format === 'png' ? title + '-' + (plan[0].index + 1) : title;
-      await exportSlides(format, staticSlides(snapshot, plan, hidePath), name, { scale });
+      const reports = await exportSlides(format, staticSlides(snapshot, plan, hidePath), name,
+        { scale, fixedSlides: options.fixedSlides });
+      if (reports?.length) rememberConversion('export', reports);
     }
-    notify('Export ready');
+    notify(format.startsWith('pptx') ? 'Export ready · File → Last PowerPoint report' : 'Export ready');
     return true;
   } catch (error) {
     if (options.snapshot) throw error;
@@ -2766,6 +2816,7 @@ document.addEventListener('focusin', event => {
 byId('menu-search').onclick = findTools;
 
 function loadProject(nextDeck, initial = true) {
+  if (initial) clearConversion();
   if (initial) { editorViews.reset(); slideVisit = undefined; }
   byId('welcome').hidden = true;
   frameSet.clear();
@@ -2792,6 +2843,7 @@ function loadProject(nextDeck, initial = true) {
 }
 
 function replaceDeck(nextDeck) {
+  clearConversion();
   if (remotePage) return;
   if (library) {
     openMenu(false);
@@ -3050,7 +3102,7 @@ byId('deck-name').addEventListener('change', (event) => {
   event.target.value = title;
 });
 byId('deck-name').addEventListener('keydown', (event) => {
-  if (event.key === 'Enter') event.target.blur();
+  if (!event.isComposing && event.keyCode !== 229 && event.key === 'Enter') event.target.blur();
 });
 
 fileToggle.onclick = () => openMenu(projectMenu.hidden);
@@ -3086,6 +3138,7 @@ byId('import-file').onchange = async (event) => {
 };
 
 byId('add-frame').onclick = addFrame;
+byId('layout-gallery').onclick = () => layoutGallery(true);
 byId('new-frame').onclick = addFrame;
 byId('add-text').onclick = () => addItem('text');
 byId('add-shape').onclick = () => addItem('shape');
@@ -3344,6 +3397,7 @@ function planChapters({ fresh = false, existing = false, pages, title } = {}) {
           });
           focusFrame(boundsForFrames([...hubs, ...frames]));
         }
+        if (pages) rememberConversion('import', pages);
         notify('Chapters ready. Select an overview card during playback to jump.');
       },
     });
@@ -3357,7 +3411,6 @@ byId('import-pptx').onclick = () => {
   byId('ppt-file').click();
 };
 byId('ppt-cancel').onclick = () => byId('ppt-import').close();
-byId('ppt-import').onclose = () => { byId('ppt-import').querySelector('form').onsubmit = null; };
 byId('welcome-file').onchange = byId('ppt-file').onchange = async event => {
   const fresh = event.target.id === 'welcome-file';
   const file = event.target.files[0];
@@ -3380,8 +3433,9 @@ byId('welcome-file').onchange = byId('ppt-file').onchange = async event => {
         target.story = pageStops(pages, target.frames);
         if (await replaceDeck(target) === false) return;
       } else insertPages(pages);
+      rememberConversion('import', pages);
       const skipped = pages.reduce((total, page) => total + page.skipped, 0);
-      notify('Added ' + pages.length + ' slides' + (skipped ? ' · Skipped ' + skipped + ' unsupported objects' : ''));
+      notify('Added ' + pages.length + ' slides' + (skipped ? ' · Skipped ' + skipped + ' unsupported objects' : '') + ' · File → Last PowerPoint report');
     });
   } catch (error) { notify(error.message); }
 };
@@ -3481,7 +3535,7 @@ const charts = setupCharts({
     chooseItems(items);
     render();
   },
-  updateChart(frame, groupId, items) {
+  updateChart(frame, groupId, items, linked) {
     const first = frame.items.findIndex(item => item.groupId === groupId);
     if (!deck.frames.includes(frame) || first === -1) return notify('Chart changed. Please select it again.');
     mutate(() => {
@@ -3494,6 +3548,11 @@ const charts = setupCharts({
       }
       frame.items = frame.items.filter(item => item.groupId !== groupId);
       frame.items.splice(first, 0, ...items);
+      for (const change of linked) {
+        const index = change.frame.items.findIndex(item => item.groupId === change.groupId);
+        change.frame.items = change.frame.items.filter(item => item.groupId !== change.groupId);
+        change.frame.items.splice(index, 0, ...change.items);
+      }
       selectedFrameId = frame.id;
       selectedStoryId = selectedConnectionId = undefined;
       chooseItems(items);
@@ -4123,6 +4182,7 @@ document.addEventListener('click', (event) => {
   if (!event.target.closest('.project-menu')) openMenu(false);
 });
 document.addEventListener('keydown', (event) => {
+  if (event.isComposing || event.keyCode === 229) return;
   if (viewerOnly || document.querySelector('dialog[open]:not(#presentation)')) return;
   if (event.target.closest('audio,video,input,select,textarea,[contenteditable]') && presentation.open) return;
   if (presentation.open) {

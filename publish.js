@@ -63,6 +63,7 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
           <label id="export-range-group" hidden>Stop numbers<input id="export-range" placeholder="1, 3-5, 2" autocomplete="off"></label>
           <label class="out-check"><input id="export-build" type="checkbox"> Add a slide for each reveal</label>
         </div>
+        <label class="out-check" hidden><input id="export-fixed" type="checkbox"> Save this preview as a fixed picture</label>
         <div id="export-video" hidden>
           <label>Hold each view<select id="export-seconds">
             <option value="1">1 second</option><option value="2">2 seconds</option>
@@ -96,6 +97,13 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
   const build = el('build'), moment = el('moment'), path = el('path');
   const preview = el('preview'), save = el('save'), message = el('message');
   let pages = [], position = 0, busy = false;
+  const fixed = el('fixed'), pictures = new Set();
+  const keyOf = page => page.index + '/' + (page.cursor ?? 'all');
+  fixed.onchange = () => {
+    const key = keyOf(pages[position]);
+    if (fixed.checked) pictures.add(key);
+    else pictures.delete(key);
+  };
   const current = index;
   const seconds = () => Number(el('seconds').value);
   let recording, capability = null;
@@ -146,6 +154,8 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
 
   function show() {
     const chosen = pages[position];
+    fixed.parentElement.hidden = format.value !== 'pptx-editable' || !chosen;
+    fixed.checked = !!chosen && pictures.has(keyOf(chosen));
     const isPng = format.value === 'png';
     if (chosen) index = chosen.index;
     const cursor = chosen?.cursor;
@@ -290,6 +300,7 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
       const image = format.value === 'png';
       const plan = image ? [{ index, cursor: moment.value === '' ? undefined : Number(moment.value) }] : pages;
       const success = await exportPresentation(format.value, {
+        fixedSlides: plan.map(page => pictures.has(keyOf(page))),
         ...videoOptions, snapshot: { ...snapshot }, plan, hidePath: !path.checked, scale: Number(el('scale').value),
       });
       if (success) dialog.close();

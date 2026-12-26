@@ -15,6 +15,8 @@ COMMON = {
     'Shapes': ['shapes-tool'], 'Layers': ['layers-tab'], 'Present': ['present'],
 }
 DESKTOP = {
+    'Slides': ['view-slides'], 'Layout gallery': ['layout-gallery'],
+    'Chapter planner': ['file-toggle', 'paste-outline'], 'Audience preview': ['check-now', 'preview-audience'],
     'Presenter': ['present', 'presenter-toggle'], 'Board': ['board-shortcut'],
     'Keyboard': ['show-shortcuts'], 'Styles': ['file-toggle', 'deck-styles'],
     'MCP workspace': ['file-toggle', 'mcp-workspace'],

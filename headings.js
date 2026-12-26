@@ -1,4 +1,5 @@
 import { headingObjects, normalizeHeading, FONT_FAMILIES } from './model.js';
+import { inheritedHeading } from './layouts.js';
 
 const fields = ['eyebrow','title','subtitle'];
 const names = { title:'Title', subtitle:'Subtitle', eyebrow:'Small heading' };
@@ -27,10 +28,10 @@ export function headingMarkup(frame, escapeHtml, selectedId) {
   return headingObjects(frame).map(({ field, role, id, text }) => {
     if (!text && field !== 'title') return '';
     const tag = tags[field];
-    const style = headingStyle(frame.headings?.[field]);
+    const style = headingStyle({...inheritedHeading(frame,field), ...frame.headings?.[field]});
     return '<'+tag+' class="' + classes[field] + (selectedId === id ? ' selected' : '') +
       '" data-heading="' + field + '" data-heading-id="' + escapeHtml(id) +
-      '" data-heading-role="' + role + '" style="' + style + '">' + escapeHtml(text) + '</'+tag+'>';
+      '" data-heading-role="' + role + '" dir="auto" style="' + style + '">' + escapeHtml(text) + '</'+tag+'>';
   }).join('');
 }
 
@@ -39,6 +40,7 @@ export function headingMarkup(frame, escapeHtml, selectedId) {
 export function editHeadingText(node, heading, preview, finish) {
   const input = document.createElement('textarea');
   input.id = 'inline-heading';
+  input.dir = 'auto';
   input.setAttribute('aria-label', 'Edit ' + names[heading.field].toLowerCase());
   input.maxLength = heading.field === 'subtitle' ? 500 : 160;
   input.value = heading.text;
@@ -111,7 +113,8 @@ export function headingInspector({ inspector, frame, heading, node, mutate, edit
   el('font').onchange = e => patch({ fontFamily: e.target.value }, 'font');
   el('size').value = current.size ?? (css ? Math.round(parseFloat(css.fontSize)) : '');
   el('size').onchange = e => patch({ size: e.target.valueAsNumber }, 'size');
-  el('align').value = current.align || 'left';
+  el('align').value = current.align || inheritedHeading(frame,field).align || 'left';
+  if (frame.layout) el('font').options[0].text = 'Layout font';
   el('align').onchange = e => patch({ align: e.target.value }, 'align');
   const rgb = css?.color.match(/\d+/g);
   if (rgb?.length >= 3) el('color').value = '#' + rgb.slice(0,3).map(v => Number(v).toString(16).padStart(2,'0')).join('');
@@ -212,7 +215,7 @@ export function editHeadings({ source, frame, field='title', icon, apply }) {
       const node = nodes[key];
       node.textContent = draft[key];
       node.hidden = !draft[key];
-      node.style.cssText = headingStyle(draft.headings[key]);
+      node.style.cssText = headingStyle({...inheritedHeading(frame,key), ...draft.headings[key]});
       node.classList.toggle('hd-chosen',key === field);
     }
     const node = nodes[field];
@@ -237,6 +240,7 @@ export function editHeadings({ source, frame, field='title', icon, apply }) {
   function controls() {
     const style = getComputedStyle(nodes[field]);
     el('font').value = draft.headings[field]?.fontFamily || '';
+    if (frame.layout) el('font').options[0].text = 'Layout font';
     el('size').value = Math.round(parseFloat(style.fontSize));
     el('bold').setAttribute('aria-pressed', Number(style.fontWeight)>=600);
     el('italic').setAttribute('aria-pressed', style.fontStyle==='italic');

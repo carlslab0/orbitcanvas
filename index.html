@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="./chapters.css">
   <link rel="stylesheet" href="./templates.css">
   <link rel="stylesheet" href="./creative.css">
+  <link rel="stylesheet" href="./conversion.css">
   <link rel="stylesheet" href="./workspace.css">
   <link rel="stylesheet" href="./collection.css">
   <link rel="stylesheet" href="./stylesets.css">
@@ -28,6 +29,7 @@
   <link rel="stylesheet" href="./views.css">
   <link rel="stylesheet" href="./photo.css">
   <link rel="stylesheet" href="./headings.css">
+  <link rel="stylesheet" href="./layouts.css">
   <link rel="stylesheet" href="./versions.css">
   <link rel="stylesheet" href="./backdrop.css">
   <link rel="stylesheet" href="./navigator.css">
@@ -90,7 +92,7 @@
     <div class="brand"><span class="brand-icon"><svg class="icon"><use href="#i-orbit"/></svg></span><strong>Orbit</strong></div>
     <div class="header-divider"></div>
     <div class="project-menu">
-      <input id="deck-name" disabled class="deck-name" aria-label="Presentation name" maxlength="160" spellcheck="false">
+      <input id="deck-name" dir="auto" disabled class="deck-name" aria-label="Presentation name" maxlength="160" spellcheck="false">
       <button id="file-toggle" disabled class="icon-button file-toggle" aria-label="File and project menu" aria-controls="file-menu" aria-expanded="false" title="Project menu"><span class="file-label">File</span><svg class="icon"><use href="#i-chevron-down"/></svg></button>
       <div id="file-menu" class="file-menu" role="group" aria-label="Project actions" hidden>
         <div class="project-quick">
@@ -106,6 +108,7 @@
             <button id="open-sample"><svg class="icon"><use href="#i-orbit"/></svg>Open sample deck</button>
             <button id="import-deck"><svg class="icon"><use href="#i-upload"/></svg>Import .orbit.json</button>
             <button id="import-pptx"><svg class="icon"><use href="#i-upload"/></svg>Insert PowerPoint slides</button>
+            <button id="ppt-report" hidden><svg class="icon"><use href="#i-check"/></svg>Last PowerPoint report</button>
             <button id="paste-outline"><svg class="icon"><use href="#i-text"/></svg>Paste outline</button>
           </section>
           <section aria-label="Workspace"><h2>Workspace</h2>
@@ -167,6 +170,7 @@
     <div class="toolbar-group">
       <button id="free-canvas" class="toolbar-button" aria-pressed="false" aria-label="Free canvas" title="Place objects anywhere"><svg class="icon"><use href="#i-orbit"/></svg><span>Free<span class="wide-name"> canvas</span></span></button>
       <button id="add-frame" class="toolbar-button" title="Add frame (F)"><svg class="icon"><use href="#i-frame"/></svg><span>Frame</span></button>
+      <button id="layout-gallery" class="toolbar-button" title="Layout gallery" aria-label="Layout gallery" aria-haspopup="dialog"><svg class="icon"><use href="#i-chevron-down"/></svg></button>
       <button id="topics-tool" class="toolbar-button" title="Add topic or subtopic" aria-label="Topic"><svg class="icon"><use href="#i-topic"/></svg><span>Topic</span></button>
       <button id="add-text" class="toolbar-button" title="Add text (T)"><svg class="icon"><use href="#i-text"/></svg><span>Text</span></button>
       <button id="add-shape" class="toolbar-button" title="Add shape"><svg class="icon"><use href="#i-shape"/></svg><span>Shape</span></button>
@@ -174,7 +178,7 @@
       <button id="add-arrow" class="toolbar-button" aria-label="Add arrow" title="Add arrow"><svg class="icon"><use href="#i-arrow-right"/></svg><span>Arrow</span></button>
       <button id="draw-tool" class="toolbar-button" title="Draw with a pen, finger or mouse (D)" aria-label="Draw"><svg class="icon"><use href="#i-draw"/></svg><span>Draw</span></button>
       <button id="add-image" class="toolbar-button" title="Add image"><svg class="icon"><use href="#i-image"/></svg><span>Image</span></button>
-      <button id="chart-tool" class="toolbar-button" title="Insert an editable chart" aria-label="Chart"><svg class="icon"><use href="#i-chart"/></svg><span>Chart</span></button>
+      <button id="chart-tool" class="toolbar-button" title="Insert an editable chart or table" aria-label="Chart or table"><svg class="icon"><use href="#i-chart"/></svg><span>Chart</span></button>
       <button id="media-tool" class="toolbar-button" title="Insert video, audio or PDF" aria-label="Media"><svg class="icon"><use href="#i-media"/></svg><span>Media</span></button>
     </div>
     <div class="toolbar-divider"></div>
@@ -206,6 +210,8 @@
         <label id="slide-layout-label"><svg class="icon"><use href="#i-plus"/></svg>Layout<svg class="icon"><use href="#i-chevron-down"/></svg>
           <select id="slide-layout" aria-label="New slide from layout" title="New slide from layout">
             <option value="" disabled selected>New slide from layout</option>
+            <option value="gallery">Layout gallery…</option><option value="change">Change layout…</option>
+            <option value="cover">Title</option><option value="article">Title and text</option><option value="split">Text and photo</option>
             <option value="blank">Blank</option><option value="compare">Compare</option><option value="process">Process</option>
           </select>
         </label>
@@ -271,7 +277,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.35.0-browser-studio.2</span>
+    <span class="build-version">v0.35.0-browser-studio.3</span>
     <span id="mobile-save" role="status"></span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>
@@ -339,6 +345,8 @@
       <p role="status"></p>
       <label class="field-label">Slides in order<input id="ppt-range" placeholder="1, 3-5" required></label>
       <p>Choose up to 24 slides. Review fonts, editable objects and omissions, or replace individual slides with PNG or JPEG files. Charts and media may be lost.</p>
+      <button id="ppt-review-button" type="button" disabled>Review conversion</button>
+      <div id="ppt-review" class="ppt-review" hidden></div>
       <label><input id="ppt-chapters" type="checkbox">Plan chapters before inserting</label>
       <button class="primary-button" id="ppt-add" type="submit">Insert slides</button>
     </form>

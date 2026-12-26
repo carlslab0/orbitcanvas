@@ -160,6 +160,80 @@ function audiencePreview({ steps, html, surface }, active, icon) {
   show();
 }
 
+// Probe embedded sources only. A successful metadata read alone cannot establish
+// that a video frame decodes. Avoid starting playback or issuing remote requests.
+function decodeLocal(kind, src, signal) {
+  return new Promise(resolve => {
+    const node = document.createElement(kind === 'image' ? 'img' : kind);
+    const timeout = setTimeout(() => finish(false), 6000);
+    const abort = () => finish(false);
+    function finish(ok) {
+      clearTimeout(timeout);
+      signal.removeEventListener('abort', abort);
+      node.onerror = node.onload = node.onloadeddata = null;
+      node.removeAttribute('src');
+      if (kind !== 'image') node.load();
+      resolve(ok);
+    }
+    if (signal.aborted) return finish(false);
+    signal.addEventListener('abort', abort, {once:true});
+    node.onerror = () => finish(false);
+    if (kind === 'image') node.onload = () => finish(node.naturalWidth > 0);
+    else {
+      node.preload = 'auto';
+      node.muted = true;
+      node.onloadeddata = () => finish(kind !== 'video' || node.videoWidth > 0);
+    }
+    node.src = src;
+  });
+}
+
+async function localResources(deck, signal) {
+  const media = new Map(), fonts = new Map(), failures = [];
+  let external = 0, missing = 0;
+  const addFont = (name, where) => {
+    if (name && name !== 'system-ui' && !fonts.has(name)) fonts.set(name, where);
+  };
+  function addMedia(kind, src, where) {
+    if (!src) missing++;
+    else if (!src.startsWith('data:')) external++;
+    else if (!media.has(src)) media.set(src, {kind, where});
+  }
+  if (deck.backdrop?.src) addMedia('image', deck.backdrop.src, {name:'Canvas background'});
+  for (const frame of deck.frames) {
+    const where = {frame, name:frame.free ? 'Free canvas' : frame.title || 'Untitled frame'};
+    if (frame.backdrop?.src) addMedia('image', frame.backdrop.src, where);
+    addFont(frame.layout?.fontFamily, where);
+    for (const heading of Object.values(frame.headings || {})) addFont(heading.fontFamily, where);
+    for (const item of frame.items) {
+      const target = {...where, item};
+      addFont(item.fontFamily, target);
+      if (['image','audio','video'].includes(item.type)) addMedia(item.type, item.src, target);
+    }
+  }
+  // Only test families explicitly requested by the author. Never enumerate
+  // installed fonts, register the probe with the document or store results.
+  for (const [family, where] of fonts) {
+    if (signal.aborted) return;
+    try { await new FontFace('OrbitCheck', 'local(' + JSON.stringify(family) + ')').load(); }
+    catch {
+      failures.push({...where, problem:'Check font · ' + family,
+        advice:'This browser could not confirm the local font. Review line breaks or use System.'});
+    }
+  }
+  const queue = media.entries();
+  async function next() {
+    for (const [src, {kind, where}] of queue) {
+      if (signal.aborted) return;
+      if (!await decodeLocal(kind, src, signal)) failures.push({...where,
+        problem:'Check embedded ' + kind,
+        advice:'This browser could not decode the start of this file. Test it here or replace it before presenting.'});
+    }
+  }
+  await Promise.all([next(),next()]);
+  return {failures, external, missing, count:media.size};
+}
+
 export function openChecks({deck, world, title, inspect, icon, snapshot, active}) {
   const { groups, stops, playable } = checkPresentation(deck, world, title);
   const dialog = document.createElement('dialog');
@@ -170,6 +244,7 @@ export function openChecks({deck, world, title, inspect, icon, snapshot, active}
     <h2 id="checks-heading">${icon('check')} Check presentation</h2>
     <button class="icon-button" aria-label="Close">${icon('close')}</button></div>
     <div class="checks-summary"></div>
+    <div class="checks-resources" role="status">Checking local fonts and media…</div>
     <div class="checks-filter" role="group" aria-label="Filter results"></div>
     <div class="checks-list" tabindex="0" aria-label="Results"></div>
     <div class="checks-foot"><span>Checks run on this device. Reopen after editing to check again.</span>
@@ -179,8 +254,10 @@ export function openChecks({deck, world, title, inspect, icon, snapshot, active}
     (groups[0].length ? 'Fix playback issues before presenting.' : 'No blocking issues found.');
   const filters = dialog.querySelector('.checks-filter');
   const list = dialog.querySelector('.checks-list');
-  const all = groups.flat();
+  const rowsByTile = new WeakMap();
+  let all = groups.flat(), selected = 0;
   function filter(index) {
+    selected = index;
     for (const [i, button] of Array.from(filters.children).entries()) button.setAttribute('aria-pressed',String(i===index));
     list.replaceChildren();
     list.scrollTop = 0;
@@ -199,6 +276,7 @@ export function openChecks({deck, world, title, inspect, icon, snapshot, active}
         const level = index ? index-1 : count <= groups[0].length ? 0 : count <= groups[0].length+groups[1].length ? 1 : 2;
         const canOpen = row.stop || row.frame;
         const tile = document.createElement(canOpen?'button':'div');
+        rowsByTile.set(tile, row);
         tile.className = 'checks-row';
         tile.dataset.level = level;
         tile.innerHTML = '<span class="checks-level"></span><span class="checks-detail"><strong></strong><span></span><small></small></span>';
@@ -240,6 +318,36 @@ export function openChecks({deck, world, title, inspect, icon, snapshot, active}
   preview.onclick = () => audiencePreview(snapshot(), active, icon);
   document.body.append(dialog);
   dialog.querySelector('.icon-button').onclick = () => dialog.close();
-  dialog.onclose = () => dialog.remove();
+  const controller = new AbortController();
+  dialog.onclose = () => { controller.abort(); dialog.remove(); };
   dialog.showModal();
+  const resources = dialog.querySelector('.checks-resources');
+  localResources(deck, controller.signal).then(result => {
+    if (!dialog.open || !result) return;
+    const { failures, external, missing, count } = result;
+    const problems = failures.length + external + missing;
+    resources.textContent = problems
+      ? 'Offline playback needs review · ' + problems + (problems === 1 ? ' issue' : ' issues')
+      : 'Local fonts and media checked' + (count ? ' · ' + count + ' embedded' : '') + ' · Rehearse on this device';
+    if (!failures.length) return;
+    groups[1].push(...failures);
+    all = groups.flat();
+    for (const i of [0,2]) {
+      const button = filters.children[i];
+      button.disabled = false;
+      button.textContent = (i ? labels[1] : 'All') + ' ' + (i ? groups[1] : all).length;
+    }
+    // Keep keyboard focus, scroll and any already expanded result pages.
+    if (selected === 0 || selected === 2) {
+      const focused = rowsByTile.get(document.activeElement);
+      const index = (selected ? groups[1] : all).indexOf(focused);
+      const scroll = list.scrollTop, length = list.children.length;
+      filter(selected);
+      while (list.children.length < Math.max(length, index + 2) && list.lastElementChild?.matches('.secondary-button')) {
+        list.lastElementChild.click();
+      }
+      if (index >= 0) list.children[index]?.focus({preventScroll:true});
+      list.scrollTop = scroll;
+    }
+  }).catch(() => { resources.textContent = 'Local playback unconfirmed · Rehearse on this device'; });
 }

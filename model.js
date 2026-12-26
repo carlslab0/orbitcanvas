@@ -26,6 +26,7 @@ const ITEM_DEFAULTS = {
 export const ARROW_DIRECTIONS = ['right', 'down', 'left', 'up'];
 
 export const FONT_FAMILIES = ['system-ui', 'Georgia', 'Verdana', 'Arial', 'Courier New', 'Trebuchet MS', 'Times New Roman'];
+export const FRAME_LAYOUTS = { cover:'Title', article:'Title and text', split:'Text and photo', compare:'Compare', process:'Process' };
 
 export function webLink(value) {
   if (typeof value !== 'string' || value.length > 2048) return '';
@@ -163,6 +164,12 @@ export function newFrame(properties = {}) {
   if (properties.free === true) Object.assign(frame, { free: true, x: 0, y: 0, w: 560, h: 320 });
   if (ILLUSTRATIONS.includes(illustration)) frame.illustration = illustration;
   if (typeof eyebrow === 'string') frame.eyebrow = eyebrow;
+  if (!properties.free && typeof properties.layout?.id === 'string' && Object.hasOwn(FRAME_LAYOUTS, properties.layout.id)) {
+    const { id, fontFamily, color } = properties.layout;
+    frame.layout = { id };
+    if (FONT_FAMILIES.includes(fontFamily)) frame.layout.fontFamily = fontFamily;
+    if (colorOr(color)) frame.layout.color = colorOr(color);
+  }
   if (!properties.free && isRecord(properties.headings)) {
     for (const field of ['title','subtitle','eyebrow']) {
       const style = normalizeHeading(properties.headings[field]);
@@ -186,6 +193,17 @@ export function normalizeClipRange({ clipStart, clipEnd } = {}) {
   return range;
 }
 
+// Chart cards retain a bounded copy of the source cells. Older decks without
+// source cells still use the visible label and value objects.
+function chartSource(data) {
+  if (!Array.isArray(data?.cells) || !data.cells.length || data.cells.length > 10 ||
+      !Array.isArray(data.head) || data.head.length < 2 || data.head.length > 4 ||
+      !data.head.every(cell => typeof cell === 'string' && cell.length <= 24) ||
+      !data.cells.every(row => Array.isArray(row) && row.length === data.head.length &&
+        row.every(cell => typeof cell === 'string' && cell.length <= 24))) return;
+  return { head: [...data.head], cells: data.cells.map(row => [...row]), header: data.header !== false };
+}
+
 export function newItem(type, properties = {}) {
   if (!Object.hasOwn(ITEM_DEFAULTS, type)) throw new Error('Unsupported element type.');
   const defaults = ITEM_DEFAULTS[type];
@@ -202,12 +220,33 @@ export function newItem(type, properties = {}) {
   };
   if (type === 'drawing') Object.assign(item, normalizeDrawing(properties));
   if (properties.locked === true) item.locked = true;
+  if ((type === 'text' && ['body','number'].includes(properties.layoutRole)) ||
+      (type === 'shape' && properties.layoutRole === 'panel') ||
+      (type === 'image' && ['brand','photo'].includes(properties.layoutRole))) {
+    item.layoutRole = properties.layoutRole;
+    const base = properties.layoutBase;
+    if (isRecord(base)) {
+      const clean = {};
+      for (const key of ['x','y','w','h','fontSize']) if (Number.isFinite(base[key])) clean[key] = base[key];
+      if (colorOr(base.color)) clean.color = colorOr(base.color);
+      if (FONT_FAMILIES.includes(base.fontFamily)) clean.fontFamily = base.fontFamily;
+      if (['left','right','center'].includes(base.align)) clean.align = base.align;
+      if (Object.keys(clean).length) item.layoutBase = clean;
+    }
+  }
   if (typeof properties.layerName === 'string' && properties.layerName.trim()) {
     item.layerName = properties.layerName.trim().slice(0, 80);
   }
   if (Number.isFinite(properties.rotation)) item.rotation = Math.round(properties.rotation) % 360;
   if (Number.isFinite(properties.opacity)) item.opacity = Math.max(0, Math.min(100, properties.opacity));
   if (validId(properties.groupId)) item.groupId = properties.groupId;
+  if (type === 'shape' && item.groupId?.startsWith('chart-') && properties.chartData) {
+    const data = chartSource(properties.chartData);
+    if (data) {
+      item.chartData = data;
+      if (validId(properties.dataId)) item.dataId = properties.dataId;
+    }
+  }
   if (validId(properties.jumpId)) item.jumpId = properties.jumpId;
   else if (webLink(properties.href)) item.href = webLink(properties.href);
   if (type === 'text') {

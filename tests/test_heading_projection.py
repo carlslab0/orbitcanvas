@@ -19,6 +19,17 @@ class HeadingProjectionTest(unittest.TestCase):
         self.assertEqual(public['frames'][0]['headingIds'], {'title': 'alternate'})
         self.assertEqual(public['story'][0]['effects'][0]['itemId'], 'alternate')
 
+    def test_layout_projects_only_painted_fields(self):
+        frame = self.deck['frames'][0]
+        frame['layout'] = dict(id='split', fontFamily='Georgia', color='#ABCDEF', unused='private')
+        frame['items'].append(dict(type='shape', id='card', layoutRole='panel',
+                                   layoutBase={'x': 77}, chartData={'title':'private'}, dataId='private'))
+        public = audience_deck(self.deck)
+        self.assertNotIn('private', str(public))
+        self.assertEqual(public['frames'][0]['layout'],
+                         dict(id='split', fontFamily='Georgia', color='#abcdef'))
+        self.assertEqual(public['frames'][0]['items'], [dict(type='shape', id='card')])
+
     def test_workspace(self):
         try:
             from orbit_mcp.audit import audit

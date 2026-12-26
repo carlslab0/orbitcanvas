@@ -187,6 +187,19 @@ def project_image_style(source, target):
 
 def project_headings(source, target):
     """Copy only typed, public layout fields for the three built-in frame headings."""
+    layout = source.get("layout")
+    if layout is not None and not source.get("free"):
+        require(isinstance(layout, dict) and layout.get("id") in
+                ("cover", "article", "split", "compare", "process"))
+        projected = {"id": layout["id"]}
+        if "fontFamily" in layout:
+            require(layout["fontFamily"] in get_args(Font))
+            projected["fontFamily"] = layout["fontFamily"]
+        if "color" in layout:
+            color = layout["color"]
+            require(isinstance(color, str) and re.fullmatch(r"#[a-fA-F0-9]{6}", color))
+            projected["color"] = color.lower()
+        target["layout"] = projected
     if "headingIds" in source and not source.get("free"):
         ids = pick(source["headingIds"], "title subtitle eyebrow")
         require(all(identifier(value) for value in ids.values()))

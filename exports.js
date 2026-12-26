@@ -139,7 +139,8 @@ async function powerpoint(images) {
   return deck.write({ outputType: 'blob' });
 }
 
-export async function exportSlides(format, slides, title, { scale = 1 } = {}) {
+export async function exportSlides(format, slides, title, { scale = 1, fixedSlides } = {}) {
+  const reports = [];
   if (!slides.length) throw new Error('Add a story stop before exporting.');
   let blob, suffix = '.' + format;
   if (format === 'png') {
@@ -148,15 +149,17 @@ export async function exportSlides(format, slides, title, { scale = 1 } = {}) {
   } else if (format === 'pptx-editable') {
     const { editableSlides } = await import('./editable.js');
     const css = slideStyles();
-    blob = await editableSlides(await powerpointDeck(), slides, slide => snapshot(slide, css));
+    blob = await editableSlides(await powerpointDeck(), slides, slide => snapshot(slide, css), { reports, fixedSlides });
     suffix = '-editable.pptx';
   } else {
     const css = slideStyles();
+    const inspect = format === 'pptx' ? (await import('./editable.js')).fixedSlideReport : null;
     const images = [];
     let width, height;
     for (const slide of slides) {
       width ??= slide.width;
       height ??= slide.height;
+      if (inspect) reports.push({ number: reports.length + 1, rows: await inspect(slide) });
       images.push(await snapshot(slide, css));
     }
     blob = format === 'pptx' ? await powerpoint(images) : slidePdf(images, width, height);
@@ -166,4 +169,5 @@ export async function exportSlides(format, slides, title, { scale = 1 } = {}) {
   link.download = (title || 'Orbit').replace(/[\\/:*?"<>|]/g, '-') + suffix;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+  return reports;
 }

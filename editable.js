@@ -58,10 +58,14 @@ function textBox(node, css, scale, box, transparency) {
     charSpacing: point((parseFloat(css.letterSpacing) || 0) * scale),
     lineSpacing: point(parseFloat(css.lineHeight) * scale),
     paraSpaceBefore: 0, paraSpaceAfter: 0,
-    align: ['right', 'center'].includes(css.textAlign) ? css.textAlign : 'left',
+    align: ['right', 'center'].includes(css.textAlign) ? css.textAlign :
+      css.textAlign === 'start' && css.direction === 'rtl' ? 'right' : 'left',
+    ...(css.direction === 'rtl' ? {rtlMode:true} : {}),
     valign: css.alignContent === 'center' ? 'middle' : css.alignContent === 'end' ? 'bottom' : 'top',
   };
-  return slide => slide.addText(runs, options);
+  const add = slide => slide.addText(runs, options);
+  if (face !== fontFace) add.fontChange = face + ' → ' + fontFace;
+  return add;
 }
 
 function picture(img, box, transparency) {
@@ -141,38 +145,72 @@ function nativeObject(node, rect, css, scale, viewport) {
   return shape(node, css, scale, box, transparency);
 }
 
-function extract(stage) {
+function extract(stage, rows, fixed) {
   const viewport = stage.getBoundingClientRect();
   const world = stage.querySelector('.world');
   const scale = new DOMMatrixReadOnly(getComputedStyle(world).transform).a;
   const frames = [...world.querySelectorAll('.frame.is-current')];
   const z = node => Number(getComputedStyle(node).zIndex) || 0;
   frames.sort((a, b) => z(a) - z(b));
-  const native = [], raster = [];
+  const native = [], raster = [], memberships = new Map();
   // Walk top to bottom. If a complex element covers part of an object below
   // it, keep both in the same raster layer so their paint order never flips.
-  for (const frame of frames.reverse()) {
+  for (const frame of frames.reverse().concat([...world.querySelectorAll('.frame:not(.is-current)')])) {
+    const context = !frame.classList.contains('is-current');
+    if (context && (getComputedStyle(frame).display === 'none' || !Number(getComputedStyle(frame).opacity))) continue;
     const clipped = !frame.classList.contains('free-layer');
     const content = frame.querySelector('.frame-content');
     const clip = content.getBoundingClientRect();
     const radius = parseFloat(getComputedStyle(content).borderRadius) * scale;
+    if (clipped && !overlaps(clip, viewport)) continue;
+    const art = content.querySelector('.frame-art');
+    if (art && overlaps(art.getBoundingClientRect(), viewport)) {
+      rows.push({ label: (rows.length + 1) + '. Illustration', status: 'fixed', reason: 'Rendered in background.' });
+    }
     const nodes = content.querySelectorAll('.frame-kicker,.frame-title,.frame-subtitle,.frame-item');
     for (const node of [...nodes].reverse()) {
       const rect = node.getBoundingClientRect();
       const css = getComputedStyle(node);
       if (!rect.width || !rect.height || !Number(css.opacity) || !overlaps(rect, viewport) ||
           (clipped && !overlaps(rect, clip))) continue;
-      const safe = inside(rect, viewport) && (!clipped || inside(rect, clip, radius)) &&
-        !raster.some(other => overlaps(other, rect));
-      const add = safe && nativeObject(node, rect, css, scale, viewport);
-      if (add) native.push({ node, add, rect });
-      else if (!node.matches('.frame-kicker,.frame-title,.frame-subtitle,.item-text') || node.textContent.trim()) {
-        raster.push(rect);
+      const text = node.matches('.frame-kicker,.frame-title,.frame-subtitle,.item-text');
+      if (text && !node.textContent.trim()) continue;
+      const kind = [...node.classList].find(name => /^item-|^frame-(kicker|title|subtitle)$/.test(name))?.split('-')[1] || 'object';
+      const label = (rows.length + 1) + '. ' + kind + (text ? ' · ' + node.textContent.trim().slice(0, 40) : '');
+      const cut = !inside(rect, viewport) || (clipped && !inside(rect, clip, radius));
+      const covered = raster.some(other => overlaps(other, rect));
+      const add = !context && !fixed && !cut && !covered && nativeObject(node, rect, css, scale, viewport);
+      const group = node.dataset.groupId;
+      if (group) {
+        if (!memberships.has(group)) memberships.set(group, []);
+        memberships.get(group).push(rows.length + 1);
       }
+      if (add) {
+        native.push({ node, add, rect });
+        rows.push({ label, status: add.fontChange ? 'font' : 'editable',
+          reason: add.fontChange || (kind === 'image' ? 'Movable picture with crop applied.' : '') });
+      } else {
+        raster.push(rect);
+        const missing = kind === 'image' && !node.querySelector('img') || kind === 'audio';
+        rows.push({ label, status: missing ? 'omitted' : 'fixed',
+          reason: missing ? 'No renderable image or audio playback.' : kind === 'video' ? 'Still only. Playback omitted.' :
+            fixed ? 'Full-slide picture.' : context ? 'Surrounding frame.' : cut ? 'Clipped to the view.' : covered ? 'Preserves layer order.' :
+            text ? 'Text exceeds its box or supported size.' : 'Rendered as part of the background.' });
+      }
+      if (node.dataset.link || node.dataset.jumpId) rows.at(-1).reason += ' Link omitted.';
     }
     if (clipped) raster.push(frame.getBoundingClientRect());
   }
-  return native.reverse();
+  native.reverse();
+  const groups = groupsFor(native);
+  for (const [id, members] of memberships) {
+    const preserved = groups.some(({ start, end }) =>
+      native[start].node.dataset.groupId === id && end - start === members.length);
+    rows.push({ label: (rows.length + 1) + '. Group · objects ' + members.join(', '),
+      status: fixed ? 'fixed' : preserved ? 'editable' : 'omitted',
+      reason: fixed ? 'Full-slide picture.' : preserved ? '' : 'Group structure changed. Check individual members.' });
+  }
+  return { native, groups };
 }
 
 // A group may contain only adjacent layers. Combining separated objects
@@ -244,35 +282,52 @@ async function writeDeck(deck, groups) {
   return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
 }
 
-export async function editableSlides(deck, slides, snapshot) {
+// Measure the same public stage used to generate the file. The report never
+// receives anything from the project or private speaker view.
+async function measure(source, fixed, consume) {
+  const stage = document.createElement('div');
+  stage.className = source.className;
+  stage.inert = true;
+  stage.style.cssText = `position:fixed;inset:0 auto auto 0;width:${source.width}px;height:${source.height}px;opacity:0;pointer-events:none`;
+  const viewport = document.createElement('div');
+  viewport.className = 'viewport';
+  const template = document.createElement('template');
+  template.innerHTML = clean(source.html);
+  for (const img of template.content.querySelectorAll('img')) {
+    if (!img.getAttribute('src')?.startsWith('data:image/')) img.remove();
+  }
+  viewport.append(template.content);
+  stage.append(viewport);
+  document.body.append(stage);
+  try {
+    await document.fonts.ready;
+    await Promise.all([...viewport.querySelectorAll('img')].map(img => img.decode().catch(() => img.remove())));
+    const rows = [];
+    const { native, groups } = extract(stage, rows, fixed);
+    if (!rows.length) rows.push({ label: 'Slide background', status: 'fixed' });
+    await consume?.(viewport, native, groups);
+    return rows;
+  } finally {
+    stage.remove();
+  }
+}
+
+export function fixedSlideReport(source) {
+  return measure(source, true);
+}
+
+export async function editableSlides(deck, slides, snapshot, { reports = [], fixedSlides = [] } = {}) {
   const groups = [];
   for (const source of slides) {
-    const stage = document.createElement('div');
-    stage.className = source.className;
-    stage.inert = true;
-    stage.style.cssText = `position:fixed;inset:0 auto auto 0;width:${source.width}px;height:${source.height}px;opacity:0;pointer-events:none`;
-    const viewport = document.createElement('div');
-    viewport.className = 'viewport';
-    const template = document.createElement('template');
-    template.innerHTML = clean(source.html);
-    for (const img of template.content.querySelectorAll('img')) {
-      if (!img.getAttribute('src')?.startsWith('data:image/')) img.remove();
-    }
-    viewport.append(template.content);
-    stage.append(viewport);
-    document.body.append(stage);
-    try {
-      await document.fonts.ready;
-      await Promise.all([...viewport.querySelectorAll('img')].map(img => img.decode().catch(() => img.remove())));
-      const objects = extract(stage);
-      groups.push(groupsFor(objects));
+    const index = groups.length;
+    const rows = await measure(source, fixedSlides[index], async (viewport, objects, membership) => {
+      groups.push(membership);
       for (const { node } of objects) node.remove();
       const slide = deck.addSlide();
       slide.background = { data: await snapshot({ ...source, html: viewport.innerHTML }) };
       for (const { add } of objects) add(slide);
-    } finally {
-      stage.remove();
-    }
+    });
+    reports.push({ number: index + 1, rows });
   }
   return writeDeck(deck, groups);
 }

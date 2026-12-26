@@ -1,6 +1,7 @@
 // Only presentation XML and embedded raster images are read. Relationship
 // targets are archive keys, never requests for files or external resources.
-import { makeId, newItem } from './model.js';
+import { showConversions } from './conversion.js';
+import { FONT_FAMILIES, makeId, newItem } from './model.js';
 import { loadVendor } from './exports.js';
 import { selectedPages, ensureSize } from './media.js';
 
@@ -85,13 +86,13 @@ function placeholders(doc) {
 
 // PowerPoint styles cascade from a run through its paragraph, placeholder
 // and master. Keep per-word emphasis. A single Orbit box shares its font size.
-function textStyle(body, sources, master, kind, heading, scale, color) {
+function textStyle(body, sources, master, kind, heading, scale, color, theme) {
   const family = heading ? 'titleStyle' : kind ? 'bodyStyle' : 'otherStyle';
   const lists = sources.map(n => first(n, 'lstStyle')).concat(first(master, family));
   const fontRef = first(sources[0], 'fontRef');
   const anchor = prop(sources.map(node => first(node, 'bodyPr')), 'anchor');
   let text = '', align, fontSize, fontFamily;
-  const runs = [];
+  const runs = [], fonts = new Set();
   for (const p of body.children) {
     if (p.localName !== 'p') continue;
     const props = child(p, 'pPr');
@@ -109,7 +110,14 @@ function textStyle(body, sources, master, kind, heading, scale, color) {
       if (!content) continue;
       const chain = [child(run, 'rPr'), ...defaults];
       fontSize ||= Math.round(Number(prop(chain, 'sz')) * 127 * scale);
-      fontFamily ||= prop(chain.map(n => child(n, 'latin')), 'typeface');
+      let face = prop(chain.map(n => child(n, 'latin')), 'typeface');
+      const family = face === '+mj-lt' ? 'major' : face === '+mn-lt' ? 'minor' : !face && attr(fontRef, 'idx');
+      if (['major', 'minor'].includes(family)) face = attr(child(first(theme, family + 'Font'), 'latin'), 'typeface') || face;
+      if (face) {
+        face = FONT_FAMILIES.find(font => font.toLowerCase() === face.toLowerCase()) || face.slice(0, 80);
+        fonts.add(face);
+        fontFamily ||= face;
+      }
       const start = text.length;
       text += content;
       if (runs.length >= 256) continue;
@@ -131,13 +139,13 @@ function textStyle(body, sources, master, kind, heading, scale, color) {
     if (underline) delete run.underline;
     if (run.color === ink) delete run.color;
   }
-  return { text, runs, color: ink, fontFamily, fontSize: fontSize || (heading ? 42 : 24),
+  return { text, runs, fonts, color: ink, fontFamily, fontSize: fontSize || (heading ? 42 : 24),
     weight: bold ? 750 : 400, italic, underline,
     align: align === 'ctr' ? 'center' : align === 'r' ? 'right' : 'left',
     valign: anchor === 'ctr' ? 'middle' : anchor === 'b' ? 'bottom' : 'top' };
 }
 
-async function openFile(file) {
+async function openFile(file, active) {
   if (file.size > 25 * MiB) throw new Error('Choose a PowerPoint file under 25 MB.');
   if (!window.JSZip) await loadVendor('jszip.min.js');
   const zip = await window.JSZip.loadAsync(file).catch(() => { throw invalid(); });
@@ -154,7 +162,10 @@ async function openFile(file) {
       reader.on('data', data => {
         length += data.length;
         budget -= data.length;
-        if (length > max || budget < 0) {
+        if (!active()) {
+          reader.pause();
+          reject(new Error('Cancelled.'));
+        } else if (length > max || budget < 0) {
           reader.pause();
           reject(new Error('This presentation is too large to expand. Try a smaller file.'));
         } else chunks.push(data);
@@ -219,6 +230,9 @@ async function openFile(file) {
         reader.onerror = () => reject(invalid());
         reader.readAsDataURL(data.slice(0, data.size, 'image/' + type));
       }));
+      const image = new Image();
+      image.src = images.get(path);
+      try { await image.decode(); } catch { images.set(path, null); }
     }
     return images.get(path);
   }
@@ -233,7 +247,14 @@ async function openFile(file) {
     const theme = await related(master?.refs ?? targets, 'theme') || await related(targets, 'theme');
     const layers = [master, layout, { doc: slide, refs }].filter(Boolean);
     const color = colorReader(theme?.doc, layers);
-    const items = [];
+    const items = [], rows = [];
+    function report(node, kind, status, reason = '') {
+      // Identify each object even when the file has no shape names.
+      const name = attr(first(node, 'cNvPr'), 'name')?.trim().slice(0, 80);
+      const label = (rows.length + 1) + '. ' + kind + (name ? ' · ' + name : '');
+      if (status === 'omitted' && !['Group', 'Hidden object', 'Animation', 'Transition'].includes(kind)) skipped++;
+      rows.push({ label, status, reason });
+    }
     let title, fallback = 40, skipped = 0, imageSize = 0;
     function add(type, props) {
       if (items.length >= 500) throw new Error('Too many objects on slide ' + number + '. Try PDF instead.');
@@ -241,10 +262,21 @@ async function openFile(file) {
     }
     async function addPicture(layer, node, box) {
       const src = await picture(layer.refs.get(attr(first(node, 'blip'), 'r:embed')));
-      if (!src) { skipped++; return; }
+      const media = first(node, 'videoFile') || first(node, 'audioFile') || first(node, 'media');
+      const background = node.localName === 'bg';
+      const label = media ? 'Media' : background ? 'Background' : 'Picture';
+      if (!src) {
+        report(node, label, 'omitted', media ? 'No supported poster. Playback is unavailable.' :
+          'Missing, external or unsupported image.');
+        return;
+      }
       imageSize += src.length;
       if (imageSize > 23 * MiB) throw new Error('Too many pictures. Try a smaller presentation.');
       add('image', { ...box, src, text: attr(first(node, 'cNvPr'), 'descr') || '' });
+      const full = !box.x && !box.y && box.w === w && box.h === h;
+      report(node, label, media || background || full ? 'fixed' : 'editable',
+        media ? 'Poster only. Playback omitted.' : background ? 'Locked background.' : full ? 'Full-slide picture.' :
+        first(node, 'srcRect') ? 'Check crop. Original pixels retained.' : box.locked ? 'Unlock to edit.' : 'Movable picture.');
     }
 
     // PowerPoint renders one background, then inherited decorations and finally
@@ -254,7 +286,10 @@ async function openFile(file) {
       if (!bg) continue;
       const box = { x: 0, y: 0, w, h, locked: true };
       const fill = color(child(bg, 'bgPr') || child(bg, 'bgRef'));
-      if (fill) add('shape', { ...box, color: fill });
+      if (fill) {
+        add('shape', { ...box, color: fill });
+        report(bg, 'Background', 'editable', 'Unlock to edit.');
+      } else if (!first(bg, 'blip')) report(bg, 'Background', 'omitted', 'Unsupported fill.');
       if (first(bg, 'blip')) await addPicture(layer, bg, box);
       break;
     }
@@ -264,13 +299,26 @@ async function openFile(file) {
       const inherited = layer.doc !== slide;
       for (const node of tree?.children ?? []) {
         const type = node.localName;
-        if (['nvGrpSpPr', 'grpSpPr'].includes(type) || yes(attr(first(node, 'cNvPr'), 'hidden'))) continue;
-        if (type === 'grpSp') {
-          const matrix = placement(parent, child(child(node, 'grpSpPr'), 'xfrm'), true);
-          await visit(layer, node, matrix, groupId || makeId('group'), depth + 1);
+        if (['nvGrpSpPr', 'grpSpPr', 'extLst'].includes(type)) continue;
+        if (yes(attr(first(node, 'cNvPr'), 'hidden'))) {
+          report(node, 'Hidden object', 'omitted', 'Hidden in source.');
           continue;
         }
-        if (!['sp', 'pic', 'cxnSp'].includes(type)) { skipped++; continue; }
+        if (type === 'grpSp') {
+          const matrix = placement(parent, child(child(node, 'grpSpPr'), 'xfrm'), true);
+          const start = items.length;
+          await visit(layer, node, matrix, groupId || makeId('group'), depth + 1);
+          const grouped = items.length - start > 1 && !groupId;
+          report(node, 'Group', grouped ? 'editable' : 'omitted', grouped ? 'Select to move together.' :
+            groupId ? 'Nested grouping merged into parent.' : 'Fewer than two supported members.');
+          continue;
+        }
+        if (!['sp', 'pic', 'cxnSp'].includes(type)) {
+          const label = first(node, 'chart') ? 'Chart' : first(node, 'tbl') ? 'Table' :
+            first(node, 'relIds') ? 'SmartArt' : type === 'graphicFrame' ? 'Embedded graphic' : type.slice(0, 60);
+          report(node, label, 'omitted', 'Unsupported object. Supply a slide image to keep its appearance.');
+          continue;
+        }
         const ph = first(node, 'ph');
         if (inherited && ph) continue;
         const slot = ph && (layout?.byIndex.get(attr(ph, 'idx') || '0') || layout?.byType.get(attr(ph, 'type')));
@@ -290,9 +338,10 @@ async function openFile(file) {
         if (type === 'cxnSp' || geom === 'line') {
           const line = child(props, 'ln');
           if (!pos || child(line, 'noFill') || (geom && !['line', 'straightConnector1'].includes(geom))) {
-            skipped++;
+            report(node, 'Connector', 'omitted', 'Invisible or unsupported line.');
             continue;
           }
+          report(node, 'Line', 'editable', inherited ? 'Unlock to edit.' : 'Straight line.');
           const length = Math.max(1, Math.round(Math.hypot(pos.dx, pos.dy)));
           const weight = Math.max(1, Math.round(Number(attr(line, 'w')) * pos.scale || 2));
           add('line', { ...box, x: box.x + (box.w - length) / 2, y: box.y + (box.h - weight) / 2,
@@ -302,6 +351,10 @@ async function openFile(file) {
         }
         const ref = first(node, 'fillRef');
         const fill = !child(props, 'noFill') && (color(props) || (attr(ref, 'idx') !== '0' && color(ref)));
+        const notes = [];
+        if (inherited) notes.push('Unlock to edit.');
+        if (!pos) notes.push('Position estimated.');
+        if (first(node, 'hlinkClick')) notes.push('Link omitted.');
         if (fill) {
           let direction = /^(left|right|up|down)Arrow$/.exec(geom)?.[1];
           if (direction && (['left', 'right'].includes(direction) ? box.flipX : box.flipY)) {
@@ -311,10 +364,22 @@ async function openFile(file) {
           const opacity = Number(attr(first(child(props, 'solidFill'), 'alpha'), 'val') ?? 100000) / 1000;
           const shape = direction ? 'arrow' : variant ? 'drawing' : geom === 'ellipse' ? 'circle' : 'shape';
           add(shape, { ...box, color: fill, direction, variant, opacity });
+          if (shape === 'shape' && ((geom && !['rect', 'roundRect'].includes(geom)) || child(props, 'custGeom'))) {
+            notes.push('Geometry simplified to rectangle.');
+          }
         }
         const body = child(node, 'txBody');
-        const style = body && textStyle(body, sources, master?.doc, kind, heading, pos?.scale || scale, color);
-        if (!style) { if (!fill) skipped++; continue; }
+        const style = body && textStyle(body, sources, master?.doc, kind, heading, pos?.scale || scale, color, theme?.doc);
+        if (!style) {
+          report(node, 'Shape', fill ? 'editable' : 'omitted', fill ? notes.join(' ') : 'No supported fill or text.');
+          continue;
+        }
+        if (fill) notes.push('Separate text and shape.');
+        if (child(props, 'gradFill') || child(props, 'blipFill')) notes.push('Complex fill omitted.');
+        const actual = FONT_FAMILIES.includes(style.fontFamily) ? style.fontFamily : 'Orbit default';
+        const substitutions = [...style.fonts].filter(font => font !== actual);
+        if (substitutions.length) notes.push(substitutions.join(', ') + ' → ' + actual + '.');
+        report(node, 'Text', substitutions.length ? 'font' : 'editable', notes.join(' '));
         if (!inherited && (!title || heading)) title = style.text.trim().split('\n')[0].slice(0, 70);
         add('text', { ...box, ...style });
       }
@@ -323,55 +388,171 @@ async function openFile(file) {
       if (layer === master && [slide, layout?.doc].some(doc => ['false', '0'].includes(attr(doc?.documentElement, 'showMasterSp')))) continue;
       await visit(layer, first(layer.doc, 'spTree'), new DOMMatrix().scale(scale));
     }
-    return { title: title || 'Slide ' + number, items, w, h, skipped };
+    if (first(slide, 'timing')) report(null, 'Animation', 'omitted', 'Slide timing and builds are unsupported.');
+    if (first(slide, 'transition')) report(null, 'Transition', 'omitted', 'Uses the Orbit transition instead.');
+    return { number, rows, title: title || 'Slide ' + number, items, w, h, skipped };
   }
   return { count: paths.length, read };
+}
+
+// A PPTX generally has no faithful rendering of each slide. A presenter can
+// supply a matching slide export without sending the presentation to a service.
+async function replacementImage(file, page) {
+  if (file.size > 10 * MiB) throw new Error('Choose a slide image under 10 MB.');
+  const signature = String.fromCharCode(...new Uint8Array(await file.slice(0, 8).arrayBuffer()));
+  const type = signature === '\x89PNG\r\n\x1a\n' ? 'png' : signature.startsWith('\xff\xd8\xff') ? 'jpeg' : '';
+  if (!type) throw new Error('Choose a PNG or JPEG slide image.');
+  const reader = new FileReader();
+  const src = await new Promise((resolve, reject) => {
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('Cannot read this image.'));
+    reader.readAsDataURL(file.slice(0, file.size, 'image/' + type));
+  });
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  const { w, h } = page;
+  const scale = Math.min(w / image.naturalWidth, h / image.naturalHeight);
+  const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
+  return newItem('image', { src, text: page.title, x: (w - width) / 2, y: (h - height) / 2, w: width, h: height });
 }
 
 export async function importPowerPoint(file, deck, insert) {
   const dialog = document.getElementById('ppt-import');
   const status = dialog.querySelector('p[role]');
-  const range = dialog.querySelector('input');
+  const range = dialog.querySelector('#ppt-range');
+  const review = dialog.querySelector('#ppt-review');
+  const preview = dialog.querySelector('#ppt-review-button');
   const add = dialog.querySelector('[type=submit]');
   const form = dialog.querySelector('form');
   const session = Symbol();
   dialog.session = session;
   const active = () => dialog.open && dialog.session === session;
+  const busy = value => {
+    add.disabled = range.disabled = preview.disabled = value;
+    for (const control of review.querySelectorAll('input,button')) control.disabled = value;
+  };
+  const replacements = new Map();
+  let pages = [];
+  range.oninput = () => {
+    pages = [];
+    replacements.clear();
+    review.replaceChildren();
+    review.hidden = true;
+  };
+  dialog.onclose = () => {
+    if (dialog.open || dialog.session !== session) return;
+    busy(true);
+    range.oninput();
+    range.oninput = preview.onclick = form.onsubmit = dialog.onclose = null;
+  };
+  function result(page) {
+    const item = replacements.get(page.number);
+    if (!item) return page;
+    const rows = page.rows.map(row => ({ ...row, status: 'fixed', reason: 'Original object omitted. Verify your slide image.' }));
+    if (!rows.length) rows.push({ label: 'Slide image', status: 'fixed' });
+    return { ...page, items: [item], skipped: 0, rows };
+  }
+  function display(openSlide) {
+    review.hidden = false;
+    showConversions(review, pages.map(result), (details, number) => {
+      const row = document.createElement('div');
+      row.className = 'ppt-replace';
+      const page = pages.find(page => page.number === number);
+      const replacement = replacements.get(number);
+      if (replacement) {
+        const image = new Image();
+        image.src = replacement.src;
+        image.alt = 'Slide ' + number + ' replacement';
+        const undo = document.createElement('button');
+        undo.type = 'button';
+        undo.textContent = 'Restore converted objects';
+        undo.onclick = () => {
+          replacements.delete(number);
+          display(number);
+          status.textContent = 'Restored slide ' + number + '.';
+        };
+        row.append(image, undo);
+      } else {
+        const label = document.createElement('label');
+        label.textContent = 'Replace slide ' + number + ' with a fixed image';
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/png,image/jpeg';
+        input.onchange = async () => {
+          const image = input.files[0];
+          if (!image) return;
+          busy(true);
+          try {
+            const item = await replacementImage(image, page);
+            if (!active()) return;
+            ensureSize(deck, item.src.length + [...replacements.values()].reduce((sum, item) => sum + item.src.length, 0));
+            replacements.set(number, item);
+            display(number);
+            status.textContent = 'Slide ' + number + ' will use your image. Check the preview.';
+          } catch (error) {
+            input.value = '';
+            if (active()) status.textContent = error.message;
+          } finally { if (active()) busy(false); }
+        };
+        label.append(input);
+        row.append(label);
+      }
+      details.append(row);
+    });
+    if (openSlide) {
+      const details = review.querySelectorAll('details')[pages.findIndex(page => page.number === openSlide)];
+      details.open = true;
+      details.querySelector('summary').focus();
+    }
+  }
   status.textContent = 'Opening presentation…';
-  add.disabled = range.disabled = true;
+  busy(true);
   range.value = '';
+  range.oninput();
   dialog.showModal();
   try {
-    const slides = await openFile(file);
+    const slides = await openFile(file, active);
     if (!active()) return;
     range.value = slides.count === 1 ? '1' : '1-' + Math.min(slides.count, 24);
     status.textContent = file.name + ' · ' + slides.count + ' slides';
-    add.disabled = range.disabled = false;
+    busy(false);
     range.select();
-    form.onsubmit = async event => {
-      event.preventDefault();
-      if (add.disabled) return;
-      const pages = [];
-      add.disabled = range.disabled = true;
+    async function convert(confirm) {
+      if (add.disabled || !active()) return;
+      busy(true);
       try {
-        let size = 0;
-        for (const number of selectedPages(range.value, slides.count)) {
-          status.textContent = 'Reading slide ' + number + '…';
-          const page = await slides.read(number);
-          if (!active()) return;
-          size += new Blob([JSON.stringify(page.items)]).size;
-          ensureSize(deck, size);
-          pages.push(page);
+        if (!pages.length) {
+          const selection = [];
+          let size = 0;
+          for (const number of selectedPages(range.value, slides.count)) {
+            status.textContent = 'Reading slide ' + number + '…';
+            const page = await slides.read(number);
+            if (!active()) return;
+            size += new Blob([JSON.stringify(page.items)]).size;
+            ensureSize(deck, size);
+            selection.push(page);
+          }
+          pages = selection;
         }
-        if (!pages.some(page => page.items.length)) throw new Error('No supported slide objects. Try importing a PDF instead.');
-        await insert(pages);
+        const selected = pages.map(result);
+        if (!confirm || !selected.some(page => page.items.length)) {
+          display();
+          status.textContent = confirm ? 'No supported slide objects. Supply a slide image or try importing a PDF instead.' :
+            'Review slide details before inserting. Changing the range clears replacements.';
+          return;
+        }
+        ensureSize(deck, new Blob([JSON.stringify(selected.map(page => page.items))]).size);
+        await insert(selected);
         if (active()) dialog.close();
       } catch (error) {
-        if (active()) {
-          status.textContent = error.message;
-          add.disabled = range.disabled = false;
-        }
-      }
+        if (active()) status.textContent = error.message;
+      } finally { if (active()) busy(false); }
+    }
+    preview.onclick = () => convert(false);
+    form.onsubmit = event => {
+      event.preventDefault();
+      return convert(true);
     };
   } catch (error) { if (active()) status.textContent = error.message; }
 }
