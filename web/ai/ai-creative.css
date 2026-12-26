@@ -178,3 +178,11 @@
 @media (forced-colors:active) {
   #ai-compare-mode input:checked + span { outline:3px double Highlight; outline-offset:-4px; }
 }
+
+#ai-local-motion { padding:10px 12px; margin-top:10px; background:#f6f6fc; border-radius:10px; }
+#orbit-ai #ai-local-motion summary { color:var(--accent-dark); }
+#orbit-ai #ai-local-motion .ai-line { flex-wrap:wrap; margin-top:10px; }
+#ai-local-motion small { flex:1 1 155px; line-height:1.45; color:#4d5674; }
+@media (max-width:480px) {
+  #orbit-ai #ai-local-motion .ai-provider-row { grid-template-columns: minmax(0,1fr); }
+}

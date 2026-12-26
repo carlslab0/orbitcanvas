@@ -206,7 +206,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   const reviseOptions = setupRevisionOptions(el,{deck,selection,refresh});
   const changes = setupRevisionReview(dialog,el,{deck,renderFrame,canCopy:library && !shared,onChange:refresh});
   let saving = false, connecting = false, returnStage;
-  const offlineReview = () => stage === 'review' && request?.localOutline;
+  const offlineReview = () => stage === 'review' && (request?.localOutline || request?.localMotion);
   const canIllustrate = () => stage !== 'outline' && !offlineReview() && imageReady(mode,manual(),providers.connection());
   const creative = setupCreative(el,dialog);
   const outline = setupOutline(el,show,refresh,creative,dialog);
@@ -468,7 +468,10 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     if (message) el('error').scrollIntoView({block:'nearest'});
   }
   function show(where) {
-    if (where !== 'review') reviewSlides.stopPreview();
+    if (where !== 'review') {
+      reviewSlides.stopPreview();
+      movement.stopPreview();
+    }
     stage = where;
     if (stage === 'compose') creative.suggest();
     error('');
@@ -522,6 +525,16 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       if (mode === 'device') checkModels();
     } else if (mode === 'device' && [el('language'),el('action'),el('target-language')].includes(field)) checkModels();
     refresh();
+  };
+  el('motion-preview').onclick = () => {
+    if (controller || saving || stage !== 'compose' || task !== 'animate' || !movement.enabled()) return;
+    try {
+      checkProject();
+      request = {task,localMotion:true};
+      motion = movement.offline();
+      review();
+      el('result-title').focus({preventScroll:true});
+    } catch (reason) { error(t(reason.message)); }
   };
   function review(answer) {
     const draft = task === 'draft', ask = task === 'ask';
@@ -929,7 +942,12 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       return;
     }
     if (stage === 'compose') return dialog.close();
-    if (offlineReview()) return outline.open(el('result').value);
+    if (offlineReview()) {
+      if (request.localOutline) return outline.open(el('result').value);
+      show('compose');
+      el('motion-preview').focus();
+      return;
+    }
     if (stage === 'outline') {
       show('compose');
       el('from-outline').focus();
