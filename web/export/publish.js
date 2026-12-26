@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { filmTimeline } from './film.js';
 import { audienceSlide, audienceOptions } from './sanitized.js';
 import { staticSlides } from '../present/playback.js';
@@ -45,53 +46,53 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
   dialog.setAttribute('aria-labelledby', 'export-heading');
   dialog.innerHTML = `
     <div class="dialog-heading">
-      <h2 id="export-heading">${icon('download')} Export presentation</h2>
-      <button id="export-close" aria-label="Close export options" class="icon-button">${icon('close')}</button>
+      <h2 id="export-heading">${icon('download')} ${t('Export presentation')}</h2>
+      <button id="export-close" aria-label="${t('Close export options')}" class="icon-button">${icon('close')}</button>
     </div>
     <div class="out-body">
       <div class="out-film">
         <div id="export-preview" inert aria-hidden="true"></div>
         <div class="out-nav">
-          <button id="export-prev" aria-label="Previous preview">${icon('arrow-left')}</button>
+          <button id="export-prev" aria-label="${t('Previous preview')}">${icon('arrow-left')}</button>
           <div><strong id="export-position"></strong><small id="export-caption"></small></div>
-          <button id="export-next" aria-label="Next preview">${icon('arrow-right')}</button>
+          <button id="export-next" aria-label="${t('Next preview')}">${icon('arrow-right')}</button>
         </div>
       </div>
       <div class="out-options">
-        <label>File type<select id="export-format"></select></label>
+        <label>${t('File type')}<select id="export-format"></select></label>
         <p id="export-hint"></p>
         <div id="export-scope">
-          <label>Include<select id="export-inclusion"><option value="all">All stops</option>
-            <option value="one">Current stop</option><option value="custom">Choose stops…</option></select></label>
-          <label id="export-range-group" hidden>Stop numbers<input id="export-range" placeholder="1, 3-5, 2" autocomplete="off"></label>
-          <label class="out-check"><input id="export-build" type="checkbox"> Add a slide for each reveal</label>
+          <label>${t('Include')}<select id="export-inclusion"><option value="all">${t('All stops')}</option>
+            <option value="one">${t('Current stop')}</option><option value="custom">${t('Choose stops…')}</option></select></label>
+          <label id="export-range-group" hidden>${t('Stop numbers')}<input id="export-range" placeholder="1, 3-5, 2" autocomplete="off"></label>
+          <label class="out-check"><input id="export-build" type="checkbox"> ${t('Add a slide for each reveal')}</label>
         </div>
-        <label class="out-check" hidden><input id="export-fixed" type="checkbox"> Save this preview as a fixed picture</label>
+        <label class="out-check" hidden><input id="export-fixed" type="checkbox"> ${t('Save this preview as a fixed picture')}</label>
         <div id="export-video" hidden>
-          <label>Hold each view<select id="export-seconds">
-            <option value="1">1 second</option><option value="2">2 seconds</option>
-            <option value="3" selected>3 seconds</option><option value="5">5 seconds</option>
-            <option value="8">8 seconds</option><option value="10">10 seconds</option>
+          <label>${t('Hold each view')}<select id="export-seconds">
+            <option value="1">${t('1 second')}</option><option value="2">${t('2 seconds')}</option>
+            <option value="3" selected>${t('3 seconds')}</option><option value="5">${t('5 seconds')}</option>
+            <option value="8">${t('8 seconds')}</option><option value="10">${t('10 seconds')}</option>
           </select></label>
-          <label>Soundtrack (optional)<input id="export-audio" type="file" accept="audio/*"></label>
-          <button type="button" id="export-silence" hidden>Remove soundtrack</button>
-          <small id="export-audio-info" hidden>Plays from the start. Extra audio is trimmed to fit.</small>
+          <label>${t('Soundtrack (optional)')}<input id="export-audio" type="file" accept="audio/*"></label>
+          <button type="button" id="export-silence" hidden>${t('Remove soundtrack')}</button>
+          <small id="export-audio-info" hidden>${t('Plays from the start. Extra audio is trimmed to fit.')}</small>
         </div>
         <div id="export-image">
-          <label>Resolution<select id="export-scale"><option value="1">HD · 1280 × 720</option>
-            <option value="1.5" selected>Full HD · 1920 × 1080</option><option value="3">4K · 3840 × 2160</option></select></label>
-          <label>Moment<select id="export-moment"></select></label>
+          <label>${t('Resolution')}<select id="export-scale"><option value="1">${t('HD · 1280 × 720')}</option>
+            <option value="1.5" selected>${t('Full HD · 1920 × 1080')}</option><option value="3">4K · 3840 × 2160</option></select></label>
+          <label>${t('Moment')}<select id="export-moment"></select></label>
         </div>
-        <label class="out-check" id="export-path-row"><input id="export-path" type="checkbox" checked> Show story path</label>
+        <label class="out-check" id="export-path-row"><input id="export-path" type="checkbox" checked> ${t('Show story path')}</label>
         <div id="export-audience" hidden>
-          <fieldset id="export-clip-options" hidden><legend>Include re-encoded clips</legend>
-            <p>Separate controls below the artwork. Video is silent. Review each range before including it.</p>
+          <fieldset id="export-clip-options" hidden><legend>${t('Include re-encoded clips')}</legend>
+            <p>${t('Separate controls below the artwork. Video is silent. Review each range before including it.')}</p>
             <div id="export-clips"></div>
           </fieldset>
           <div id="export-repair" hidden>
             <p id="export-failure" role="alert"></p>
-            <button type="button" id="export-omit">Omit this asset</button>
-            <label>Replace with a local file<input type="file" id="export-replace"></label>
+            <button type="button" id="export-omit">${t('Omit this asset')}</button>
+            <label>${t('Replace with a local file')}<input type="file" id="export-replace"></label>
           </div>
           <span id="export-changes"></span>
         </div>
@@ -101,9 +102,9 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     <p id="export-originals" role="status" hidden></p>
     <div class="out-footer">
       <div id="export-message" role="status" aria-live="polite"></div>
-      <button id="export-dismiss" hidden>Cancel</button>
-      <button id="export-cancel" hidden>Cancel video</button>
-      <button id="export-save">${icon('download')} <span>Download</span></button>
+      <button id="export-dismiss" hidden>${t('Cancel')}</button>
+      <button id="export-cancel" hidden>${t('Cancel video')}</button>
+      <button id="export-save">${icon('download')} <span>${t('Download')}</span></button>
     </div>`;
   const el = key => dialog.querySelector('#export-' + key);
   const steps = snapshot.steps;
@@ -144,15 +145,15 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     if (videoFile() && dialog.open) show();
   }
   for (const [key, info] of Object.entries(formats)) {
-    const option = new Option(info.label + '  ·  ' + info.ext, key);
+    const option = new Option(t(info.label) + '  ·  ' + info.ext, key);
     option.disabled = !steps.length && key !== 'deck';
     format.add(option);
   }
   format.value = steps.length ? initialFormat : 'deck';
   el('originals').textContent = mediaWarning || '';
   el('dismiss').onclick = () => dialog.close();
-  inclusion.options[0].text = 'All stops (' + steps.length + ')';
-  inclusion.options[1].text = 'Current stop (' + (current + 1) + ')';
+  inclusion.options[0].text = t('All stops (') + steps.length + ')';
+  inclusion.options[1].text = t('Current stop (') + (current + 1) + ')';
   const fit = () => {
     if (preview.firstElementChild?.matches('.presentation')) preview.firstElementChild.style.transform = 'scale(' + preview.clientWidth / 1280 + ')';
   };
@@ -161,10 +162,10 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
 
   function imageOptions() {
     const count = steps[index]?.effects.length || 0;
-    moment.replaceChildren(new Option('All objects', ''));
+    moment.replaceChildren(new Option(t('All objects'), ''));
     if (count) {
-      moment.add(new Option('Before the first reveal', '0'));
-      for (let n = 1; n <= count; n++) moment.add(new Option('After reveal ' + n, String(n)));
+      moment.add(new Option(t('Before the first reveal'), '0'));
+      for (let n = 1; n <= count; n++) moment.add(new Option((t('After reveal') + ' ') + n, String(n)));
     }
     moment.parentElement.hidden = !count;
   }
@@ -181,8 +182,8 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     el('prev').disabled = position <= 0;
     el('next').disabled = position + 1 >= total;
     el('caption').textContent = chosen ? labels[index] : '';
-    el('position').textContent = chosen ? 'Stop ' + (index + 1) + ' of ' + steps.length +
-      (cursor == null ? '' : cursor ? ' · Reveal ' + cursor : ' · Start') : 'No preview';
+    el('position').textContent = chosen ? (t('Stop') + ' ') + t('{0} of {1}', index + 1, steps.length) +
+      (cursor == null ? '' : cursor ? (' ' + t('· Reveal') + ' ') + cursor : (' ' + t('· Start'))) : t('No preview');
     preview.replaceChildren();
     if (chosen) {
       const [slide] = sanitized() ? [audienceSlide(snapshot, page, audience.edits)] :
@@ -194,29 +195,29 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
       fit();
     }
     message.classList.toggle('out-error', !total && format.value !== 'deck');
-    message.textContent = format.value === 'deck' ? 'Editable .orbit' :
+    message.textContent = format.value === 'deck' ? t('Editable .orbit') :
       !total ? 'Enter valid stop numbers from 1 to ' + steps.length + '.' :
-      format.value === 'html' ? 'Interactive · ' + total + (total === 1 ? ' stop' : ' stops') :
-      sanitized() ? total + (total === 1 ? ' view' : ' views') + ' · Offline' :
+      format.value === 'html' ? (t('Interactive ·') + ' ') + t(total === 1 ? '{0} stop' : '{0} stops', total) :
+      sanitized() ? total + (total === 1 ? ' view' : ' views') + (' ' + t('· Offline')) :
       format.value === 'reading' ? total + (total === 1 ? ' section' : ' sections') :
-      isPng ? 'One image · stop ' + (index + 1) :
+      isPng ? (t('One image · stop') + ' ') + (index + 1) :
       total + (format.value === 'pdf' ? (total === 1 ? ' page' : ' pages') : (total === 1 ? ' slide' : ' slides'));
     save.disabled = !total && format.value !== 'deck' || sanitized() && audience.blocked;
     if (videoFile() && total) {
       const {total: ms, frames} = filmTimeline(steps, pages, seconds());
       const caution = frames > 850;
       el('notes').textContent = caution
-        ? 'Long videos can use several GB of memory. For smaller devices, export a few stops at a time.'
-        : 'Presenter notes stay private.';
+        ? t('Long videos can use several GB of memory. For smaller devices, export a few stops at a time.')
+        : t('Presenter notes stay private.');
       el('notes').classList.toggle('out-warning', caution);
       const duration = Math.ceil(ms / 1000);
-      message.textContent = 'HD · ' + Math.floor(duration/60) + ':' + String(duration%60).padStart(2,'0');
+      message.textContent = (t('HD ·') + ' ') + Math.floor(duration/60) + ':' + String(duration%60).padStart(2,'0');
       if (!capability) {
         save.disabled = true;
         message.classList.toggle('out-error', capability === false);
-        message.textContent = capability == null ? 'Checking video support…' :
-          sound.files.length ? 'Audio encoding unavailable. Remove the soundtrack or try Chromium.' :
-          'Video export needs WebCodecs. Try the offline editor in Chromium.';
+        message.textContent = capability == null ? t('Checking video support…') :
+          sound.files.length ? t('Audio encoding unavailable. Remove the soundtrack or try Chromium.') :
+          t('Video export needs WebCodecs. Try the offline editor in Chromium.');
       }
     }
   }
@@ -224,19 +225,19 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
   function refresh() {
     const key = format.value;
     const image = key === 'png', full = key === 'deck' || key === 'html';
-    const scope = !routeName ? '' : key === 'deck' ? 'All routes · ' : 'Route · ' + routeName + ' · ';
-    el('hint').textContent = scope + formats[key].help;
+    const scope = !routeName ? '' : key === 'deck' ? (t('All routes ·') + ' ') : (t('Route ·') + ' ') + routeName + ' · ';
+    el('hint').textContent = scope + t(formats[key].help);
     el('image').hidden = !image;
     el('video').hidden = !videoFile();
     if (videoFile()) checkCodec();
     el('scope').hidden = full || image;
     el('range-group').hidden = inclusion.value !== 'custom';
     el('path-row').hidden = full || key === 'reading' || sanitized();
-    el('notes').textContent = key === 'deck' ? 'Includes private presenter notes.'
-      : sanitized() ? 'Only rendered pixels and checked clips. No speaker notes, comments, source images or old video posters.'
-      : key === 'html' ? (hosted ? 'Hosted copy' : 'Local deck') +
-        ' · Recipients get the whole canvas and original media. Speaker notes and comments stay private.'
-      : 'Presenter notes stay private.';
+    el('notes').textContent = key === 'deck' ? t('Includes private presenter notes.')
+      : sanitized() ? t('Only rendered pixels and checked clips. No speaker notes, comments, source images or old video posters.')
+      : key === 'html' ? (hosted ? t('Hosted copy') : t('Local deck')) +
+        (' ' + t('· Recipients get the whole canvas and original media. Speaker notes and comments stay private.'))
+      : t('Presenter notes stay private.');
     el('dismiss').hidden = key !== 'html' && !sanitized();
     el('originals').hidden = key !== 'html' || !mediaWarning;
     save.setAttribute('aria-describedby', el('originals').hidden ? 'export-notes' : 'export-notes export-originals');
@@ -248,7 +249,7 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     audience.update(sanitized() ? pages : null);
     position = Math.max(0, pages.findIndex(page => page.index === index));
     range.setAttribute('aria-invalid', String(!indices.length && !full && !image));
-    save.querySelector('span').textContent = 'Download ' + formats[key].ext;
+    save.querySelector('span').textContent = (t('Download') + ' ') + formats[key].ext;
     if (image) {
       index = pages[position]?.index ?? current;
       imageOptions();
@@ -277,7 +278,7 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
   stop.onclick = () => {
     recording?.abort();
     stop.disabled = true;
-    message.textContent = sanitized() ? 'Cancelling export…' : 'Cancelling video…';
+    message.textContent = sanitized() ? t('Cancelling export…') : t('Cancelling video…');
   };
   dialog.oncancel = event => {
     if (busy) {
@@ -298,9 +299,9 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     const enabled = Array.from(dialog.querySelectorAll('button:enabled,input:enabled,select:enabled'));
     enabled.forEach(node => { node.disabled = true; });
     message.classList.remove('out-error');
-    message.textContent = 'Preparing file…';
+    message.textContent = t('Preparing file…');
     let videoOptions, blocked;
-    stop.textContent = sanitized() ? 'Cancel export' : 'Cancel video';
+    stop.textContent = sanitized() ? t('Cancel export') : t('Cancel video');
     if (sanitized()) {
       recording = new AbortController();
       stop.hidden = stop.disabled = false;
@@ -308,7 +309,7 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
       stop.focus();
       videoOptions = {
         edits: audience.edits, approved: audience.approved, signal: recording.signal,
-        progress(done, total) { message.textContent = 'Preparing view ' + done + ' of ' + total + '…'; },
+        progress(done, total) { message.textContent = (t('Preparing view') + ' ') + t('{0} of {1}', done, total) + '…'; },
       };
     }
     if (videoFile()) {
@@ -326,7 +327,7 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
           if (!monitor.isConnected) preview.replaceChildren(monitor);
           monitor.getContext('2d').drawImage(frame, 0, 0, monitor.width, monitor.height);
           const percent = Math.floor(done * 100 / total);
-          message.textContent = done === total ? 'Finishing video…' : 'Rendering video · ' + percent + '%';
+          message.textContent = done === total ? t('Finishing video…') : (t('Rendering video ·') + ' ') + percent + '%';
         },
       };
     }
@@ -338,13 +339,13 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
         ...videoOptions, snapshot: { ...snapshot }, plan, hidePath: !path.checked, scale: Number(el('scale').value),
       });
       if (success) dialog.close();
-      else message.textContent = 'Export cancelled.';
+      else message.textContent = t('Export cancelled.');
     } catch (error) {
-      if (recording?.signal.aborted) message.textContent = sanitized() ? 'Export cancelled.' : 'Video cancelled.';
+      if (recording?.signal.aborted) message.textContent = sanitized() ? t('Export cancelled.') : t('Video cancelled.');
       else {
         if (error.asset && sanitized()) blocked = error;
         message.classList.add('out-error');
-        message.textContent = 'Could not export. ' + error.message;
+        message.textContent = (t('Could not export.') + ' ') + error.message;
       }
     } finally {
       busy = false;

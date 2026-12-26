@@ -118,7 +118,7 @@ function popupCode(popup, url, state, signal) {
 
 // The documented headless flow also works in portable copies without an
 // address for an OAuth callback, or when the browser blocks a popup.
-function manualCode(url, signal) {
+function manualCode(url, signal, bindMarkup) {
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog stop-dialog router-signin';
   dialog.setAttribute('aria-labelledby', 'orbit-auth-title');
@@ -135,6 +135,7 @@ function manualCode(url, signal) {
         <button class="primary-button" value="connect">Connect</button>
       </div>
     </form>`;
+  bindMarkup?.(dialog);
   dialog.querySelector('a').href = url;
   dialog.querySelector('button').onclick = () => dialog.close();
   document.body.append(dialog);
@@ -145,7 +146,7 @@ function manualCode(url, signal) {
   }).finally(() => dialog.remove());
 }
 
-async function authorize(verifier, signal) {
+async function authorize(verifier, signal, bindMarkup) {
   const state = base64url(crypto.getRandomValues(new Uint8Array(32)));
   // Open synchronously from Connect, before the asynchronous Web Crypto call.
   let popup;
@@ -166,7 +167,7 @@ async function authorize(verifier, signal) {
       code_challenge_method: 'S256', code_challenge: base64url(new Uint8Array(digest)),
       key_label: 'Orbit', limit: String(CLOUD_LIMIT), expiration: '1-hour',
     });
-    if (!popup) return await manualCode(url, signal);
+    if (!popup) return await manualCode(url, signal, bindMarkup);
     const callback = new URL('./ai-cloud.html', location.href);
     callback.username = callback.password = '';
     url.searchParams.set('callback_url', callback.href);
@@ -332,12 +333,12 @@ async function checkKey(key, signal) {
     expires:Math.min(expires, session?.expires ?? now + 60 * 60000) };
 }
 
-export async function cloudConnect({ signal, onStatus } = {}) {
+export async function cloudConnect({ signal, onStatus, bindMarkup } = {}) {
   if (cloudConnected()) return;
   await run(signal, 10 * 60000, async active => {
     const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
     onStatus?.('Approve the one-hour key in OpenRouter. No prompt has been sent.');
-    const code = await authorize(verifier, active);
+    const code = await authorize(verifier, active, bindMarkup);
     active.throwIfAborted();
     if (typeof code === 'string' && /^sk-/i.test(code)) {
       throw new Error('That looks like an API key. Use Custom provider → OpenRouter for a key, or reconnect for a single-use code.');

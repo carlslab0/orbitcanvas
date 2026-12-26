@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { newFrame, newItem, newSection, newStop, newConnection, makeId } from '../core/model.js';
 import { boundsForFrames, storyEntries, storySteps, viewForStop } from '../core/story.js';
 import { styleDesign } from '../ai/ai-presentation-style.js';
@@ -13,27 +14,27 @@ export function outlineSource(text) {
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim()) continue;
     if (/^#\s+/.test(line)) {
-      if (chapter) throw Error('Add a slide under “' + chapter + '”.');
+      if (chapter) throw Error(t('Add a slide under “') + chapter + '”.');
       chapter = line.slice(1).trim();
-      if (chapter.length > 60) throw Error('Keep each chapter name within 60 characters.');
+      if (chapter.length > 60) throw Error(t('Keep each chapter name within 60 characters.'));
       current = null;
     } else if (current && /^\s/.test(line)) {
       current.details.push(line.trim());
     } else {
       const title = line.trim().replace(/^(?:#{2,6}|[-*•]|\d+[.)])\s+/, '');
-      if (title.length > 120) throw Error('Keep slide titles within 120 characters. Indent a line to add details.');
+      if (title.length > 120) throw Error(t('Keep slide titles within 120 characters. Indent a line to add details.'));
       current = { title, chapter, details: [] };
       slides.push(current);
       chapter = '';
     }
   }
-  if (chapter) throw Error('Add a slide under “' + chapter + '”.');
-  if (!slides.length) throw Error('Paste at least one slide title.');
-  if (slides.length > 100) throw Error('Use up to 100 slides in one outline.');
+  if (chapter) throw Error(t('Add a slide under “') + chapter + '”.');
+  if (!slides.length) throw Error(t('Paste at least one slide title.'));
+  if (slides.length > 100) throw Error(t('Use up to 100 slides in one outline.'));
   return slides.map(({ title, details, chapter }, i) => {
     const length = Array.from(title).length;
     const size = Math.min(64, Math.floor((details.length ? 1540 : 1850) / length));
-    const frame = newFrame({ w: 960, h: 540, title, eyebrow: 'SLIDE  /  ' + number(i),
+    const frame = newFrame({ w: 960, h: 540, title, eyebrow: (t('SLIDE  /') + ' ') + number(i),
       theme: ['aqua', 'white', 'amber'][i % 3],
       headings: { eyebrow: { y: 10 }, title: { y: details.length ? 20 : 32, size, width: 86 } } });
     if (details.length) {
@@ -41,7 +42,7 @@ export function outlineSource(text) {
       let fontSize = 32;
       while (fontSize >= 14 && details.reduce((lines, line) =>
         lines + Math.ceil(Array.from(line).length * fontSize / 800), 0) * fontSize * 1.25 > 208) fontSize--;
-      if (fontSize < 14) throw Error('Split the details of slide ' + (i + 1) + ' across more slides.');
+      if (fontSize < 14) throw Error((t('Split the details of slide') + ' ') + (i + 1) + (' ' + t('across more slides.')));
       frame.items.push(newItem('text', { text: details.join('\n'), x: 68, y: 278, w: 820, h: 216,
         fontSize, weight: 480, lineHeight: 1.2, color: '#26233e' }));
     }
@@ -54,7 +55,7 @@ export function outlineSource(text) {
 // camera views and reveals travel with their original neighbors without cloning.
 function currentSource(deck, selected) {
   const entries = storyEntries(deck);
-  if (entries.some(entry => entry.depth >= 12)) throw Error('Reduce the nesting in Storyboard before adding chapters.');
+  if (entries.some(entry => entry.depth >= 12)) throw Error(t('Reduce the nesting in Storyboard before adding chapters.'));
   const available = new Map(deck.frames.filter(f => !f.free && (!selected.size || selected.has(f.id))).map(f => [f.id, f]));
   const rows = [], prefix = [];
   for (const node of deck.story) {
@@ -62,16 +63,16 @@ function currentSource(deck, selected) {
     const stop = visits.find(s => s.target.type === 'frame' && available.has(s.target.frameId));
     if (stop) {
       const frame = available.get(stop.target.frameId);
-      rows.push({ title: node.title || stop.title || frame.title || 'Untitled slide', frame, stop, nodes: [] });
+      rows.push({ title: node.title || stop.title || frame.title || t('Untitled slide'), frame, stop, nodes: [] });
       for (const visit of visits) if (visit.target.type === 'frame') available.delete(visit.target.frameId);
     }
     (rows.at(-1)?.nodes ?? prefix).push(node);
   }
   for (const frame of available.values()) {
     const stop = newStop({ type: 'frame', frameId: frame.id }, { automatic: true });
-    rows.push({ title: frame.title || 'Untitled slide', frame, stop, nodes: [stop] });
+    rows.push({ title: frame.title || t('Untitled slide'), frame, stop, nodes: [stop] });
   }
-  if (!rows.length) throw Error('Add a slide or paste an outline first.');
+  if (!rows.length) throw Error(t('Add a slide or paste an outline first.'));
   const regions = storySteps(deck).filter(s => s.target.type === 'region');
   const fixed = new Set(regions.flatMap(s => viewForStop(deck, s).frameIds));
   for (const row of rows) {
@@ -82,7 +83,7 @@ function currentSource(deck, selected) {
 }
 
 function overview(groups, offset, palette, zoom) {
-  const frame = newFrame({ w: 960, h: 540, theme: 'violet', title: 'Chapters',
+  const frame = newFrame({ w: 960, h: 540, theme: 'violet', title: t('Chapters'),
     headings: { title: { y: 8, size: 52 } } });
   if (palette) {
     frame.backdrop = {kind:'gradient',color:palette.dark,color2:palette.deep,angle:135,ink:'light'};
@@ -145,7 +146,7 @@ export function layoutChapters(deck, rows, mode, design) {
   mode = styleDesign(design?.presentationStyle, {arrangement:mode}).arrangement;
   const groups = [];
   for (const row of rows) {
-    if (row.chapter != null) groups.push({ title: row.chapter.trim() || 'Untitled', rows: [] });
+    if (row.chapter != null) groups.push({ title: row.chapter.trim() || t('Untitled'), rows: [] });
     groups.at(-1).rows.push(row);
   }
   const moving = new Set(rows.filter(row => !row.pinned).map(row => row.frame.id));
@@ -198,13 +199,13 @@ export function layoutChapters(deck, rows, mode, design) {
 export function assembleChapters(deck, plan, prefix = deck.story, existing = false) {
   const { groups, hubs, frames, edges } = plan;
   if ([...hubs, ...frames].some(frame => Math.max(Math.abs(frame.x), Math.abs(frame.y)) > 1e7))
-    throw Error('The layout extends beyond the canvas. Move the slides closer to the center.');
+    throw Error(t('The layout extends beyond the canvas. Move the slides closer to the center.'));
   const story = [...prefix];
   groups.forEach(({ title, rows }, i) => {
     if (hubs.length && i % 6 === 0) {
       const hub = hubs[i / 6];
       const transition = plan.motion === 'None' ? {travel:'cut',duration:100} : undefined;
-      story.push(newStop({ type: 'frame', frameId: hub.id }, { title: 'Chapters', automatic: true, transition }));
+      story.push(newStop({ type: 'frame', frameId: hub.id }, { title: t('Chapters'), automatic: true, transition }));
     }
     story.push({ ...newSection(title), children: rows.flatMap(row => row.nodes) });
   });
@@ -212,7 +213,7 @@ export function assembleChapters(deck, plan, prefix = deck.story, existing = fal
   const next = { ...deck, story, connections: [...deck.connections, ...edges],
     frames: existing ? [...deck.frames.map(f => moved.get(f.id) ?? f), ...hubs] : [...deck.frames, ...hubs, ...frames] };
   if (new Blob([JSON.stringify(next, null, 2)]).size > 25 * 1024 ** 2)
-    throw Error('The project would be too large to reopen. Try fewer slides.');
+    throw Error(t('The project would be too large to reopen. Try fewer slides.'));
   return next;
 }
 
@@ -257,34 +258,34 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
   dialog.className = 'utility-dialog';
   dialog.setAttribute('aria-labelledby', 'chapters-heading');
   dialog.innerHTML = `
-    <header>${icon('topic')}<h2 id="chapters-heading">Paste outline</h2>
-      <button class="icon-button" id="chapters-close" aria-label="Close">${icon('close')}</button></header>
+    <header>${icon('topic')}<h2 id="chapters-heading">${t('Paste outline')}</h2>
+      <button class="icon-button" id="chapters-close" aria-label="${t('Close')}">${icon('close')}</button></header>
     <div id="chapters-input">
-      <label for="chapters-text">Write one slide title per line. Indent details beneath it.</label>
-      <p>Start a chapter with # and a space, or group the slides in the next step.</p>
+      <label for="chapters-text">${t('Write one slide title per line. Indent details beneath it.')}</label>
+      <p>${t('Start a chapter with # and a space, or group the slides in the next step.')}</p>
       <textarea id="chapters-text" rows="10" dir="auto" placeholder="# Opening&#10;The big idea&#10;  Why it matters"></textarea>
-      <button class="secondary-button" id="chapters-example">Try an example</button>
+      <button class="secondary-button" id="chapters-example">${t('Try an example')}</button>
     </div>
     <div id="chapters-editor" hidden>
       <section>
-        <h3>Slides in order</h3>
+        <h3>${t('Slides in order')}</h3>
         <p id="chapters-hint"></p>
         <div id="chapters-list"></div>
       </section>
       <section id="chapters-preview">
         <h3 id="chapters-style" hidden></h3>
-        <fieldset><legend>Canvas layout</legend>
-          <label><input type="radio" name="arrangement" value="map" checked>Map</label>
-          <label><input type="radio" name="arrangement" value="row">Row</label>
-          <label><input type="radio" name="arrangement" value="timeline">Timeline</label></fieldset>
-        <svg role="img" aria-label="Preview of slide positions" id="chapters-sketch"></svg>
+        <fieldset><legend>${t('Canvas layout')}</legend>
+          <label><input type="radio" name="arrangement" value="map" checked>${t('Map')}</label>
+          <label><input type="radio" name="arrangement" value="row">${t('Row')}</label>
+          <label><input type="radio" name="arrangement" value="timeline">${t('Timeline')}</label></fieldset>
+        <svg role="img" aria-label="${t('Preview of slide positions')}" id="chapters-sketch"></svg>
         <p id="chapters-summary" role="status"></p>
         <p id="chapters-scope"></p>
       </section>
     </div>
     <p role="alert" id="chapters-error"></p>
-    <footer><button class="secondary-button" id="chapters-back">Cancel</button>
-      <button class="primary-button" id="chapters-apply">Preview chapters</button></footer>`;
+    <footer><button class="secondary-button" id="chapters-back">${t('Cancel')}</button>
+      <button class="primary-button" id="chapters-apply">${t('Preview chapters')}</button></footer>`;
   const el = key => dialog.querySelector('#chapters-' + key);
   const outline = !slides && !existing;
   const style = design?.presentationStyle;
@@ -298,7 +299,7 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
     if (style === 'slides' || style === 'zoom') {
       dialog.querySelector('fieldset').hidden = true;
       el('style').hidden = false;
-      el('style').textContent = style === 'slides' ? 'Full-screen slides' : 'Zoom map';
+      el('style').textContent = style === 'slides' ? t('Full-screen slides') : t('Zoom map');
     }
   }
 
@@ -310,7 +311,7 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
     const count = plan.groups.length;
     const caption = count + (count === 1 ? ' chapter' : ' chapters') + ' · ' + rows.length +
       (rows.length === 1 ? ' slide' : ' slides') + (plan.hubs.length ? ' · ' + plan.hubs.length +
-      (plan.hubs.length === 1 ? ' linked overview' : ' linked overviews') : '');
+      (plan.hubs.length === 1 ? (' ' + t('linked overview')) : (' ' + t('linked overviews'))) : '');
     el('summary').textContent = caption;
     el('sketch').setAttribute('aria-label', plan.mode + ' preview. ' + caption);
     apply.disabled = rows.some(row => row.chapter != null && !row.chapter.trim());
@@ -325,7 +326,7 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
         const head = document.createElement('div');
         head.className = 'chapter-name';
         head.innerHTML = `<span>${number(chapter)}</span><input aria-label="Chapter ${chapter + 1} name"
-          dir="auto" maxlength="60" required placeholder="Chapter name">`;
+          dir="auto" maxlength="60" required placeholder="${t('Chapter name')}">`;
         head.firstChild.style.background = colors[chapter++ % 6];
         const name = head.querySelector('input');
         name.value = row.chapter;
@@ -338,19 +339,19 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
       line.querySelector('span').textContent = row.title;
       if (existing) {
         const pin = document.createElement('label');
-        pin.innerHTML = '<input type="checkbox">Pin';
-        pin.title = row.fixed ? 'Locked content, an existing section or a camera region keeps this slide in place.' : 'Keep this slide in place';
+        pin.innerHTML = '<input type="checkbox">' + t('Pin') + '';
+        pin.title = row.fixed ? t('Locked content, an existing section or a camera region keeps this slide in place.') : t('Keep this slide in place');
         const checkbox = pin.firstChild;
         checkbox.checked = row.pinned;
         checkbox.disabled = row.fixed;
-        checkbox.setAttribute('aria-label', 'Pin slide ' + (i + 1));
+        checkbox.setAttribute('aria-label', (t('Pin slide') + ' ') + (i + 1));
         checkbox.onchange = () => { row.pinned = checkbox.checked; preview(); };
         line.append(pin);
       }
       if (i) {
         const action = document.createElement('button');
-        action.textContent = starts ? 'Merge ↑' : 'Split';
-        action.setAttribute('aria-label', (starts ? 'Merge with previous at slide ' : 'Split before slide ') + (i + 1));
+        action.textContent = starts ? t('Merge ↑') : t('Split');
+        action.setAttribute('aria-label', (starts ? (t('Merge with previous at slide') + ' ') : (t('Split before slide') + ' ')) + (i + 1));
         action.onclick = () => {
           row.chapter = starts ? undefined : shortName(row.title);
           edit(i);
@@ -372,20 +373,20 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
       lastText = el('text').value;
     }
     prepareChapters(rows,style);
-    el('heading').textContent = 'Organize chapters';
+    el('heading').textContent = t('Organize chapters');
     el('input').hidden = true;
     el('editor').hidden = false;
     el('hint').textContent = existing
-      ? 'Pin slides to keep their positions. Existing sections stay together. Locked slides and camera regions stay in place.'
-      : 'Rename a chapter, split before a slide or merge with the chapter above.';
-    el('scope').textContent = (fresh ? 'Creates a new deck.' : existing ? 'Updates this deck in story order.' : 'Adds slides at the end of this deck.') +
-      (style === 'slides' ? ' These slides play full-screen in the order shown.' :
-        ' Select a card on the overview during playback to jump to a chapter.') +
-      (design ? ' Choose Back to design to change the presentation style.' : '') +
-      (skipped ? ' PowerPoint skipped ' + skipped + ' unsupported objects.' : '');
-    if (design) el('back').textContent = 'Back to design';
-    if (outline) el('back').textContent = 'Edit outline';
-    apply.textContent = fresh ? 'Create deck' : 'Apply chapters';
+      ? t('Pin slides to keep their positions. Existing sections stay together. Locked slides and camera regions stay in place.')
+      : t('Rename a chapter, split before a slide or merge with the chapter above.');
+    el('scope').textContent = (fresh ? t('Creates a new deck.') : existing ? t('Updates this deck in story order.') : t('Adds slides at the end of this deck.')) +
+      (style === 'slides' ? (' ' + t('These slides play full-screen in the order shown.')) :
+        (' ' + t('Select a card on the overview during playback to jump to a chapter.'))) +
+      (design ? (' ' + t('Choose Back to design to change the presentation style.')) : '') +
+      (skipped ? (' ' + t('PowerPoint skipped') + ' ') + skipped + (' ' + t('unsupported objects.')) : '');
+    if (design) el('back').textContent = t('Back to design');
+    if (outline) el('back').textContent = t('Edit outline');
+    apply.textContent = fresh ? t('Create deck') : t('Apply chapters');
     edit();
   }
 
@@ -400,9 +401,9 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
     if (!outline || el('editor').hidden) return dialog.close();
     el('editor').hidden = true;
     el('input').hidden = false;
-    el('heading').textContent = 'Paste outline';
-    el('back').textContent = 'Cancel';
-    apply.textContent = 'Preview chapters';
+    el('heading').textContent = t('Paste outline');
+    el('back').textContent = t('Cancel');
+    apply.textContent = t('Preview chapters');
     apply.disabled = false;
     error.textContent = '';
     el('text').focus();
@@ -414,7 +415,7 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
       const next = assembleChapters(deck, plan, prefix, existing);
       if (fresh && (outline || design)) next.title = plan.groups[0].title;
       apply.disabled = true;
-      if (await commit(next, plan) === false) throw Error('Could not create the deck. Check local storage and try again.');
+      if (await commit(next, plan) === false) throw Error(t('Could not create the deck. Check local storage and try again.'));
       dialog.close('applied');
     } catch (reason) {
       error.textContent = reason.message;

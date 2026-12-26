@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 const masks = {
   round: 'inset(0 round 14% / 14%)',
   oval: 'ellipse(50% 50% at 50% 50%)',
@@ -87,35 +88,35 @@ function controls(icon) {
     (key === 'mask' ? '<i style="clip-path:' + (masks[id] || 'none') + '"></i>' : '') + name + '</button>').join('');
   dialog.innerHTML = `
     <div class="dialog-heading">
-      <h2 id="photo-title">${icon('image')} Edit image</h2>
-      <button id="ph-close" class="icon-button" aria-label="Close image editor">${icon('close')}</button>
+      <h2 id="photo-title">${icon('image')} ${t('Edit image')}</h2>
+      <button id="ph-close" class="icon-button" aria-label="${t('Close image editor')}">${icon('close')}</button>
     </div>
     <div class="ph-body">
       <div class="ph-stage">
-        <div class="ph-pad"><div id="ph-preview" tabindex="0" role="group" aria-label="Reposition image" aria-describedby="ph-tip">
+        <div class="ph-pad"><div id="ph-preview" tabindex="0" role="group" aria-label="${t('Reposition image')}" aria-describedby="ph-tip">
           <span><img draggable="false" alt="" referrerpolicy="no-referrer"></span>
         </div></div>
         <p id="ph-tip"></p>
-        <button id="ph-replace" class="secondary-button">Replace image</button>
+        <button id="ph-replace" class="secondary-button">${t('Replace image')}</button>
         <input hidden id="ph-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
         <div id="ph-error" role="alert"></div>
       </div>
-      <section class="ph-controls" aria-label="Image settings">
-        <div class="ph-choices"><button id="ph-fit">Fit whole image</button><button id="ph-fill">Fill &amp; crop</button><button id="ph-stretch">Stretch</button></div>
-        ${range('zoom','Zoom',100,600)}
-        <div class="ph-pair"><button id="ph-flipX">Flip across</button><button id="ph-flipY">Flip vertically</button></div>
-        <h3>Shape</h3>
-        <div class="ph-choices" role="group" aria-label="Shape">${buttons('mask',{'':'Original',round:'Rounded',oval:'Oval',diamond:'Diamond',hexagon:'Hexagon',arch:'Arch'})}</div>
-        <h3>Color</h3>
-        <div class="ph-choices" role="group" aria-label="Color">${buttons('filter',{'':'Original',mono:'Mono',sepia:'Sepia',vivid:'Vivid',cool:'Cool',warm:'Warm'})}</div>
-        ${range('brightness','Brightness',0,200)}
-        ${range('contrast','Contrast',0,200)}
+      <section class="ph-controls" aria-label="${t('Image settings')}">
+        <div class="ph-choices"><button id="ph-fit">${t('Fit whole image')}</button><button id="ph-fill">${t('Fill & crop')}</button><button id="ph-stretch">${t('Stretch')}</button></div>
+        ${range('zoom',t('Zoom'),100,600)}
+        <div class="ph-pair"><button id="ph-flipX">${t('Flip across')}</button><button id="ph-flipY">${t('Flip vertically')}</button></div>
+        <h3>${t('Shape')}</h3>
+        <div class="ph-choices" role="group" aria-label="${t('Shape')}">${buttons('mask',{'':t('Original'),round:t('Rounded'),oval:t('Oval'),diamond:t('Diamond'),hexagon:t('Hexagon'),arch:t('Arch')})}</div>
+        <h3>${t('Color')}</h3>
+        <div class="ph-choices" role="group" aria-label="${t('Color')}">${buttons('filter',{'':t('Original'),mono:t('Mono'),sepia:t('Sepia'),vivid:t('Vivid'),cool:t('Cool'),warm:t('Warm')})}</div>
+        ${range('brightness',t('Brightness'),0,200)}
+        ${range('contrast',t('Contrast'),0,200)}
       </section>
     </div>
     <div class="ph-foot">
-      <button id="ph-reset" class="secondary-button">Reset edits</button>
-      <button id="ph-cancel" class="secondary-button">Cancel</button>
-      <button id="ph-apply" class="primary-button">Apply</button>
+      <button id="ph-reset" class="secondary-button">${t('Reset edits')}</button>
+      <button id="ph-cancel" class="secondary-button">${t('Cancel')}</button>
+      <button id="ph-apply" class="primary-button">${t('Apply')}</button>
     </div>`;
   return dialog;
 }
@@ -150,9 +151,9 @@ export function editPhoto(item,icon,apply) {
     pressed(el('stretch'),draft.stretch);
     pressed(el('fit'),!fill && !draft.stretch);
     el('tip').textContent = fill
-      ? 'Drag or use arrow keys to position. Zoom in for more room.'
-      : draft.stretch ? 'Stretch fits the box exactly. Proportions can change.'
-      : 'Use Fill & crop or zoom in to reposition.';
+      ? t('Drag or use arrow keys to position. Zoom in for more room.')
+      : draft.stretch ? t('Stretch fits the box exactly. Proportions can change.')
+      : t('Use Fill & crop or zoom in to reposition.');
     preview.classList.toggle('can-move',fill);
   }
   function size() {
@@ -227,12 +228,12 @@ export function editPhoto(item,icon,apply) {
     el('replace').disabled = el('apply').disabled = true;
     try {
       if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 2 * 1024 * 1024) {
-        throw new Error('Choose a PNG, JPEG, WebP or GIF under 2 MB.');
+        throw new Error(t('Choose a PNG, JPEG, WebP or GIF under 2 MB.'));
       }
       const result = await new Promise((resolve,reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error('Cannot read this file.'));
+        reader.onerror = () => reject(new Error(t('Cannot read this file.')));
         reader.readAsDataURL(file);
       });
       const test = new Image();
@@ -242,7 +243,7 @@ export function editPhoto(item,icon,apply) {
       draft.src = img.src = result;
       draw();
     } catch (error) {
-      el('error').textContent = error.name === 'Error' ? error.message : 'Cannot open this image. Try another file.';
+      el('error').textContent = error.name === 'Error' ? error.message : t('Cannot open this image. Try another file.');
     } finally {
       el('replace').disabled = el('apply').disabled = false;
     }

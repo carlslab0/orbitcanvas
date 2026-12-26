@@ -1,3 +1,4 @@
+import { t, language, bindMarkup } from '../i18n/index.js';
 // Only plain labels cross this boundary. Route positions and the record of
 // visited stops stay in the presenter's tab, including for shared decks.
 const byId = id => document.getElementById(id);
@@ -47,6 +48,8 @@ function follow(read, render, unavailable) {
 }
 
 function voterPage() {
+  document.documentElement.lang = language;
+  bindMarkup(document.documentElement);
   const input = byId('vote-code'), form = byId('vote-join'), options = byId('vote-options');
   const leave = byId('vote-leave'), info = byId('vote-info');
   let session;
@@ -61,11 +64,11 @@ function voterPage() {
     message(note);
     input.focus();
   }
-  leave.onclick = () => reset('You left the poll. Your last recorded choice still counts.');
+  leave.onclick = () => reset(t('You left the poll. Your last recorded choice still counts.'));
   form.onsubmit = event => {
     event.preventDefault();
     const code = input.value.trim().toUpperCase();
-    if (!joinCode.test(code)) return message('Check the seven characters in the code.');
+    if (!joinCode.test(code)) return message(t('Check the seven characters in the code.'));
     // One random ballot key per code and tab, retained across a reload.
     const key = 'orbit-vote-' + code;
     let voter = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2, '0')).join('');
@@ -75,11 +78,11 @@ function voterPage() {
     } catch {}
     form.hidden = true;
     leave.hidden = false;
-    message('Joining…');
+    message(t('Joining…'));
     session = follow(() => request({ op: 'read', code, voter }), result => {
       if (result.paused) {
         disable();
-        return message('Speaker disconnected. Voting paused until they reconnect.');
+        return message(t('Speaker disconnected. Voting paused until they reconnect.'));
       }
       if (!options.childElementCount) {
         result.labels.forEach((label, choice) => {
@@ -87,7 +90,7 @@ function voterPage() {
           button.textContent = label;
           button.onclick = () => {
             disable();
-            message('Sending vote…');
+            message(t('Sending vote…'));
             session.refresh(() => request({ op: 'vote', code, voter, choice }));
           };
           options.append(button);
@@ -97,12 +100,12 @@ function voterPage() {
         button.disabled = false;
         button.setAttribute('aria-pressed', String(result.choice === i));
       });
-      message(code + (result.choice == null ? ' · Choose a topic' : ' · Vote recorded'));
+      message(code + (result.choice == null ? (' ' + t('· Choose a topic')) : (' ' + t('· Vote recorded'))));
     }, error => {
       disable();
-      if (error === 410) reset('Code not found or poll ended. Ask the speaker for a new code.');
-      else if ([400,403,404,405,429,501].includes(error)) reset('Voting unavailable here. Check the address or try again later.');
-      else message('Disconnected. Voting paused. Reconnecting…');
+      if (error === 410) reset(t('Code not found or poll ended. Ask the speaker for a new code.'));
+      else if ([400,403,404,405,429,501].includes(error)) reset(t('Voting unavailable here. Check the address or try again later.'));
+      else message(t('Disconnected. Voting paused. Reconnecting…'));
     });
   };
 }
@@ -126,25 +129,25 @@ export function setupLive({ panel, stage, portable, stops, jump }) {
   const tools = document.createElement('details');
   tools.id = 'live-tools';
   tools.innerHTML = `
-    <summary>Audience vote &amp; recap</summary>
+    <summary>${t('Audience vote & recap')}</summary>
     <p id="live-status" role="status"></p>
     <fieldset id="live-setup">
-      <legend>Where should we go next?</legend>
-      <p>Choose 2–6 stops. Opening a poll sends these labels to the voting server. Anyone with the code can see them and vote for up to 20 minutes.</p>
+      <legend>${t('Where should we go next?')}</legend>
+      <p>${t('Choose 2–6 stops. Opening a poll sends these labels to the voting server. Anyone with the code can see them and vote for up to 20 minutes.')}</p>
       <div id="live-choices"></div>
-      <button id="live-open" disabled>Open poll &amp; get code</button>
+      <button id="live-open" disabled>${t('Open poll & get code')}</button>
     </fieldset>
     <div id="live-room" hidden>
-      <p>Join at <b id="live-url"></b> with code <strong id="live-code"></strong></p>
-      <button id="live-copy">Copy join link</button>
-      <button id="live-end">End poll</button>
+      <p>${t('Join at')} <b id="live-url"></b> ${t('with code')} <strong id="live-code"></strong></p>
+      <button id="live-copy">${t('Copy join link')}</button>
+      <button id="live-end">${t('End poll')}</button>
       <div id="live-counts"></div>
     </div>
-    <button id="live-review" aria-expanded="false">Review recap</button>
+    <button id="live-review" aria-expanded="false">${t('Review recap')}</button>
     <div id="live-recap" hidden>
-      <p>Public stop titles in visit order. Uncheck any to omit. Download before exiting Present. This list stays on this device.</p>
+      <p>${t('Public stop titles in visit order. Uncheck any to omit. Download before exiting Present. This list stays on this device.')}</p>
       <div id="live-visits"></div>
-      <button id="live-download">Download recap (.txt)</button>
+      <button id="live-download">${t('Download recap (.txt)')}</button>
     </div>`;
   panel.querySelector('#pace-panel').after(tools);
   const el = key => tools.querySelector('#live-' + key);
@@ -161,7 +164,7 @@ export function setupLive({ panel, stage, portable, stops, jump }) {
   choices.onchange = validate;
   function prepare() {
     setup.hidden = portable || !!room;
-    if (portable) return status('Live voting requires the hosted app. Recap works offline.');
+    if (portable) return status(t('Live voting requires the hosted app. Recap works offline.'));
     if (room || setup.disabled || !tools.open) return;
     const selected = new Set(checked(choices).map(box => Number(box.value)));
     // Repeated visits can share a title. Show the same distinguishing
@@ -180,8 +183,8 @@ export function setupLive({ panel, stage, portable, stops, jump }) {
     }
     checklist(choices, rows);
     for (const box of choices.querySelectorAll('input')) box.checked = selected.has(Number(box.value));
-    status(!navigator.onLine ? 'Offline. Continue the show locally.' :
-      rows.length < 2 ? 'You need two other stops on this route.' : '');
+    status(!navigator.onLine ? t('Offline. Continue the show locally.') :
+      rows.length < 2 ? t('You need two other stops on this route.') : '');
     validate();
   }
   tools.ontoggle = () => {
@@ -205,12 +208,12 @@ export function setupLive({ panel, stage, portable, stops, jump }) {
     prepare();
     status(note);
   }
-  el('end').onclick = () => closeRoom('Poll ended here. If disconnected, voting pauses within 7 seconds.');
+  el('end').onclick = () => closeRoom(t('Poll ended here. If disconnected, voting pauses within 7 seconds.'));
   open.onclick = async () => {
     const rows = checked(choices).map(box => ({ index: Number(box.value), label: box.parentElement.textContent }));
     const attempt = ++generation;
     setup.disabled = true;
-    status('Opening poll…');
+    status(t('Opening poll…'));
     try {
       const result = await request({ op: 'open', labels: rows.map(row => row.label) });
       if (attempt !== generation || !stage.open) {
@@ -224,24 +227,24 @@ export function setupLive({ panel, stage, portable, stops, jump }) {
       el('copy').onclick = async () => {
         try {
           await navigator.clipboard.writeText(url.href + '#' + result.code);
-          if (room === result) el('copy').textContent = 'Copied';
-        } catch { if (room === result) el('copy').textContent = 'Copy address and code above'; }
+          if (room === result) el('copy').textContent = t('Copied');
+        } catch { if (room === result) el('copy').textContent = t('Copy address and code above'); }
       };
-      el('copy').textContent = 'Copy join link';
+      el('copy').textContent = t('Copy join link');
       setup.hidden = true;
       el('room').hidden = false;
       for (const row of rows) {
         const button = document.createElement('button');
-        button.append(document.createElement('strong'), ' · Confirm jump to ' + row.label);
+        button.append(document.createElement('strong'), (' ' + t('· Confirm jump to') + ' ') + row.label);
         button.onclick = () => {
-          if (stage.dataset.presenterTool === 'blank') return status('Unblank the stage first.');
-          closeRoom('Poll ended. Use Return to resume.');
+          if (stage.dataset.presenterTool === 'blank') return status(t('Unblank the stage first.'));
+          closeRoom(t('Poll ended. Use Return to resume.'));
           jump(row.index);
         };
         counts.append(button);
       }
       const update = data => {
-        status('Poll open. Confirm a jump to end voting, or end without moving.');
+        status(t('Poll open. Confirm a jump to end voting, or end without moving.'));
         Array.from(counts.children).forEach((button, i) => {
           button.disabled = false;
           const n = data.counts[i];
@@ -250,15 +253,15 @@ export function setupLive({ panel, stage, portable, stops, jump }) {
       };
       update(room);
       session = follow(() => request({ op: 'heartbeat', code: result.code }, result.owner), update, error => {
-        if ([403,410].includes(error)) return closeRoom('Poll expired. Open a new poll to continue.');
-        status('Disconnected. Voting pauses within 7 seconds. Continue locally while we reconnect.');
+        if ([403,410].includes(error)) return closeRoom(t('Poll expired. Open a new poll to continue.'));
+        status(t('Disconnected. Voting pauses within 7 seconds. Continue locally while we reconnect.'));
         for (const button of counts.children) button.disabled = true;
       });
     } catch {
       if (attempt !== generation) return;
       setup.disabled = false;
       prepare();
-      status('Could not open poll. Check your connection and voting server. You can continue locally.');
+      status(t('Could not open poll. Check your connection and voting server. You can continue locally.'));
     }
   };
 
@@ -295,7 +298,7 @@ export function setupLive({ panel, stage, portable, stops, jump }) {
     active = index;
     if (label) records.push(label);
     showRecap(false);
-    if (room || setup.disabled) closeRoom('Stop changed. Poll closed here.');
+    if (room || setup.disabled) closeRoom(t('Stop changed. Poll closed here.'));
     else prepare();
   };
 }

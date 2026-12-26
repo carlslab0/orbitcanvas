@@ -1,3 +1,4 @@
+import { t, bindMarkup } from '../i18n/index.js';
 // The first row is the front of the stack. Group members keep their own paint
 // order and labels, but move together even if the source array interleaves them.
 const types = {
@@ -6,7 +7,7 @@ const types = {
 };
 const clean = value => String(value || '').replace(/\s+/g, ' ').trim();
 const fold = value => clean(value).normalize().toLocaleLowerCase();
-const kind = item => item.type === 'drawing' ? item.variant : types[item.type] || 'Object';
+const kind = item => item.type === 'drawing' ? item.variant : t(types[item.type]) || t('Object');
 const label = item => clean(item.layerName) || clean(item.text).slice(0, 100) || kind(item);
 
 function stack(frame) {
@@ -27,7 +28,7 @@ function stack(frame) {
     unit.grouped = !!item.groupId && members.length > 1;
     const plot = item.groupId?.startsWith('chart-') && members.find(part => part.id.startsWith('plot-title-'));
     unit.chart = !!plot;
-    unit.name = unit.grouped ? (plot ? label(plot) : 'Group · ' + members.length) : label(item);
+    unit.name = unit.grouped ? (plot ? label(plot) : (t('Group ·') + ' ') + members.length) : label(item);
   }
   return order;
 }
@@ -76,10 +77,10 @@ export function installLayers({ panel, read, pick, move, rename, lock, icon }) {
   }
 
   const story = [...panel.querySelectorAll(':scope > .panel-heading, :scope > #story-list, :scope > .story-footer')];
-  const storyLabel = panel.getAttribute('aria-label');
-  const toLayers = button('switch', 'Layers', 'layers', 'Layers');
+  const storyLabel = 'Story path';
+  const toLayers = button('switch', t('Layers'), 'layers', t('Layers'));
   toLayers.id = 'layers-tab';
-  toLayers.title = 'Show layers (L)';
+  toLayers.title = t('Show layers (L)');
   toLayers.setAttribute('aria-controls', 'layers-view');
   story[0].classList.add('layer-story-heading');
   story[0].append(toLayers);
@@ -87,25 +88,27 @@ export function installLayers({ panel, read, pick, move, rename, lock, icon }) {
   view.id = 'layers-view';
   view.hidden = true;
   const heading = el('div', 'panel-heading');
-  const toStory = button('switch', 'Story path', 'route', 'Story');
+  const toStory = button('switch', t('Story path'), 'route', t('Story'));
   toStory.id = 'story-tab';
   toStory.setAttribute('aria-controls', 'story-list');
-  heading.append(el('h2', null, 'Layers'), toStory);
+  heading.append(el('h2', null, t('Layers')), toStory);
   const field = el('label', 'layer-search-field');
   const search = el('input');
   search.id = 'layers-search';
   search.type = 'search';
-  search.placeholder = 'Find layers';
+  search.placeholder = t('Find layers');
   search.autocomplete = 'off';
-  search.setAttribute('aria-label', 'Search frames and objects');
+  search.setAttribute('aria-label', t('Search frames and objects'));
   field.append(glyph('search'), search);
   const info = el('div', 'layer-info');
   info.setAttribute('role', 'status');
   const list = el('div');
   list.id = 'layers-list';
   list.setAttribute('role', 'group');
-  list.setAttribute('aria-label', 'Layers, front to back');
+  list.setAttribute('aria-label', t('Layers, front to back'));
   view.append(heading, field, info, list);
+  bindMarkup(toLayers, { live: true, rendered: true });
+  bindMarkup(view, { live: true, rendered: true });
   panel.append(view);
 
   const closedFrames = new Set(), openGroups = new Set(), closedSearch = new Set();
@@ -134,14 +137,14 @@ export function installLayers({ panel, read, pick, move, rename, lock, icon }) {
     const form = el('form', 'layer-edit');
     const input = el('input');
     input.id = 'layer-name';
-    input.setAttribute('aria-label', 'Layer name');
-    input.placeholder = 'Automatic name';
+    input.setAttribute('aria-label', t('Layer name'));
+    input.placeholder = t('Automatic name');
     input.maxLength = 80;
     input.autocomplete = 'off';
     input.value = item.layerName || label(item).slice(0, 80);
-    const save = button('save', 'Save layer name', 'check');
+    const save = button('save', t('Save layer name'), 'check');
     save.type = 'submit';
-    const cancel = button('cancel', 'Cancel rename', 'close');
+    const cancel = button('cancel', t('Cancel rename'), 'close');
     cancel.onclick = () => { form.remove(); focusRow(row.dataset.key); };
     form.onsubmit = event => {
       event.preventDefault();
@@ -150,7 +153,7 @@ export function installLayers({ panel, read, pick, move, rename, lock, icon }) {
       rename(frame.id, item.id, value);
       focusRow(row.dataset.key);
     };
-    form.append(input, save, cancel, el('small', null, 'Editor only · clear to reset'));
+    form.append(input, save, cancel, el('small', null, t('Editor only · clear to reset')));
     row.append(form);
     reveal(row);
     input.focus();
@@ -188,11 +191,11 @@ export function installLayers({ panel, read, pick, move, rename, lock, icon }) {
     if (selected) row.classList.add('selected');
     records.set(row, { frame, item, order, unit });
     const main = el('div', 'layer-main');
-    const select = button('pick', 'Select ' + name);
+    const select = button('pick', (t('Select') + ' ') + name);
     select.setAttribute('aria-pressed', String(selected));
     select.onclick = e => pick(frame.id, item?.id, state.multi || e.shiftKey || e.ctrlKey || e.metaKey);
     if (!item || group) {
-      const expand = button('toggle', 'Toggle ' + name, 'chevron-right');
+      const expand = button('toggle', (t('Toggle') + ' ') + name, 'chevron-right');
       const set = state.query ? closedSearch : group ? openGroups : closedFrames;
       const expanded = !state.query && group ? set.has(key) : !set.has(key);
       expand.setAttribute('aria-expanded', String(expanded));
@@ -215,11 +218,11 @@ export function installLayers({ panel, read, pick, move, rename, lock, icon }) {
     main.append(select);
     if (!unit) main.append(el('small', null, String(frame.items.length)));
     else if (child) {
-      const pencil = button('rename', 'Rename ' + name, 'edit');
+      const pencil = button('rename', (t('Rename') + ' ') + name, 'edit');
       pencil.onclick = () => edit(row);
       main.append(pencil);
     } else {
-      const toggle = button('lock', (unit.locked ? 'Unlock ' : 'Lock ') + name, unit.locked ? 'locked' : 'unlocked');
+      const toggle = button('lock', (unit.locked ? (t('Unlock') + ' ') : (t('Lock') + ' ')) + name, unit.locked ? 'locked' : 'unlocked');
       toggle.setAttribute('aria-pressed', String(unit.locked));
       toggle.onclick = () => lock(frame.id, item.id, !unit.locked);
       main.append(toggle);
@@ -228,15 +231,15 @@ export function installLayers({ panel, read, pick, move, rename, lock, icon }) {
     row.append(main);
     if (unit && !child && selected && unit.members.some(member => member.id === state.primary)) {
       const controls = el('div', 'layer-tools');
-      const up = button('up', 'Bring forward (Alt + ↑)', 'arrow-up', 'Up');
-      const down = button('down', 'Send backward (Alt + ↓)', 'arrow-down', 'Down');
+      const up = button('up', t('Bring forward (Alt + ↑)'), 'arrow-up', t('Up'));
+      const down = button('down', t('Send backward (Alt + ↓)'), 'arrow-down', t('Down'));
       up.disabled = unit.locked || unit === order[0];
       down.disabled = unit.locked || unit === order.at(-1);
       up.onclick = () => step(row, -1);
       down.onclick = () => step(row, 1);
       controls.append(up, down);
       if (!group) {
-        const pencil = button('rename', 'Rename layer (F2)', 'edit', 'Rename');
+        const pencil = button('rename', t('Rename layer (F2)'), 'edit', t('Rename'));
         pencil.onclick = () => edit(row);
         controls.append(pencil);
       }
@@ -260,7 +263,7 @@ export function installLayers({ panel, read, pick, move, rename, lock, icon }) {
     let count = 0;
     for (let i = frames.length - 1; i >= 0; i--) {
       const frame = frames[i];
-      const frameName = frame.free ? 'Free canvas' : clean(frame.title) || 'Frame ' + (i + 1);
+      const frameName = frame.free ? t('Free canvas') : clean(frame.title) || (t('Frame') + ' ') + (i + 1);
       const frameMatch = !query || fold([frameName, frame.subtitle, frame.eyebrow].join(' ')).includes(query);
       const state = { frameId, frameName, query, selected, multi, primary: itemIds.at(-1) };
       const order = stack(frame);
@@ -281,14 +284,14 @@ export function installLayers({ panel, read, pick, move, rename, lock, icon }) {
         }
       }
       if (!order.length && frame.id === frameId) {
-        fragment.append(el('p', 'layer-empty', 'Add an object to see it here.'));
+        fragment.append(el('p', 'layer-empty', t('Add an object to see it here.')));
       }
     }
     if (!fragment.childNodes.length) {
-      fragment.append(el('p', 'layer-empty', query ? 'No matching layers. Try another name or object type.'
-        : 'Add a frame or place an object on the canvas to see it here.'));
+      fragment.append(el('p', 'layer-empty', query ? t('No matching layers. Try another name or object type.')
+        : t('Add a frame or place an object on the canvas to see it here.')));
     }
-    info.textContent = count + (count === 1 ? ' object' : ' objects') + ' · Front to back';
+    info.textContent = t(count === 1 ? '{0} object' : '{0} objects', count) + (' ' + t('· Front to back'));
     list.replaceChildren(fragment);
     if (oldKey) focusRow(oldKey, focus.dataset.layerAction);
     else if (changed && !query) {
@@ -378,7 +381,7 @@ export function installLayers({ panel, read, pick, move, rename, lock, icon }) {
 
   function show() {
     for (const element of story) element.hidden = true;
-    panel.setAttribute('aria-label', 'Layers');
+    panel.setAttribute('aria-label', t('Layers'));
     view.hidden = false;
     priorSelection = undefined;
     render();
@@ -390,7 +393,7 @@ export function installLayers({ panel, read, pick, move, rename, lock, icon }) {
     closedSearch.clear();
     list.replaceChildren();
     for (const element of story) element.hidden = false;
-    panel.setAttribute('aria-label', storyLabel);
+    panel.setAttribute('aria-label', t(storyLabel));
   }
   toLayers.onclick = () => { show(); toStory.focus({ preventScroll: true }); };
   toStory.onclick = () => { hide(); toLayers.focus({ preventScroll: true }); };

@@ -111,6 +111,11 @@
         </div>
         <button id="download-saved" hidden><svg class="icon"><use href="#i-download"/></svg>Download stored deck for recovery</button>
         <button id="recover-saved" hidden><svg class="icon"><use href="#i-copy"/></svg>Back up stored deck and save this copy</button>
+        <label class="language-choice" for="ui-language">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+          <span>Language</span>
+          <select id="ui-language" translate="no"></select>
+        </label>
         <div class="project-sections"><div>
           <section aria-label="Create &amp; import"><h2>Create &amp; import</h2>
             <button id="new-deck"><svg class="icon"><use href="#i-plus"/></svg>New presentation</button>
@@ -296,7 +301,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.39.0</span>
+    <span class="build-version">v0.40.0</span>
     <span id="mobile-save" role="status"></span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>
@@ -309,7 +314,7 @@
       <button id="exit-presentation" class="presentation-button" aria-label="Exit presentation" title="Exit presentation (Esc)"><svg class="icon"><use href="#i-close"/></svg></button>
     </div>
     <aside id="presenter-panel" hidden>
-      <div class="speaker-heading">Presenter view <time id="elapsed">00:00</time></div>
+      <div class="speaker-heading">Presenter view <time id="elapsed" aria-label="Elapsed">00:00</time></div>
       <h3>Private notes</h3><div id="private-notes"></div>
       <h3>Up next</h3><strong id="next-cue"></strong>
       <button id="audience-open" class="primary-button">Open audience window</button>

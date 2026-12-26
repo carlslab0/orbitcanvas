@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { isRevisionText, previewRevisionFrame } from './ai-fields.js';
 
 export const revisionReview = `
@@ -77,10 +78,10 @@ export function setupRevisionReview(dialog, el, {deck,renderFrame,onChange,canCo
       }
       fit();
       status.textContent = rows.some(r=>r.field.frameId === frame.id && r.check.checked && !r.valid) ?
-        'Invalid changes are omitted from this preview.' : '';
+        t('Invalid changes are omitted from this preview.') : '';
     } catch {
       for (const panel of panels) panel.replaceChildren();
-      status.textContent = 'This frame could not be previewed. Check your edits and reopen Orbit AI if the deck changed.';
+      status.textContent = t('This frame could not be previewed. Check your edits and reopen Orbit AI if the deck changed.');
     }
   }
   picker.onchange = preview.ontoggle = draw;
@@ -102,17 +103,17 @@ export function setupRevisionReview(dialog, el, {deck,renderFrame,onChange,canCo
       checked++;
       if (!row.valid) invalid++;
     }
-    const status = checked + ' of ' + changed + ' selected' + (invalid ? ' · ' + invalid + ' to fix' : '');
+    const status = checked + ' of ' + changed + ' selected' + (invalid ? ' · ' + invalid + (' ' + t('to fix')) : '');
     if (count.textContent !== status) count.textContent = status;
-    empty.textContent = !rows.length ? 'No changes to review. Try another model or adjust your directions.' :
-      !visible ? 'No matching changes. Try a different filter.' : '';
+    empty.textContent = !rows.length ? t('No changes to review. Try another model or adjust your directions.') :
+      !visible ? t('No matching changes. Try a different filter.') : '';
     const flagged = rows.filter(r=>r.flagged).length;
     warnings.hidden = !flagged && !showingWarnings;
-    warnings.textContent = showingWarnings ? 'Show all' : 'Check ' + flagged + (flagged === 1 ? ' warning' : ' warnings');
+    warnings.textContent = showingWarnings ? t('Show all') : (t('Check') + ' ') + flagged + (flagged === 1 ? ' warning' : ' warnings');
     warnings.setAttribute('aria-pressed',String(showingWarnings));
     const filtered = showingWarnings || filter.value.trim();
-    part('all').textContent = filtered ? 'Select visible' : 'Select all';
-    part('none').textContent = filtered ? 'Clear visible' : 'Select none';
+    part('all').textContent = filtered ? t('Select visible') : t('Select all');
+    part('none').textContent = filtered ? t('Clear visible') : t('Select none');
     part('all').disabled = part('none').disabled = visible === 0;
   }
   function changed() {
@@ -147,7 +148,7 @@ export function setupRevisionReview(dialog, el, {deck,renderFrame,onChange,canCo
     node.dataset.fieldId = field.id;
     node.querySelector('.revision-field span').textContent = field.label;
     node.querySelector('.revision-before').textContent = field.text;
-    input.setAttribute('aria-label', 'Replacement for ' + field.label);
+    input.setAttribute('aria-label', (t('Replacement for') + ' ') + field.label);
     note.id = 'ai-revision-note-' + field.id;
     input.setAttribute('aria-describedby',note.id);
     input.value = text;
@@ -158,12 +159,12 @@ export function setupRevisionReview(dialog, el, {deck,renderFrame,onChange,canCo
       row.valid = isRevisionText(value, field.limit);
       const warnings = [];
       check.disabled = value === field.text;
-      if (check.disabled) warnings.push('Unchanged');
-      else if (!row.valid) warnings.push(value.length > field.limit ? 'Shorten the replacement.' : 'Enter plain text or deselect this field.');
+      if (check.disabled) warnings.push(t('Unchanged'));
+      else if (!row.valid) warnings.push(value.length > field.limit ? t('Shorten the replacement.') : 'Enter plain text or deselect this field.');
       else {
-        if (numbers(value) !== originalNumbers) warnings.push('Check the numbers.');
-        if (value.length < field.text.length * 0.35 && field.text.length > 24) warnings.push('Check for missing details.');
-        if (value.length > field.text.length * 1.25 + 6 && field.kind !== 'notes') warnings.push('Longer text may wrap.');
+        if (numbers(value) !== originalNumbers) warnings.push(t('Check the numbers.'));
+        if (value.length < field.text.length * 0.35 && field.text.length > 24) warnings.push(t('Check for missing details.'));
+        if (value.length > field.text.length * 1.25 + 6 && field.kind !== 'notes') warnings.push(t('Longer text may wrap.'));
       }
       input.setAttribute('aria-invalid', String(!row.valid));
       note.textContent = warnings.join(' ');
@@ -181,7 +182,7 @@ export function setupRevisionReview(dialog, el, {deck,renderFrame,onChange,canCo
       return {destination:destination.value,values:rows.map(({input,check}) => [input.value,check.checked])};
     },
     start(fields, edits, {action, target, model, gpu} = {}, state) {
-      const title = {translate:'Translation to ' + target, improve:'Clarity and flow', shorten:'Shorter wording', custom:'Custom edit'};
+      const title = {translate:(t('Translation to') + ' ') + target, improve:t('Clarity and flow'), shorten:t('Shorter wording'), custom:t('Custom edit')};
       part('source').textContent = [title[action],model].filter(Boolean).join(' · ');
       const copy = !!allowCopy();
       destination.options[0].disabled = !copy;
@@ -201,7 +202,7 @@ export function setupRevisionReview(dialog, el, {deck,renderFrame,onChange,canCo
       const affected = new Set(rows.filter(r=>!['notes','stop'].includes(r.field.kind)).map(r=>r.field.frameId));
       const previous = picker.value;
       const frames = deck.frames.filter(f=>!f.free && affected.has(f.id));
-      picker.replaceChildren(...frames.map((frame,i) => new Option((i+1) + ' · ' + (frame.title || 'Untitled frame'),frame.id)));
+      picker.replaceChildren(...frames.map((frame,i) => new Option((i+1) + ' · ' + (frame.title || t('Untitled frame')),frame.id)));
       if (frames.some(f=>f.id === previous)) picker.value = previous;
       preview.hidden = !frames.length;
       for (const panel of panels) panel.replaceChildren();

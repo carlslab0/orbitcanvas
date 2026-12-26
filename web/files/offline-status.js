@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 // Match the active service worker to the assets this tab can use. An update
 // can be waiting while the previous release is still serving a live show.
 function cacheReady(worker) {
@@ -33,24 +34,24 @@ export function offlineStatus({ status, getDeck, portable, remotePage }) {
   async function refresh() {
     if (remotePage || !status) return;
     if (portable) {
-      status.textContent = 'Offline editor · save a copy (.orbit) before moving this file';
+      status.textContent = t('Offline editor · save a copy (.orbit) before moving this file');
     } else {
       if (!registration) return;
       const generation = ++check;
       const ready = await cacheReady(navigator.serviceWorker.controller || registration.active);
       if (generation !== check) return;
       status.classList.toggle('ready', ready);
-      status.textContent = ready ? '✓ Ready offline · editor & exports'
-        : 'Offline cache incomplete · keep this tab open and download a backup';
-      if (registration.waiting) status.textContent += ' · Update after closing Orbit tabs';
+      status.textContent = ready ? t('✓ Ready offline · editor & exports')
+        : t('Offline cache incomplete · keep this tab open and download a backup');
+      if (registration.waiting) status.textContent += (' ' + t('· Update after closing Orbit tabs'));
     }
     const { missing, remote, links } = offlineDependencies(getDeck());
     if (remote || missing) {
       status.classList.remove('ready');
-      status.textContent += ' · Check presentation before going offline (' +
+      status.textContent += (' ' + t('· Check presentation before going offline (')) +
         [remote && remote + ' external', missing && missing + ' missing'].filter(Boolean).join(', ') + ')';
     }
-    if (links) status.textContent += ' · Web links need internet';
+    if (links) status.textContent += (' ' + t('· Web links need internet'));
   }
 
   async function start() {
@@ -66,13 +67,13 @@ export function offlineStatus({ status, getDeck, portable, remotePage }) {
       const worker = pending.installing;
       if (worker) worker.addEventListener('statechange', () => {
         if (worker.state === 'redundant' && !pending.active)
-          status.textContent = 'Offline setup failed · reload online to retry';
+          status.textContent = t('Offline setup failed · reload online to retry');
       });
       registration = await service.ready;
       service.addEventListener('controllerchange', refresh);
       await refresh();
     } catch {
-      status.textContent = 'Offline cache unavailable · use HTTPS or localhost';
+      status.textContent = t('Offline cache unavailable · use HTTPS or localhost');
     }
   }
   return { start, refresh };

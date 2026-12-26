@@ -1,3 +1,4 @@
+import { t, language, playerLanguage } from '../i18n/index.js';
 import { setupNavigator } from '../story/navigator.js';
 import { setupStageFocus } from './focus.js';
 import { bindClipRange, syncMedia } from '../canvas/media.js';
@@ -72,16 +73,16 @@ export function setupMotionControls(world, panel, stop) {
   const pause = document.createElement('button'), reduce = document.createElement('button');
   pause.className = 'pause-motion';
   reduce.className = 'reduce-motion';
-  reduce.textContent = 'Reduce motion';
+  reduce.textContent = t('Reduce motion');
   panel.append(pause, reduce);
   function refresh() {
     pause.textContent = world.orbitPaused ? '▶' : 'Ⅱ';
-    pause.title = world.orbitPaused ? 'Resume motion' : 'Pause motion';
+    pause.title = world.orbitPaused ? t('Resume motion') : t('Pause motion');
     pause.setAttribute('aria-label', pause.title);
     pause.setAttribute('aria-pressed', String(!!world.orbitPaused));
     reduce.setAttribute('aria-pressed', String(!!motionReduced(world)));
     reduce.disabled = system.matches;
-    reduce.title = system.matches ? 'Reduced motion enabled by your device' : 'Reduce motion';
+    reduce.title = system.matches ? t('Reduced motion enabled by your device') : t('Reduce motion');
     reduce.setAttribute('aria-label', reduce.title);
   }
   world.refreshMotion = refresh;
@@ -308,7 +309,7 @@ export function setupExploration(stage, panel, pause, report) {
   const world = viewport.querySelector('.world');
   const toggle = document.createElement('button');
   toggle.className = 'explore-toggle';
-  toggle.title = 'Explore freely (E)';
+  toggle.title = t('Explore freely (E)');
   toggle.setAttribute('aria-label', toggle.title);
   toggle.setAttribute('aria-pressed', 'false');
   toggle.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6M10 7v6"/></svg>';
@@ -316,7 +317,7 @@ export function setupExploration(stage, panel, pause, report) {
   const dock = document.createElement('div');
   dock.className = 'explore-dock';
   dock.hidden = true;
-  dock.innerHTML = '<span>Drag to pan · Tap to zoom</span><button aria-label="Zoom out" title="Zoom out (−)">−</button><output></output><button aria-label="Zoom in" title="Zoom in (+)">+</button><button title="Return to this view (Esc)">Back to story</button>';
+  dock.innerHTML = '<span>' + t('Drag to pan · Tap to zoom') + '</span><button aria-label="' + t('Zoom out') + '" title="' + t('Zoom out (−)') + '">−</button><output></output><button aria-label="' + t('Zoom in') + '" title="' + t('Zoom in (+)') + '">+</button><button title="' + t('Return to this view (Esc)') + '">' + t('Back to story') + '</button>';
   stage.append(dock);
   const [, minus, percent, plus, resume] = dock.children;
   let state, notification;
@@ -447,13 +448,13 @@ export function setupExploration(stage, panel, pause, report) {
 export function setupPlaybackTools(stage, next, back, ended, restart, report) {
   const panel = document.createElement('div');
   panel.className = 'playback-tools';
-  panel.innerHTML = `<button class="auto-toggle" title="Start autoplay" aria-label="Start autoplay" aria-pressed="false">▶︎</button>
-    <select aria-label="Autoplay interval" title="Time per step">
+  panel.innerHTML = `<button class="auto-toggle" title="${t('Start autoplay')}" aria-label="${t('Start autoplay')}" aria-pressed="false">▶︎</button>
+    <select aria-label="${t('Autoplay interval')}" title="${t('Time per step')}">
       <option value="2">2s</option><option value="5" selected>5s</option><option value="10">10s</option>
       <option value="15">15s</option><option value="30">30s</option><option value="60">60s</option>
     </select>
-    <button class="repeat-toggle" aria-pressed="false" aria-label="Loop presentation" title="Loop presentation">↻</button>
-    <button class="screen-toggle" title="Full screen" aria-label="Full screen">
+    <button class="repeat-toggle" aria-pressed="false" aria-label="${t('Loop presentation')}" title="${t('Loop presentation')}">↻</button>
+    <button class="screen-toggle" title="${t('Full screen')}" aria-label="${t('Full screen')}">
       <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7V2h5m6 0h5v5m0 6v5h-5m-6 0H2v-5"/></svg>
     </button>`;
   const header = stage.querySelector('.presentation-header');
@@ -483,7 +484,7 @@ export function setupPlaybackTools(stage, next, back, ended, restart, report) {
     clearTimeout(timer);
     timer = undefined;
     showPlayIcon(active);
-    toggle.title = active ? 'Pause autoplay' : 'Start autoplay';
+    toggle.title = active ? t('Pause autoplay') : t('Start autoplay');
     toggle.setAttribute('aria-label', toggle.title);
     toggle.setAttribute('aria-pressed', String(active));
     if (!active) return;
@@ -525,11 +526,11 @@ export function setupPlaybackTools(stage, next, back, ended, restart, report) {
         await document.documentElement.requestFullscreen();
         ownsScreen = true;
       }
-    } catch { screen.title = 'Full screen is unavailable in this window'; }
+    } catch { screen.title = t('Full screen is unavailable in this window'); }
   };
   document.addEventListener('fullscreenchange', () => {
     if (!document.fullscreenElement) ownsScreen = false;
-    screen.title = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+    screen.title = document.fullscreenElement ? t('Exit full screen') : t('Full screen');
     screen.setAttribute('aria-label', screen.title);
   });
   stage.addEventListener('close', () => {
@@ -567,6 +568,7 @@ export function setupPlaybackTools(stage, next, back, ended, restart, report) {
 }
 
 export function startReader(data, live = false, localSession) {
+  document.documentElement.lang = language;
   document.body.innerHTML = '<main class="presentation"><div class="viewport"><div class="world"></div></div></main>';
   const stage = document.querySelector('.presentation');
   const world = stage.querySelector('.world');
@@ -614,7 +616,7 @@ export function startReader(data, live = false, localSession) {
       previous.disabled = !detail && !cursor && index < 0;
       forward.disabled = !detail && index === data.steps.length - 1 && cursor >= view.effects.length;
       progress.dataset.stopId = view.id || '';
-      progress.textContent = detail ? 'Frame detail' : index < 0 ? 'Overview' : (index + 1) + ' / ' + data.steps.length;
+      progress.textContent = detail ? t('Frame detail') : index < 0 ? t('Overview') : (index + 1) + ' / ' + data.steps.length;
     }
   }
   window.addEventListener('resize', () => { motion?.cancel(); draw(); });
@@ -659,7 +661,7 @@ export function startReader(data, live = false, localSession) {
   load(data);
   const controls = document.createElement('nav');
   controls.className = 'presentation-controls';
-  controls.innerHTML = '<button class="presentation-button" aria-label="Previous">←</button><span id="presentation-progress"></span><button class="presentation-button" aria-label="Next">→</button><button class="presentation-button" aria-label="Overview">⌂</button>';
+  controls.innerHTML = '<button class="presentation-button" aria-label="' + t('Previous') + '">←</button><span id="presentation-progress"></span><button class="presentation-button" aria-label="' + t('Next') + '">→</button><button class="presentation-button" aria-label="' + t('Overview') + '">⌂</button>';
   stage.append(controls);
   const overview = controls.lastElementChild;
   overview.id = 'presentation-overview';
@@ -763,19 +765,20 @@ export async function embedPictures(snapshot) {
       failed.push(img);
     }
   }
-  if (failed.length && !confirm(failed.length + ' remote image(s) could not be embedded. Export with placeholders?')) return false;
-  for (const img of failed) img.replaceWith(document.createTextNode(img.alt || 'Image unavailable'));
+  if (failed.length && !confirm(failed.length + (' ' + t('remote image(s) could not be embedded. Export with placeholders?')))) return false;
+  for (const img of failed) img.replaceWith(document.createTextNode(img.alt || t('Image unavailable')));
   snapshot.html = container.innerHTML;
   return true;
 }
 
 export function readerScript() {
-  return [motionReduced, runningMotion, controlMotion, setupMotionControls, poseTransform, distantJump, paintPoses, setupNavigator, motionCurve, pointOnCurve, cameraFlight, trailPoints, trailKeyframes, paintEffects, stageCamera, stageFlight, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, bindClipRange, syncMedia, mapPresenterPoint, presenterInkConfig, paintPresenterTools, setupPresenterTools, startReader].join('\n');
+  const script = [motionReduced, runningMotion, controlMotion, setupMotionControls, poseTransform, distantJump, paintPoses, setupNavigator, motionCurve, pointOnCurve, cameraFlight, trailPoints, trailKeyframes, paintEffects, stageCamera, stageFlight, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, bindClipRange, syncMedia, mapPresenterPoint, presenterInkConfig, paintPresenterTools, setupPresenterTools, startReader].join('\n');
+  return playerLanguage(script) + script;
 }
 
 export function offlineFile(data, css) {
   const json = JSON.stringify(data).replaceAll('<', '\\u003c');
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbit</title>
+  return `<!doctype html><html lang="${language}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbit</title>
   <style>${css}</style><body><script>${readerScript()}\nstartReader(${json});</script></body></html>`;
 }
 

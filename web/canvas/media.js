@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { normalizeClipRange } from '../core/model.js';
 
 // Uploaded media stays inside the deck. Only PDF imports need a decoder.
@@ -15,11 +16,11 @@ const escape = text => String(text).replace(/[&<>"']/g, char => ({
 })[char]);
 
 function playbackOptions(item = {}) {
-  const options = [['playOnEntry', 'Play on entry'], ['loop', 'Loop'], ['muted', 'Start muted']];
+  const options = [['playOnEntry', t('Play on entry')], ['loop', t('Loop')], ['muted', t('Start muted')]];
   return `<div class="clip-options">${options.map(([key, label]) =>
     `<label><input type="checkbox" name="${key}"${item[key] === true ? ' checked' : ''}>${label}</label>`
   ).join('')}</div>
-  <p class="clip-hint">For automatic playback, put the clip in a frame or add a Zoom stop to it. In wider views, press Play.</p>`;
+  <p class="clip-hint">${t('For automatic playback, put the clip in a frame or add a Zoom stop to it. In wider views, press Play.')}</p>`;
 }
 
 const clipDurations = new WeakMap();
@@ -68,7 +69,7 @@ function bindRangeInputs(item, section, container, mutate) {
       return { input: end, error: 'Enter an end after the start, or leave it blank.' };
     }
     if (fileLength && (range.clipStart ?? 0) >= fileLength) {
-      return { input: start, error: 'Start must be before the end of the file.' };
+      return { input: start, error: t('Start must be before the end of the file.') };
     }
     if (fileLength && (range.clipEnd ?? 0) > fileLength + .0005) {
       return { input: end, error: 'End must be within the file.' };
@@ -81,8 +82,8 @@ function bindRangeInputs(item, section, container, mutate) {
       if (showError && field === input) field.setAttribute('aria-invalid', 'true');
       else field.removeAttribute('aria-invalid');
     }
-    status.textContent = showError && error ? error : checking ? 'Checking file length…' :
-      fileLength ? 'File length: ' + Number(fileLength.toFixed(3)) + ' s.' : '';
+    status.textContent = showError && error ? error : checking ? t('Checking file length…') :
+      fileLength ? (t('File length:') + ' ') + Number(fileLength.toFixed(3)) + ' s.' : '';
     status.classList.toggle('clip-range-error', Boolean(showError && error));
     apply.disabled = checking || Boolean(range && range.clipStart === item.clipStart && range.clipEnd === item.clipEnd);
   }
@@ -122,20 +123,20 @@ export function bindMediaInspector(item, container, mutate) {
   const section = document.createElement('div');
   section.className = 'field-group clip-settings';
   const range = normalizeClipRange(item);
-  section.innerHTML = '<h3>Playback</h3>' + playbackOptions(item) + `
-    <form class="clip-range" aria-label="Playback range" novalidate>
-      <h4>Clip range</h4>
+  section.innerHTML = '<h3>' + t('Playback') + '</h3>' + playbackOptions(item) + `
+    <form class="clip-range" aria-label="${t('Playback range')}" novalidate>
+      <h4>${t('Clip range')}</h4>
       <div class="clip-range-fields">
-        <label for="clip-start">Start (seconds)<input id="clip-start" type="number" inputmode="decimal"
+        <label for="clip-start">${t('Start (seconds)')}<input id="clip-start" type="number" inputmode="decimal"
           min="0" step=".001" placeholder="0" value="${range.clipStart ?? ''}" aria-describedby="clip-range-hint clip-range-status"></label>
-        <label for="clip-end">End (seconds)<input id="clip-end" type="number" inputmode="decimal"
-          min="0" step=".001" placeholder="File end" value="${range.clipEnd ?? ''}" aria-describedby="clip-range-hint clip-range-status"></label>
+        <label for="clip-end">${t('End (seconds)')}<input id="clip-end" type="number" inputmode="decimal"
+          min="0" step=".001" placeholder="${t('File end')}" value="${range.clipEnd ?? ''}" aria-describedby="clip-range-hint clip-range-status"></label>
       </div>
-      <p class="clip-hint" id="clip-range-hint">Blank fields use the file boundaries. The source stays intact.</p>
+      <p class="clip-hint" id="clip-range-hint">${t('Blank fields use the file boundaries. The source stays intact.')}</p>
       <p id="clip-range-status" class="clip-hint" role="status"></p>
       <div class="clip-range-actions">
-        <button id="clip-apply-range" type="submit">Apply range</button>
-        <button id="clip-full-range" type="button">Use full clip</button>
+        <button id="clip-apply-range" type="submit">${t('Apply range')}</button>
+        <button id="clip-full-range" type="button">${t('Use full clip')}</button>
       </div>
     </form>`;
   container.firstElementChild.after(section);
@@ -155,7 +156,7 @@ export function bindMediaInspector(item, container, mutate) {
 // in the editor, standalone player, audience display and static slide exports.
 export function mediaMarkup(item, editing) {
   const video = item.type === 'video';
-  const label = escape(item.text || (video ? 'Video' : 'Audio'));
+  const label = escape(item.text || (video ? t('Video') : t('Audio')));
   const poster = video && item.poster ? escape(item.poster) : '';
   const fallback = poster ? `<img alt="" src="${poster}" style="object-fit:contain;position:absolute;inset:0;width:100%;height:100%">` : '';
   const play = '<svg aria-hidden="true" width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="#17142dcc" stroke="#ffffff99"/><path d="M14 10 26 18 14 26Z" fill="#fff"/></svg>';
@@ -300,7 +301,7 @@ export function syncMedia(stage, stop, live = false, returning = false) {
         const hint = visit.hint = document.createElement('span');
         hint.setAttribute('role', 'status');
         hint.style.cssText = 'position:absolute;top:3px;left:6px;max-width:95%;pointer-events:none;background:#17142d;color:white;border-radius:6px;padding:2px 6px;font:600 12px system-ui;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
-        hint.textContent = 'Press Play to start';
+        hint.textContent = t('Press Play to start');
         player.after(hint);
         player.onplay = () => {
           hint.remove();
@@ -321,7 +322,7 @@ function readMedia(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener('load', () => resolve(reader.result));
-    reader.addEventListener('error', () => reject(new Error('Could not read the file. Try another copy.')));
+    reader.addEventListener('error', () => reject(new Error(t('Could not read the file. Try another copy.'))));
     reader.readAsDataURL(blob);
   });
 }
@@ -337,7 +338,7 @@ function videoPoster(video) {
 
 function decodeClip(player, url, signal) {
   return new Promise((resolve, reject) => {
-    const fail = () => reject(new Error('This browser cannot play the file. Try a different format.'));
+    const fail = () => reject(new Error(t('This browser cannot play the file. Try a different format.')));
     const timer = setTimeout(fail, 15000);
     function done(action) {
       clearTimeout(timer);
@@ -366,7 +367,7 @@ async function openPdf(file, signal) {
       pdfEngine.GlobalWorkerOptions.workerSrc = pdfAsset('media-pdf-worker');
     } catch {
       pdfEngine = undefined;
-      throw new Error('The PDF reader could not start. Use a current browser with the complete Orbit editor.');
+      throw new Error(t('The PDF reader could not start. Use a current browser with the complete Orbit editor.'));
     }
   }
   const bytes = await file.arrayBuffer();
@@ -379,8 +380,8 @@ async function openPdf(file, signal) {
   try {
     return await task.promise;
   } catch (error) {
-    if (error.name === 'PasswordException') throw new Error('Choose an unlocked PDF. Password-protected files cannot be imported.');
-    throw new Error('This PDF could not be opened. Check the file and try again.');
+    if (error.name === 'PasswordException') throw new Error(t('Choose an unlocked PDF. Password-protected files cannot be imported.'));
+    throw new Error(t('This PDF could not be opened. Check the file and try again.'));
   }
 }
 
@@ -392,10 +393,10 @@ export function selectedPages(input, count) {
     if (!match) throw new Error('Enter page numbers or ranges, for example 1, 3-5.');
     const first = Number(match[1]);
     const last = Number(match[2] ?? match[1]);
-    if (first < 1 || last < first || last > count) throw new Error('Choose valid pages between 1 and ' + count + '.');
+    if (first < 1 || last < first || last > count) throw new Error((t('Choose valid pages between 1 and') + ' ') + count + '.');
     for (let i = first; i <= last; i++) {
       pages.add(i);
-      if (pages.size > pageLimit) throw new Error('Import up to ' + pageLimit + ' pages at once.');
+      if (pages.size > pageLimit) throw new Error((t('Import up to') + ' ') + pageLimit + (' ' + t('pages at once.')));
     }
   }
   return [...pages];
@@ -425,7 +426,7 @@ async function renderPage(pdf, number, longEdge, signal) {
 export function ensureSize(deck, extraBytes) {
   // Leave room for the indenting and metadata added to an editable JSON backup.
   if (new Blob([JSON.stringify(deck)]).size + extraBytes > 23 * MiB) {
-    throw new Error('The deck would be too large to reopen. Try fewer pages, a smaller file or a new deck.');
+    throw new Error(t('The deck would be too large to reopen. Try fewer pages, a smaller file or a new deck.'));
   }
 }
 
@@ -436,8 +437,8 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
   dialog.setAttribute('aria-labelledby', 'media-heading');
   dialog.innerHTML = `
     <div class="dialog-heading">
-      <h2 id="media-heading">Insert media</h2>
-      <button id="media-close" class="icon-button" aria-label="Close media">
+      <h2 id="media-heading">${t('Insert media')}</h2>
+      <button id="media-close" class="icon-button" aria-label="${t('Close media')}">
         <svg aria-hidden="true" class="icon"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -449,34 +450,34 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
           <g transform="rotate(12 79 31)"><rect x="57" y="12" width="36" height="44" rx="7" fill="#ffdaaf"/><path d="M66 21h17m-17 6h13m-13 6h17m-17 6h15m-15 6h10" stroke="#8e4a28" stroke-width="2.5" stroke-linecap="round"/></g>
           <rect x="26" y="8" width="49" height="47" rx="10" fill="#6452ef"/><path d="M45 21 61 31.5 45 42Z" fill="white"/>
         </svg>
-        <strong>Choose a file or drop it here</strong>
-        <span>Audio or video up to 10 MB<br>PDF up to 25 MB</span>
+        <strong>${t('Choose a file or drop it here')}</strong>
+        <span>${t('Audio or video up to 10 MB')}<br>${t('PDF up to 25 MB')}</span>
       </button>
-      <p id="media-about">Play clips in your presentation and offline HTML. PDF pages become individual image frames.</p>
+      <p id="media-about">${t('Play clips in your presentation and offline HTML. PDF pages become individual image frames.')}</p>
       <div id="media-details" hidden>
-        <div class="media-file-line"><strong id="media-name"></strong><button id="media-change">Change file</button></div>
+        <div class="media-file-line"><strong id="media-name"></strong><button id="media-change">${t('Change file')}</button></div>
         <div id="media-preview"></div>
         <div id="media-video" hidden>
-          <img id="media-cover" alt="Poster for editor and static exports">
-          <button id="media-poster">Use current frame as poster</button>
+          <img id="media-cover" alt="${t('Poster for editor and static exports')}">
+          <button id="media-poster">${t('Use current frame as poster')}</button>
         </div>
         <div id="media-playback" hidden>${playbackOptions()}</div>
         <div id="media-pdf-options" hidden>
           <div class="media-page-bar">
-            <button type="button" id="media-prev" aria-label="Preview previous PDF page">←</button>
+            <button type="button" id="media-prev" aria-label="${t('Preview previous PDF page')}">←</button>
             <span id="media-count" aria-live="polite"></span>
-            <button type="button" id="media-next" aria-label="Preview next PDF page">→</button>
-            <label><input id="media-include" type="checkbox"> Include</label>
+            <button type="button" id="media-next" aria-label="${t('Preview next PDF page')}">→</button>
+            <label><input id="media-include" type="checkbox"> ${t('Include')}</label>
           </div>
-          <div class="media-page-label"><label for="media-pages">Pages to insert</label>
-            <button type="button" id="media-clear">Clear selection</button>
+          <div class="media-page-label"><label for="media-pages">${t('Pages to insert')}</label>
+            <button type="button" id="media-clear">${t('Clear selection')}</button>
           </div>
           <input id="media-pages" type="text" autocomplete="off" spellcheck="false" aria-describedby="media-range-tip">
-          <small id="media-range-tip">Use commas and ranges, for example 1, 3-5. Up to 24 pages per import.</small>
+          <small id="media-range-tip">${t('Use commas and ranges, for example 1, 3-5. Up to 24 pages per import.')}</small>
         </div>
       </div>
       <div id="media-status" role="status" aria-live="polite"></div>
-      <div class="media-footer"><button id="media-cancel">Cancel</button><button id="media-insert" disabled>Insert</button></div>
+      <div class="media-footer"><button id="media-cancel">${t('Cancel')}</button><button id="media-insert" disabled>${t('Insert')}</button></div>
     </div>`;
   document.body.append(dialog);
   const find = id => dialog.querySelector('#media-' + id);
@@ -506,7 +507,7 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
     find('poster').onclick = null;
     picker.value = '';
     insert.disabled = true;
-    insert.textContent = 'Insert';
+    insert.textContent = t('Insert');
     range.disabled = find('change').disabled = find('poster').disabled = false;
     find('details').hidden = find('video').hidden = find('pdf-options').hidden = true;
     find('playback').hidden = true;
@@ -542,7 +543,7 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
     previous.disabled = busy || loading || number <= 1;
     next.disabled = busy || loading || number >= pdf.numPages;
     include.disabled = clear.disabled = busy || loading;
-    find('count').textContent = 'Page ' + number + ' of ' + pdf.numPages;
+    find('count').textContent = (t('Page') + ' ') + number + ' of ' + pdf.numPages;
     if (busy || loading) {
       insert.disabled = true;
       return;
@@ -552,13 +553,13 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
       const count = session.pages.length;
       include.checked = session.pages.includes(number);
       include.disabled = count >= pageLimit && !include.checked;
-      clear.textContent = count ? 'Clear selection' : 'Select first ' + Math.min(pdf.numPages, pageLimit);
+      clear.textContent = count ? t('Clear selection') : (t('Select first') + ' ') + Math.min(pdf.numPages, pageLimit);
       insert.disabled = !count;
-      insert.textContent = count ? 'Insert ' + count + (count === 1 ? ' page' : ' pages') : 'Insert';
-      status(count ? 'Each page adds a frame and a story stop.' : 'Include a page or enter page numbers.');
+      insert.textContent = count ? (t('Insert') + ' ') + t(count === 1 ? '{0} page' : '{0} pages', count) : t('Insert');
+      status(count ? t('Each page adds a frame and a story stop.') : t('Include a page or enter page numbers.'));
     } catch (error) {
       insert.disabled = include.disabled = true;
-      clear.textContent = 'Clear selection';
+      clear.textContent = t('Clear selection');
       status(error.message, true);
     }
   }
@@ -568,11 +569,11 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
     const signal = current.controller.signal;
     current.loading = true;
     updatePages();
-    status('Opening page ' + number + '…');
+    status((t('Opening page') + ' ') + number + '…');
     try {
       const canvas = await renderPage(current.pdf, number, 760, signal);
       signal.throwIfAborted();
-      canvas.setAttribute('aria-label', 'Preview of page ' + number);
+      canvas.setAttribute('aria-label', (t('Preview of page') + ' ') + number);
       preview.replaceChildren(canvas);
       current.number = number;
       current.loading = false;
@@ -582,7 +583,7 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
       if (!current.number) throw error;
       current.loading = false;
       updatePages();
-      status('This page could not be previewed. Try another PDF.', true);
+      status(t('This page could not be previewed. Try another PDF.'), true);
     }
   }
   range.oninput = updatePages;
@@ -602,16 +603,16 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
     if (!file) return;
     reset();
     const mime = mediaType(file);
-    if (!mime) return status('Choose an audio file, a video or a PDF.', true);
+    if (!mime) return status(t('Choose an audio file, a video or a PDF.'), true);
     const isPdf = mime === 'application/pdf';
     const limit = isPdf ? 25 : 10;
-    if (!file.size || file.size > limit * MiB) return status('Choose a nonempty file under ' + limit + ' MB.', true);
+    if (!file.size || file.size > limit * MiB) return status((t('Choose a nonempty file under') + ' ') + limit + (' ' + t('MB.')), true);
     const current = session = { controller: new AbortController(), deck: getDeck(), file };
     const signal = current.controller.signal;
     drop.hidden = find('about').hidden = true;
     find('details').hidden = false;
     find('name').textContent = file.name;
-    status('Opening file…');
+    status(t('Opening file…'));
     try {
       if (isPdf) {
         current.pdf = await openPdf(file, signal);
@@ -636,7 +637,7 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
       await decodeClip(player, current.url, signal);
       signal.throwIfAborted();
       if (kind === 'video') {
-        if (!player.videoWidth) throw new Error('This file has no video track. Choose an audio file instead.');
+        if (!player.videoWidth) throw new Error(t('This file has no video track. Choose an audio file instead.'));
         current.poster = videoPoster(player);
         find('cover').src = current.poster;
         find('video').hidden = false;
@@ -644,13 +645,13 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
           player.pause();
           current.poster = videoPoster(player);
           find('cover').src = current.poster;
-          status('Poster updated for the editor and static exports.');
+          status(t('Poster updated for the editor and static exports.'));
         };
       }
-      insert.textContent = 'Insert ' + kind;
+      insert.textContent = (t('Insert') + ' ') + kind;
       find('playback').hidden = false;
       insert.disabled = false;
-      status('Insert to save the clip in your deck. It plays in Present and offline HTML.');
+      status(t('Insert to save the clip in your deck. It plays in Present and offline HTML.'));
       insert.focus();
     } catch (error) {
       if (signal.aborted) return;
@@ -668,7 +669,7 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
     try {
       const sameDeck = () => {
         signal.throwIfAborted();
-        if (getDeck() !== current.deck) throw new Error('Your deck changed. Please select the file again.');
+        if (getDeck() !== current.deck) throw new Error(t('Your deck changed. Please select the file again.'));
       };
       if (current.pdf) {
         updatePages();
@@ -677,7 +678,7 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
         const title = current.file.name.replace(/\.pdf$/i, '').slice(0, 135);
         let bytes = 0;
         for (const number of numbers) {
-          status('Preparing page ' + (pages.length + 1) + ' of ' + numbers.length + '…');
+          status((t('Preparing page') + ' ') + (pages.length + 1) + ' of ' + numbers.length + '…');
           const canvas = await renderPage(current.pdf, number, 1600, signal);
           sameDeck();
           const src = canvas.toDataURL('image/jpeg', .9);
@@ -693,7 +694,7 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
         sameDeck();
         addPages(pages);
         stop();
-        notify('Added ' + pages.length + (pages.length === 1 ? ' PDF page' : ' PDF pages'));
+        notify((t('Added') + ' ') + pages.length + (pages.length === 1 ? (' ' + t('PDF page')) : (' ' + t('PDF pages'))));
       } else {
         const { player, kind, poster } = current;
         player.pause();
@@ -708,7 +709,7 @@ export function setupMedia({ addItem, addPages, notify, getDeck }) {
         }
         addItem(kind, props);
         stop();
-        notify('Added ' + kind + '. Choose Present to play it.');
+        notify((t('Added') + ' ') + kind + t('. Choose Present to play it.'));
       }
     } catch (error) {
       if (signal.aborted) return;

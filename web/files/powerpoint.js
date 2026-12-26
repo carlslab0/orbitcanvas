@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 // Only presentation XML and embedded raster images are read. Relationship
 // targets are archive keys, never requests for files or external resources.
 import { showConversions } from './conversion.js';
@@ -403,14 +404,14 @@ async function openFile(file, active) {
 // A PPTX generally has no faithful rendering of each slide. A presenter can
 // supply a matching slide export without sending the presentation to a service.
 async function replacementImage(file, page) {
-  if (file.size > 10 * MiB) throw new Error('Choose a slide image under 10 MB.');
+  if (file.size > 10 * MiB) throw new Error(t('Choose a slide image under 10 MB.'));
   const signature = String.fromCharCode(...new Uint8Array(await file.slice(0, 8).arrayBuffer()));
   const type = signature === '\x89PNG\r\n\x1a\n' ? 'png' : signature.startsWith('\xff\xd8\xff') ? 'jpeg' : '';
-  if (!type) throw new Error('Choose a PNG or JPEG slide image.');
+  if (!type) throw new Error(t('Choose a PNG or JPEG slide image.'));
   const reader = new FileReader();
   const src = await new Promise((resolve, reject) => {
     reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error('Cannot read this image.'));
+    reader.onerror = () => reject(new Error(t('Cannot read this image.')));
     reader.readAsDataURL(file.slice(0, file.size, 'image/' + type));
   });
   const image = new Image();
@@ -454,8 +455,8 @@ export async function importPowerPoint(file, deck, insert) {
   function result(page) {
     const item = replacements.get(page.number);
     if (!item) return page;
-    const rows = page.rows.map(row => ({ ...row, status: 'fixed', reason: 'Original object omitted. Verify your slide image.' }));
-    if (!rows.length) rows.push({ label: 'Slide image', status: 'fixed' });
+    const rows = page.rows.map(row => ({ ...row, status: 'fixed', reason: t('Original object omitted. Verify your slide image.') }));
+    if (!rows.length) rows.push({ label: t('Slide image'), status: 'fixed' });
     return { ...page, items: [item], skipped: 0, rows };
   }
   function display(openSlide) {
@@ -468,19 +469,19 @@ export async function importPowerPoint(file, deck, insert) {
       if (replacement) {
         const image = new Image();
         image.src = replacement.src;
-        image.alt = 'Slide ' + number + ' replacement';
+        image.alt = (t('Slide') + ' ') + number + ' replacement';
         const undo = document.createElement('button');
         undo.type = 'button';
-        undo.textContent = 'Restore converted objects';
+        undo.textContent = t('Restore converted objects');
         undo.onclick = () => {
           replacements.delete(number);
           display(number);
-          status.textContent = 'Restored slide ' + number + '.';
+          status.textContent = (t('Restored slide') + ' ') + number + '.';
         };
         row.append(image, undo);
       } else {
         const label = document.createElement('label');
-        label.textContent = 'Replace slide ' + number + ' with a fixed image';
+        label.textContent = (t('Replace slide') + ' ') + number + (' ' + t('with a fixed image'));
         const input = document.createElement('input');
         input.type = 'file';
         input.accept = 'image/png,image/jpeg';
@@ -494,7 +495,7 @@ export async function importPowerPoint(file, deck, insert) {
             ensureSize(deck, item.src.length + [...replacements.values()].reduce((sum, item) => sum + item.src.length, 0));
             replacements.set(number, item);
             display(number);
-            status.textContent = 'Slide ' + number + ' will use your image. Check the preview.';
+            status.textContent = (t('Slide') + ' ') + number + (' ' + t('will use your image. Check the preview.'));
           } catch (error) {
             input.value = '';
             if (active()) status.textContent = error.message;
@@ -511,7 +512,7 @@ export async function importPowerPoint(file, deck, insert) {
       details.querySelector('summary').focus();
     }
   }
-  status.textContent = 'Opening presentation…';
+  status.textContent = t('Opening presentation…');
   busy(true);
   range.value = '';
   range.oninput();
@@ -531,7 +532,7 @@ export async function importPowerPoint(file, deck, insert) {
           const selection = [];
           let size = 0;
           for (const number of selectedPages(range.value, slides.count)) {
-            status.textContent = 'Reading slide ' + number + '…';
+            status.textContent = (t('Reading slide') + ' ') + number + '…';
             const page = await slides.read(number);
             if (!active()) return;
             size += new Blob([JSON.stringify(page.items)]).size;
@@ -543,8 +544,8 @@ export async function importPowerPoint(file, deck, insert) {
         const selected = pages.map(result);
         if (!confirm || !selected.some(page => page.items.length)) {
           display();
-          status.textContent = confirm ? 'No supported slide objects. Supply a slide image or try importing a PDF instead.' :
-            'Review slide details before inserting. Changing the range clears replacements.';
+          status.textContent = confirm ? t('No supported slide objects. Supply a slide image or try importing a PDF instead.') :
+            t('Review slide details before inserting. Changing the range clears replacements.');
           return;
         }
         ensureSize(deck, new Blob([JSON.stringify(selected.map(page => page.items))]).size);

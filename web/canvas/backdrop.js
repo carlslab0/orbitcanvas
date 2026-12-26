@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { backdropInk, backdropStyle } from '../core/model.js';
 
 const palettes = [
@@ -12,29 +13,29 @@ const palettes = [
 // Sniff the actual bytes and assign a raster MIME before handing the blob to
 // the image decoder. The original bytes and metadata never enter a deck.
 async function photoSource(file) {
-  if (file.size > 25 * 1024 * 1024) throw Error('Choose a photo under 25 MB.');
+  if (file.size > 25 * 1024 * 1024) throw Error(t('Choose a photo under 25 MB.'));
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const starts = (...signature) => signature.every((n, i) => bytes[i] === n);
   const mime = starts(255, 216, 255) ? 'image/jpeg'
     : starts(137, 80, 78, 71, 13, 10, 26, 10) ? 'image/png'
     : starts(82, 73, 70, 70) && String.fromCharCode(...bytes.slice(8)) === 'WEBP' ? 'image/webp' : '';
-  if (!mime) throw Error('Choose a JPEG, PNG or WebP photo.');
+  if (!mime) throw Error(t('Choose a JPEG, PNG or WebP photo.'));
   const url = URL.createObjectURL(file.slice(0, file.size, mime));
   const image = new Image();
   const canvas = document.createElement('canvas');
   try {
     await new Promise((resolve, reject) => {
       image.onload = resolve;
-      image.onerror = () => reject(Error('Could not read that photo. Try a different file.'));
+      image.onerror = () => reject(Error(t('Could not read that photo. Try a different file.')));
       image.src = url;
     });
     const w = image.naturalWidth, h = image.naturalHeight;
-    if (!w || !h || w * h > 50000000) throw Error('Choose a photo up to 50 megapixels.');
+    if (!w || !h || w * h > 50000000) throw Error(t('Choose a photo up to 50 megapixels.'));
     const ratio = Math.min(1, 2048 / Math.max(w, h));
     canvas.width = Math.max(1, Math.round(w * ratio));
     canvas.height = Math.max(1, Math.round(h * ratio));
     const context = canvas.getContext('2d', { alpha: false });
-    if (!context) throw Error('Could not resize the photo. Try a smaller file.');
+    if (!context) throw Error(t('Could not resize the photo. Try a smaller file.'));
     context.fillStyle = '#fff';
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
@@ -42,7 +43,7 @@ async function photoSource(file) {
       const data = canvas.toDataURL('image/jpeg', quality);
       if (data.startsWith('data:image/jpeg;base64,') && data.length < 4200000) return data;
     }
-    throw Error('Could not fit that photo in the deck. Try a smaller image.');
+    throw Error(t('Could not fit that photo in the deck. Try a smaller image.'));
   } finally {
     URL.revokeObjectURL(url);
     image.removeAttribute('src');
@@ -88,11 +89,11 @@ export function openBackdrop({ deck, frames, scope, apply, icon }) {
   dialog.setAttribute('aria-labelledby', 'backdrop-title');
   dialog.innerHTML = `
     <header class="dialog-heading">
-      <h2 id="backdrop-title">Background</h2>
-      <button class="icon-button" id="backdrop-close" aria-label="Close">${icon('close')}</button>
+      <h2 id="backdrop-title">${t('Background')}</h2>
+      <button class="icon-button" id="backdrop-close" aria-label="${t('Close')}">${icon('close')}</button>
     </header>
     <div class="backdrop-body">
-      <section class="backdrop-sample" aria-label="Live preview">
+      <section class="backdrop-sample" aria-label="${t('Live preview')}">
         <div class="backdrop-stage">
           <div id="backdrop-preview">
             <div class="backdrop-picture"></div>
@@ -104,49 +105,49 @@ export function openBackdrop({ deck, frames, scope, apply, icon }) {
         </div>
         <div class="backdrop-caption">
           <span id="backdrop-caption"></span>
-          <label><input id="backdrop-show" type="checkbox" checked> Show frames</label>
+          <label><input id="backdrop-show" type="checkbox" checked> ${t('Show frames')}</label>
         </div>
       </section>
-      <section class="backdrop-options" aria-label="Customize background">
-        <label class="backdrop-select">Apply to
+      <section class="backdrop-options" aria-label="${t('Customize background')}">
+        <label class="backdrop-select">${t('Apply to')}
           <select id="backdrop-scope" autofocus>
-            <option value="canvas">Canvas</option>
-            <option value="frames" ${frame ? '' : 'disabled'}>${frames.length > 1 ? frames.length + ' selected frames' : 'Selected frame'}</option>
+            <option value="canvas">${t('Canvas')}</option>
+            <option value="frames" ${frame ? '' : 'disabled'}>${frames.length > 1 ? frames.length + (' ' + t('selected frames')) : t('Selected frame')}</option>
           </select>
         </label>
-        <div class="backdrop-kinds" role="group" aria-label="Background type">
-          <button data-backdrop-kind="solid">Solid</button>
-          <button data-backdrop-kind="gradient">Gradient</button>
-          <button data-backdrop-kind="photo">Photo</button>
+        <div class="backdrop-kinds" role="group" aria-label="${t('Background type')}">
+          <button data-backdrop-kind="solid">${t('Solid')}</button>
+          <button data-backdrop-kind="gradient">${t('Gradient')}</button>
+          <button data-backdrop-kind="photo">${t('Photo')}</button>
         </div>
         <div id="backdrop-colors">
-          <div class="backdrop-palettes" role="group" aria-label="Color palettes">
+          <div class="backdrop-palettes" role="group" aria-label="${t('Color palettes')}">
             ${palettes.map(([name], i) => `<button data-backdrop-preset="${i}" aria-label="${name}" title="${name}">${icon('check')}</button>`).join('')}
           </div>
-          <div class="backdrop-stops">${colorInput('color', 'First color')}${colorInput('color2', 'Second color')}</div>
-          ${slider('angle', 'Angle', 360)}
+          <div class="backdrop-stops">${colorInput('color', t('First color'))}${colorInput('color2', t('Second color'))}</div>
+          ${slider('angle', t('Angle'), 360)}
         </div>
         <div id="backdrop-photo">
           <input id="backdrop-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
-          <button id="backdrop-upload">${icon('upload')}<span>Choose a photo</span></button>
-          <p>Drop a JPEG, PNG or WebP here. Focus moves the photo where it extends past the edges.</p>
-          ${slider('x', 'Focus X')}${slider('y', 'Focus Y')}${slider('shade', 'Darken')}
+          <button id="backdrop-upload">${icon('upload')}<span>${t('Choose a photo')}</span></button>
+          <p>${t('Drop a JPEG, PNG or WebP here. Focus moves the photo where it extends past the edges.')}</p>
+          ${slider('x', t('Focus X'))}${slider('y', t('Focus Y'))}${slider('shade', t('Darken'))}
         </div>
         <div id="backdrop-text">
-          <label class="backdrop-select">Heading color
+          <label class="backdrop-select">${t('Heading color')}
             <select id="backdrop-ink">
-              <option value="auto">Auto</option><option value="light">White</option><option value="dark">Dark</option>
+              <option value="auto">${t('Auto')}</option><option value="light">${t('White')}</option><option value="dark">${t('Dark')}</option>
             </select>
           </label>
-          <label><input id="backdrop-adapt" type="checkbox"> Also recolor plain text</label>
+          <label><input id="backdrop-adapt" type="checkbox"> ${t('Also recolor plain text')}</label>
         </div>
         <p id="backdrop-status" role="status"></p>
       </section>
     </div>
     <footer>
-      <button id="backdrop-reset">${icon('undo')} Reset</button>
-      <button id="backdrop-cancel">Cancel</button>
-      <button id="backdrop-apply">Apply</button>
+      <button id="backdrop-reset">${icon('undo')} ${t('Reset')}</button>
+      <button id="backdrop-cancel">${t('Cancel')}</button>
+      <button id="backdrop-apply">${t('Apply')}</button>
     </footer>`;
   document.body.append(dialog);
   const field = key => dialog.querySelector('#backdrop-' + key);
@@ -155,7 +156,7 @@ export function openBackdrop({ deck, frames, scope, apply, icon }) {
   let pictured;
   const copy = preview.querySelector('.backdrop-copy');
   copy.querySelector('small').textContent = frame?.eyebrow ?? '';
-  copy.querySelector('strong').textContent = frame?.title || 'Your heading';
+  copy.querySelector('strong').textContent = frame?.title || t('Your heading');
   copy.querySelector('span').textContent = frame?.subtitle ?? '';
   const miniatures = preview.querySelector('.backdrop-miniatures');
   function showCards() {
@@ -164,7 +165,7 @@ export function openBackdrop({ deck, frames, scope, apply, icon }) {
       const card = document.createElement('div');
       card.className = 'theme-' + entry.theme;
       if (entry.backdrop) card.style.cssText = backdropStyle(entry.backdrop);
-      card.textContent = entry.title || 'Untitled frame';
+      card.textContent = entry.title || t('Untitled frame');
       miniatures.append(card);
     }
   }
@@ -198,8 +199,8 @@ export function openBackdrop({ deck, frames, scope, apply, icon }) {
     copy.hidden = canvas;
     field('show').parentElement.hidden = !canvas || !miniatures.children.length;
     miniatures.hidden = !canvas || !field('show').checked;
-    field('caption').textContent = canvas ? 'Canvas preview'
-      : frames.length > 1 ? 'Heading preview · First selected frame' : 'Heading preview';
+    field('caption').textContent = canvas ? t('Canvas preview')
+      : frames.length > 1 ? t('Heading preview · First selected frame') : t('Heading preview');
     field('text').hidden = canvas;
     field('apply').disabled = loading || (!value && !current.reset);
     for (const button of kinds) {
@@ -212,8 +213,8 @@ export function openBackdrop({ deck, frames, scope, apply, icon }) {
       const match = current.color === color && (solid || current.color2 === color2 && current.angle === angle);
       button.setAttribute('aria-pressed', String(match && !current.reset));
     }
-    status.textContent = loading ? 'Preparing photo…' : current.reset
-      ? 'Apply to restore the default background.' : '';
+    status.textContent = loading ? t('Preparing photo…') : current.reset
+      ? t('Apply to restore the default background.') : '';
   }
 
   function sync() {
@@ -223,7 +224,7 @@ export function openBackdrop({ deck, frames, scope, apply, icon }) {
     field('colors').hidden = photo;
     field('angle').parentElement.hidden = !gradient;
     field('color2').parentElement.hidden = !gradient;
-    field('upload').querySelector('span').textContent = current.src ? 'Replace photo' : 'Choose a photo';
+    field('upload').querySelector('span').textContent = current.src ? t('Replace photo') : t('Choose a photo');
     field('upload').disabled = scopeSelect.disabled = field('reset').disabled = loading;
     for (const button of kinds) button.disabled = loading;
     for (const key of ['color', 'color2']) {

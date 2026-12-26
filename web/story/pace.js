@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 const defaultMinutes = 15;
 
 function clock(milliseconds, round = Math.floor) {
@@ -15,9 +16,9 @@ function csvCell(value) {
 function downloadReport(report) {
   const seconds = milliseconds => (milliseconds / 1000).toFixed(1);
   const rows = [
-    ['Stop', 'Title', 'Visits', 'Seconds', 'Planned minutes'],
-    ['Total', 'Rehearsal total', report.entries.reduce((sum, entry) => sum + entry.visits, 0), seconds(report.total), report.minutes],
-    ...report.entries.map(({ index, label, visits, duration }) => [index < 0 ? 'Overview' : index + 1, label, visits, seconds(duration), '']),
+    [t('Stop'), t('Title'), t('Visits'), t('Seconds'), t('Planned minutes')],
+    [t('Total'), t('Rehearsal total'), report.entries.reduce((sum, entry) => sum + entry.visits, 0), seconds(report.total), report.minutes],
+    ...report.entries.map(({ index, label, visits, duration }) => [index < 0 ? t('Overview') : index + 1, label, visits, seconds(duration), '']),
   ];
   const url = URL.createObjectURL(new Blob(['\ufeff', rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'],
     { type: 'text/csv;charset=utf-8' }));
@@ -34,39 +35,39 @@ export function setupPace({ panel, elapsed }) {
   pace.setAttribute('aria-labelledby', 'pace-heading');
   pace.innerHTML = `
     <div class="pace-heading">
-      <h3 id="pace-heading">Rehearsal pace</h3>
-      <label class="pace-plan" for="pace-minutes">Plan
-        <input id="pace-minutes" type="number" inputmode="numeric" min="1" max="1440" step="1" value="${defaultMinutes}" aria-label="Planned minutes">
+      <h3 id="pace-heading">${t('Rehearsal pace')}</h3>
+      <label class="pace-plan" for="pace-minutes">${t('Plan')}
+        <input id="pace-minutes" type="number" inputmode="numeric" min="1" max="1440" step="1" value="${defaultMinutes}" aria-label="${t('Planned minutes')}">
         <span aria-hidden="true">min</span>
       </label>
     </div>
     <div class="pace-clock">
       <div class="pace-clock-reading">
-        <span id="pace-remaining-label">Time left</span>
+        <span id="pace-remaining-label">${t('Time left')}</span>
         <time id="pace-remaining" datetime="PT15M" aria-describedby="pace-remaining-label">15:00</time>
       </div>
       <div class="pace-actions">
-        <button id="pace-pause" type="button">Pause</button>
-        <button id="pace-restart" type="button">Restart</button>
+        <button id="pace-pause" type="button">${t('Pause')}</button>
+        <button id="pace-restart" type="button">${t('Restart')}</button>
       </div>
     </div>
-    <progress id="pace-progress" aria-label="Talk budget used" value="0" max="900"></progress>
+    <progress id="pace-progress" aria-label="${t('Talk budget used')}" value="0" max="900"></progress>
     <span id="pace-announcement" role="status" aria-atomic="true"></span>
     <details id="pace-report">
-      <summary>Timing by stop</summary>
-      <div id="pace-runs" class="pace-runs" role="group" aria-label="Rehearsal run" hidden>
-        <button id="pace-current" type="button" aria-pressed="true">Current run</button>
-        <button id="pace-last" type="button" aria-pressed="false">Last run</button>
+      <summary>${t('Timing by stop')}</summary>
+      <div id="pace-runs" class="pace-runs" role="group" aria-label="${t('Rehearsal run')}" hidden>
+        <button id="pace-current" type="button" aria-pressed="true">${t('Current run')}</button>
+        <button id="pace-last" type="button" aria-pressed="false">${t('Last run')}</button>
       </div>
       <div class="pace-report-toolbar">
         <span id="pace-report-total"></span>
-        <button id="pace-export" type="button">Export CSV</button>
+        <button id="pace-export" type="button">${t('Export CSV')}</button>
       </div>
-      <ol id="pace-stop-list" aria-label="Stop timings"></ol>
+      <ol id="pace-stop-list" aria-label="${t('Stop timings')}"></ol>
     </details>`;
   panel.querySelector('.speaker-heading')?.after(pace);
   if (!pace.parentElement) panel.prepend(pace);
-  elapsed.setAttribute('aria-label', 'Elapsed rehearsal time');
+  elapsed.setAttribute('aria-label', t('Elapsed rehearsal time'));
   const get = id => pace.querySelector('#pace-' + id);
   const input = get('minutes');
   const remaining = get('remaining');
@@ -111,7 +112,7 @@ export function setupPace({ panel, elapsed }) {
       minutes,
       entries: indices.map(at => {
         const { duration = 0, visits = 0 } = entries.get(at) ?? {};
-        return { index: at, label: at < 0 ? 'Overview' : labels[at],
+        return { index: at, label: at < 0 ? t('Overview') : labels[at],
           visits, duration: duration + (at === index ? activeTime : 0) };
       }),
     };
@@ -149,7 +150,7 @@ export function setupPace({ panel, elapsed }) {
     const overtime = budget <= -1000;
     paintTime(elapsed, total);
     pace.dataset.paceStatus = overtime ? 'over' : runningSince == null ? 'paused' : 'running';
-    const status = overtime ? 'Over time' : 'Time left';
+    const status = overtime ? t('Over time') : t('Time left');
     if (remainingLabel.textContent !== status) remainingLabel.textContent = status;
     paintTime(remaining, Math.abs(budget), budget > 0 ? Math.ceil : Math.floor);
     progress.max = target / 1000;
@@ -177,7 +178,7 @@ export function setupPace({ panel, elapsed }) {
       const name = document.createElement('strong');
       name.textContent = label;
       const count = document.createElement('small');
-      count.textContent = visits ? visits + (visits === 1 ? ' visit' : ' visits') : 'Unvisited';
+      count.textContent = visits ? visits + (visits === 1 ? ' visit' : ' visits') : t('Unvisited');
       const time = document.createElement('time');
       time.className = 'pace-stop-time';
       paintTime(time, duration);
@@ -201,14 +202,14 @@ export function setupPace({ panel, elapsed }) {
     if (index != null) entry(index).visits = 1;
     runningSince = now;
     showLast = false;
-    pause.textContent = 'Pause';
+    pause.textContent = t('Pause');
     paintClock();
     renderReport();
     startTicking();
   }
   function begin(stopTitles) {
     if (sessionActive) end();
-    labels = Array.from(stopTitles, (label, i) => String(label || 'Stop ' + (i + 1)));
+    labels = Array.from(stopTitles, (label, i) => String(label || (t('Stop') + ' ') + (i + 1)));
     sessionActive = true;
     input.value = minutes;
     announcement.textContent = '';
@@ -246,14 +247,14 @@ export function setupPace({ panel, elapsed }) {
     const now = performance.now();
     if (runningSince == null) {
       runningSince = now;
-      pause.textContent = 'Pause';
-      announcement.textContent = 'Rehearsal resumed.';
+      pause.textContent = t('Pause');
+      announcement.textContent = t('Rehearsal resumed.');
       startTicking();
     } else {
       commit(now);
       runningSince = null;
-      pause.textContent = 'Resume';
-      announcement.textContent = 'Rehearsal paused.';
+      pause.textContent = t('Resume');
+      announcement.textContent = t('Rehearsal paused.');
       clearInterval(timer);
     }
     paintClock();
@@ -263,7 +264,7 @@ export function setupPace({ panel, elapsed }) {
     const now = performance.now();
     remember(now);
     resetRun(index, now);
-    announcement.textContent = 'New rehearsal started.';
+    announcement.textContent = t('New rehearsal started.');
   };
   get('export').onclick = () => downloadReport(showLast ? lastReport : snapshot(performance.now()));
   currentButton.onclick = () => { showLast = false; renderReport(); };

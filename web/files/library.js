@@ -1,3 +1,4 @@
+import { bindMarkup, t, language } from '../i18n/index.js';
 import { listVersions, reclaimAutomatic, versionData, removeVersion, versionStore } from './revisions.js';
 import { createBlankDeck, parseDeck } from '../core/model.js';
 
@@ -26,7 +27,7 @@ async function transaction(db, work, mode = 'readwrite') {
   const tx = db.transaction(['projects', 'decks', 'settings'], mode);
   const completed = new Promise((resolve, reject) => {
     tx.oncomplete = resolve;
-    tx.onabort = () => reject(tx.error ?? new Error('Library transaction cancelled.'));
+    tx.onabort = () => reject(tx.error ?? new Error(t('Library transaction cancelled.')));
   });
   const projects = tx.objectStore('projects');
   const decks = tx.objectStore('decks');
@@ -47,7 +48,7 @@ async function transaction(db, work, mode = 'readwrite') {
 
   async function read(id) {
     const row = await request(projects.get(id));
-    if (!row || row.trashed) throw new Error('This deck is in Trash. Restore it to continue.');
+    if (!row || row.trashed) throw new Error(t('This deck is in Trash. Restore it to continue.'));
     const deck = parseDeck(await request(decks.get(id)));
     return { id, revision: row.revision, json: JSON.stringify(deck) };
   }
@@ -69,15 +70,15 @@ async function transaction(db, work, mode = 'readwrite') {
 }
 
 function describe(error) {
-  if (error.name === 'QuotaExceededError') return 'Browser storage is full. Export your deck to keep your changes.';
-  return error.message || 'Storage unavailable. Export your deck to keep your changes.';
+  if (error.name === 'QuotaExceededError') return t('Browser storage is full. Export your deck to keep your changes.');
+  return error.message || t('Storage unavailable. Export your deck to keep your changes.');
 }
 
 const star = '<svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m12 2.7 2.9 5.94 6.56.96-4.74 4.62 1.12 6.54L12 17.68l-5.84 3.08 1.12-6.54L2.54 9.6l6.56-.96z"/></svg>';
 const folderIcon = '<svg aria-hidden="true" class="icon"><use href="#i-folder"/></svg>';
 const byTitle = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-const displayDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const deckName = row => row.title || 'Untitled presentation';
+const displayDate = () => new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' });
+const deckName = row => row.title || t('Untitled presentation');
 const normalized = text => text.trim().normalize().toLocaleLowerCase();
 const folderValue = name => name ? 'folder:' + name : '';
 const folderName = value => value.startsWith('folder:') ? value.slice('folder:'.length) : '';
@@ -128,6 +129,7 @@ function libraryDialog() {
     <p class="library-note"><span id="library-space"></span>Decks and versions stay in this browser. Save a copy (.orbit) before changing devices. Backups include private notes.</p>`;
   dialog.querySelector('.icon-button').onclick = () => dialog.close();
   document.body.append(dialog);
+  bindMarkup(dialog, { live: true });
   return dialog;
 }
 
@@ -178,7 +180,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
   });
   if (interrupted) {
     try { sessionStorage.removeItem(journal); } catch { /* Unavailable storage */ }
-    if (recovered) notify('An interrupted edit was restored as a separate deck in the library.');
+    if (recovered) notify(t('An interrupted edit was restored as a separate deck in the library.'));
   }
   let inFlight, writing;
   window.addEventListener('pagehide', () => {
@@ -202,9 +204,9 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       if (!Number.isFinite(usage) || !Number.isFinite(quota) || !quota) return;
       const low = usage / quota >= 0.9;
       space.classList.toggle('low', low);
-      space.textContent = (low ? 'Low browser storage. ' : '') +
-        'Estimated site usage: ' + Math.ceil(usage / 1048576).toLocaleString() +
-        ' of ' + Math.ceil(quota / 1048576).toLocaleString() + ' MB. ';
+      space.textContent = (low ? (t('Low browser storage.') + ' ') : '') +
+        (t('Estimated site usage:') + ' ') + t('{0} of {1}', Math.ceil(usage / 1048576).toLocaleString(language),
+          Math.ceil(quota / 1048576).toLocaleString(language)) + (' ' + t('MB.') + ' ');
     } catch { /* Estimates are optional on file URLs and private browsers. */ }
   }
   const search = dialog.querySelector('#library-search');
@@ -242,7 +244,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       const commit = reclaim => transaction(db, async tx => {
         const row = await request(tx.projects.get(target.id));
         if (!row || row.trashed || row.revision !== target.revision) {
-          throw new DOMException('Another tab changed this deck. Keep your edits as a separate copy.', 'TabConflictError');
+          throw new DOMException(t('Another tab changed this deck. Keep your edits as a separate copy.'), 'TabConflictError');
         }
         if (reclaim) await reclaimAutomatic(tx, target.id);
         return tx.writeSnapshot(json, title, count, row, ticket.writeId);
@@ -254,7 +256,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
         if (error.name !== 'QuotaExceededError') throw error;
         next = await commit(true);
         reclaimed = true;
-        notify('Deck saved. Cleared automatic versions of this deck to free space.');
+        notify(t('Deck saved. Cleared automatic versions of this deck to free space.'));
       } finally {
         writing = undefined;
       }
@@ -286,7 +288,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     const snapshot = structuredClone(deck);
     const destination = dialog.open && view !== 'trash' ? folderName(folder.value) : '';
     return queue(async () => {
-      if (unsaved && !recovery) throw new Error('Open Library and save your changes as a copy first.');
+      if (unsaved && !recovery) throw new Error(t('Open Library and save your changes as a copy first.'));
       return switchTo(await transaction(db, async ({ projects, write, activate }) => {
         const name = recovery ? (await request(projects.get(active.id)))?.folder : destination;
         return activate(await write(snapshot, name ? { folder: name } : undefined));
@@ -296,10 +298,10 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
 
   function act(row, operation, title) {
     return queue(async () => {
-      if (unsaved) throw new Error('Save your changes as a copy first.');
+      if (unsaved) throw new Error(t('Save your changes as a copy first.'));
       const next = await transaction(db, async ({ projects, read, write, activate, settings }) => {
         const latest = await request(projects.get(row.id));
-        if (latest?.revision !== row.revision) throw new Error('This deck changed. Reopen the library and try again.');
+        if (latest?.revision !== row.revision) throw new Error(t('This deck changed. Reopen the library and try again.'));
         if (operation === 'Open') return activate(await read(row.id));
         if (operation === 'Duplicate' || operation === 'Rename') {
           const deck = JSON.parse((await read(row.id)).json);
@@ -328,7 +330,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       });
       if (next) switchTo(next);
       else await refresh();
-      if (operation === 'Trash') notify('Moved to Trash. Restore it from the library.');
+      if (operation === 'Trash') notify(t('Moved to Trash. Restore it from the library.'));
       return true;
     });
   }
@@ -347,8 +349,8 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       });
       const action = field === 'folder' ? 'move' : 'favorite';
       await refresh();
-      if (!updated) message.textContent += ' This deck changed in another tab. Check the latest details and try again.';
-      else if (field === 'folder' && !unsaved) message.textContent = 'Moved to ' + (value || 'Unfiled') + '.';
+      if (!updated) message.textContent += (' ' + t('This deck changed in another tab. Check the latest details and try again.'));
+      else if (field === 'folder' && !unsaved) message.textContent = (t('Moved to') + ' ') + (value || t('Unfiled')) + '.';
       const card = list.querySelector('[data-deck-id="' + row.id + '"]');
       const target = card?.querySelector('[data-action="' + action + '"]');
       if (dialog.open && !dialog.contains(document.activeElement)) {
@@ -359,9 +361,9 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
 
   function folderOptions() {
     // Prefix values to distinguish real names like "all" from filter options.
-    return [new Option('Unfiled', ''), ...folders.map(name => {
-      const reserved = ['all folders', 'unfiled', '+ new folder…'].includes(normalized(name));
-      return new Option(reserved ? 'Folder · ' + name : name, folderValue(name));
+    return [new Option(t('Unfiled'), ''), ...folders.map(name => {
+      const reserved = ['all folders', 'unfiled', '+ new folder…', ...[t('All folders'), t('Unfiled'), t('+ New folder…')].map(normalized)].includes(normalized(name));
+      return new Option(reserved ? (t('Folder ·') + ' ') + name : name, folderValue(name));
     })];
   }
 
@@ -369,19 +371,19 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     list.querySelector('form [data-action=cancel]')?.click();
     const form = document.createElement('form');
     form.innerHTML = '<input required autocomplete="off"><button type="submit" class="lib-primary"></button>' +
-      '<button type="button" data-action="cancel">Cancel</button>';
+      '<button type="button" data-action="cancel">' + t('Cancel') + '</button>';
     const input = form.querySelector('input');
     const confirm = form.querySelector('[type=submit]');
     const cancel = form.querySelector('[type=button]');
     const destination = document.createElement('select');
     input.maxLength = moving ? 60 : 160;
-    input.placeholder = moving ? 'New folder name' : 'Deck name';
+    input.placeholder = moving ? t('New folder name') : t('Deck name');
     input.setAttribute('aria-label', input.placeholder);
     input.oninput = () => input.setCustomValidity('');
-    confirm.textContent = moving ? 'Move' : 'Save';
+    confirm.textContent = moving ? t('Move') : t('Save');
     if (moving) {
       destination.setAttribute('aria-label', 'Move to folder');
-      destination.append(...folderOptions(), new Option('+ New folder…', 'new'));
+      destination.append(...folderOptions(), new Option(t('+ New folder…'), 'new'));
       destination.value = folders.length ? folderValue(row.folder) : 'new';
       destination.onchange = () => {
         input.hidden = input.disabled = destination.value !== 'new';
@@ -435,19 +437,19 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     favorite.innerHTML = star;
     favorite.dataset.action = 'favorite';
     favorite.setAttribute('aria-pressed', String(!!row.favorite));
-    favorite.title = row.favorite ? 'Remove from favorites' : 'Add to favorites';
-    favorite.setAttribute('aria-label', 'Favorite ' + deckName(row));
+    favorite.title = row.favorite ? t('Remove from favorites') : t('Add to favorites');
+    favorite.setAttribute('aria-label', (t('Favorite') + ' ') + deckName(row));
     favorite.disabled = row.trashed;
     favorite.onclick = () => organize(row, 'favorite', !row.favorite);
     const details = document.createElement('div');
     details.className = 'library-details';
     const meta = document.createElement('small');
-    meta.textContent = (selected ? 'Current · ' : '') + row.count + (row.count === 1 ? ' frame' : ' frames');
+    meta.textContent = (selected ? (t('Current ·') + ' ') : '') + t(row.count === 1 ? '{0} frame' : '{0} frames', row.count);
     const date = new Date(row.modified);
     if (Number.isFinite(date.getTime())) {
       const modified = document.createElement('time');
       modified.dateTime = date.toISOString();
-      modified.textContent = displayDate.format(date);
+      modified.textContent = displayDate().format(date);
       meta.append(modified);
     }
     details.append(heading);
@@ -468,10 +470,10 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       if (label === 'Trash' || label === 'Duplicate') {
         const icon = label === 'Trash' ? 'trash' : 'copy';
         button.innerHTML = '<svg aria-hidden="true" class="icon"><use href="#i-' + icon + '"/></svg>';
-        button.title = label === 'Trash' ? 'Move to Trash' : 'Duplicate deck';
-        button.setAttribute('aria-label', label);
+        button.title = label === 'Trash' ? t('Move to Trash') : t('Duplicate deck');
+        button.setAttribute('aria-label', t(label));
       } else {
-        button.textContent = label;
+        button.textContent = t(label);
       }
       button.onclick = () => {
         if (label === 'Rename' || label === 'Move') editCard(card, row, button, label === 'Move');
@@ -487,13 +489,13 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     const empty = document.createElement('div');
     empty.className = 'library-empty';
     empty.innerHTML = (!filtering && view === 'favorites' ? star : folderIcon) + '<strong></strong><p></p>';
-    const [title, help] = filtering ? ['No matching decks', 'Try another title or look in all folders.']
-      : view === 'trash' ? ['Trash is empty.', 'Decks you move to Trash can be restored here.']
-        : ['No favorites yet', 'Use the star beside a deck to keep it here.'];
+    const [title, help] = filtering ? [t('No matching decks'), t('Try another title or look in all folders.')]
+      : view === 'trash' ? [t('Trash is empty.'), t('Decks you move to Trash can be restored here.')]
+        : [t('No favorites yet'), t('Use the star beside a deck to keep it here.')];
     empty.querySelector('strong').textContent = title;
     empty.querySelector('p').textContent = help;
     const button = document.createElement('button');
-    button.textContent = filtering ? 'Clear filters' : 'View decks';
+    button.textContent = filtering ? t('Clear filters') : t('View decks');
     button.onclick = () => {
       if (!filtering) view = 'decks';
       resetFilters();
@@ -512,7 +514,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       return !query || normalized(deckName(row)).includes(query);
     }).sort(sorts[sort.value]);
     for (const tab of views) tab.setAttribute('aria-pressed', String(tab.dataset.view === view));
-    dialog.querySelector('#library-count').textContent = visible.length + (visible.length === 1 ? ' deck' : ' decks');
+    dialog.querySelector('#library-count').textContent = t(visible.length === 1 ? '{0} deck' : '{0} decks', visible.length);
     showRecovery();
     if (visible.length) list.replaceChildren(...visible.map(projectCard));
     else list.replaceChildren(emptyState(query || folder.value !== 'all'));
@@ -522,7 +524,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     rows = await transaction(db, ({ projects }) => request(projects.getAll()), 'readonly');
     folders = [...new Set(rows.map(row => row.folder).filter(Boolean))].sort(byTitle.compare);
     const previous = folder.value;
-    folder.replaceChildren(new Option('All folders', 'all'), ...folderOptions());
+    folder.replaceChildren(new Option(t('All folders'), 'all'), ...folderOptions());
     folder.value = previous;
     if (folder.selectedIndex < 0) folder.value = 'all';
     render();
@@ -579,7 +581,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
   };
 
   function showRecovery() {
-    message.textContent = unsaved ? (saveFailure || 'Your latest changes are unsaved.') : '';
+    message.textContent = unsaved ? (saveFailure || t('Your latest changes are unsaved.')) : '';
     recover.parentElement.hidden = !unsaved;
   }
 
@@ -598,12 +600,12 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
   function versionAction(work) {
     const target = active;
     const result = pending.then(async () => {
-      if (target !== active) throw new Error('You switched decks. Open version history again.');
+      if (target !== active) throw new Error(t('You switched decks. Open version history again.'));
       try {
         return await work(target);
       } catch (error) {
         if (error.name === 'QuotaExceededError') {
-          throw new Error('Storage is full. Download a copy or remove versions to make room.');
+          throw new Error(t('Storage is full. Download a copy or remove versions to make room.'));
         }
         throw error;
       }
@@ -613,7 +615,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
   }
 
   function requireSaved() {
-    if (unsaved) throw new Error('Save your unsaved changes as a copy from the deck library first.');
+    if (unsaved) throw new Error(t('Save your unsaved changes as a copy from the deck library first.'));
   }
 
   const versions = {
@@ -632,7 +634,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       requireSaved();
       const entry = await transaction(db, async tx => {
         const owner = await request(tx.projects.get(target.id));
-        if (!owner || owner.trashed) throw new Error('Restore this deck from Trash before opening a copy.');
+        if (!owner || owner.trashed) throw new Error(t('Restore this deck from Trash before opening a copy.'));
         const { json } = await versionData(tx, target.id, key);
         const snapshot = parseDeck(json);
         snapshot.title = snapshot.title.slice(0, 149) + ' (restored)';

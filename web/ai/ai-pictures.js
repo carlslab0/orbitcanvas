@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { imageEstimate, imageModelSelect } from './ai-image.js';
 import { imageLayouts, imageSuggestions, imageIdea, imageLimit } from './ai-storyboard.js';
 
@@ -29,7 +30,7 @@ export const pictureReview = `
     <p id="ai-picture-message" role="status"></p>
   </div>`;
 
-const countText = n => n + (n === 1 ? ' image' : ' images');
+const countText = n => t(n === 1 ? '{0} image' : '{0} images', n);
 
 // The only place that grants automatic image requests. This setting is never
 // sourced from a model response, prompt history, preferences or an imported file.
@@ -44,12 +45,12 @@ export function setupPictureOptions(el) {
     const auto = mode.value === 'auto', n = imageLimit(Number(el('count').value));
     el('picture-choice').hidden = !auto;
     el('picture-hint').textContent = auto ?
-      'For this draft, Orbit sends suggested prompts to OpenRouter for up to ' + countText(n) +
-      ' (' + imageEstimate(model.value,n) + ' extra if all are used). Actual charges may vary.' :
-      mode.value === 'off' ? 'Use editable Orbit artwork. No image requests.' :
-      data ? 'Review image prompts before generating. Automatic images are off for drafts with chart data.' :
-      'Orbit plans motion and suggests pictures. Review the prompts and cost before generating images.';
-    return enabled && auto ? 'Draft + up to ' + countText(n) + ' · ' + imageEstimate(model.value,n) + ' extra' : '';
+      (t('For this draft, Orbit sends suggested prompts to OpenRouter for up to') + ' ') + countText(n) +
+      ' (' + imageEstimate(model.value,n) + (' ' + t('extra if all are used). Actual charges may vary.')) :
+      mode.value === 'off' ? t('Use editable Orbit artwork. No image requests.') :
+      data ? t('Review image prompts before generating. Automatic images are off for drafts with chart data.') :
+      t('Orbit plans motion and suggests pictures. Review the prompts and cost before generating images.');
+    return enabled && auto ? (t('Draft + up to') + ' ') + countText(n) + ' · ' + imageEstimate(model.value,n) + ' extra' : '';
   }
   function take(enabled) {
     if (!enabled || mode.value === 'off') return {planImages:false};
@@ -79,10 +80,10 @@ export function setupPictureReview(el, {render,generate,showSlide}) {
     const done = entries.filter(({spec})=>spec.image).length;
     const picked = pending(), n = picked.length;
     el('picture-title').textContent = [done ? countText(done) + ' ready' : '',
-      n ? countText(n) + ' selected' : ''].filter(Boolean).join(' · ') || 'Add images';
+      n ? countText(n) + ' selected' : ''].filter(Boolean).join(' · ') || t('Add images');
     button.hidden = !n;
     button.disabled = !ready || !n || picked.some(({spec})=>!spec.imagePrompt?.trim());
-    button.textContent = n ? 'Generate ' + countText(n) + ' · ' + imageEstimate(model.value,n) : '';
+    button.textContent = n ? (t('Generate') + ' ') + countText(n) + ' · ' + imageEstimate(model.value,n) : '';
   }
   model.onchange = () => { single.value = model.value; refresh(); };
   single.onchange = () => { model.value = single.value; refresh(); };
@@ -114,15 +115,15 @@ export function setupPictureReview(el, {render,generate,showSlide}) {
         box.type = 'checkbox';
         box.checked = !!spec.wantImage && !spec.image;
         box.disabled = !!spec.image;
-        box.setAttribute('aria-label','Generate image for slide ' + (i+1));
+        box.setAttribute('aria-label',(t('Generate image for slide') + ' ') + (i+1));
         text.textContent = (i+1) + '. ' + row.title;
         prompt.rows = 3;
         prompt.maxLength = 1200;
         prompt.spellcheck = false;
         prompt.autocomplete = 'off';
         prompt.dir = 'auto';
-        prompt.placeholder = 'Describe an image for this slide';
-        prompt.setAttribute('aria-label','Image prompt for slide ' + (i+1));
+        prompt.placeholder = t('Describe an image for this slide');
+        prompt.setAttribute('aria-label',(t('Image prompt for slide') + ' ') + (i+1));
         prompt.value = spec.imagePrompt || '';
         // The text box has its own accessible name. Clicking into it must
         // never implicitly check a paid generation.
@@ -141,7 +142,7 @@ export function setupPictureReview(el, {render,generate,showSlide}) {
           preview.className = 'ai-link';
           thumb.src = spec.image.src;
           thumb.alt = '';
-          preview.append(thumb,'View slide');
+          preview.append(thumb,t('View slide'));
           preview.onclick = () => showSlide(i);
           line.append(preview);
         } else line.append(prompt);

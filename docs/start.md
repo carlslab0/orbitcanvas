@@ -2,6 +2,12 @@
 
 # Your first presentation
 
+## Choose a language
+
+Orbit starts in English or German according to the browser’s preferred languages. Use **File → Language** (**Datei → Sprache**) to choose **English**, **Deutsch** or **System**. On a phone, open the menu next to the presentation name. The choice applies to this browser. If local storage is unavailable, the choice lasts for the current page.
+
+Changing the interface preserves your slides. To translate the presentation itself, use [Orbit AI](ai.md) and choose **Revise deck → Translate**. Check the selected text and the provider before sending a request.
+
 ## Open Orbit
 
 Run `python3 serve.py` and open [the editor](http://127.0.0.1:3000/) on the same computer, or make a single offline file with `python3 tools/portable.py Orbit.html`. Editing requires no login. On a phone, open a hosted HTTPS copy and tap the arrow beside the deck name for **File**.

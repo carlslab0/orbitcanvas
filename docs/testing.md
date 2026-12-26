@@ -2,6 +2,19 @@
 
 # Test Orbit
 
+## Language checks
+
+Start the local server and install the browser engines as described below. Run both editor formats in each engine.
+
+```sh
+node --test tests/js/languages.mjs
+python3 tools/portable.py Orbit.html
+python3 tests/browser/languages.py http://127.0.0.1:3000/ Orbit.html chromium
+python3 tests/browser/languages.py http://127.0.0.1:3000/ Orbit.html webkit
+```
+
+The test uses temporary browser profiles. It covers regional defaults, local overrides, denied storage, system changes, search, author content, AI controls, help, a phone-sized menu and exported reader playback. No provider credentials are needed.
+
 ## Core checks
 
 Run these commands from the repository root with Python 3.11+ and Node.js 22.18+.

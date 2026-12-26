@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { newFrame, newItem, newSection, newStop } from '../core/model.js';
 import { boundsForFrames, canvasBoxes, storyEntries } from '../core/story.js';
 
@@ -49,7 +50,7 @@ function label(frame, text, x, y, w, h, fontSize, color, options = {}) {
 function addHeading(frame, title, palette, parent) {
   const width = frame.w - card.left * 2;
   const size = Math.min(60, Math.max(19, Math.floor(width * 1.32 / title.length)));
-  label(frame, parent ? '←  BACK TO ' + parent.node.title.toUpperCase() : 'TOPIC MAP',
+  label(frame, parent ? (t('←  BACK TO') + ' ') + parent.node.title.toUpperCase() : t('TOPIC MAP'),
     card.left, 44, width - 94, 40, 14, palette.muted, { spacing: 1, jumpId: parent?.opening.id });
   label(frame, title, card.left - 2, 83, width, 108, size, palette.ink, { weight: 770, spacing: -1 });
   palette.cards.forEach((color, i) => {
@@ -74,7 +75,7 @@ function addDetail(frame, opening, palette, detail, index, position) {
   label(frame, String(index + 1).padStart(2, '0') + '  ↗', x + 24, y + 20, w, 22, 16, ink, link);
   label(frame, detail.title, x + 24, y + 52, w, 63, size, ink, { ...link, weight: 780 });
   if (detail.body) label(frame, detail.body, x + 24, y + 117, w, 52, 14, ink, { ...link, weight: 500 });
-  label(frame, '←  Map', x + 24, y + 178, 96, 22, 14, ink, { groupId, jumpId: opening.id });
+  label(frame, t('←  Map'), x + 24, y + 178, 96, 22, 14, ink, { groupId, jumpId: opening.id });
   branch.children.push(stop);
   return branch;
 }
@@ -128,10 +129,10 @@ function addMap(deck, { title, theme, details, between, map, parent, layout, anc
     addHeading(frame, title, palette, parent);
     if (parent) {
       const { item } = parent;
-      label(parent.frame, 'Explore  →', item.x + item.w - 144, item.y + item.h - 38, 120, 22, 14,
+      label(parent.frame, t('Explore  →'), item.x + item.w - 144, item.y + item.h - 38, 120, 22, 14,
         '#202044', { jumpId: opening.id, groupId: item.groupId, align: 'right' });
       parent.node.children.push(topic, newStop({ ...parent.opening.target }, {
-        title: 'Back to ' + parent.node.title, stage: parent.opening.stage ?? null,
+        title: (t('Back to') + ' ') + parent.node.title, stage: parent.opening.stage ?? null,
       }));
     } else {
       const entry = storyEntries(deck).find(e => e.node.id === anchor);
@@ -142,7 +143,7 @@ function addMap(deck, { title, theme, details, between, map, parent, layout, anc
   }
 
   const zoomOut = () => newStop({ ...opening.target }, {
-    title: 'Back to ' + topic.title, automatic: true, transition: { duration: 820 }, stage: opening.stage ?? null,
+    title: (t('Back to') + ' ') + topic.title, automatic: true, transition: { duration: 820 }, stage: opening.stage ?? null,
   });
   const siblings = topic.children;
   const previous = siblings.at(-1);
@@ -165,19 +166,19 @@ export function setupTopics({ getDeck, getStopId, notify, insertTopic }) {
   dialog.innerHTML = `
     <form id="topics-form">
       <header><svg class="icon" aria-hidden="true"><use href="#i-topic"/></svg>
-        <h2 id="topics-heading">Topic map</h2>
-        <button type="button" id="topics-close" aria-label="Close topic map">×</button></header>
+        <h2 id="topics-heading">${t('Topic map')}</h2>
+        <button type="button" id="topics-close" aria-label="${t('Close topic map')}">×</button></header>
       <div class="topics-fields">
-        <p>Turn one idea into linked subtopics. During playback, click a card to zoom in or use the arrows to follow the story.</p>
-        <label id="topics-location">Add to<select id="topics-parent"></select></label>
-        <label id="topics-title-wrap">Topic title<input id="topics-title" required maxlength="42" autocomplete="off"></label>
-        <fieldset id="topics-colors"><legend>Palette</legend></fieldset>
-        <div class="topics-toolbar"><h3>Subtopics</h3><button type="button" id="topics-more">+ Add subtopic</button></div>
+        <p>${t('Turn one idea into linked subtopics. During playback, click a card to zoom in or use the arrows to follow the story.')}</p>
+        <label id="topics-location">${t('Add to')}<select id="topics-parent"></select></label>
+        <label id="topics-title-wrap">${t('Topic title')}<input id="topics-title" required maxlength="42" autocomplete="off"></label>
+        <fieldset id="topics-colors"><legend>${t('Palette')}</legend></fieldset>
+        <div class="topics-toolbar"><h3>${t('Subtopics')}</h3><button type="button" id="topics-more">${t('+ Add subtopic')}</button></div>
         <div id="topics-list"></div>
-        <label class="topics-between"><input type="checkbox" id="topics-between"> Zoom out between subtopics</label>
+        <label class="topics-between"><input type="checkbox" id="topics-between"> ${t('Zoom out between subtopics')}</label>
         <p id="topics-error" role="alert"></p>
       </div>
-      <footer><span id="topics-summary" aria-live="polite"></span><button type="submit" id="topics-create">Create map</button></footer>
+      <footer><span id="topics-summary" aria-live="polite"></span><button type="submit" id="topics-create">${t('Create map')}</button></footer>
     </form>`;
   document.body.append(dialog);
   const find = id => dialog.querySelector('#topics-' + id);
@@ -200,22 +201,21 @@ export function setupTopics({ getDeck, getStopId, notify, insertTopic }) {
     find('error').textContent = '';
     [...list.children].forEach((row, i) => {
       row.querySelector('span').textContent = String(i + 1).padStart(2, '0');
-      row.querySelector('input').setAttribute('aria-label', 'Subtopic ' + (i + 1));
-      row.querySelector('textarea').setAttribute('aria-label', 'Detail ' + (i + 1));
+      row.querySelector('input').setAttribute('aria-label', (t('Subtopic') + ' ') + (i + 1));
+      row.querySelector('textarea').setAttribute('aria-label', (t('Detail') + ' ') + (i + 1));
       const remove = row.querySelector('button');
       remove.disabled = count === 1;
-      remove.setAttribute('aria-label', 'Remove subtopic ' + (i + 1));
+      remove.setAttribute('aria-label', (t('Remove subtopic') + ' ') + (i + 1));
     });
-    const suffix = count === 1 ? 'subtopic' : 'subtopics';
-    find('summary').textContent = count + ' ' + suffix + ' · Auto return';
+    find('summary').textContent = t(count === 1 ? '{0} subtopic' : '{0} subtopics', count) + ' ' + t('· Auto return');
   }
 
   function addRow(title = '', body = '') {
     const row = document.createElement('div');
     row.className = 'topic-row';
-    row.innerHTML = `<span></span><input required maxlength="36" placeholder="Subtopic title" autocomplete="off">
-      <button type="button" title="Remove subtopic">×</button>
-      <textarea maxlength="96" rows="2" placeholder="Add a short detail (optional)"></textarea>`;
+    row.innerHTML = `<span></span><input required maxlength="36" placeholder="${t('Subtopic title')}" autocomplete="off">
+      <button type="button" title="${t('Remove subtopic')}">×</button>
+      <textarea maxlength="96" rows="2" placeholder="${t('Add a short detail (optional)')}"></textarea>`;
     row.querySelector('input').value = title;
     row.querySelector('textarea').value = body;
     row.querySelector('button').onclick = () => {
@@ -233,9 +233,9 @@ export function setupTopics({ getDeck, getStopId, notify, insertTopic }) {
     const { map, parent } = chosen();
     find('title-wrap').hidden = !!map;
     topicTitle.required = !map;
-    topicTitle.value = parent?.node.title || 'The big idea';
+    topicTitle.value = parent?.node.title || t('The big idea');
     find('colors').hidden = !!map;
-    find('create').textContent = map ? 'Add to map' : parent ? 'Create branch' : 'Create map';
+    find('create').textContent = map ? t('Add to map') : parent ? t('Create branch') : t('Create map');
     list.replaceChildren();
     if (map) addRow();
     else for (const [title, body] of examples) addRow(title, body);
@@ -253,19 +253,19 @@ export function setupTopics({ getDeck, getStopId, notify, insertTopic }) {
       body: row.querySelector('textarea').value.trim().replace(/\s+/g, ' '),
     }));
     if ((!map && !title) || details.some(detail => !detail.title)) {
-      find('error').textContent = 'Give each topic and subtopic a title.';
+      find('error').textContent = t('Give each topic and subtopic a title.');
       return;
     }
     const layout = planLayout(getDeck(), map, details.length);
     if (!layout) {
-      find('error').textContent = 'There is no room for more cards. Move or widen this map, or start a new branch.';
+      find('error').textContent = t('There is no room for more cards. Move or widen this map, or start a new branch.');
       return;
     }
     const theme = map ? (palettes[map.frame.theme] ? map.frame.theme : 'white') : find('form').elements['topics-palette'].value;
     const between = find('between').checked;
     dialog.close();
     insertTopic(deck => addMap(deck, { title, theme, details, between, map, parent, layout, anchor }));
-    notify('Map ready. Double-click card text to edit it.');
+    notify(t('Map ready. Double-click card text to edit it.'));
   };
 
   return function openTopics() {
@@ -273,19 +273,19 @@ export function setupTopics({ getDeck, getStopId, notify, insertTopic }) {
     anchor = getStopId();
     const { maps, leaves } = targets(deck);
     destinations = new Map([['', {}]]);
-    selector.replaceChildren(new Option('New topic map', ''));
+    selector.replaceChildren(new Option(t('New topic map'), ''));
     function options(label, entries, key) {
       if (!entries.length) return;
       const group = document.createElement('optgroup');
       group.label = label;
       for (const entry of entries) {
         destinations.set(entry.node.id, { [key]: entry });
-        group.append(new Option(entry.node.title || 'Untitled', entry.node.id));
+        group.append(new Option(entry.node.title || t('Untitled'), entry.node.id));
       }
       selector.append(group);
     }
-    options('Add cards to a map', maps, 'map');
-    options('Branch from a subtopic', leaves, 'parent');
+    options(t('Add cards to a map'), maps, 'map');
+    options(t('Branch from a subtopic'), leaves, 'parent');
     find('location').hidden = destinations.size === 1;
     const current = [...maps, ...leaves].find(entry => entry.opening.id === anchor || entry.node.id === anchor);
     selector.value = current?.node.id || '';

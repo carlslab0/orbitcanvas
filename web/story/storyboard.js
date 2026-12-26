@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { storyEntries } from '../core/story.js';
 
 // Keep exactly one inert copy of the public drawing. The visible tiles clone
@@ -84,26 +85,26 @@ function boardDialog(icon) {
   dialog.setAttribute('aria-labelledby','board-title');
   dialog.innerHTML = `
     <div class="dialog-heading">
-      <h2 id="board-title">${icon('template')} Storyboard <span id="board-count"></span></h2>
-      <div class="board-switch" role="group" aria-label="Show reveal state">
-        <button id="board-start" aria-pressed="true">On arrival</button>
-        <button id="board-end" aria-pressed="false">After reveals</button>
+      <h2 id="board-title">${icon('template')} ${t('Storyboard')} <span id="board-count"></span></h2>
+      <div class="board-switch" role="group" aria-label="${t('Show reveal state')}">
+        <button id="board-start" aria-pressed="true">${t('On arrival')}</button>
+        <button id="board-end" aria-pressed="false">${t('After reveals')}</button>
       </div>
-      <button id="board-close" class="icon-button" aria-label="Close storyboard">${icon('close')}</button>
+      <button id="board-close" class="icon-button" aria-label="${t('Close storyboard')}">${icon('close')}</button>
     </div>
-    <div class="board-tools" role="group" aria-label="Story order">
-      <button id="board-routes" aria-haspopup="dialog"><span>Route · </span><span></span></button>
-      <button id="board-earlier" title="Move earlier (Alt + Left)">${icon('arrow-left')} Earlier</button>
-      <button id="board-later" title="Move later (Alt + Right)">Later ${icon('arrow-right')}</button>
-      <button id="board-repeat" title="Add another visit to the same content">${icon('copy')} Repeat visit</button>
-      <label id="board-group">Section <select id="board-section"></select></label>
+    <div class="board-tools" role="group" aria-label="${t('Story order')}">
+      <button id="board-routes" aria-haspopup="dialog"><span>${t('Route ·')} </span><span></span></button>
+      <button id="board-earlier" title="${t('Move earlier (Alt + Left)')}">${icon('arrow-left')} ${t('Earlier')}</button>
+      <button id="board-later" title="${t('Move later (Alt + Right)')}">${t('Later')} ${icon('arrow-right')}</button>
+      <button id="board-repeat" title="${t('Add another visit to the same content')}">${icon('copy')} ${t('Repeat visit')}</button>
+      <label id="board-group">${t('Section')} <select id="board-section"></select></label>
     </div>
-    <div class="board-grid" role="group" aria-label="Story stops"></div>
+    <div class="board-grid" role="group" aria-label="${t('Story stops')}"></div>
     <div class="board-footer">
       <span role="status" id="board-status"></span>
-      <button id="board-reset">Reset</button>
-      <button id="board-open">Open stop</button>
-      <button id="board-apply">Apply</button>
+      <button id="board-reset">${t('Reset')}</button>
+      <button id="board-open">${t('Open stop')}</button>
+      <button id="board-apply">${t('Apply')}</button>
     </div>`;
   return dialog;
 }
@@ -118,11 +119,11 @@ export function openStoryboard({story, active, snapshot, title, copy, icon, pain
   let entries, steps, selected = active, dragging, changed = false;
   const selectedIndex = () => steps.findIndex(({node}) => node.id === selected);
   const say = words => { el('status').textContent = words; };
-  const msg = 'Drag stops or use Earlier and Later.';
+  const msg = t('Drag stops or use Earlier and Later.');
   el('routes').querySelector('span:last-child').textContent = route;
-  el('routes').title = 'Manage routes · ' + route;
+  el('routes').title = (t('Manage routes ·') + ' ') + route;
   el('routes').onclick = () => {
-    if (changed) return say('Apply or reset your order before switching routes.');
+    if (changed) return say(t('Apply or reset your order before switching routes.'));
     dialog.close();
     routes();
   };
@@ -141,10 +142,10 @@ export function openStoryboard({story, active, snapshot, title, copy, icon, pain
     el('earlier').disabled = i<=0;
     el('later').disabled = i<0 || i>=steps.length-1;
     el('open').disabled = el('repeat').disabled = !current;
-    el('open').textContent = changed ? 'Apply & open' : 'Open stop';
+    el('open').textContent = changed ? t('Apply & open') : t('Open stop');
     el('reset').disabled = el('apply').disabled = !changed;
     el('section').value = current?.parent?.id || '';
-    if (current) say('Stop ' + (i+1) + ' of ' + steps.length + ' · ' + title(current.node));
+    if (current) say((t('Stop') + ' ') + t('{0} of {1}', i+1, steps.length) + ' · ' + title(current.node));
   }
   function render(focus = false) {
     const fragment = document.createDocumentFragment();
@@ -153,7 +154,7 @@ export function openStoryboard({story, active, snapshot, title, copy, icon, pain
     const sections = entries.filter(entry => entry.node.type==='section');
     const sectionNames = new Map(sections.map(({node}) => [node.id,title(node)]));
     const sectionPath = ids => ids.map(id=>sectionNames.get(id)).join(' / ');
-    el('section').replaceChildren(new Option('Top level',''));
+    el('section').replaceChildren(new Option(t('Top level'),''));
     for (const {node,depth,ancestors} of sections) {
       const option = new Option(sectionPath([...ancestors,node.id]),node.id);
       option.disabled = depth>=11;
@@ -161,14 +162,14 @@ export function openStoryboard({story, active, snapshot, title, copy, icon, pain
     }
     el('group').hidden = !sections.length;
     grid.classList.toggle('board-roomy',!sections.length && steps.length<=4);
-    el('count').textContent = steps.length + (steps.length===1 ? ' stop' : ' stops');
+    el('count').textContent = t(steps.length === 1 ? '{0} stop' : '{0} stops', steps.length);
     let group;
     steps.forEach(({node,ancestors},index) => {
       const current = ancestors.at(-1) || '';
       if (sections.length && group !== current) {
         group = current;
         const heading = document.createElement('h3');
-        heading.textContent = current ? sectionPath(ancestors) : 'Top level';
+        heading.textContent = current ? sectionPath(ancestors) : t('Top level');
         fragment.append(heading);
       }
       const card = document.createElement('button');
@@ -181,7 +182,7 @@ export function openStoryboard({story, active, snapshot, title, copy, icon, pain
       screen.inert = true;
       screen.setAttribute('aria-hidden','true');
       if (view) screen.dataset.preview = node.id;
-      else screen.textContent = 'Repair target';
+      else screen.textContent = t('Repair target');
       const caption = document.createElement('span');
       caption.className = 'board-caption';
       const number = document.createElement('b');
@@ -247,7 +248,7 @@ export function openStoryboard({story, active, snapshot, title, copy, icon, pain
     draft.story = JSON.parse(original);
     selected = active;
     update();
-    say('Original story restored.');
+    say(t('Original story restored.'));
   };
   function finish(open) {
     const error = commit(changed ? draft.story : null,open ? selected : undefined,original);

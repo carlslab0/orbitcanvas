@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 const languages = [
   'Afrikaans', 'Albanian', 'Arabic', 'Armenian', 'Azerbaijani', 'Basque', 'Bengali',
   'Bulgarian', 'Catalan', 'Chinese (Simplified)', 'Chinese (Traditional)', 'Croatian',
@@ -50,7 +51,7 @@ export function setupRevisionOptions(el, {deck, selection = [], refresh}) {
   const ids = deck.frames.filter(frame => selected.has(frame.id)).map(frame => frame.id);
   const selectedOption = scope.querySelector('[value=selected]');
   selectedOption.disabled = !ids.length;
-  selectedOption.textContent = ids.length === 1 ? 'Selected frame' : 'Selected frames (' + ids.length + ')';
+  selectedOption.textContent = ids.length === 1 ? t('Selected frame') : t('Selected frames (') + ids.length + ')';
   let number = 0;
   const checks = deck.frames.map(frame => {
     const row = document.createElement('label'), box = document.createElement('input');
@@ -58,7 +59,7 @@ export function setupRevisionOptions(el, {deck, selection = [], refresh}) {
     box.type = 'checkbox';
     box.value = frame.id;
     name.dir = 'auto';
-    name.textContent = frame.free ? 'Free canvas' : ++number + '. ' + (frame.title || 'Untitled frame');
+    name.textContent = frame.free ? t('Free canvas') : ++number + '. ' + (frame.title || t('Untitled frame'));
     row.append(box, name);
     list.append(row);
     return box;
@@ -69,7 +70,7 @@ export function setupRevisionOptions(el, {deck, selection = [], refresh}) {
     custom.parentElement.hidden = action.value !== 'translate' || target.value !== 'custom';
     list.hidden = scope.value !== 'custom';
     structure.nextElementSibling.textContent = scope.value === 'all' ?
-      'Deck and story titles, connection labels' : 'Story stop titles for these frames';
+      t('Deck and story titles, connection labels') : t('Story stop titles for these frames');
   }
   function read() {
     return {

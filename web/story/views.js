@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { storySteps, viewForStop } from '../core/story.js';
 import { paintView } from '../present/playback.js';
 
@@ -39,7 +40,7 @@ export function setupEditorViews({ viewport, world, state, moveCamera, fit, show
   new ResizeObserver(fitScreen).observe(screen);
   function cameraPreview(stop, label, valid) {
     const caption = el('slide-preview-label');
-    caption.textContent = 'Camera preview · ' + label;
+    caption.textContent = (t('Camera preview ·') + ' ') + label;
     screen.replaceChildren();
     if (!valid) return;
     // Use the player's framing and arrival cues. Keep players, remote requests
@@ -86,8 +87,8 @@ export function setupEditorViews({ viewport, world, state, moveCamera, fit, show
     viewport.inert = !editable;
     if (!editing) {
       focus = undefined;
-      const label = context || (stop ? valid ? labels[stop.target.type] : 'Repair target' :
-        deck.frames.length ? 'Select a frame in Map' : 'Add a slide from Layout');
+      const label = context || (stop ? valid ? t(labels[stop.target.type]) : t('Repair target') :
+        deck.frames.length ? t('Select a frame in Map') : t('Add a slide from Layout'));
       cameraPreview(context ? undefined : stop, label, valid && deck.frames.length);
       return;
     }
@@ -107,8 +108,8 @@ export function setupEditorViews({ viewport, world, state, moveCamera, fit, show
     document.body.dataset.editorView = slides ? 'slides' : 'map';
     el('view-map').setAttribute('aria-pressed', String(!slides));
     el('view-slides').setAttribute('aria-pressed', String(slides));
-    el('fit').title = slides ? 'Fit slide (0)' : 'Fit canvas (0)';
-    el('fit').setAttribute('aria-label', slides ? 'Fit slide' : 'Fit canvas');
+    el('fit').title = slides ? t('Fit slide (0)') : t('Fit canvas (0)');
+    el('fit').setAttribute('aria-label', slides ? t('Fit slide') : t('Fit canvas'));
     el('slide-tools').hidden = !slides;
     if (slides) {
       focus = undefined;

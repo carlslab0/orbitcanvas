@@ -1,3 +1,4 @@
+import { t, setupLanguage, language, bindMarkup } from './i18n/index.js';
 import { offlineStatus } from './files/offline-status.js';
 import { openAIStudio } from './ai/ai.js';
 import { clearConversion, rememberConversion } from './files/conversion.js';
@@ -47,6 +48,12 @@ import {
 } from './core/story.js';
 import { EFFECT_LABELS, headingObjects, mapHeadingIds, objectsInStop, timelineForStop, visibilityAt } from './core/animation.js';
 
+setupLanguage(document.getElementById('ui-language'), () => {
+  draftStatus(draftInput);
+  offline.refresh();
+  render(!draftInput);
+});
+
 const byId = (id) => document.getElementById(id);
 const viewport = byId('viewport');
 const world = byId('world');
@@ -65,6 +72,10 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (char) =>
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 const px = (value) => `${value}px`;
 
+function blankPresentation() {
+  return { ...createBlankDeck(), title: t('Untitled presentation') };
+}
+
 const portable = !!byId('portable-styles');
 // The public example is a player, isolated from the browser's local projects.
 const demoName = new URLSearchParams(location.search).get('demo');
@@ -74,7 +85,7 @@ let viewerOnly = false, updateReader;
 let library, sharing, pendingSave, saveNumber = 0;
 let savedDeck = remotePage ? {} : loadDeck();
 let saveConflict = false;
-let deck = remotePage ? createBlankDeck() : savedDeck.deck ?? createSampleDeck();
+let deck = remotePage ? blankPresentation() : savedDeck.deck ?? createSampleDeck();
 let selectedFrameId = deck.frames[0]?.id;
 let selectedItemId;
 const selectedIds = new Set();
@@ -146,8 +157,8 @@ const editorViews = setupEditorViews({
   state: () => ({
     deck, camera, auto: showContext, frame: selectedFrame(), stop: activeStop(),
     item: selectedIds.size === 1 ? selectedItem() : undefined,
-    context: selectedConnectionId ? 'Connection' : frameSet.size ? 'Multiple frames'
-      : selectedStoryId && selectedStory()?.type === 'section' ? 'Section' : '',
+    context: selectedConnectionId ? t('Connection') : frameSet.size ? t('Multiple frames')
+      : selectedStoryId && selectedStory()?.type === 'section' ? t('Section') : '',
   }),
   moveCamera(next) { camera = next; showContext = false; updateCamera(); },
   prepare() {
@@ -184,11 +195,11 @@ function startFreeCanvas(point) {
 function ensureCanvas() {
   let layer = freeLayer();
   if (!layer) {
-    layer = newFrame({ title: 'Free canvas', free: true });
+    layer = newFrame({ title: t('Free canvas'), free: true });
     deck.frames.push(layer);
   }
   if (!frameStop(deck, layer.id)) {
-    deck.story.push(newStop({ type: 'canvas' }, { title: 'Overview', automatic: true }));
+    deck.story.push(newStop({ type: 'canvas' }, { title: t('Overview'), automatic: true }));
   }
   return layer;
 }
@@ -224,7 +235,7 @@ function editCanvasText(item) {
   if (!element || item.locked) return;
   const input = document.createElement('textarea');
   input.id = 'inline-text';
-  input.setAttribute('aria-label', 'Edit canvas text');
+  input.setAttribute('aria-label', t('Edit canvas text'));
   input.maxLength = 500;
   input.value = item.text;
   element.replaceChildren(input);
@@ -270,7 +281,7 @@ function wrapSelection(source, items) {
   const frame = newFrame({ title: '', x: box.x - 32, y: box.y - 32, w: box.w + 64, h: box.h + 64 });
   deck.frames.push(frame);
   deck.story.push(newStop({ type: 'frame', frameId: frame.id }, {
-    title: items.find(item => item.text)?.text.slice(0, 60) || 'New frame', automatic: true,
+    title: items.find(item => item.text)?.text.slice(0, 60) || t('New frame'), automatic: true,
   }));
   transferItems(source, frame, items);
 }
@@ -371,24 +382,24 @@ function addArrangeControls(frame) {
   const items = selection();
   const editable = items.filter(item => !item.locked);
   const locked = editable.length !== items.length;
-  const actions = { duplicate: 'Duplicate', lock: locked ? 'Unlock' : 'Lock', front: 'To front', back: 'To back' };
+  const actions = { duplicate: t('Duplicate'), lock: locked ? t('Unlock') : t('Lock'), front: t('To front'), back: t('To back') };
   if (editable.length) {
-    if (frame.free) actions.wrap = 'Frame selection';
-    else actions.detach = 'Detach';
-    actions.zoom = 'Zoom stop';
+    if (frame.free) actions.wrap = t('Frame selection');
+    else actions.detach = t('Detach');
+    actions.zoom = t('Zoom stop');
   }
-  if (!locked && items.length > 1 && (!items[0].groupId || items.some(item => item.groupId !== items[0].groupId))) actions.group = 'Group';
-  if (!locked && items.some(item => item.groupId)) actions.ungroup = 'Ungroup';
+  if (!locked && items.length > 1 && (!items[0].groupId || items.some(item => item.groupId !== items[0].groupId))) actions.group = t('Group');
+  if (!locked && items.some(item => item.groupId)) actions.ungroup = t('Ungroup');
   const count = new Set(editable.map(item => item.groupId || item.id)).size;
   if (count > 1) Object.assign(actions, {
-    left: 'Left', center: 'Center', right: 'Right', top: 'Top', middle: 'Middle', bottom: 'Bottom',
+    left: t('Left'), center: t('Center'), right: t('Right'), top: t('Top'), middle: t('Middle'), bottom: t('Bottom'),
   });
   if (count > 2) Object.assign(actions, { across: 'Space ↔', down: 'Space ↕' });
   if (items.length > 1 && editable.length) actions.remove = 'Delete';
   const group = document.createElement('div');
   group.className = 'field-group';
-  group.innerHTML = '<h3>' + (items.length > 1 ? items.length + ' selected' : 'Arrange') + '</h3>' +
-    (locked ? '<p class="inspector-hint">Locked objects stay in place.</p>' : '') +
+  group.innerHTML = '<h3>' + (items.length > 1 ? t('{0} selected', items.length) : t('Arrange')) + '</h3>' +
+    (locked ? '<p class="inspector-hint">' + t('Locked objects stay in place.') + '</p>' : '') +
     '<div class="arrange">' + Object.entries(actions).map(([key, label]) =>
       '<button class="secondary-button" data-arrange="' + key + '"' +
       (!editable.length && key !== 'lock' ? ' disabled' : '') + '>' + label + '</button>').join('') + '</div>';
@@ -400,17 +411,17 @@ function addArrangeControls(frame) {
     edit.id = 'edit-chart';
     edit.className = 'primary-button';
     const table = frame.items.some(i => i.groupId === groupId && i.id.startsWith('plot-card-') && i.text === 'Table chart');
-    edit.textContent = table ? 'Edit table' : 'Edit chart';
+    edit.textContent = table ? t('Edit table') : t('Edit chart');
     edit.onclick = () => charts.open(frame, groupId);
     const reuse = document.createElement('button');
     reuse.id = 'reuse-chart';
     reuse.className = 'secondary-button';
-    reuse.textContent = table ? 'Create linked chart' : 'Reuse data in a new view';
+    reuse.textContent = table ? t('Create linked chart') : t('Reuse data in a new view');
     reuse.onclick = () => charts.open(frame, groupId, true);
     group.prepend(edit, reuse);
   }
   if (!remotePage) {
-    group.insertAdjacentHTML('beforeend', actionButton('save-to-collection', 'template', 'Save to collection'));
+    group.insertAdjacentHTML('beforeend', actionButton('save-to-collection', 'template', t('Save to collection')));
     group.querySelector('#save-to-collection').onclick = () => collection.save();
   }
   // Put the editable content first, especially when the inspector is a
@@ -438,7 +449,7 @@ function bindTextFit(item) {
   hint.className = 'text-overflow';
   hint.id = 'text-overflow';
   hint.hidden = true;
-  hint.innerHTML = '<span role="status">Text is clipped</span><button type="button" id="fit-text" title="Reduce the font size to fit this box">Fit text</button>';
+  hint.innerHTML = '<span role="status">' + t('Text is clipped') + '</span><button type="button" id="fit-text" title="' + t('Reduce the font size to fit this box') + '">' + t('Fit text') + '</button>';
   byId('item-text').closest('label').after(hint);
   byId('fit-text').onclick = () => {
     const node = world.querySelector('.item-text.selected');
@@ -454,10 +465,10 @@ function bindTextFit(item) {
       else { best = size; low = size + 1; }
     }
     node.style.fontSize = original;
-    if (!best) return notify('Make the box larger or shorten the text.');
+    if (!best) return notify(t('Make the box larger or shorten the text.'));
     mutate(() => { item.fontSize = best; });
     byId('item-text')?.focus({ preventScroll: true });
-    notify('Text fitted at ' + best + ' px');
+    notify((t('Text fitted at') + ' ') + best + ' px');
   };
 }
 
@@ -467,23 +478,23 @@ function addStyleControls(frame, item) {
   const group = document.createElement('div');
   group.className = text ? 'field-group type-controls' : 'field-group';
   const fields = text ? [
-    ['fontSize', 'Size (px)', Math.round(clamp(frame.w * .042, 12, 36)), 6, 500],
-    ['weight', 'Weight', 680, 100, 900], ['spacing', 'Letter gap (px)', 0, -5, 50],
-    ['lineHeight', 'Line height', 1.14, 0.7, 3],
+    ['fontSize', t('Size (px)'), Math.round(clamp(frame.w * .042, 12, 36)), 6, 500],
+    ['weight', t('Weight'), 680, 100, 900], ['spacing', t('Letter gap (px)'), 0, -5, 50],
+    ['lineHeight', t('Line height'), 1.14, 0.7, 3],
   ] : [
-    ['zoom', 'Zoom (%)', 100, 100, 600], ['cropX', 'Across (%)', 50, 0, 100], ['cropY', 'Down (%)', 50, 0, 100],
+    ['zoom', t('Zoom (%)'), 100, 100, 600], ['cropX', t('Across (%)'), 50, 0, 100], ['cropY', t('Down (%)'), 50, 0, 100],
   ];
-  const toggles = text ? { italic: 'Italic', underline: 'Underline' } : { flipX: 'Flip across', flipY: 'Flip vertically' };
-  group.innerHTML = '<h3>' + (text ? 'Typography' : 'Crop image') + '</h3>' +
-    (text ? selectField('Font', 'fontFamily', FONT_FAMILIES, item.fontFamily) : actionButton('edit-photo', 'image', 'Crop, shape and color')) +
+  const toggles = text ? { italic: t('Italic'), underline: t('Underline') } : { flipX: t('Flip across'), flipY: t('Flip vertically') };
+  group.innerHTML = '<h3>' + (text ? t('Typography') : t('Crop image')) + '</h3>' +
+    (text ? selectField(t('Font'), 'fontFamily', FONT_FAMILIES, item.fontFamily) : actionButton('edit-photo', 'image', t('Crop, shape and color'))) +
     '<div class="geometry-grid">' + fields.map(([key, label, initial, min]) =>
       field(label, key, item[key] ?? initial, { type: 'number', min })).join('') +
-    (text ? selectField('Alignment', 'align', ['left', 'center', 'right'], item.align) +
-      selectField('Vertical', 'valign', ['top', 'middle', 'bottom'], item.valign) : '') + '</div>' +
+    (text ? selectField(t('Alignment'), 'align', ['left', 'center', 'right'], item.align) +
+      selectField(t('Vertical'), 'valign', ['top', 'middle', 'bottom'], item.valign) : '') + '</div>' +
     '<div class="arrange">' + Object.entries(toggles).map(([key, label]) =>
       `<button class="secondary-button" id="${key}" aria-pressed="${!!item[key]}">${label}</button>`).join('') + '</div>' +
-    (text ? '<div class="arrange"><button class="secondary-button" id="copy-style">Copy style</button><button class="secondary-button" id="paste-style">Paste style</button></div>'
-      : '<button class="secondary-button" id="reset-crop">Reset crop</button>');
+    (text ? '<div class="arrange"><button class="secondary-button" id="copy-style">' + t('Copy style') + '</button><button class="secondary-button" id="paste-style">' + t('Paste style') + '</button></div>'
+      : '<button class="secondary-button" id="reset-crop">' + t('Reset crop') + '</button>');
   inspector.firstElementChild.after(group);
   for (const [key, , initial, min, max] of fields) {
     byId(key).max = max;
@@ -503,7 +514,7 @@ function addStyleControls(frame, item) {
       const keys = [...fields.map(([key]) => key), 'align', 'color', 'fontFamily', 'valign', 'italic', 'underline'];
       copiedStyle = Object.fromEntries(keys.map(key => [key, item[key]]));
       byId('paste-style').disabled = false;
-      notify('Style copied. Select another text box to paste.');
+      notify(t('Style copied. Select another text box to paste.'));
     };
     byId('paste-style').onclick = () => mutate(() => Object.assign(item, copiedStyle));
   } else {
@@ -519,16 +530,16 @@ function addLinkControls(item) {
   const steps = storySteps(deck).filter(stop => viewForStop(deck, stop));
   const group = document.createElement('div');
   group.className = 'field-group';
-  group.innerHTML = `<h3>During presentation</h3>
-    <label class="field-label"><span>On click</span><select id="item-jump">
-      <option value="">No action</option><option value="@website">Open website ↗</option>
+  group.innerHTML = `<h3>${t('During presentation')}</h3>
+    <label class="field-label"><span>${t('On click')}</span><select id="item-jump">
+      <option value="">${t('No action')}</option><option value="@website">${t('Open website ↗')}</option>
       ${steps.map((stop, i) => `<option value="${escapeHtml(stop.id)}">${i+1} · ${escapeHtml(storyTitle(stop))}</option>`).join('')}
     </select></label>
-    <label class="field-label" id="website-field"><span>Website address</span>
+    <label class="field-label" id="website-field"><span>${t('Website address')}</span>
       <input type="url" id="item-url" placeholder="https://…" maxlength="2048"></label>`;
   inspector.lastElementChild.before(group);
   const action = byId('item-jump'), url = byId('item-url');
-  if (item.jumpId && !steps.some(step => step.id === item.jumpId)) action.add(new Option('Missing stop · choose another', item.jumpId));
+  if (item.jumpId && !steps.some(step => step.id === item.jumpId)) action.add(new Option(t('Missing stop · choose another'), item.jumpId));
   action.value = item.href ? '@website' : item.jumpId || '';
   url.value = item.href || '';
   byId('website-field').hidden = !item.href;
@@ -549,7 +560,7 @@ function addLinkControls(item) {
   url.onchange = () => {
     const href = webLink(url.value.trim());
     if (!href && url.value.trim()) {
-      notify('Enter a complete http:// or https:// address without credentials.');
+      notify(t('Enter a complete http:// or https:// address without credentials.'));
       url.value = item.href || '';
       action.value = item.href ? '@website' : item.jumpId || '';
       byId('website-field').hidden = !item.href;
@@ -564,7 +575,7 @@ function addLinkControls(item) {
 }
 
 function layoutItems(layout) {
-  const labels = layout === 'compare' ? ['Before', 'After'] : ['Discover', 'Build', 'Share'];
+  const labels = layout === 'compare' ? [t('Before'), t('After')] : [t('Discover'), t('Build'), t('Share')];
   const stride = 510 / labels.length;
   return labels.flatMap((text, i) => {
     const x = 31 + stride * i;
@@ -603,9 +614,9 @@ function draftStatus(input) {
   const editing = input?.isConnected && !status.classList.contains('save-error');
   status.classList.toggle('editing', Boolean(editing && !savedDraft));
   const label = editing ? (savedDraft ? 'Draft saved locally' : 'Editing…') : savedLabel;
-  if (saveLabel.textContent !== label) saveLabel.textContent = label;
+  if (saveLabel.textContent !== t(label)) saveLabel.textContent = t(label);
   if (!status.classList.contains('save-error')) status.title = label === 'Saved locally'
-    ? 'Saved in this browser on this device. Download a copy for a backup.' : label;
+    ? t('Saved in this browser on this device. Download a copy for a backup.') : t(label);
 }
 function clearDraftTimers() {
   clearTimeout(draftTimer);
@@ -680,7 +691,7 @@ function saveStatus(message, failed = false) {
   const status = byId('save-status');
   status.classList.toggle('save-error', failed);
   rescue.hidden = !failed;
-  rescue.textContent = failed ? (library ? 'Recover' : 'Download backup') : '';
+  rescue.textContent = failed ? (library ? t('Recover') : t('Download backup')) : '';
   savedLabel = message;
   status.title = message;
   draftStatus(draftInput);
@@ -755,12 +766,12 @@ function setSelection(frameId, itemId) {
 }
 
 function storyTitle(node) {
-  if (node.type === 'section') return node.title || 'Untitled section';
+  if (node.type === 'section') return node.title || t('Untitled section');
   const frame = deck.frames.find(({ id }) => id === node.target.frameId);
   const item = frame?.items.find(({ id }) => id === node.target.itemId);
-  return node.title || (node.target.type === 'frame' ? frame?.title || 'Missing frame'
-    : node.target.type === 'object' ? item?.text.trim().slice(0, 60) || itemLabels[item?.type] || 'Missing object'
-    : node.target.type === 'wide' ? 'Zoom out' : targetLabels[node.target.type]);
+  return node.title || (node.target.type === 'frame' ? frame?.title || t('Missing frame')
+    : node.target.type === 'object' ? item?.text.trim().slice(0, 60) || t(itemLabels[item?.type]) || t('Missing object')
+    : node.target.type === 'wide' ? t('Zoom out') : t(targetLabels[node.target.type]));
 }
 
 function thumbnail(frame) {
@@ -785,7 +796,7 @@ function renderStory() {
   const positions = new Map(steps.map(({ node }, index) => [node.id, index + 1]));
   const active = selectedStoryId ?? (!selectedConnectionId ? activeStop()?.id : undefined);
   byId('story-count').textContent = steps.length;
-  byId('status-frames').textContent = `${count} ${count === 1 ? 'frame' : 'frames'} on canvas`;
+  byId('status-frames').textContent = t(count === 1 ? '{0} frame on canvas' : '{0} frames on canvas', count);
   // One background per frame, even when its story stop is repeated.
   const fills = new Map();
   for (const key of Array.from(storyList.style)) {
@@ -806,14 +817,14 @@ function renderStory() {
         data-id="${node.id}" style="--story-depth:${depth}"`;
       if (node.type === 'section') {
         return `<div ${common}><button class="section-toggle icon-button" data-section-toggle="${node.id}"
-          aria-label="Toggle ${title}" aria-expanded="${!collapsedSections.has(node.id)}">${icon('chevron-right')}</button>
+          aria-label="${t('Toggle {0}', title)}" aria-expanded="${!collapsedSections.has(node.id)}">${icon('chevron-right')}</button>
           <button class="story-select"${current ? ' aria-current="true"' : ''}><strong>${title}</strong></button>
           ${icon('grip')}</div>`;
       }
       const frame = node.target.type === 'frame' ? deck.frames.find(({ id }) => id === node.target.frameId) : undefined;
       const missing = !viewForStop(deck, node);
-      const label = missing ? 'Repair target' : node.target.type === 'wide'
-        ? `${node.target.frameIds.length} frames` : targetLabels[node.target.type];
+      const label = missing ? t('Repair target') : node.target.type === 'wide'
+        ? t('{0} frames', node.target.frameIds.length) : t(targetLabels[node.target.type]);
       return `<div ${common}>
         <button class="story-select"${current ? ' aria-current="step"' : ''}>
           <span class="story-number">${String(positions.get(node.id)).padStart(2, '0')}</span>
@@ -824,7 +835,7 @@ function renderStory() {
         </button>
         ${icon('grip')}
       </div>`;
-    }).join('') || '<p class="story-empty">Place an idea on the canvas or add a frame.</p>';
+    }).join('') || '<p class="story-empty">' + t('Place an idea on the canvas or add a frame.') + '</p>';
 }
 
 function artMarkup(illustration) {
@@ -853,7 +864,7 @@ function itemMarkup(item, editing) {
   const link = item.jumpId ? 'data-jump-id="' + escapeHtml(item.jumpId) + '"' :
     item.href ? 'data-link="' + escapeHtml(item.href) + '"' : '';
   const accessible = link && !editing ? 'role="link" tabindex="0" aria-label="' +
-    escapeHtml(item.text || (item.href ? 'Open website' : 'Jump to story stop')) + '"' : '';
+    escapeHtml(item.text || (item.href ? t('Open website') : t('Jump to story stop'))) + '"' : '';
   const content = item.type === 'image' && item.src
     ? photoMarkup(item, escapeHtml)
     : item.type === 'drawing' ? drawingMarkup(item)
@@ -913,12 +924,12 @@ function changePhoto(item) {
   if (!item || item.locked) return;
   editPhoto(item, icon, (keys, patch) => {
     if (!deck.frames.some(frame => frame.items.includes(item))) {
-      return 'This project changed. Open the image editor again.';
+      return t('This project changed. Open the image editor again.');
     }
     const size = new Blob([JSON.stringify(deck, null, 2)]).size;
     const added = (patch.src?.length || 0) - (item.src?.length || 0);
     if (added > 0 && size + added + 512 > 25 * 1024 * 1024) {
-      return 'That replacement would exceed the 25 MB project limit. Choose a smaller image.';
+      return t('That replacement would exceed the 25 MB project limit. Choose a smaller image.');
     }
     mutate(() => {
       for (const key of keys) delete item[key];
@@ -953,7 +964,7 @@ function changeHeadings(frame, field = selectedHeading()?.field ?? 'title') {
   const source = world.querySelector('[data-frame-id="' + frame.id + '"]');
   if (!source) return;
   editHeadings({ source, frame, field, icon, apply(draft) {
-    if (!deck.frames.includes(frame)) return notify('This frame changed. Open the text editor again.');
+    if (!deck.frames.includes(frame)) return notify(t('This frame changed. Open the text editor again.'));
     mutate(() => {
       frame.title = draft.title;
       frame.subtitle = draft.subtitle;
@@ -973,9 +984,9 @@ function editBackdrop(scope) {
   openBackdrop({
     scope, deck, frames, icon, notify,
     apply(target, value, adapt) {
-      if (sessionDeck !== deck) return notify('This project changed. Open the background editor again.');
+      if (sessionDeck !== deck) return notify(t('This project changed. Open the background editor again.'));
       const bg = normalizeBackdrop(value);
-      if (value && !bg) return notify('Choose an embedded photo or a valid background color.');
+      if (value && !bg) return notify(t('Choose an embedded photo or a valid background color.'));
       const targets = target === 'frames' ? frames : [deck];
       if (!targets.length) return;
       if (bg?.kind === 'photo') {
@@ -984,7 +995,7 @@ function editBackdrop(scope) {
         const existing = new Blob([JSON.stringify(deck, null, 2)]).size;
         const added = targets.reduce((n, item) => n + bg.src.length - (item.backdrop?.src?.length || 0) + 256, 0);
         if (existing + added > 25 * 1024 * 1024) {
-          return notify('That photo would exceed the 25 MB project limit. Choose fewer frames or a smaller photo.');
+          return notify(t('That photo would exceed the 25 MB project limit. Choose fewer frames or a smaller photo.'));
         }
       }
       mutate(() => {
@@ -1032,7 +1043,7 @@ function renderWorld(target, editing) {
     const from = viewForStop(deck, playable[index - 1]);
     const to = viewForStop(deck, stop);
     const midpoint = pointOnCurve(motionCurve(from.rect, to.rect, stop.transition.bend), 0.5);
-    handle = `<span class="bend-handle" data-bend title="Drag to bend this camera move"
+    handle = `<span class="bend-handle" data-bend title="${t('Drag to bend this camera move')}"
       style="left:${px(midpoint.x)};top:${px(midpoint.y)};--handle-scale:${1 / camera.scale}"></span>`;
   }
   const positions = new Map();
@@ -1054,7 +1065,7 @@ function renderWorld(target, editing) {
     const number = position ? String(position).padStart(2, '0') : '·';
     return `<article class="frame ${frame.free ? 'free-layer ' : ''}theme-${frame.theme}${selected ? ' selected' : ''}${picked ? ' path-picked' : ''}${overviewMember ? ' overview-member' : ''}${frame.illustration && !frame.backdrop ? ' illustrated' : ''}"
       data-frame-id="${frame.id}" style="left:${px(frame.x)};top:${px(frame.y)};width:${px(frame.w)};height:${px(frame.h)};${backdropStyle(frame.backdrop)}"
-      aria-label="${escapeHtml(frame.title || 'Untitled frame')}">
+      aria-label="${escapeHtml(frame.title || t('Untitled frame'))}">
       ${editing && !frame.free ? `<span class="frame-index" aria-hidden="true">${number}</span>` : ''}
       <div class="frame-content${editing && drag?.moving?.length && selected ? ' moving-items' : ''}">
         ${artMarkup(!frame.backdrop && frame.illustration)}
@@ -1063,7 +1074,7 @@ function renderWorld(target, editing) {
       </div>
       ${selected && !frame.free && !selectedItemId && !frameSet.size && tool === 'select' ? '<span class="resize-handle" data-resize aria-hidden="true"></span>' : ''}
       ${item && ['select', 'multi'].includes(tool) ? selectionHandles(selection(), camera.scale) : ''}
-      ${!editing ? `<button class="frame-jump" aria-label="${position ? `Go to frame ${position}` : 'View frame'}: ${escapeHtml(frame.title || 'Untitled frame')}"></button>` : ''}
+      ${!editing ? `<button class="frame-jump" aria-label="${position ? `Go to frame ${position}` : t('View frame')}: ${escapeHtml(frame.title || t('Untitled frame'))}"></button>` : ''}
     </article>`;
   }).join('') + handle + (editing ? guideMarkup(drag?.guides, camera.scale) : '');
   if (editing && editorViews.slides) world.querySelector('[data-frame-id="' + selectedFrameId + '"]')?.classList.add('slide-focus');
@@ -1141,30 +1152,30 @@ function bindGeometry(target, minimum) {
 function motionFields(stop) {
   const playable = storySteps(deck).filter((entry) => viewForStop(deck, entry));
   if (!stop || playable.indexOf(stop) === -1) return '';
-  const label = playable.indexOf(stop) === 0 ? 'Camera move from overview' : 'Camera move into this stop';
+  const label = playable.indexOf(stop) === 0 ? t('Camera move from overview') : t('Camera move into this stop');
   const move = stop.transition;
   const select = (label, key, values) => `<label class="field-label"><span>${label}</span>
     <select id="motion-${key}">${Object.entries(values).map(([id, name]) =>
       `<option value="${id}"${move[key] === id ? ' selected' : ''}>${name}</option>`).join('')}</select></label>`;
-  const stage = stop.target.type === 'frame' ? `<label class="field-label"><span>Stage</span>
+  const stage = stop.target.type === 'frame' ? `<label class="field-label"><span>${t('Stage')}</span>
     <select id="stop-stage">
-      <option value="clean"${stop.stage === 'clean' ? ' selected' : ''}>Clean · fit this frame</option>
-      <option value="context"${stop.stage !== 'clean' ? ' selected' : ''}>Context · show neighbors</option>
+      <option value="clean"${stop.stage === 'clean' ? ' selected' : ''}>${t('Clean · fit this frame')}</option>
+      <option value="context"${stop.stage !== 'clean' ? ' selected' : ''}>${t('Context · show neighbors')}</option>
     </select></label>` : '';
   return `<div class="field-group motion-fields">${stage}<h3>${label}</h3>
-    ${select('Travel', 'travel', {direct: 'Direct', wide: 'Zoom out to fit both', custom: 'Custom zoom out', cut: 'Instant cut'})}
+    ${select(t('Travel'), 'travel', {direct: t('Direct'), wide: t('Zoom out to fit both'), custom: t('Custom zoom out'), cut: t('Instant cut')})}
     <div id="motion-options" class="motion-options"${move.travel === 'cut' ? ' hidden' : ''}>
       <div id="motion-pullback-row"${move.travel === 'custom' ? '' : ' hidden'}>
-        <label class="field-label"><span>Zoom out by <output id="motion-amount">${move.pullback ?? 50}%</output></span>
+        <label class="field-label"><span>${t('Zoom out by')} <output id="motion-amount">${move.pullback ?? 50}%</output></span>
           <input id="motion-pullback" type="range" min="0" max="95" step="1" value="${move.pullback ?? 50}"></label>
       </div>
-      ${select('Speed curve', 'easing', {classic: 'Fast start', smooth: 'Gentle start and end', linear: 'Steady'})}
+      ${select(t('Speed curve'), 'easing', {classic: t('Fast start'), smooth: t('Gentle start and end'), linear: t('Steady')})}
       <div class="geometry-grid">
-        ${field('Bend', 'motion-bend', move.bend, { type: 'number' })}
-        ${field('Time (ms)', 'motion-duration', move.duration, { type: 'number', min: 100 })}
+        ${field(t('Bend'), 'motion-bend', move.bend, { type: 'number' })}
+        ${field(t('Time (ms)'), 'motion-duration', move.duration, { type: 'number', min: 100 })}
       </div>
     </div>
-    ${actionButton('preview-move', 'play', 'Preview move')}
+    ${actionButton('preview-move', 'play', t('Preview move'))}
   </div>`;
 }
 
@@ -1197,15 +1208,15 @@ function storyOrderFields(node, prefix) {
   const sections = storyEntries(deck).filter((candidate) =>
     candidate.node.type === 'section' && candidate.node !== node && !candidate.ancestors.includes(node.id) &&
     canMoveTo(entry, candidate));
-  return `<div class="field-group"><h3>Story order</h3>
-    <label class="field-label"><span>Section</span><select id="story-parent">
-      <option value="">Top level</option>
+  return `<div class="field-group"><h3>${t('Story order')}</h3>
+    <label class="field-label"><span>${t('Section')}</span><select id="story-parent">
+      <option value="">${t('Top level')}</option>
       ${sections.map((candidate) => `<option value="${candidate.node.id}"${entry.parent === candidate.node ? ' selected' : ''}>
         ${escapeHtml('↳ '.repeat(candidate.depth) + storyTitle(candidate.node))}</option>`).join('')}
     </select></label>
     <div class="action-grid">
-      ${actionButton(`move-${prefix}-up`, 'arrow-up', 'Move earlier', entry.index === 0)}
-      ${actionButton(`move-${prefix}-down`, 'arrow-down', 'Move later', entry.index === entry.siblings.length - 1)}
+      ${actionButton(`move-${prefix}-up`, 'arrow-up', t('Move earlier'), entry.index === 0)}
+      ${actionButton(`move-${prefix}-down`, 'arrow-down', t('Move later'), entry.index === entry.siblings.length - 1)}
     </div>
   </div>`;
 }
@@ -1226,9 +1237,9 @@ function renderStoryInspector(node) {
   const attachedFrame = node.target?.type === 'frame' && deck.frames.find(({ id }) => id === node.target.frameId);
   const animating = inspectorTab === 'animations';
   byId('inspector-tabs').innerHTML = section ? '' : `
-    ${attachedFrame ? '<button class="inspector-tab" id="frame-tab">Frame</button>' : ''}
-    <button class="inspector-tab${animating ? '' : ' selected'}" id="stop-details-tab"${animating ? '' : ' aria-current="true"'}>Stop</button>
-    <button class="inspector-tab${animating ? ' selected' : ''}" id="animation-tab"${animating ? ' aria-current="true"' : ''}>Animate</button>`;
+    ${attachedFrame ? '<button class="inspector-tab" id="frame-tab">' + t('Frame') + '</button>' : ''}
+    <button class="inspector-tab${animating ? '' : ' selected'}" id="stop-details-tab"${animating ? '' : ' aria-current="true"'}>${t('Stop')}</button>
+    <button class="inspector-tab${animating ? ' selected' : ''}" id="animation-tab"${animating ? ' aria-current="true"' : ''}>${t('Animate')}</button>`;
   if (attachedFrame) byId('frame-tab').onclick = () => setSelection(attachedFrame.id);
   if (!section) {
     byId('stop-details-tab').onclick = () => selectStory(node, true);
@@ -1239,30 +1250,30 @@ function renderStoryInspector(node) {
     return;
   }
   inspector.innerHTML = `<div class="field-group">
-    <h3>${section ? 'Section' : wide ? 'Zoom-out step' : 'Story stop'}</h3>
-    ${field('Title', titleField, node.title, titleOptions)}
-    ${!section ? `<p class="inspector-hint">${escapeHtml(targetLabels[node.target.type])}${node.title ? '' : ` · ${escapeHtml(storyTitle(node))}`}</p>
-      ${view ? '' : '<p class="stop-missing" role="status">This target is missing. Choose a new target to include this stop in playback.</p>'}
-      ${wide ? `<ul class="overview-members">${overviewFrames(node).map((frame) => `<li>${escapeHtml(frame.title || 'Untitled frame')}</li>`).join('')}</ul>` : ''}
+    <h3>${section ? t('Section') : wide ? t('Zoom-out step') : t('Story stop')}</h3>
+    ${field(t('Title'), titleField, node.title, titleOptions)}
+    ${!section ? `<p class="inspector-hint">${escapeHtml(t(targetLabels[node.target.type]))}${node.title ? '' : ` · ${escapeHtml(storyTitle(node))}`}</p>
+      ${view ? '' : '<p class="stop-missing" role="status">' + t('This target is missing. Choose a new target to include this stop in playback.') + '</p>'}
+      ${wide ? `<ul class="overview-members">${overviewFrames(node).map((frame) => `<li>${escapeHtml(frame.title || t('Untitled frame'))}</li>`).join('')}</ul>` : ''}
       <div class="action-grid">
-        ${actionButton('retarget-stop', 'fit', view ? 'Change target' : 'Repair target')}
-        ${actionButton('preview-overview', 'play', 'Preview stop', !view)}
-        ${wide ? actionButton('edit-overview', 'layout', 'Choose frames') : ''}
+        ${actionButton('retarget-stop', 'fit', view ? t('Change target') : t('Repair target'))}
+        ${actionButton('preview-overview', 'play', t('Preview stop'), !view)}
+        ${wide ? actionButton('edit-overview', 'layout', t('Choose frames')) : ''}
       </div>`
-      : actionButton('add-child-stop', 'plus', 'Add stop inside')}
+      : actionButton('add-child-stop', 'plus', t('Add stop inside'))}
     </div>
-    ${node.target?.type === 'region' ? `<div class="field-group"><h3>Region bounds</h3>${geometryFields(node.target.rect, 1)}</div>` : ''}
-    ${!section ? `<div class="field-group"><label class="field-label"><span>Presenter notes · private</span>
-      <textarea id="stop-notes" maxlength="10000" rows="4" placeholder="What do you want to say?">${escapeHtml(node.notes)}</textarea>
+    ${node.target?.type === 'region' ? `<div class="field-group"><h3>${t('Region bounds')}</h3>${geometryFields(node.target.rect, 1)}</div>` : ''}
+    ${!section ? `<div class="field-group"><label class="field-label"><span>${t('Presenter notes · private')}</span>
+      <textarea id="stop-notes" maxlength="10000" rows="4" placeholder="${t('What do you want to say?')}">${escapeHtml(node.notes)}</textarea>
     </label></div>${motionFields(node)}` : ''}
     ${storyOrderFields(node, 'stop')}
     <div class="field-group">
-      ${!section ? `<h3>Duplicate stop</h3>
-        ${actionButton('duplicate-stop', 'copy', 'Linked visit')}
-        <p class="inspector-hint">Share content. Set object positions for this visit under Animate.</p>
-        ${attachedFrame ? actionButton('independent-visit', 'copy', 'Independent frame') +
-          '<p class="inspector-hint">Copy the frame and its objects to edit them separately.</p>' : ''}` : ''}
-      ${actionButton('delete-overview', 'trash', section ? 'Remove section' : 'Delete stop')}
+      ${!section ? `<h3>${t('Duplicate stop')}</h3>
+        ${actionButton('duplicate-stop', 'copy', t('Linked visit'))}
+        <p class="inspector-hint">${t('Share content. Set object positions for this visit under Animate.')}</p>
+        ${attachedFrame ? actionButton('independent-visit', 'copy', t('Independent frame')) +
+          '<p class="inspector-hint">' + t('Copy the frame and its objects to edit them separately.') + '</p>' : ''}` : ''}
+      ${actionButton('delete-overview', 'trash', section ? t('Remove section') : t('Delete stop'))}
     </div>`;
   bindField(titleField, node, 'title');
   bindStoryOrder(node, 'stop');
@@ -1299,7 +1310,7 @@ function repeatStop(node) {
 
 function effectOptions(kind) {
   return Object.entries(EFFECT_LABELS).map(([value, name]) =>
-    `<option value="${value}"${kind === value ? ' selected' : ''}>${name}</option>`).join('');
+    `<option value="${value}"${kind === value ? ' selected' : ''}>${t(name)}</option>`).join('');
 }
 
 function openAnimations(stop, itemId) {
@@ -1312,7 +1323,7 @@ function openAnimations(stop, itemId) {
 function renderAnimationInspector(stop) {
   const objects = objectsInStop(deck, stop);
   const labels = new Map(objects.map(({ frame, item }) => [
-    item.id, `${item.type === 'heading' ? headingNames[item.field] + ' · ' : ''}${item.text.trim().slice(0, 60) || itemLabels[item.type]} · ${frame.title || 'Untitled frame'}`,
+    item.id, `${item.type === 'heading' ? t(headingNames[item.field]) + ' · ' : ''}${item.text.trim().slice(0, 60) || t(itemLabels[item.type])} · ${frame.title || t('Untitled frame')}`,
   ]));
   const { initial, cues } = timelineForStop(deck, stop);
   const picked = animationSelection.filter(id => labels.has(id));
@@ -1320,59 +1331,59 @@ function renderAnimationInspector(stop) {
   let nextCue = 0;
   const cueNumbers = stop.effects.map(effect => labels.has(effect.itemId) ? playable[nextCue++] : 0);
   inspector.innerHTML = `<div class="field-group">
-    <h3>Animate this stop</h3>
-    <p class="inspector-hint">Play one or more effects per click. Adjust start times under Timing.</p>
-    <label class="field-label"><span>Object</span><select id="animation-object" ${objects.length ? '' : 'disabled'}>
+    <h3>${t('Animate this stop')}</h3>
+    <p class="inspector-hint">${t('Play one or more effects per click. Adjust start times under Timing.')}</p>
+    <label class="field-label"><span>${t('Object')}</span><select id="animation-object" ${objects.length ? '' : 'disabled'}>
       ${objects.map(({ item }) => `<option value="${item.id}">${escapeHtml(labels.get(item.id))}</option>`).join('')}
     </select></label>
-    ${objects.length ? '' : '<p class="inspector-hint">Add a text box, shape, or image in this view to animate it.</p>'}
-    ${actionButton('edit-visit', 'route', 'Move for this visit', !objects.length)}
-    <label class="field-label"><span>Effect</span><select id="animation-kind">${effectOptions(animationKind)}</select></label>
-    ${actionButton('add-effect', 'plus', 'Add effect', !objects.length)}
-    ${picked.length > 1 ? actionButton('add-selection-effects', 'layers', 'Animate ' + picked.length + ' together') : ''}
+    ${objects.length ? '' : '<p class="inspector-hint">' + t('Add a text box, shape, or image in this view to animate it.') + '</p>'}
+    ${actionButton('edit-visit', 'route', t('Move for this visit'), !objects.length)}
+    <label class="field-label"><span>${t('Effect')}</span><select id="animation-kind">${effectOptions(animationKind)}</select></label>
+    ${actionButton('add-effect', 'plus', t('Add effect'), !objects.length)}
+    ${picked.length > 1 ? actionButton('add-selection-effects', 'layers', (t('Animate') + ' ') + picked.length + ' together') : ''}
   </div>
   ${visitTiming(stop, cues, labels, escapeHtml)}
-  ${stop.effects.length ? `<div class="field-group"><h3>Playback order · ${cues.length} ${cues.length === 1 ? "click" : "clicks"}</h3>
+  ${stop.effects.length ? `<div class="field-group"><h3>${t('Playback order ·')} ${cues.length} ${cues.length === 1 ? "click" : "clicks"}</h3>
     <ol class="effect-list">${stop.effects.map((effect, index) => `<li data-effect-id="${effect.id}">
-      <label class="field-label"><span>${escapeHtml(labels.get(effect.itemId) ?? 'Object unavailable at this stop')}</span>
+      <label class="field-label"><span>${escapeHtml(labels.get(effect.itemId) ?? t('Object unavailable at this stop'))}</span>
         <select data-effect-kind>${effectOptions(effect.kind)}</select></label>
       <details class="effect-timing">
-        <summary>Timing · ${cueNumbers[index] ? 'Click ' + cueNumbers[index] : 'Skipped'}${index && cueNumbers[index] && cueNumbers[index] === cueNumbers[index-1] ? (effect.start === 'after' ? ' · After' : ' · Together') : ''}</summary>
-        <label class="field-label">Start<select data-timing="start" ${index ? '' : 'disabled'}>
-          <option value="click">On click</option><option value="with">With previous</option><option value="after">After previous</option>
+        <summary>${t('Timing ·')} ${cueNumbers[index] ? (t('Click') + ' ') + cueNumbers[index] : t('Skipped')}${index && cueNumbers[index] && cueNumbers[index] === cueNumbers[index-1] ? (effect.start === 'after' ? (' ' + t('· After')) : (' ' + t('· Together'))) : ''}</summary>
+        <label class="field-label">${t('Start')}<select data-timing="start" ${index ? '' : 'disabled'}>
+          <option value="click">${t('On click')}</option><option value="with">${t('With previous')}</option><option value="after">${t('After previous')}</option>
         </select></label>
-        ${['with', 'after'].includes(effect.start) && index && cueNumbers[index] && cueNumbers[index-1] && cueNumbers[index] !== cueNumbers[index-1] ? '<p class="inspector-hint">This object already has an effect in the previous click. It gets a separate click.</p>' : ''}
-        ${effect.kind === 'appear' ? '' : '<label class="field-label">Motion<select data-timing="motion"><option value="fade">Fade</option><option value="rise">Rise</option><option value="pop">Pop</option><option value="wipe">Wipe</option><option value="path">Custom path</option></select></label>'}
+        ${['with', 'after'].includes(effect.start) && index && cueNumbers[index] && cueNumbers[index-1] && cueNumbers[index] !== cueNumbers[index-1] ? '<p class="inspector-hint">' + t('This object already has an effect in the previous click. It gets a separate click.') + '</p>' : ''}
+        ${effect.kind === 'appear' ? '' : '<label class="field-label">' + t('Motion') + '<select data-timing="motion"><option value="fade">' + t('Fade') + '</option><option value="rise">' + t('Rise') + '</option><option value="pop">' + t('Pop') + '</option><option value="wipe">' + t('Wipe') + '</option><option value="path">' + t('Custom path') + '</option></select></label>'}
         <div class="effect-times">
-          ${effect.kind === 'appear' ? '' : '<label class="field-label">Time (ms)<input data-timing="duration" type="number" min="50" max="5000" step="50"></label>'}
-          <label class="field-label">Delay (ms)<input data-timing="delay" type="number" min="0" max="5000" step="50"></label>
+          ${effect.kind === 'appear' ? '' : '<label class="field-label">' + t('Time (ms)') + '<input data-timing="duration" type="number" min="50" max="5000" step="50"></label>'}
+          <label class="field-label">${t('Delay (ms)')}<input data-timing="delay" type="number" min="0" max="5000" step="50"></label>
         </div>
       </details>
       <div class="effect-actions">
         ${effect.kind === 'appear' ? '' : `<button class="secondary-button effect-path" data-edit-path ${!labels.has(effect.itemId) ? 'disabled' : ''}>
-          ${icon('route')} ${effect.motion === 'path' ? 'Edit path' : 'Draw path'}</button>`}
+          ${icon('route')} ${effect.motion === 'path' ? t('Edit path') : t('Draw path')}</button>`}
         <button class="icon-button" data-effect-command="earlier" aria-label="Move effect ${index + 1} earlier" ${index === 0 ? 'disabled' : ''}>${icon('arrow-up')}</button>
         <button class="icon-button" data-effect-command="later" aria-label="Move effect ${index + 1} later" ${index === stop.effects.length - 1 ? 'disabled' : ''}>${icon('arrow-down')}</button>
         <button class="icon-button" data-effect-command="remove" aria-label="Remove effect ${index + 1}">${icon('trash')}</button>
       </div>
     </li>`).join('')}</ol>
-    ${initial.size ? `<h3>Before the first click</h3>
+    ${initial.size ? `<h3>${t('Before the first click')}</h3>
       ${[...initial].map(([itemId, visible]) => `<label class="starting-visibility">
         <input type="checkbox" data-start-visible="${itemId}" ${visible ? 'checked' : ''}>
-        <span>Show ${escapeHtml(labels.get(itemId))} at start</span>
+        <span>${t('Show')} ${escapeHtml(labels.get(itemId))} ${t('at start')}</span>
       </label>`).join('')}` : ''}
-    ${actionButton('preview-animations', 'play', 'Preview animations', !initial.size)}
+    ${actionButton('preview-animations', 'play', t('Preview animations'), !initial.size)}
   </div>` : ''}`;
   const picker = byId('animation-object');
   if (labels.has(animationObject)) picker.value = animationObject;
   picker.onchange = () => { animationObject = picker.value; };
   byId('edit-visit').onclick = () => {
     const item = objects.find(o => o.item.id === picker.value)?.item;
-    if (!item || item.locked) return notify('Choose an unlocked object for this visit.');
+    if (!item || item.locked) return notify(t('Choose an unlocked object for this visit.'));
     animationObject = item.id;
     editVisit({ stop, item, label:labels.get(item.id), snapshot:audienceSnapshot(), notify,
       apply(pose) {
-        if (!storySteps(deck).includes(stop)) return notify('The story changed. Select the visit again.');
+        if (!storySteps(deck).includes(stop)) return notify(t('The story changed. Select the visit again.'));
         mutate(() => {
           const poses = (stop.poses || []).filter(p => p.itemId !== item.id);
           if (pose) poses.push(pose);
@@ -1384,7 +1395,7 @@ function renderAnimationInspector(stop) {
   };
   byId('preview-visit').onclick = () => {
     const index = storySteps(deck).filter(entry => viewForStop(deck, entry)).indexOf(stop);
-    if (index < 0) return notify('Choose a playable stop.');
+    if (index < 0) return notify(t('Choose a playable stop.'));
     startPresentation(index - 1, true);
     requestAnimationFrame(() => { if (presentation.open) movePresentation(index); });
   };
@@ -1448,7 +1459,7 @@ function bindEffectRow(stop, row, effect, index) {
     editTrail({effect, step:stop, snapshot:audienceSnapshot(), icon, notify,
       apply(path,duration) {
         if (!storySteps(deck).includes(stop) || !stop.effects.includes(effect)) {
-          return 'The story changed. Close this window and select the effect again.';
+          return t('The story changed. Close this window and select the effect again.');
         }
         mutate(() => {
           effect.motion = 'path';
@@ -1502,30 +1513,30 @@ function bindEffectRow(stop, row, effect, index) {
 }
 
 function renderConnectionInspector(connection) {
-  const title = (id) => escapeHtml(deck.frames.find((frame) => frame.id === id)?.title || 'Untitled frame');
+  const title = (id) => escapeHtml(deck.frames.find((frame) => frame.id === id)?.title || t('Untitled frame'));
   const direction = connection.heads === 'both' ? '↔' : connection.heads === 'none' ? '–' : '→';
   const select = (name, key, values, active) => `<label class="field-label"><span>${name}</span>
     <select id="connection-${key}">${Object.entries(values).map(([v,label]) =>
       `<option value="${v}"${active === v ? ' selected' : ''}>${label}</option>`).join('')}</select></label>`;
   inspector.innerHTML = `<div class="field-group">
-    <h3>Frame connection</h3>
+    <h3>${t('Frame connection')}</h3>
     <p class="connection-endpoints">${title(connection.from)} ${direction} ${title(connection.to)}</p>
-    ${field('Label', 'connection-label', connection.label, { maxLength: 60 })}
+    ${field(t('Label'), 'connection-label', connection.label, { maxLength: 60 })}
     <div class="geometry-grid">
-      ${select('Arrows','heads',{ end:'One way', both:'Both ways', none:'None' },connection.heads)}
-      ${select('Line','dash',{ solid:'Solid',dashed:'Dashed',dotted:'Dotted' },connection.dash)}
-      ${field('Thickness', 'connection-weight', connection.weight ?? 4, {type:'number',min:1})}
-      ${field('Bend (%)', 'connection-bend', connection.bend ?? 0, {type:'number',min:-100})}
+      ${select(t('Arrows'),'heads',{ end:t('One way'), both:t('Both ways'), none:t('None') },connection.heads)}
+      ${select(t('Line'),'dash',{ solid:t('Solid'),dashed:t('Dashed'),dotted:t('Dotted') },connection.dash)}
+      ${field(t('Thickness'), 'connection-weight', connection.weight ?? 4, {type:'number',min:1})}
+      ${field(t('Bend (%)'), 'connection-bend', connection.bend ?? 0, {type:'number',min:-100})}
     </div>
-    <p class="inspector-hint">Drag the dot on the line to bend it. Set Bend to 0 to straighten it.</p>
+    <p class="inspector-hint">${t('Drag the dot on the line to bend it. Set Bend to 0 to straighten it.')}</p>
     <div class="geometry-grid">
-      ${field('Color', 'connection-color', connection.color || '#6848ce', {type:'color'})}
-      <button class="secondary-button" id="connection-auto" aria-pressed="${!connection.color}">Auto color</button>
+      ${field(t('Color'), 'connection-color', connection.color || '#6848ce', {type:'color'})}
+      <button class="secondary-button" id="connection-auto" aria-pressed="${!connection.color}">${t('Auto color')}</button>
     </div>
   </div><div class="field-group">
     <div class="action-grid">
-      ${actionButton('reverse-connection', 'arrow-left', 'Reverse arrow')}
-      ${actionButton('delete-connection', 'trash', 'Delete arrow')}
+      ${actionButton('reverse-connection', 'arrow-left', t('Reverse arrow'))}
+      ${actionButton('delete-connection', 'trash', t('Delete arrow'))}
     </div>
   </div>`;
   bindField('connection-label', connection, 'label');
@@ -1595,21 +1606,21 @@ function duplicateFrameSet() {
 function renderFrameSelection() {
   const frames = frameSelection();
   byId('inspector-tabs').replaceChildren();
-  const align = { left: 'Left', right: 'Right', center: 'Center X', middle: 'Center Y', top: 'Top', bottom: 'Bottom' };
-  const space = { across: 'Horizontally', down: 'Vertically' };
+  const align = { left: t('Left'), right: t('Right'), center: t('Center X'), middle: t('Center Y'), top: t('Top'), bottom: t('Bottom') };
+  const space = { across: t('Horizontally'), down: t('Vertically') };
   const buttons = options => Object.entries(options).map(([key, text]) =>
     '<button class="secondary-button" data-frame-arrange="' + key + '">' + text + '</button>').join('');
   inspector.innerHTML = `<div class="field-group">
-    <h3>${frames.length} frames selected</h3>
-    ${actionButton('frame-wide', 'plus', 'Add zoom-out stop')}
-    ${actionButton('frame-copy-set', 'copy', 'Duplicate with story')}
-    ${actionButton('frame-set-focus', 'fit', 'Fit selection')}
-    ${actionButton('change-layout', 'layout', 'Change layout')}
-    ${actionButton('frame-background', 'palette', 'Background')}
-    <p class="inspector-hint">Drag the selected frames to move them together. Shift-click or use Multi to change the selection.</p>
-    </div><div class="field-group"><h3>Align frames</h3><div class="arrange">${buttons(align)}</div></div>
-    ${frames.length > 2 ? '<div class="field-group"><h3>Space evenly</h3><div class="arrange">' + buttons(space) + '</div></div>' : ''}
-    <div class="field-group">${actionButton('frame-set-clear', 'close', 'Clear selection')}</div>`;
+    <h3>${frames.length} ${t('frames selected')}</h3>
+    ${actionButton('frame-wide', 'plus', t('Add zoom-out stop'))}
+    ${actionButton('frame-copy-set', 'copy', t('Duplicate with story'))}
+    ${actionButton('frame-set-focus', 'fit', t('Fit selection'))}
+    ${actionButton('change-layout', 'layout', t('Change layout'))}
+    ${actionButton('frame-background', 'palette', t('Background'))}
+    <p class="inspector-hint">${t('Drag the selected frames to move them together. Shift-click or use Multi to change the selection.')}</p>
+    </div><div class="field-group"><h3>${t('Align frames')}</h3><div class="arrange">${buttons(align)}</div></div>
+    ${frames.length > 2 ? '<div class="field-group"><h3>' + t('Space evenly') + '</h3><div class="arrange">' + buttons(space) + '</div></div>' : ''}
+    <div class="field-group">${actionButton('frame-set-clear', 'close', t('Clear selection'))}</div>`;
   inspector.querySelectorAll('[data-frame-arrange]').forEach(button => {
     button.onclick = () => mutate(() => arrangeFrames(frames, button.dataset.frameArrange));
   });
@@ -1620,7 +1631,7 @@ function renderFrameSelection() {
   byId('frame-copy-set').onclick = duplicateFrameSet;
   byId('frame-wide').onclick = () => {
     setTool('select');
-    insertStop(newStop({ type: 'wide', frameIds: frames.map(frame => frame.id) }, { title: 'Zoom out', automatic: true }));
+    insertStop(newStop({ type: 'wide', frameIds: frames.map(frame => frame.id) }, { title: t('Zoom out'), automatic: true }));
   };
 }
 
@@ -1639,11 +1650,11 @@ function renderInspector() {
   const stop = frame && focusedVisit(frame.id);
   const heading = selectedHeading();
   byId('inspector-tabs').innerHTML = frame ? `
-    <button class="inspector-tab${!item && !heading && inspectorTab === 'frame' ? ' selected' : ''}" id="frame-tab">${frame.free ? 'Canvas' : 'Frame'}</button>
-    <button class="inspector-tab${item || heading || inspectorTab === 'elements' ? ' selected' : ''}" id="elements-tab">Elements</button>
-    ${stop ? '<button class="inspector-tab" id="stop-tab">Stop</button><button class="inspector-tab" id="animation-tab">Animate</button>' : ''}` : '';
+    <button class="inspector-tab${!item && !heading && inspectorTab === 'frame' ? ' selected' : ''}" id="frame-tab">${frame.free ? t('Canvas') : t('Frame')}</button>
+    <button class="inspector-tab${item || heading || inspectorTab === 'elements' ? ' selected' : ''}" id="elements-tab">${t('Elements')}</button>
+    ${stop ? '<button class="inspector-tab" id="stop-tab">' + t('Stop') + '</button><button class="inspector-tab" id="animation-tab">' + t('Animate') + '</button>' : ''}` : '';
   if (!frame) {
-    inspector.innerHTML = '<div class="inspector-empty"><strong>Free canvas</strong><p>Double-tap anywhere to write, or tap a spot and choose Text, Shape, Arrow or Image. Draw a view to add a camera stop.</p></div>';
+    inspector.innerHTML = '<div class="inspector-empty"><strong>' + t('Free canvas') + '</strong><p>' + t('Double-tap anywhere to write, or tap a spot and choose Text, Shape, Arrow or Image. Draw a view to add a camera stop.') + '</p></div>';
     return;
   }
   byId('frame-tab').onclick = () => { setSelection(frame.id); };
@@ -1672,21 +1683,21 @@ function renderInspector() {
     const shapeTypes = ['shape', 'circle', 'line', 'arrow'];
     const shape = shapeTypes.includes(item.type);
     inspector.innerHTML = `<div class="field-group">
-      ${item.type === 'text' ? '' : '<h3>' + itemLabels[item.type] + '</h3>'}
-      ${item.type === 'text' ? field('Text', 'item-text', item.text, { multiline: true }) : ''}
-      ${['video', 'audio'].includes(item.type) ? field('Media label', 'item-text', item.text) : item.type === 'image' ? field('Alt text', 'item-text', item.text) : field('Color', 'item-color', item.color, { type: 'color' })}
-      ${shape ? `<label class="field-label" for="shape-kind"><span>Shape</span><select id="shape-kind">
-        ${shapeTypes.map((type) => `<option value="${type}"${type === item.type ? ' selected' : ''}>${itemLabels[type]}</option>`).join('')}
+      ${item.type === 'text' ? '' : '<h3>' + t(itemLabels[item.type]) + '</h3>'}
+      ${item.type === 'text' ? field(t('Text'), 'item-text', item.text, { multiline: true }) : ''}
+      ${['video', 'audio'].includes(item.type) ? field(t('Media label'), 'item-text', item.text) : item.type === 'image' ? field(t('Alt text'), 'item-text', item.text) : field(t('Color'), 'item-color', item.color, { type: 'color' })}
+      ${shape ? `<label class="field-label" for="shape-kind"><span>${t('Shape')}</span><select id="shape-kind">
+        ${shapeTypes.map((type) => `<option value="${type}"${type === item.type ? ' selected' : ''}>${t(itemLabels[type])}</option>`).join('')}
       </select></label>` : ''}
-      ${item.type === 'arrow' ? `<label class="field-label"><span>Direction</span><select id="arrow-direction">
+      ${item.type === 'arrow' ? `<label class="field-label"><span>${t('Direction')}</span><select id="arrow-direction">
         ${ARROW_DIRECTIONS.map((direction) => `<option${direction === item.direction ? ' selected' : ''}>${direction}</option>`).join('')}
       </select></label>` : ''}
     </div>
-    <div class="field-group"><h3>Position &amp; size</h3>${geometryFields(item, 1)}
-      <div class="geometry-grid">${field('Rotation (°)', 'item-rotation', item.rotation ?? 0, { type: 'number' })}
-        ${field('Opacity (%)', 'item-opacity', item.opacity ?? 100, { type: 'number', min: 0 })}</div>
+    <div class="field-group"><h3>${t('Position & size')}</h3>${geometryFields(item, 1)}
+      <div class="geometry-grid">${field(t('Rotation (°)'), 'item-rotation', item.rotation ?? 0, { type: 'number' })}
+        ${field(t('Opacity (%)'), 'item-opacity', item.opacity ?? 100, { type: 'number', min: 0 })}</div>
     </div>
-    <div class="field-group action-grid">${actionButton('delete-element', 'trash', 'Delete element')}</div>`;
+    <div class="field-group action-grid">${actionButton('delete-element', 'trash', t('Delete element'))}</div>`;
     if (item.type === 'text') bindRichText({
       item, input: byId('item-text'), mutate, notify,
       preview(draft) {
@@ -1727,10 +1738,10 @@ function renderInspector() {
     return;
   }
   if (inspectorTab === 'elements' || frame.free) {
-    inspector.innerHTML = `<div class="field-group"><h3>${frame.free ? 'Canvas objects' : 'Frame elements'}</h3>
-      ${headingObjects(frame).map(h => `<button class="secondary-button element-row" data-element-id="${h.id}">${headingNames[h.field]} · ${escapeHtml(h.text || 'Empty')}</button>`).join('')}
-      ${frame.items.map((element) => `<button class="secondary-button element-row" data-element-id="${element.id}">${escapeHtml(element.text || itemLabels[element.type])}</button>`).join('')
-        || '<p class="inspector-hint">Use the toolbar to add text, shapes, or images.</p>'}
+    inspector.innerHTML = `<div class="field-group"><h3>${frame.free ? t('Canvas objects') : t('Frame elements')}</h3>
+      ${headingObjects(frame).map(h => `<button class="secondary-button element-row" data-element-id="${h.id}">${t(headingNames[h.field])} · ${escapeHtml(h.text || t('Empty'))}</button>`).join('')}
+      ${frame.items.map((element) => `<button class="secondary-button element-row" data-element-id="${element.id}">${escapeHtml(element.text || t(itemLabels[element.type]))}</button>`).join('')
+        || '<p class="inspector-hint">' + t('Use the toolbar to add text, shapes, or images.') + '</p>'}
     </div>`;
     inspector.querySelectorAll('[data-element-id]').forEach((button) => {
       button.onclick = () => {
@@ -1742,39 +1753,39 @@ function renderInspector() {
   }
   const connections = deck.connections.filter(({ from, to }) => from === frame.id || to === frame.id);
   inspector.innerHTML = `
-    <div class="field-group"><h3>Content</h3>
-      ${field('Title', 'frame-title', frame.title)}
-      ${field('Subtitle', 'frame-subtitle', frame.subtitle, { multiline: true })}
-      ${actionButton('edit-headings', 'text', 'Move and style headings')}
-      ${actionButton('change-layout', 'layout', 'Change layout')}
+    <div class="field-group"><h3>${t('Content')}</h3>
+      ${field(t('Title'), 'frame-title', frame.title)}
+      ${field(t('Subtitle'), 'frame-subtitle', frame.subtitle, { multiline: true })}
+      ${actionButton('edit-headings', 'text', t('Move and style headings'))}
+      ${actionButton('change-layout', 'layout', t('Change layout'))}
     </div>
-    <div class="field-group"><h3>Appearance</h3>
-      ${actionButton('frame-background', 'palette', frame.backdrop ? 'Edit background' : 'Background')}
-      <span class="field-caption">Frame color</span>
-      <div class="palette" aria-label="Frame color">${themes.map((theme) =>
+    <div class="field-group"><h3>${t('Appearance')}</h3>
+      ${actionButton('frame-background', 'palette', frame.backdrop ? t('Edit background') : t('Background'))}
+      <span class="field-caption">${t('Frame color')}</span>
+      <div class="palette" aria-label="${t('Frame color')}">${themes.map((theme) =>
         `<button class="swatch theme-${theme}${!frame.backdrop && theme === frame.theme ? ' selected' : ''}" title="${theme}" aria-label="${theme}" aria-pressed="${!frame.backdrop && theme === frame.theme}" data-theme="${theme}"></button>`).join('')}</div>
     </div>
     ${motionFields(stop)}
-    <div class="field-group"><h3>Position &amp; size</h3>${geometryFields(frame, 48)}</div>
-    <div class="field-group"><h3>New frame from layout</h3><div class="arrange">
-      <button class="secondary-button" id="compare">Compare</button>
-      <button class="secondary-button" id="process">Process</button>
+    <div class="field-group"><h3>${t('Position & size')}</h3>${geometryFields(frame, 48)}</div>
+    <div class="field-group"><h3>${t('New frame from layout')}</h3><div class="arrange">
+      <button class="secondary-button" id="compare">${t('Compare')}</button>
+      <button class="secondary-button" id="process">${t('Process')}</button>
     </div>
-    ${remotePage ? '' : actionButton('save-to-collection', 'template', 'Save to collection')}</div>
+    ${remotePage ? '' : actionButton('save-to-collection', 'template', t('Save to collection'))}</div>
     ${storyOrderFields(stop, 'frame')}
-    ${stop ? '' : `<div class="field-group">${actionButton('add-frame-stop', 'plus', 'Add frame stop')}</div>`}
-    ${connections.length ? `<div class="field-group"><h3>Connections</h3><div class="connection-links">
+    ${stop ? '' : `<div class="field-group">${actionButton('add-frame-stop', 'plus', t('Add frame stop'))}</div>`}
+    ${connections.length ? `<div class="field-group"><h3>${t('Connections')}</h3><div class="connection-links">
       ${connections.map((connection) => {
         const outgoing = connection.from === frame.id;
         const other = deck.frames.find(({ id }) => id === (outgoing ? connection.to : connection.from));
         return `<button class="secondary-button inspector-action" data-select-connection="${connection.id}">
-          ${escapeHtml(connection.label || `${outgoing ? 'To' : 'From'} ${other.title || 'Untitled frame'}`)}
+          ${escapeHtml(connection.label || `${outgoing ? t('To') : t('From')} ${other.title || t('Untitled frame')}`)}
         </button>`;
       }).join('')}
     </div></div>` : ''}
     <div class="field-group action-grid">
-      ${actionButton('duplicate-frame', 'copy', 'Duplicate')}
-      ${actionButton('delete-frame', 'trash', 'Delete frame')}
+      ${actionButton('duplicate-frame', 'copy', t('Duplicate'))}
+      ${actionButton('delete-frame', 'trash', t('Delete frame'))}
     </div>`;
   bindMotionFields(stop);
   bindStoryOrder(stop, 'frame');
@@ -1876,9 +1887,9 @@ function render(inspect = true, { appendedInk, translation } = {}) {
   byId('finish-builder').hidden = tool !== 'group';
   byId('finish-builder').disabled = picked < 2;
   byId('builder-hint').textContent = tool === 'group'
-    ? (picked ? `${picked} selected. Tap frames to add or remove them.` : 'Tap two or more frames for this step.')
-    : (picked ? 'Tap the destination frame.' : 'Tap the frame where the arrow starts.');
-  byId('path-hint').textContent = 'Tap stops in playback order within a section. Drag the diamond to bend a move.';
+    ? (picked ? `${picked} selected. Tap frames to add or remove them.` : t('Tap two or more frames for this step.'))
+    : (picked ? t('Tap the destination frame.') : t('Tap the frame where the arrow starts.'));
+  byId('path-hint').textContent = t('Tap stops in playback order within a section. Drag the diamond to bend a move.');
   byId('region-controls').hidden = tool !== 'region';
   byId('save-region').disabled = !regionDraft?.rect;
   renderStory();
@@ -1960,13 +1971,13 @@ function renderMinimap() {
   byId('minimap').innerHTML = `<span class="minimap-plot">${canvasBoxes(deck.frames).map((f) =>
     `<span class="minimap-frame theme-${f.theme || 'violet'}" style="${mapRect(f.x, f.y, f.w, f.h)}"></span>`).join('')}
     <span class="minimap-camera" style="${mapRect(-camera.x / camera.scale, -camera.y / camera.scale, size.width / camera.scale, size.height / camera.scale)}"></span>
-    </span><span class="minimap-caption">${icon('map')} Overview</span>`;
+    </span><span class="minimap-caption">${icon('map')} ${t('Overview')}</span>`;
 }
 
 function frameForLayout(id) {
   const bounds = boundsForFrames(deck.frames);
   const frame = newFrame({
-    title: `Frame ${regularFrames().length + 1}`,
+    title: t('Frame {0}', regularFrames().length + 1),
     x: deck.frames.length ? bounds.x + bounds.w + 80 : -280,
     y: deck.frames.length ? bounds.y + 48 : -160,
   });
@@ -1988,11 +1999,11 @@ function layoutGallery(add) {
     frames:regularFrames(), selected, add, make:frameForLayout, icon,
     render:previewFrame,
     apply(frames, inserting) {
-      if (deck !== sessionDeck) return 'Project changed. Reopen the gallery.';
+      if (deck !== sessionDeck) return t('Project changed. Reopen the gallery.');
       const updates = new Map(frames.map(f => [f.id,f]));
       const next = inserting ? [...deck.frames,...frames] : deck.frames.map(f => updates.get(f.id) || f);
       if (new Blob([JSON.stringify({...deck,frames:next},null,2)]).size > 25*1024*1024-512)
-        return 'This exceeds 25 MB. Choose fewer frames or a smaller logo.';
+        return t('This exceeds 25 MB. Choose fewer frames or a smaller logo.');
       drawing.cancel();
       if (inserting) {
         setTool('select');
@@ -2056,35 +2067,35 @@ function quickActions(x, y, target) {
     } else setSelection(layer?.id);
   }
   const frame = selectedFrame(), items = selection(), item = selectedItem();
-  let title = frame && !frame.free ? frame.title || 'Frame' : 'Free canvas';
+  let title = frame && !frame.free ? frame.title || t('Frame') : t('Free canvas');
   const point = worldPoint({ clientX: x, clientY: y });
   const commands = [];
   if (item && items.length) {
     const locked = items.some(i => i.locked);
-    title = items.length > 1 ? items.length + ' objects' : item.layerName || itemLabels[item.type];
+    title = items.length > 1 ? items.length + ' objects' : item.layerName || t(itemLabels[item.type]);
     const action = (name, glyph, caption, hint) => {
       commands.push([name, glyph, caption, () => arrangeAction(frame, items, name), hint]);
     };
     if (!locked) {
       if (item.groupId?.startsWith('chart-') && items.every(i => i.groupId === item.groupId)) {
-        commands.push(['edit', 'chart', 'Edit chart', () => charts.open(frame, item.groupId)]);
+        commands.push(['edit', 'chart', t('Edit chart'), () => charts.open(frame, item.groupId)]);
       } else if (items.length === 1 && item.type === 'text') {
-        commands.push(['edit', 'text', 'Edit text', () => editCanvasText(item)]);
+        commands.push(['edit', 'text', t('Edit text'), () => editCanvasText(item)]);
       } else if (items.length === 1 && item.type === 'image') {
-        commands.push(['edit', 'image', 'Edit image', () => changePhoto(item)]);
+        commands.push(['edit', 'image', t('Edit image'), () => changePhoto(item)]);
       }
-      action('zoom', 'fit', 'Add zoom stop');
-      action('duplicate', 'copy', 'Duplicate', 'Ctrl D');
+      action('zoom', 'fit', t('Add zoom stop'));
+      action('duplicate', 'copy', t('Duplicate'), 'Ctrl D');
       if (items.length > 1 && (!item.groupId || items.some(i => i.groupId !== item.groupId))) {
-        action('group', 'layers', 'Group', 'Ctrl G');
+        action('group', 'layers', t('Group'), 'Ctrl G');
       }
-      if (items.some(i => i.groupId)) action('ungroup', 'layout', 'Ungroup');
-      action('front', 'arrow-up', 'Bring to front');
-      action('back', 'arrow-down', 'Send to back');
-      if (frame.free) action('wrap', 'frame', 'Frame selection');
-      else action('detach', 'map', 'Detach from frame');
+      if (items.some(i => i.groupId)) action('ungroup', 'layout', t('Ungroup'));
+      action('front', 'arrow-up', t('Bring to front'));
+      action('back', 'arrow-down', t('Send to back'));
+      if (frame.free) action('wrap', 'frame', t('Frame selection'));
+      else action('detach', 'map', t('Detach from frame'));
     }
-    action('lock', 'check', locked ? 'Unlock' : 'Lock in place');
+    action('lock', 'check', locked ? t('Unlock') : t('Lock in place'));
     if (!locked) action('remove', 'trash', 'Delete', 'Del');
   } else {
     function insert(type) {
@@ -2098,23 +2109,23 @@ function quickActions(x, y, target) {
         placeFree(type, {}, point);
       }
     }
-    commands.push(['text', 'text', 'Write here', () => insert('text')],
-      ['shape', 'shape', 'Add rectangle', () => insert('shape')],
-      ['arrow', 'arrow-right', 'Add arrow', () => insert('arrow')]);
+    commands.push(['text', 'text', t('Write here'), () => insert('text')],
+      ['shape', 'shape', t('Add rectangle'), () => insert('shape')],
+      ['arrow', 'arrow-right', t('Add arrow'), () => insert('arrow')]);
     if (frame && !frame.free) {
-      commands.push(['headings', 'text', 'Edit headings', () => changeHeadings(frame)],
-        ['stop', 'route', 'Add story stop', () => insertStop(newStop({ type: 'frame', frameId: frame.id }))],
-        ['duplicate', 'copy', 'Duplicate frame', duplicateFrame]);
+      commands.push(['headings', 'text', t('Edit headings'), () => changeHeadings(frame)],
+        ['stop', 'route', t('Add story stop'), () => insertStop(newStop({ type: 'frame', frameId: frame.id }))],
+        ['duplicate', 'copy', t('Duplicate frame'), duplicateFrame]);
     }
-    commands.push(['background', 'palette', 'Background', () => editBackdrop(frame && !frame.free ? 'frames' : 'canvas')],
-      ['fit', 'fit', 'Fit canvas', fitCanvas, '0']);
+    commands.push(['background', 'palette', t('Background'), () => editBackdrop(frame && !frame.free ? 'frames' : 'canvas')],
+      ['fit', 'fit', t('Fit canvas'), fitCanvas, '0']);
   }
-  commands.push(['layers', 'layers', 'Object layers', openLayers, 'L']);
+  commands.push(['layers', 'layers', t('Object layers'), openLayers, 'L']);
   commandMenu({ x, y, title, commands, icon });
 }
 
 function addItem(type, properties = {}) {
-  if (editorViews.previewing) return notify('Choose a slide or switch to Map to add content.');
+  if (editorViews.previewing) return notify(t('Choose a slide or switch to Map to add content.'));
   drawing.cancel();
   setTool('select');
   if (!selectedFrame() || selectedFrame().free) return placeFree(type, properties);
@@ -2166,7 +2177,7 @@ function duplicateFrame() {
 
 function duplicateVisitFrame(frame, visit) {
   setTool('select');
-  const clone = newFrame({ ...frame, x: frame.x + frame.w + 64, title: `${frame.title} copy` });
+  const clone = newFrame({ ...frame, x: frame.x + frame.w + 64, title: t('{0} copy', frame.title) });
   clone.items = duplicateItems(frame.items);
   mutate(() => {
     deck.frames.splice(deck.frames.indexOf(frame) + 1, 0, clone);
@@ -2412,7 +2423,7 @@ function finishOverview() {
       selectedStoryId = stop.id;
     });
     revealInspector();
-  } else insertStop(newStop(target, { automatic: !fromDialog, title: 'Zoom out' }), anchor);
+  } else insertStop(newStop(target, { automatic: !fromDialog, title: t('Zoom out') }), anchor);
 }
 
 function selectConnection(id) {
@@ -2442,7 +2453,7 @@ function choosePathStop(stop) {
 function choosePathFrame(id) {
   const stop = frameStop(deck, id);
   if (stop) choosePathStop(stop);
-  else notify('Add a story stop for this frame first.');
+  else notify(t('Add a story stop for this frame first.'));
 }
 
 function animateCamera(from, to, destination, settings, reverse) {
@@ -2507,8 +2518,8 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
     element.classList.toggle('outside-step', ![...from, ...to].some((id) => visible.has(id)) ||
       [...from, ...to].some((id) => id && !visible.has(id)));
   });
-  byId('presentation-progress').textContent = frame ? 'Frame detail' :
-    step ? `${presentationIndex + 1} / ${presentationSteps.length}` : 'Overview';
+  byId('presentation-progress').textContent = frame ? t('Frame detail') :
+    step ? `${presentationIndex + 1} / ${presentationSteps.length}` : t('Overview');
   byId('presentation-name').textContent = frame?.title || (step ? storyTitle(step) : deck.title);
   if (!resize) liveVisit(frame ? null : presentationIndex, !frame && step ? publicStopTitle(step) : '');
   byId('presentation-overview').setAttribute('aria-pressed', String(!step));
@@ -2526,13 +2537,13 @@ function syncPresentationEffects(cue, returning = false) {
   const pending = effectCursor < count;
   const progress = byId('presentation-effect-progress');
   progress.hidden = !count;
-  progress.textContent = `Effects ${effectCursor} / ${count}`;
+  progress.textContent = t('Effects {0} / {1}', effectCursor, count);
   byId('skip-effects').hidden = !pending;
   byId('previous-frame').disabled = !temporaryFrame && presentationIndex < 0;
-  byId('previous-frame').setAttribute('aria-label', effectCursor ? 'Previous effect' : 'Previous frame');
+  byId('previous-frame').setAttribute('aria-label', effectCursor ? t('Previous effect') : t('Previous frame'));
   byId('next-frame').disabled = !temporaryFrame && !pending && presentationIndex >= presentationSteps.length - 1;
   syncAudience(false, !!cue, returning);
-  byId('next-frame').setAttribute('aria-label', pending ? 'Next effect' : 'Next frame');
+  byId('next-frame').setAttribute('aria-label', pending ? t('Next effect') : t('Next frame'));
 }
 
 let audienceWindow, session, audienceTimer, audienceURL, localPort;
@@ -2572,9 +2583,9 @@ export function audienceSnapshot() {
 
 function syncAudience(initial = false, animateCue = false, returning = false) {
   const current = presentationSteps[presentationIndex];
-  byId('private-notes').textContent = temporaryFrame ? 'Frame detail' : current?.notes || 'No notes for this stop.';
+  byId('private-notes').textContent = temporaryFrame ? t('Frame detail') : current?.notes || t('No notes for this stop.');
   const next = presentationSteps[presentationIndex + 1];
-  byId('next-cue').textContent = next ? storyTitle(next) : 'End of story';
+  byId('next-cue').textContent = next ? storyTitle(next) : t('End of story');
   if (!audienceWindow || audienceWindow.closed) return;
   const message = {
     session, sequence: ++sequence, index: presentationIndex, cursor: effectCursor, animateCue, returning,
@@ -2625,8 +2636,8 @@ byId('audience-open').onclick = () => {
     audienceWindow = window.open(audienceURL, '_blank', 'popup,width=1200,height=760');
   } else audienceWindow = window.open('./audience.html#' + session, '_blank', 'popup,width=1200,height=760');
   byId('audience-status').textContent = audienceWindow
-    ? 'Move the audience window to your second screen.'
-    : 'Pop-up blocked. Allow pop-ups or close this panel to present here.';
+    ? t('Move the audience window to your second screen.')
+    : t('Pop-up blocked. Allow pop-ups or close this panel to present here.');
 };
 
 function beginTimer() {
@@ -2635,7 +2646,7 @@ function beginTimer() {
   function tick() {
     if (audienceWindow?.closed) {
       audienceWindow = undefined;
-      byId('audience-status').textContent = 'Audience window closed. Open it again to reconnect.';
+      byId('audience-status').textContent = t('Audience window closed. Open it again to reconnect.');
     }
   }
   tick();
@@ -2647,7 +2658,7 @@ function readerStyles() {
     const local = byId('portable-' + name);
     if (local) return local.textContent;
     const sheet = [...document.styleSheets].find(entry => entry.href?.endsWith('/' + name + '.css'));
-    if (!sheet) throw Error('Could not load presentation styles.');
+    if (!sheet) throw Error(t('Could not load presentation styles.'));
     return [...sheet.cssRules].map(rule => rule.cssText).join('\n');
   }).join('\n');
 }
@@ -2655,20 +2666,20 @@ function readerStyles() {
 async function exportPresentation(format, options = {}) {
   openMenu(false);
   const snapshot = options.snapshot ?? audienceSnapshot();
-  if (!snapshot.steps.length) return notify('Add a playable stop before exporting.');
+  if (!snapshot.steps.length) return notify(t('Add a playable stop before exporting.'));
   const slug = text => text.replace(/[^\p{L}\p{N}-]+/gu, '-').slice(0, 100);
   const title = (slug(snapshot.title) || 'Orbit') + (deck.routes ? '-' + slug(activeRoute(deck).name) : '');
   try {
-    notify(format === 'pptx-editable' ? 'Preparing editable PowerPoint…' : 'Preparing ' + format.toUpperCase() + '…');
+    notify(format === 'pptx-editable' ? t('Preparing editable PowerPoint…') : (t('Preparing') + ' ') + format.toUpperCase() + '…');
     if (format === 'sanitized') {
       const { audienceFile } = await import('./export/sanitized.js');
       const html = await audienceFile(snapshot, options);
       options.signal.throwIfAborted();
       downloadFile(html, 'Orbit-audience.html', 'text/html');
-      notify('Audience file ready');
+      notify(t('Audience file ready'));
       return true;
     }
-    if (format !== 'reading' && !await embedPictures(snapshot)) { notify('Export cancelled.'); return false; }
+    if (format !== 'reading' && !await embedPictures(snapshot)) { notify(t('Export cancelled.')); return false; }
     if (format === 'html') {
       const css = readerStyles();
       downloadFile(offlineFile(snapshot, css), title + '.html', 'text/html');
@@ -2685,11 +2696,11 @@ async function exportPresentation(format, options = {}) {
         { scale, documentTitle: snapshot.title, fixedSlides: options.fixedSlides });
       if (reports?.length) rememberConversion('export', reports);
     }
-    notify(format.startsWith('pptx') ? 'Export ready · File → Last PowerPoint report' : 'Export ready');
+    notify(format.startsWith('pptx') ? t('Export ready · File → Last PowerPoint report') : t('Export ready'));
     return true;
   } catch (error) {
     if (options.snapshot) throw error;
-    notify('Export failed. ' + error.message);
+    notify((t('Export failed.') + ' ') + error.message);
     return false;
   }
 }
@@ -2702,7 +2713,7 @@ async function exportOptions(initialFormat = 'pdf') {
       routeName: deck.routes && activeRoute(deck).name,
       mediaWarning: mediaDisclosure(deck), hosted: remotePage,
       index: Math.max(0, stops.indexOf(activeStop())), exportPresentation, exportDeck, icon });
-  } catch (error) { notify('Could not open export options. ' + error.message); }
+  } catch (error) { notify((t('Could not open export options.') + ' ') + error.message); }
 }
 byId('open-export').onclick = byId('export-options').onclick = () => exportOptions();
 byId('export-html').onclick = () => mediaDisclosure(deck) ? exportOptions('html') : exportPresentation('html');
@@ -2729,7 +2740,7 @@ function rememberShow(history) {
 function resumeShow() {
   openMenu(false);
   const position = lastPosition();
-  if (!position) return notify('Present a talk first to save your place.');
+  if (!position) return notify(t('Present a talk first to save your place.'));
   startPresentation(position.index, false, position);
 }
 function startPresentation(index, atEnd = false, position) {
@@ -2770,9 +2781,9 @@ function navigatePresentation(delta) {
 
 function openStopDialog(stop) {
   editingStop = stop;
-  const types = Object.entries(targetLabels);
-  if (!stop) types.push(['section', 'Section']);
-  byId('stop-dialog-title').textContent = stop ? 'Change stop target' : 'Add story stop';
+  const types = Object.entries(targetLabels).map(([id, name]) => [id, t(name)]);
+  if (!stop) types.push(['section', t('Section')]);
+  byId('stop-dialog-title').textContent = stop ? t('Change stop target') : t('Add story stop');
   byId('stop-type').replaceChildren(...types.map(([value, name]) => new Option(name, value)));
   byId('stop-type').value = stop?.target.type ?? (selectedItem() ? 'object' : selectedFrame()?.free || !regularFrames().length ? 'canvas' : 'frame');
   updateStopDialog();
@@ -2783,27 +2794,27 @@ function updateStopDialog() {
   const type = byId('stop-type').value;
   const select = byId('stop-target');
   let options = [];
-  if (type === 'frame') options = regularFrames().map((frame) => [frame.id, frame.title || 'Untitled frame']);
+  if (type === 'frame') options = regularFrames().map((frame) => [frame.id, frame.title || t('Untitled frame')]);
   if (type === 'object') options = deck.frames.flatMap((frame) =>
     frame.items.map((item) => [`${frame.id}:${item.id}`,
-      `${frame.title || 'Untitled frame'} · ${item.text.trim().slice(0, 60) || itemLabels[item.type]}`]));
+      `${frame.title || t('Untitled frame')} · ${item.text.trim().slice(0, 60) || t(itemLabels[item.type])}`]));
   const needsTarget = type === 'frame' || type === 'object';
   byId('stop-target-field').hidden = !needsTarget;
-  byId('stop-target-label').textContent = type === 'object' ? 'Object' : 'Frame';
+  byId('stop-target-label').textContent = type === 'object' ? t('Object') : t('Frame');
   select.replaceChildren(...options.map(([value, label]) => new Option(label, value)));
   const target = editingStop?.target;
   const frameId = target?.frameId ?? selectedFrameId;
   const itemId = target?.itemId ?? selectedItemId;
   const preferred = type === 'frame' ? frameId : `${frameId}:${itemId}`;
   if (options.some(([value]) => value === preferred)) select.value = preferred;
-  const hint = needsTarget && !options.length ? 'Place an eligible frame or object on the canvas first.'
-    : type === 'wide' && regularFrames().length < 2 ? 'Add two frames to create a zoom-out step.'
-    : type === 'section' ? 'Organize stops inside this section using their Section setting.' : '';
+  const hint = needsTarget && !options.length ? t('Place an eligible frame or object on the canvas first.')
+    : type === 'wide' && regularFrames().length < 2 ? t('Add two frames to create a zoom-out step.')
+    : type === 'section' ? t('Organize stops inside this section using their Section setting.') : '';
   byId('stop-dialog-hint').textContent = hint;
   byId('stop-dialog-hint').hidden = !hint;
   byId('confirm-stop').disabled = (needsTarget && !options.length) || (type === 'wide' && regularFrames().length < 2);
-  byId('confirm-stop').textContent = type === 'region' ? 'Draw region' : type === 'wide'
-    ? 'Choose frames' : type === 'section' ? 'Add section' : editingStop ? 'Save target' : 'Add stop';
+  byId('confirm-stop').textContent = type === 'region' ? t('Draw region') : type === 'wide'
+    ? t('Choose frames') : type === 'section' ? t('Add section') : editingStop ? t('Save target') : t('Add stop');
 }
 
 function assignTarget(stop, target, anchor) {
@@ -2839,7 +2850,7 @@ function worldPoint(event) {
 
 byId('free-canvas').onclick = () => {
   startFreeCanvas();
-  notify('Double-tap to write or tap a spot and choose a tool.');
+  notify(t('Double-tap to write or tap a spot and choose a tool.'));
 };
 byId('draw-view').onclick = () => {
   if (tool === 'region') return setTool('select');
@@ -2911,6 +2922,10 @@ function openMenu(open) {
 function projectKey(event) {
   if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
   const { key } = event;
+  if (event.target.tagName === 'SELECT' && key !== 'Escape') {
+    event.stopPropagation();
+    return;
+  }
   if (projectMenu.hidden && !['ArrowUp','ArrowDown'].includes(key)) return;
   event.stopPropagation();
   if (key === 'Escape') {
@@ -2927,7 +2942,7 @@ function projectKey(event) {
   if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(key)) return;
   event.preventDefault();
   openMenu(true);
-  const items = [...projectMenu.querySelectorAll('button:enabled,a[href]')].filter(el => el.getClientRects().length);
+  const items = [...projectMenu.querySelectorAll('button:enabled,a[href],select')].filter(el => el.getClientRects().length);
   const current = items.indexOf(event.target);
   const back = ['ArrowUp','ArrowLeft'].includes(key);
   if (key === 'Home' || key === 'End' || current < 0) {
@@ -3035,13 +3050,13 @@ byId('download-saved').onclick = () => {
 };
 byId('recover-saved').onclick = () => {
   if (saveConflict) {
-    notify('Export this copy and reload to see the other tab’s saved deck.');
+    notify(t('Export this copy and reload to see the other tab’s saved deck.'));
     return;
   }
   try {
     if (localStorage.getItem(STORAGE_KEY) !== savedDeck.snapshot) {
       saveConflict = true;
-      throw new Error('Another tab changed the saved deck. Export this copy and reload.');
+      throw new Error(t('Another tab changed the saved deck. Export this copy and reload.'));
     }
     if (savedDeck.snapshot !== null) {
       localStorage.setItem(`orbit.deck.recovery.${Date.now()}`, savedDeck.snapshot);
@@ -3050,7 +3065,7 @@ byId('recover-saved').onclick = () => {
     persist();
     openMenu(false);
   } catch (error) {
-    notify(error.message || 'The backup could not be saved.');
+    notify(error.message || t('The backup could not be saved.'));
   }
 };
 window.addEventListener('storage', (event) => {
@@ -3058,7 +3073,7 @@ window.addEventListener('storage', (event) => {
   if ((event.key === STORAGE_KEY || event.key === null) && event.newValue !== savedDeck.snapshot) {
     saveConflict = true;
     persist();
-    notify('Another tab changed the saved deck. Export this copy before reloading.');
+    notify(t('Another tab changed the saved deck. Export this copy before reloading.'));
   }
 });
 
@@ -3129,7 +3144,7 @@ function inspectResult({frame, item, stop, field, tab}) {
   layers.hide();
   if (stop) {
     const entry = storyEntry(stop.id);
-    if (!entry || entry.node !== stop) return notify('The story changed. Check again.');
+    if (!entry || entry.node !== stop) return notify(t('The story changed. Check again.'));
     entry.ancestors.forEach(id=>collapsedSections.delete(id));
     frameSet.clear();
     selectStory(stop, true, tab);
@@ -3141,7 +3156,7 @@ function inspectResult({frame, item, stop, field, tab}) {
       // Legacy stops show context by default. Allow an explicit choice of
       // either option from Review, even when the picture should stay as is.
       if (field === 'stop-stage' && !stop.stage) {
-        const prompt = new Option('Showing neighbors · choose stage', '', false, true);
+        const prompt = new Option(t('Showing neighbors · choose stage'), '', false, true);
         prompt.disabled = true;
         byId(field).prepend(prompt);
       }
@@ -3150,7 +3165,7 @@ function inspectResult({frame, item, stop, field, tab}) {
     return;
   }
   if (!deck.frames.includes(frame) || (item && !frame.items.includes(item))) {
-    return notify('The content changed. Check again.');
+    return notify(t('The content changed. Check again.'));
   }
   if (item?.groupId) pickLayer(frame.id, item.id, false, false);
   else setSelection(frame.id, item?.id);
@@ -3178,12 +3193,12 @@ function findTools() {
 byId('find-tools').onclick = findTools;
 
 function changeRoute(action, value) {
-  if (viewerOnly || drag || presentation.open) return 'Finish the current operation before changing routes.';
+  if (viewerOnly || drag || presentation.open) return t('Finish the current operation before changing routes.');
   let patch;
   try {
     patch = planRoute(deck, action, value);
     if (action === 'copy' && new Blob([JSON.stringify({...deck, ...patch}, null, 2)]).size > 25 * 1024 * 1024) {
-      return 'That copy exceeds the 25 MB file limit. Start with no visits instead.';
+      return t('That copy exceeds the 25 MB file limit. Start with no visits instead.');
     }
   } catch (error) { return error.message; }
   applyRoutePatch(patch, action);
@@ -3205,11 +3220,11 @@ function applyRoutePatch(patch, action) {
     inspectorTab = first ? 'stop' : 'frame';
   });
   storyList.scrollTop = 0;
-  notify('Active route · ' + activeRoute(deck).name);
+  notify((t('Active route ·') + ' ') + activeRoute(deck).name);
 }
 function openRoutes() {
   const source = deck;
-  manageRoutes(deck, (action, value) => source === deck ? changeRoute(action, value) : 'Reopen routes to use the current deck.',
+  manageRoutes(deck, (action, value) => source === deck ? changeRoute(action, value) : t('Reopen routes to use the current deck.'),
     () => exportOptions('pdf'));
 }
 byId('manage-routes').onclick = openRoutes;
@@ -3220,7 +3235,7 @@ byId('active-route').onchange = e => {
 
 function showBoard() {
   openMenu(false);
-  if (!storySteps(deck).length) return notify('Add a story stop first.');
+  if (!storySteps(deck).length) return notify(t('Add a story stop first.'));
   if (tool !== 'select') setTool('select');
   const source = deck;
   openStoryboard({
@@ -3229,11 +3244,11 @@ function showBoard() {
     snapshot:audienceSnapshot(), title:storyTitle, copy:repeatStop, icon, paint:paintView,
     commit(story, open, before) {
       if (source !== deck || JSON.stringify(deck.story) !== before) {
-        return 'The story changed. Close and reopen the storyboard.';
+        return t('The story changed. Close and reopen the storyboard.');
       }
       if (story) {
         const size = new Blob([JSON.stringify({ ...deck, story }, null, 2)]).size;
-        if (size > 25 * 1024 * 1024) return 'That order exceeds the 25 MB file limit. Reset and try fewer copies.';
+        if (size > 25 * 1024 * 1024) return t('That order exceeds the 25 MB file limit. Reset and try fewer copies.');
         mutate(() => { deck.story = story; });
       }
       if (open) {
@@ -3284,10 +3299,10 @@ compactPanels.addEventListener('change', syncPanelButtons);
 syncPanelButtons();
 
 byId('deck-name').addEventListener('input', ({ target }) => {
-  trackDraft(target, () => ({ target: deck, patch: { title: target.value.trim() || 'Untitled presentation' } }));
+  trackDraft(target, () => ({ target: deck, patch: { title: target.value.trim() || t('Untitled presentation') } }));
 });
 byId('deck-name').addEventListener('change', (event) => {
-  const title = event.target.value.trim() || 'Untitled presentation';
+  const title = event.target.value.trim() || t('Untitled presentation');
   if (title !== deck.title) mutate(() => { deck.title = title; });
   event.target.value = title;
 });
@@ -3296,7 +3311,7 @@ byId('deck-name').addEventListener('keydown', (event) => {
 });
 
 fileToggle.onclick = () => openMenu(projectMenu.hidden);
-byId('new-deck').onclick = () => replaceDeck(createBlankDeck());
+byId('new-deck').onclick = () => replaceDeck(blankPresentation());
 byId('open-sample').onclick = () => replaceDeck(createSampleDeck());
 byId('export-deck').onclick = exportDeck;
 // Save an editable backup, even when an inline editor handles its own keys.
@@ -3319,9 +3334,9 @@ byId('import-file').onchange = async (event) => {
   event.target.value = '';
   if (!file) return;
   try {
-    if (file.size > 25 * 1024 * 1024) throw new Error('Choose an Orbit file under 25 MB.');
+    if (file.size > 25 * 1024 * 1024) throw new Error(t('Choose an Orbit file under 25 MB.'));
     if (await replaceDeck(parseDeck(await file.text())) === false) return;
-    notify('Presentation imported');
+    notify(t('Presentation imported'));
   } catch (error) {
     notify(error.message);
   }
@@ -3364,10 +3379,10 @@ for (const type of ['copy', 'cut']) {
     const token = makeId('clip');
     clipboardItems = { token, items: structuredClone(items), frameId: selectedFrameId, count: 0 };
     event.clipboardData.setData(orbitClipboard, token);
-    event.clipboardData.setData('text/plain', items.map(item => item.text || itemLabels[item.type]).join('\n'));
+    event.clipboardData.setData('text/plain', items.map(item => item.text || t(itemLabels[item.type])).join('\n'));
     event.preventDefault();
     if (type === 'cut') deleteSelection();
-    else notify('Copied · paste within this editor');
+    else notify(t('Copied · paste within this editor'));
   });
 }
 document.addEventListener('paste', event => {
@@ -3403,7 +3418,7 @@ function importImage(file, point) {
   const project = deck;
   if (!file) return;
   if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 2 * 1024 * 1024) {
-    notify('Choose a PNG, JPEG, WebP, or GIF image under 2 MB.');
+    notify(t('Choose a PNG, JPEG, WebP, or GIF image under 2 MB.'));
     return;
   }
   const reader = new FileReader();
@@ -3415,10 +3430,10 @@ function importImage(file, point) {
       if (point) startFreeCanvas(point);
       addItem('image', { src: reader.result, w: image.width * scale, h: image.height * scale });
     };
-    image.onerror = () => notify('The image could not be opened.');
+    image.onerror = () => notify(t('The image could not be opened.'));
     image.src = reader.result;
   };
-  reader.onerror = () => notify('The image could not be read.');
+  reader.onerror = () => notify(t('The image could not be read.'));
   reader.readAsDataURL(file);
 }
 
@@ -3431,7 +3446,7 @@ byId('zoom-out').onclick = () => zoomTo(camera.scale / 1.2);
 byId('zoom-level').onclick = () => zoomTo(1);
 byId('multi-tool').onclick = () => {
   setTool(tool === 'multi' ? 'select' : 'multi');
-  if (tool === 'multi') notify('Tap frames or objects to select several. Drag the selection to move it.');
+  if (tool === 'multi') notify(t('Tap frames or objects to select several. Drag the selection to move it.'));
 };
 byId('select-tool').onclick = () => { drawing.cancel(); setTool('select'); };
 byId('pan-tool').onclick = () => setTool('pan');
@@ -3562,7 +3577,7 @@ function planChapters({ fresh = false, existing = false, pages, title, design } 
   openMenu(false);
   drawing.cancel();
   const project = deck;
-  const target = fresh ? createBlankDeck() : project;
+  const target = fresh ? blankPresentation() : project;
   if (fresh && title) target.title = title;
   const frames = pages && pageFrames(pages, []);
   const stops = pages && pageStops(pages, frames);
@@ -3571,7 +3586,7 @@ function planChapters({ fresh = false, existing = false, pages, title, design } 
       slides: design?.slides ?? frames?.map((frame, i) => ({ frame, stop: stops[i] })),
       skipped: pages?.reduce((total, page) => total + page.skipped, 0),
       async commit(next, { hubs, frames }) {
-        if (deck !== project) throw Error('The deck changed. Reopen the chapter planner.');
+        if (deck !== project) throw Error(t('The deck changed. Reopen the chapter planner.'));
         if (fresh) {
           if (await replaceDeck(next) === false) return false;
           if (library) { history.record(target); render(); }
@@ -3588,7 +3603,7 @@ function planChapters({ fresh = false, existing = false, pages, title, design } 
           focusFrame(boundsForFrames([...hubs, ...frames]));
         }
         if (pages) rememberConversion('import', pages);
-        notify(hubs.length ? 'Chapters ready. Select an overview card during playback to jump.' : 'Slides ready. Choose Present to play in order.');
+        notify(hubs.length ? t('Chapters ready. Select an overview card during playback to jump.') : t('Slides ready. Choose Present to play in order.'));
       },
     });
   } catch (reason) {
@@ -3607,7 +3622,7 @@ byId('open-ai').onclick = byId('menu-ai').onclick = () => {
   const original = target?.[key];
   const replaceable = !!original?.trim() && original.length <= 2000;
   const checkProject = () => {
-    if (deck !== project || viewerOnly || drag || presentation.open) throw Error('This project changed. Open Orbit AI again.');
+    if (deck !== project || viewerOnly || drag || presentation.open) throw Error(t('This project changed. Open Orbit AI again.'));
   };
   function canPlace() {
     if (editorViews.previewing || selectedFrame() !== frame || frame?.locked) return false;
@@ -3637,54 +3652,54 @@ byId('open-ai').onclick = byId('menu-ai').onclick = () => {
     insertVisual(art,destination) {
       checkProject();
       if (new Blob([JSON.stringify([deck, art.items],null,2)]).size > 25 * 1024 ** 2 - 4096)
-        throw Error('This visual would exceed the 25 MB file limit.');
+        throw Error(t('This visual would exceed the 25 MB file limit.'));
       if (destination === 'new') {
         insertArtFrame(art);
       } else {
         if (destination !== 'current' || !canPlace())
-          throw Error('Choose a new frame or select an unlocked frame on the map.');
+          throw Error(t('Choose a new frame or select an unlocked frame on the map.'));
         if (frame && !frame.free) {
           const box = boundsForFrames(art.items);
           const scale = Math.min(1,frame.w * .9 / box.w,frame.h * .9 / box.h);
           if (art.items.some(item=>item.type === 'text' && item.fontSize*scale < 6))
-            throw Error('This frame is too small to keep labels legible. Choose New frame in this story.');
+            throw Error(t('This frame is too small to keep labels legible. Choose New frame in this story.'));
         }
         insertGroupedItems(art.items);
       }
-      notify('Editable visual inserted. Undo to remove it.');
+      notify(t('Editable visual inserted. Undo to remove it.'));
     },
     insertImage(image,destination) {
       checkProject();
       if (new Blob([JSON.stringify(deck,null,2),image.src]).size > 25 * 1024 ** 2 - 4096)
-        throw Error('This image would exceed the 25 MB file limit.');
+        throw Error(t('This image would exceed the 25 MB file limit.'));
       if (destination === 'new') {
         const ratio = 480 / Math.max(image.w,image.h);
         const w = Math.round(image.w*ratio), h = Math.round(image.h*ratio);
         const item = newItem('image',{src:image.src,text:image.text,x:0,y:0,w,h});
-        insertArtFrame({title:image.text || 'Illustration',w,h,items:[item]});
-        notify('Picture added to this story. Undo to remove it.');
+        insertArtFrame({title:image.text || t('Illustration'),w,h,items:[item]});
+        notify(t('Picture added to this story. Undo to remove it.'));
         return;
       }
       if (destination !== 'current' || !canPlace())
-        throw Error('Choose a new frame or select an unlocked frame on the map.');
+        throw Error(t('Choose a new frame or select an unlocked frame on the map.'));
       const scale = Math.min(1,(frame ? frame.w * 0.4 : 320)/image.w,(frame ? frame.h * 0.6 : 320)/image.h);
       addItem('image',{src:image.src,text:image.text,w:Math.round(image.w*scale),h:Math.round(image.h*scale)});
     },
     animate(next) {
       checkProject();
       mutate(()=>{ deck = next; });
-      notify('Animation applied. Select a stop to edit the sequence or undo to restore it.');
+      notify(t('Animation applied. Select a stop to edit the sequence or undo to restore it.'));
     },
     selection:frameSet.size ? [...frameSet] : frame ? [frame.id] : [],
     async revise(next, fresh) {
       checkProject();
       if (fresh) {
-        if (remotePage || !library) throw Error('Create a local copy before revising this deck separately.');
-        if (await replaceDeck(next) === false) throw Error('Could not save your copy. Check local storage.');
-        notify('Opened your revised copy. The original is in Deck library.');
+        if (remotePage || !library) throw Error(t('Create a local copy before revising this deck separately.'));
+        if (await replaceDeck(next) === false) throw Error(t('Could not save your copy. Check local storage.'));
+        notify(t('Opened your revised copy. The original is in Deck library.'));
       } else {
         mutate(() => { deck = next; });
-        notify('Presentation updated. Undo restores the previous wording.');
+        notify(t('Presentation updated. Undo restores the previous wording.'));
       }
     },
     slides(design, fresh) {
@@ -3695,9 +3710,9 @@ byId('open-ai').onclick = byId('menu-ai').onclick = () => {
       checkProject();
       if (!replaceable) return addItem('text', { text:value, w:430, h:190, fontSize:20 });
       if (!deck.frames.includes(frame) || (plain && (!frame.items.includes(item) || item.locked)) ||
-          target[key] !== original) throw Error('The selected text changed. Open Orbit AI again.');
+          target[key] !== original) throw Error(t('The selected text changed. Open Orbit AI again.'));
       mutate(() => { target[key] = value; });
-      notify('Text replaced. Check the fit or undo the change.');
+      notify(t('Text replaced. Check the fit or undo the change.'));
     },
     route(patch) {
       checkProject();
@@ -3723,9 +3738,9 @@ byId('welcome-file').onchange = byId('ppt-file').onchange = async event => {
   try {
     byId('ppt-chapters').checked = false;
     const { importPowerPoint } = await import('./files/powerpoint.js');
-    const target = fresh ? createBlankDeck() : project;
+    const target = fresh ? blankPresentation() : project;
     await importPowerPoint(file, target, async pages => {
-      if (deck !== project) throw new Error('The deck changed. Please reopen your file.');
+      if (deck !== project) throw new Error(t('The deck changed. Please reopen your file.'));
       if (byId('ppt-chapters').checked) {
         return planChapters({ fresh, pages, title: file.name.replace(/\.pptx$/i, '').slice(0, 160) });
       }
@@ -3737,7 +3752,7 @@ byId('welcome-file').onchange = byId('ppt-file').onchange = async event => {
       } else insertPages(pages);
       rememberConversion('import', pages);
       const skipped = pages.reduce((total, page) => total + page.skipped, 0);
-      notify('Added ' + pages.length + ' slides' + (skipped ? ' · Skipped ' + skipped + ' unsupported objects' : '') + ' · File → Last PowerPoint report');
+      notify((t('Added') + ' ') + pages.length + ' slides' + (skipped ? (' ' + t('· Skipped') + ' ') + skipped + (' ' + t('unsupported objects')) : '') + (' ' + t('· File → Last PowerPoint report')));
     });
   } catch (error) { notify(error.message); }
 };
@@ -3781,7 +3796,7 @@ const drawing = setupDrawing({ viewport, getCamera: () => camera,
   getInk: () => new Map(deck.frames.flatMap(frame => frame.items.map(item => [item.id, item]))),
   erase: eraseInk, selectInk, navigate: movePinch });
 function insertGroupedItems(items) {
-  if (new Blob([JSON.stringify([deck, items])]).size > 24 * 1024 ** 2) throw Error('This selection would make the project too large to import.');
+  if (new Blob([JSON.stringify([deck, items])]).size > 24 * 1024 ** 2) throw Error(t('This selection would make the project too large to import.'));
   drawing.cancel();
   setTool('select');
   const frame = selectedFrame();
@@ -3816,7 +3831,7 @@ function insertGroupedItems(items) {
 const collection = remotePage ? null : setupCollection({
   getFrame: selectedFrame, selection, notify, itemMarkup, artMarkup,
   insertLayout(frame) {
-    if (new Blob([JSON.stringify([deck, frame])]).size > 24 * 1024 ** 2) throw Error('This layout would make the project too large to import.');
+    if (new Blob([JSON.stringify([deck, frame])]).size > 24 * 1024 ** 2) throw Error(t('This layout would make the project too large to import.'));
     drawing.cancel();
     setTool('select');
     const bounds = boundsForFrames(deck.frames);
@@ -3841,7 +3856,7 @@ const charts = setupCharts({
   },
   updateChart(frame, groupId, items, linked) {
     const first = frame.items.findIndex(item => item.groupId === groupId);
-    if (!deck.frames.includes(frame) || first === -1) return notify('Chart changed. Please select it again.');
+    if (!deck.frames.includes(frame) || first === -1) return notify(t('Chart changed. Please select it again.'));
     mutate(() => {
       const titleOf = objects => objects.find(item => item.groupId === groupId && item.id.startsWith('plot-title-'))?.text;
       const previousTitle = titleOf(frame.items);
@@ -3891,7 +3906,7 @@ async function showTemplates(name) {
       startDrawing() { drawing.open('draw'); fitCanvas(); } });
     openTemplates(name);
   } catch (error) {
-    notify('Could not open templates. ' + error.message);
+    notify((t('Could not open templates.') + ' ') + error.message);
   }
 }
 if (!remotePage) byId('templates').onclick = byId('new-template').onclick = () => showTemplates();
@@ -3899,7 +3914,7 @@ byId('media-tool').onclick = setupMedia({ addItem, addPages: insertPages, notify
 byId('snap-tool').onclick = () => {
   snapping = !snapping;
   byId('snap-tool').setAttribute('aria-pressed', String(snapping));
-  notify(snapping ? 'Alignment guides on · hold Alt to bypass' : 'Alignment guides off');
+  notify(snapping ? t('Alignment guides on · hold Alt to bypass') : t('Alignment guides off'));
 };
 
 viewport.tabIndex = 0;
@@ -4320,7 +4335,7 @@ byId('open-help').onclick = (event) => {
     event.preventDefault();
     const data = atob(byId('portable-help').content.textContent.split(',')[1]);
     const url = URL.createObjectURL(new Blob([Uint8Array.from(data, c => c.charCodeAt(0))], { type: 'text/html' }));
-    window.open(url, '_blank');
+    window.open(url + '#lang=' + language, '_blank');
     setTimeout(() => URL.revokeObjectURL(url), 60000);
     return;
   }
@@ -4368,8 +4383,8 @@ const journey = setupNavigator(presentation, () => ({
 }, paintView, audienceSnapshot, rememberShow);
 // Avoid deriving a public label from an object's potentially unrevealed text.
 function publicStopTitle(stop) {
-  const title = stop.target.type === 'object' && !stop.title ? 'Object' : storyTitle(stop);
-  return title.replace(/\s+/g, ' ').trim() || 'Untitled stop';
+  const title = stop.target.type === 'object' && !stop.title ? t('Object') : storyTitle(stop);
+  return title.replace(/\s+/g, ' ').trim() || t('Untitled stop');
 }
 const liveVisit = setupLive({
   panel: byId('presenter-panel'), stage: presentation, portable,
@@ -4389,13 +4404,16 @@ const explore = setupPlaybackTools(presentation, () => navigatePresentation(1), 
       sendAudience({ session, sequence: ++sequence, motionOnly: true, explore: explore.state });
     }
   });
+// Remember the presenter controls before the first slide or private note is loaded.
+bindMarkup(presentation, { live: true, rendered: true });
+
 // Keep the live route stable until the presenter exits. New stops then become one undoable edit.
 const rehearsedViews = [];
 if (!remotePage) {
   const capture = document.createElement('button');
   capture.id = 'capture-view';
-  capture.title = 'Add this view to the story when you leave Present';
-  capture.textContent = '+ Save view';
+  capture.title = t('Add this view to the story when you leave Present');
+  capture.textContent = t('+ Save view');
   const dock = presentation.querySelector('.explore-dock');
   dock.lastElementChild.before(capture);
   const feedback = document.createElement('div');
@@ -4418,15 +4436,15 @@ if (!remotePage) {
     const h = (height - 2 * Math.min(90, height * .12)) / scale;
     const rect = { x: center.x - w / 2, y: center.y - h / 2, w, h };
     if (w > 1e5 || h > 1e5 || Math.abs(rect.x) > 1e7 || Math.abs(rect.y) > 1e7) {
-      return show('Move closer to the canvas to save a view.');
+      return show(t('Move closer to the canvas to save a view.'));
     }
     const after = presentationSteps[presentationIndex]?.id;
     const last = rehearsedViews.at(-1);
     if (last && last.after === after && Object.keys(rect).every(key => Math.abs(last.rect[key] - rect[key]) < .001)) {
-      return show('Already saved. Move or zoom for a new view.');
+      return show(t('Already saved. Move or zoom for a new view.'));
     }
     rehearsedViews.push({ after, rect });
-    show('View ' + rehearsedViews.length + ' saved · Added to path on exit');
+    show((t('View') + ' ') + rehearsedViews.length + ' saved · Added to path on exit');
   };
   presentation.addEventListener('close', () => {
     clearTimeout(timer);
@@ -4438,7 +4456,7 @@ if (!remotePage) {
       for (let i = views.length - 1; i >= 0; i--) {
         const { after, rect } = views[i];
         const anchor = after && storyEntry(after);
-        const title = 'Saved view ' + (i + 1);
+        const title = (t('Saved view') + ' ') + (i + 1);
         const stop = newStop({ type: 'region', fit: true, rect }, { title });
         if (anchor) {
           anchor.siblings.splice(anchor.index + 1, 0, stop);
@@ -4449,7 +4467,7 @@ if (!remotePage) {
       selectedItemId = selectedConnectionId = undefined;
       inspectorTab = 'stop';
     });
-    notify(views.length + (views.length === 1 ? ' view added' : ' views added') + ' to the story. Undo to remove.');
+    notify(views.length + (views.length === 1 ? (' ' + t('view added')) : (' ' + t('views added'))) + (' ' + t('to the story. Undo to remove.')));
   });
 }
 
@@ -4553,7 +4571,7 @@ document.addEventListener('keydown', (event) => {
     const same = active && !selectedStoryId && !selectedConnectionId && !frameSet.size &&
       selectedFrameId === row.dataset.frameId && (row.dataset.itemId
         ? selectedIds.has(row.dataset.itemId) && selectedItem() : !selectedItem());
-    if (!same) return notify('Press Enter on a layer to select it before deleting.');
+    if (!same) return notify(t('Press Enter on a layer to select it before deleting.'));
     const selector = '#layers-list .layer-row';
     const index = [...document.querySelectorAll(selector)].indexOf(row);
     deleteSelection();
@@ -4737,7 +4755,7 @@ if (demo) {
     welcome.hidden = false;
     byId('welcome-tour').onclick = () => showTemplates('mind-map');
     byId('welcome-blank').onclick = () => {
-      const blank = createBlankDeck();
+      const blank = blankPresentation();
       const frame = newFrame({ w: 960, h: 540, title: '' });
       blank.frames.push(frame);
       blank.story.push(newStop({ type: 'frame', frameId: frame.id }, { automatic: true }));

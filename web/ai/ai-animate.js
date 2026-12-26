@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { animateVisit, visitBuilds, visitChoices, visitLimits, visitSettings } from './ai-animation.js';
 import { cameraFlight, storySteps, viewForStop } from '../core/story.js';
 import { objectsInStop, timelineForStop, visibilityAt } from '../core/animation.js';
@@ -6,7 +7,7 @@ import { createBlankDeck, parseDeck } from '../core/model.js';
 import { prepareChapters, layoutChapters, assembleChapters } from '../story/chapters.js';
 import { activeRoute } from '../story/routes.js';
 
-const count = (n,noun) => n + ' ' + noun + (n === 1 ? '' : 's');
+const count = (n, noun) => t('{0} ' + noun + (n === 1 ? '' : 's'), n);
 export const animateOptions = `
   <div id="ai-animate-options" hidden>
     <div class="ai-line"><strong id="ai-animate-route"></strong>
@@ -183,21 +184,21 @@ function editFields(host,row,update) {
     host.append(section);
   }
   if (!['cut','keep'].includes(settings.camera))
-    addFields('Camera path',['duration','bend','easing',settings.camera === 'smooth' && 'pullback']);
+    addFields(t('Camera path'),['duration','bend','easing',settings.camera === 'smooth' && 'pullback']);
   if (settings.animation === 'keep') return;
   if (settings.animation !== 'none') {
     const multiple = groups.length > 1;
     const trace = settings.animation === 'trace';
-    addFields('Object motion',['revealMs',multiple && 'sequence',multiple && 'order',
+    addFields(t('Object motion'),['revealMs',multiple && 'sequence',multiple && 'order',
       multiple && settings.sequence === 'stagger' && 'staggerMs',trace && 'direction',trace && 'distance']);
   }
   const details = document.createElement('details'), summary = document.createElement('summary');
-  const labelCount = () => { summary.textContent = 'Edit objects · ' + (groups.length-row.skip.size) +
+  const labelCount = () => { summary.textContent = (t('Edit objects ·') + ' ') + (groups.length-row.skip.size) +
     ' of ' + count(groups.length,'group'); };
   labelCount();
   details.append(summary);
   const hint = document.createElement('p');
-  hint.textContent = 'Unchecked groups keep their existing effects and starting visibility.';
+  hint.textContent = t('Unchecked groups keep their existing effects and starting visibility.');
   details.append(hint);
   groups.forEach(({parts},i)=>{
     const label = document.createElement('label'), box = document.createElement('input');
@@ -261,13 +262,13 @@ function previewPlayer(dialog,panel,caption,deck,renderScene) {
     const stepBuilds = !reduced || row.draft;
     const total = to.effects.reduce((sum,cue)=>sum+cue.length,0);
     const camera = move.travel === 'custom' ? 'smooth' : move.travel || 'direct';
-    caption.textContent = (opening ? 'Opening stop' : 'From ' + (row.from ? 'stop ' + (row.position-1) : 'overview') +
+    caption.textContent = (opening ? t('Opening stop') : (t('From') + ' ') + (row.from ? 'stop ' + (row.position-1) : 'overview') +
       ' · ' + camera + ' camera' + (move.travel === 'cut' ? '' : ' · ' + move.duration + ' ms')) +
       ' · ' + count(total,'effect') + ' · ' + count(to.effects.length,'click') +
-      (reduced ? '. Reduced motion is on.' : '') +
-      (row.groups?.length === 0 ? ' Camera only. No editable objects here.' : '') +
+      (reduced ? t('. Reduced motion is on.') : '') +
+      (row.groups?.length === 0 ? (' ' + t('Camera only. No editable objects here.')) : '') +
       (row.settings?.animation === 'trace' && row.next.effects.some(e=>e.motion === 'wipe') ?
-        ' At a tight edge, a wipe replaces the path.' : '');
+        (' ' + t('At a tight edge, a wipe replaces the path.')) : '');
     if (fly) {
       paintView(stage,from,from.effects.length,width,height);
       const start = stageCamera(from,width,height);
@@ -318,7 +319,7 @@ export function setupDraftPlayback(dialog,el,renderFrame) {
     Object.assign(deck,createBlankDeck());
     panel.hidden = el('draft-progress').hidden = el('draft-position').hidden = true;
     for (const control of editing) control.hidden = false;
-    button.textContent = 'Play draft';
+    button.textContent = t('Play draft');
   }
   function start(design) {
     const rows = design.slides.map(({frame,stop,chapter})=>({frame,stop,chapter,title:frame.title,nodes:[stop]}));
@@ -328,12 +329,12 @@ export function setupDraftPlayback(dialog,el,renderFrame) {
     const stops = storySteps(deck);
     for (const control of editing) control.hidden = true;
     panel.hidden = el('draft-progress').hidden = el('draft-position').hidden = false;
-    button.textContent = 'Stop preview';
+    button.textContent = t('Stop preview');
     function advance(i) {
       if (panel.hidden) return;
       if (i===stops.length) return stop();
       const next = stops[i], prior = stops[i-1];
-      el('draft-position').textContent = 'Stop ' + (i+1) + ' of ' + stops.length;
+      el('draft-position').textContent = (t('Stop') + ' ') + (i+1) + ' of ' + stops.length;
       player.play({next,position:i+1,from:prior,draft:true},prior,()=>advance(i+1));
     }
     advance(0);
@@ -354,7 +355,7 @@ export function setupAnimate(dialog,el,{deck,selection,selectedStopId,renderScen
   const chosen = () => items.filter(r=>r.box.checked);
   const approved = () => rows.filter(r=>r.box.checked);
   const changes = () => approved().filter(r=>r.changed);
-  el('animate-route').textContent = 'Story path · ' + route.name;
+  el('animate-route').textContent = (t('Story path ·') + ' ') + route.name;
   let checked = 0;
   items.forEach(row=>{
     const label = document.createElement('label'), box = document.createElement('input');
@@ -364,7 +365,7 @@ export function setupAnimate(dialog,el,{deck,selection,selectedStopId,renderScen
       !selected.size || row.view.frameIds.some(id=>selected.has(id)));
     if (box.checked) checked++;
     caption.textContent = row.title;
-    info.textContent = stopLabels[row.stop.target.type] + ' · ' + count(row.objects,'object');
+    info.textContent = t(stopLabels[row.stop.target.type]) + ' · ' + count(row.objects,'object');
     if (row.stop.target.type === 'frame' && row.frame.title && row.stop.title && row.stop.title !== row.frame.title)
       info.textContent += ' · ' + row.stop.title;
     caption.append(info);
@@ -378,13 +379,13 @@ export function setupAnimate(dialog,el,{deck,selection,selectedStopId,renderScen
     el('animate-all').hidden = el('animate-clear').hidden = !items.length;
     el('animate-all').disabled = n === items.length;
     el('animate-clear').disabled = !n;
-    el('animate-all').textContent = items.length > 12 ? 'Select first 12' : 'Select all';
+    el('animate-all').textContent = items.length > 12 ? t('Select first 12') : t('Select all');
     el('animate-stops').hidden = !items.length;
     el('animate-add').hidden = !!items.length || !deck.frames.length;
     el('animate-hint').textContent = !items.length ?
-      (deck.frames.length ? 'Add a stop to the story path or unlock a frame, then reopen Animate.' :
-        'Create slides or add a frame first. Then return to Animate to plan its entrance.') :
-      n + ' selected · Choose 1–12 stops. Camera moves start at the previous stop in the story path.';
+      (deck.frames.length ? t('Add a stop to the story path or unlock a frame, then reopen Animate.') :
+        t('Create slides or add a frame first. Then return to Animate to plan its entrance.')) :
+      t('{0} selected · Choose 1–12 stops. Camera moves start at the previous stop in the story path.', n);
     for (const {box} of items) box.disabled = !box.checked && n >= 12;
   }
   sync();
@@ -405,10 +406,10 @@ export function setupAnimate(dialog,el,{deck,selection,selectedStopId,renderScen
   }
   function status() {
     const n = approved().length;
-    el('animate-count').textContent = n && !changes().length ? 'No changes yet. Adjust a checked stop.' :
-      n + ' of ' + count(rows.length,'stop') + ' checked · ' + route.name;
+    el('animate-count').textContent = n && !changes().length ? t('No changes yet. Adjust a checked stop.') :
+      t('{0} of {1} checked · {2}', n, count(rows.length,'stop'), route.name);
     play.disabled = !n;
-    play.textContent = playing ? 'Stop preview' : 'Play selected';
+    play.textContent = playing ? t('Stop preview') : t('Play selected');
   }
   function show(row,done,rebuild=true) {
     current = row;
@@ -439,7 +440,7 @@ export function setupAnimate(dialog,el,{deck,selection,selectedStopId,renderScen
   el('animate-replay').onclick = () => show(current);
   function fresh() {
     if (activeRoute(deck).id !== route.id || JSON.stringify(deck) !== snapshot)
-      throw Error('The story changed. Open Animate again.');
+      throw Error(t('The story changed. Open Animate again.'));
   }
   function review(plan) {
     fresh();
@@ -461,7 +462,7 @@ export function setupAnimate(dialog,el,{deck,selection,selectedStopId,renderScen
       };
       label.append(box,document.createTextNode(title + (stop.effects.length ? ' · ' + count(stop.effects.length,'existing effect') : '')));
       line.append(label);
-      for (const [key,name] of [['animation','Entrance'],['camera','Camera']]) {
+      for (const [key,name] of [['animation',t('Entrance')],['camera',t('Camera')]]) {
         const input = choice(key,settings[key],name+' for '+title);
         input.disabled = key === 'animation' && !groups.length;
         input.onchange = () => {
@@ -473,8 +474,8 @@ export function setupAnimate(dialog,el,{deck,selection,selectedStopId,renderScen
         line.append(input);
       }
       button.className = 'ai-link';
-      button.textContent = 'Preview';
-      button.setAttribute('aria-label','Preview ' + title);
+      button.textContent = t('Preview');
+      button.setAttribute('aria-label',(t('Preview') + ' ') + title);
       button.onclick = ()=>show(row);
       line.append(button);
       list.append(line);
@@ -487,7 +488,7 @@ export function setupAnimate(dialog,el,{deck,selection,selectedStopId,renderScen
     batch = chosen();
     const original = storySteps(deck);
     if (activeRoute(deck).id !== route.id || batch.some(row=>original[row.index] !== row.stop))
-      throw Error('The story changed. Open Animate again.');
+      throw Error(t('The story changed. Open Animate again.'));
     snapshot = JSON.stringify(deck);
     const plan = motionPlan(batch,text,gpu);
     return {...plan,apply() {
@@ -495,7 +496,7 @@ export function setupAnimate(dialog,el,{deck,selection,selectedStopId,renderScen
       const copy = structuredClone(deck), stops = storySteps(copy);
       for (const row of changes()) Object.assign(stops[row.index],row.next);
       const saved = JSON.stringify(copy,null,2);
-      if (new Blob([saved]).size > 25 * 1024 ** 2) throw Error('These changes exceed the 25 MB file limit.');
+      if (new Blob([saved]).size > 25 * 1024 ** 2) throw Error(t('These changes exceed the 25 MB file limit.'));
       parseDeck(saved);
       return copy;
     }};

@@ -69,7 +69,7 @@ body:has(> .app-layout) {
   color: var(--chrome-ink); margin-left: 5px; font-size: 12px;
 }
 .app-header .file-menu {
-  width: min(558px, calc(100vw - 20px));
+  width: min(548px, calc(100vw - 20px));
   min-width: 0;
   max-height: calc(100dvh - var(--header-height) - 12px);
   overscroll-behavior: contain;
@@ -655,3 +655,36 @@ body:has(> .app-layout) {
   }
 }
 .story-thumb .thumb-object { position:absolute; min-width:1px; min-height:1px; pointer-events:none }
+
+.file-menu .language-choice {
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:0 6px 0 10px;
+  font-size:13px;
+  font-weight:550;
+  color:var(--chrome-ink);
+}
+.language-choice .icon { color:var(--chrome-violet); }
+.language-choice select {
+  margin-left:auto;
+  min-width:0;
+  max-width:65%;
+  min-height:36px;
+  border:1px solid var(--rule);
+  border-radius:9px;
+  background:var(--chrome-faint);
+  color:var(--chrome-violet);
+  font:inherit;
+  padding:5px 9px;
+  cursor:pointer;
+}
+
+/* Leave room for longer labels without shrinking the touch targets. */
+:lang(de) .inspector-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; }
+:lang(de) .inspector-panel .inspector-tabs .inspector-tab { min-height:28px; padding-block:4px; }
+:lang(de) .inspector-tabs:has(> :only-child) { grid-template-columns:1fr; }
+@media (min-width:1101px) and (max-width:1530px) {
+  :lang(de) .app-toolbar .toolbar-button { gap:4px; padding-inline:5px; font-size:12px; }
+  :lang(de) .app-toolbar .toolbar-group { gap:2px; }
+}

@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { headingObjects, normalizeHeading, FONT_FAMILIES } from '../core/model.js';
 import { inheritedHeading } from './layouts.js';
 
@@ -41,7 +42,7 @@ export function editHeadingText(node, heading, preview, finish) {
   const input = document.createElement('textarea');
   input.id = 'inline-heading';
   input.dir = 'auto';
-  input.setAttribute('aria-label', 'Edit ' + names[heading.field].toLowerCase());
+  input.setAttribute('aria-label', (t('Edit') + ' ') + t(names[heading.field]).toLowerCase());
   input.maxLength = heading.field === 'subtitle' ? 500 : 160;
   input.value = heading.text;
   input.rows = 1;
@@ -75,23 +76,23 @@ export function headingInspector({ inspector, frame, heading, node, mutate, edit
   const current = frame.headings?.[field] || {};
   const css = node && getComputedStyle(node);
   inspector.innerHTML = `<div class="field-group">
-    <h3>${names[field]}</h3>
-    <label class="field-label"><span>Text</span><textarea rows="2" id="heading-text"></textarea></label>
-    <button class="secondary-button" id="heading-inline">Edit on canvas</button>
+    <h3>${t(names[field])}</h3>
+    <label class="field-label"><span>${t('Text')}</span><textarea rows="2" id="heading-text"></textarea></label>
+    <button class="secondary-button" id="heading-inline">${t('Edit on canvas')}</button>
     <div class="hd-type">
-      <label class="field-label">Font<select id="heading-font"><option value="">Theme font</option></select></label>
-      <label class="field-label">Size<input id="heading-size" type="number" min="6" max="480"></label>
+      <label class="field-label">${t('Font')}<select id="heading-font"><option value="">${t('Theme font')}</option></select></label>
+      <label class="field-label">${t('Size')}<input id="heading-size" type="number" min="6" max="480"></label>
     </div>
     <div class="heading-format">
-      <button class="secondary-button" id="heading-bold" aria-label="Bold"><b>B</b></button>
-      <button class="secondary-button" id="heading-italic" aria-label="Italic"><i>I</i></button>
-      <input type="color" id="heading-color" aria-label="Heading color">
-      <select id="heading-align" aria-label="Text alignment">
-        <option value="left">Left</option><option value="center">Center</option><option value="right">Right</option>
+      <button class="secondary-button" id="heading-bold" aria-label="${t('Bold')}"><b>B</b></button>
+      <button class="secondary-button" id="heading-italic" aria-label="${t('Italic')}"><i>I</i></button>
+      <input type="color" id="heading-color" aria-label="${t('Heading color')}">
+      <select id="heading-align" aria-label="${t('Text alignment')}">
+        <option value="left">${t('Left')}</option><option value="center">${t('Center')}</option><option value="right">${t('Right')}</option>
       </select>
     </div>
-    <button class="secondary-button" id="edit-headings">Move and style headings</button>
-    <button class="secondary-button" id="heading-reset">Reset style</button>
+    <button class="secondary-button" id="edit-headings">${t('Move and style headings')}</button>
+    <button class="secondary-button" id="heading-reset">${t('Reset style')}</button>
   </div>`;
   const el = key => inspector.querySelector('#heading-' + key);
   const patch = (change, key) => {
@@ -114,7 +115,7 @@ export function headingInspector({ inspector, frame, heading, node, mutate, edit
   el('size').value = current.size ?? (css ? Math.round(parseFloat(css.fontSize)) : '');
   el('size').onchange = e => patch({ size: e.target.valueAsNumber }, 'size');
   el('align').value = current.align || inheritedHeading(frame,field).align || 'left';
-  if (frame.layout) el('font').options[0].text = 'Layout font';
+  if (frame.layout) el('font').options[0].text = t('Layout font');
   el('align').onchange = e => patch({ align: e.target.value }, 'align');
   const rgb = css?.color.match(/\d+/g);
   if (rgb?.length >= 3) el('color').value = '#' + rgb.slice(0,3).map(v => Number(v).toString(16).padStart(2,'0')).join('');
@@ -134,44 +135,44 @@ function headingDialog(icon) {
   dialog.setAttribute('aria-labelledby','headings-title');
   dialog.innerHTML = `
     <div class="dialog-heading">
-      <h2 id="headings-title">${icon('text')} Frame headings</h2>
-      <button id="headings-close" class="icon-button" aria-label="Close headings">${icon('close')}</button>
+      <h2 id="headings-title">${icon('text')} ${t('Frame headings')}</h2>
+      <button id="headings-close" class="icon-button" aria-label="${t('Close headings')}">${icon('close')}</button>
     </div>
     <div class="hd-body">
       <div class="hd-stage">
         <div id="headings-preview" aria-hidden="true"></div>
-        <p>Drag any heading to move it. Use the fields to fine-tune its position.</p>
+        <p>${t('Drag any heading to move it. Use the fields to fine-tune its position.')}</p>
       </div>
-      <section class="hd-controls" aria-label="Heading settings">
-        <div class="hd-fields" role="group" aria-label="Choose text">
-          ${['title','subtitle','eyebrow'].map(id=>'<button data-hd-field="'+id+'">'+names[id]+'</button>').join('')}
+      <section class="hd-controls" aria-label="${t('Heading settings')}">
+        <div class="hd-fields" role="group" aria-label="${t('Choose text')}">
+          ${['title','subtitle','eyebrow'].map(id=>'<button data-hd-field="'+id+'">'+t(names[id])+'</button>').join('')}
         </div>
-        <label><span id="headings-current">Title</span>
+        <label><span id="headings-current">${t('Title')}</span>
           <textarea id="headings-text" rows="2"></textarea>
         </label>
         <div class="hd-type">
-          <label>Font<select id="headings-font"><option value="">Theme font</option></select></label>
-          <label>Size<input type="number" id="headings-size" min="6" max="480"></label>
+          <label>${t('Font')}<select id="headings-font"><option value="">${t('Theme font')}</option></select></label>
+          <label>${t('Size')}<input type="number" id="headings-size" min="6" max="480"></label>
         </div>
         <div class="hd-tools">
-          <button id="headings-bold" aria-label="Bold" title="Bold"><b>B</b></button>
-          <button id="headings-italic" aria-label="Italic" title="Italic"><i>I</i></button>
-          <select id="headings-align" aria-label="Text alignment">
-            <option value="left">Left</option><option value="center">Center</option><option value="right">Right</option>
+          <button id="headings-bold" aria-label="${t('Bold')}" title="${t('Bold')}"><b>B</b></button>
+          <button id="headings-italic" aria-label="${t('Italic')}" title="${t('Italic')}"><i>I</i></button>
+          <select id="headings-align" aria-label="${t('Text alignment')}">
+            <option value="left">${t('Left')}</option><option value="center">${t('Center')}</option><option value="right">${t('Right')}</option>
           </select>
-          <input id="headings-color" type="color" aria-label="Heading color" title="Heading color">
-          <button id="headings-auto" title="Restore theme color">Auto</button>
+          <input id="headings-color" type="color" aria-label="${t('Heading color')}" title="${t('Heading color')}">
+          <button id="headings-auto" title="${t('Restore theme color')}">${t('Auto')}</button>
         </div>
         <div class="hd-geometry">
-          <label>Left %<input id="headings-x" type="number" min="0" max="98"></label>
-          <label>Top %<input id="headings-y" type="number" min="0" max="98"></label>
-          <label>Width %<input id="headings-width" type="number" min="2" max="100"></label>
+          <label>${t('Left %')}<input id="headings-x" type="number" min="0" max="98"></label>
+          <label>${t('Top %')}<input id="headings-y" type="number" min="0" max="98"></label>
+          <label>${t('Width %')}<input id="headings-width" type="number" min="2" max="100"></label>
         </div>
         <p id="headings-warning" role="status"></p>
       </section>
     </div>
-    <footer><button id="headings-reset">${icon('undo')} Reset style</button>
-      <button id="headings-cancel">Cancel</button><button id="headings-apply">Apply</button>
+    <footer><button id="headings-reset">${icon('undo')} ${t('Reset style')}</button>
+      <button id="headings-cancel">${t('Cancel')}</button><button id="headings-apply">${t('Apply')}</button>
     </footer>`;
   return dialog;
 }
@@ -224,7 +225,7 @@ export function editHeadings({ source, frame, field='title', icon, apply }) {
     const line = parseFloat(getComputedStyle(node).lineHeight) || 0;
     const clipped = box.left < rect.left-1 || box.right > rect.right+1 || box.top < rect.top-1 ||
       box.bottom > rect.bottom+1 || node.scrollHeight > node.clientHeight+Math.max(1,line*.33);
-    el('warning').textContent = draft[field] && clipped ? 'Some text is clipped. Adjust the size, width or position.' : '';
+    el('warning').textContent = draft[field] && clipped ? t('Some text is clipped. Adjust the size, width or position.') : '';
   }
 
   function positions() {
@@ -240,7 +241,7 @@ export function editHeadings({ source, frame, field='title', icon, apply }) {
   function controls() {
     const style = getComputedStyle(nodes[field]);
     el('font').value = draft.headings[field]?.fontFamily || '';
-    if (frame.layout) el('font').options[0].text = 'Layout font';
+    if (frame.layout) el('font').options[0].text = t('Layout font');
     el('size').value = Math.round(parseFloat(style.fontSize));
     el('bold').setAttribute('aria-pressed', Number(style.fontWeight)>=600);
     el('italic').setAttribute('aria-pressed', style.fontStyle==='italic');
@@ -254,7 +255,7 @@ export function editHeadings({ source, frame, field='title', icon, apply }) {
   function choose(key) {
     field = key;
     for (const button of buttons) button.setAttribute('aria-pressed',button.dataset.hdField===field);
-    el('current').textContent = names[field];
+    el('current').textContent = t(names[field]);
     text.maxLength = field === 'subtitle' ? 500 : 160;
     text.value = draft[field];
     update();

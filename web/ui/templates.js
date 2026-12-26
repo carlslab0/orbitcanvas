@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { bloom } from './bloom.js';
 import { firstFlight } from '../story/flightpath.js';
 import { backdropFill, createBlankDeck, makeId, newConnection, newEffect, newFrame, newItem, newSection, newStop } from '../core/model.js';
@@ -476,9 +477,9 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
   function header(title, back) {
     const row = document.createElement('div');
     row.className = 'tpl-heading';
-    row.innerHTML = `${back ? `<button id="template-back" aria-label="All templates">${icon('arrow-left')}</button>` : ''}
+    row.innerHTML = `${back ? `<button id="template-back" aria-label="${t('All templates')}">${icon('arrow-left')}</button>` : ''}
       <h2 id="template-title"></h2>
-      <button id="template-close" aria-label="Close templates">${icon('close')}</button>`;
+      <button id="template-close" aria-label="${t('Close templates')}">${icon('close')}</button>`;
     dialog.append(row);
     find('template-title').textContent = title;
     find('template-close').onclick = () => dialog.close();
@@ -495,11 +496,11 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
       dialog.close();
       if (result !== false) {
         if (designs[index].recipe === coastlines) startDrawing();
-        notify('Created ' + deck.title);
+        notify((t('Created') + ' ') + deck.title);
       }
     } catch (error) {
       dialog.close();
-      notify('Could not create this deck. ' + error.message);
+      notify((t('Could not create this deck.') + ' ') + error.message);
     } finally {
       busy = false;
       dialog.removeAttribute('aria-busy');
@@ -508,10 +509,10 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
 
   function gallery(focusIndex = 0) {
     reset();
-    header('Choose a template');
+    header(t('Choose a template'));
     const intro = document.createElement('p');
     intro.className = 'tpl-intro';
-    intro.textContent = 'Preview a story path, then customize the text, artwork and camera moves.';
+    intro.textContent = t('Preview a story path, then customize the text, artwork and camera moves.');
     const grid = document.createElement('div');
     grid.className = 'tpl-grid';
     dialog.append(intro, grid);
@@ -521,18 +522,18 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
       card.className = 'tpl-card';
       card.innerHTML = `<button class="tpl-preview" data-preview-template="${i}">
           <span class="tpl-screen"></span>
-          <span class="tpl-hover">${icon('play')} Preview</span>
+          <span class="tpl-hover">${icon('play')} ${t('Preview')}</span>
         </button>
         <div class="tpl-caption"><div><h3></h3><span></span></div>
-          <button class="tpl-use" data-use-template="${i}">Use</button>
+          <button class="tpl-use" data-use-template="${i}">${t('Use')}</button>
         </div>`;
       const button = card.querySelector('.tpl-preview');
-      button.setAttribute('aria-label', 'Preview ' + deck.title);
+      button.setAttribute('aria-label', (t('Preview') + ' ') + deck.title);
       button.onclick = () => tour(i, deck);
       card.querySelector('h3').textContent = deck.title;
-      card.querySelector('.tpl-caption span').textContent = category + ' · ' + storySteps(deck).length + ' stops';
+      card.querySelector('.tpl-caption span').textContent = t(category) + ' · ' + t('{0} stops', storySteps(deck).length);
       const use = card.querySelector('.tpl-use');
-      use.setAttribute('aria-label', 'Use ' + deck.title);
+      use.setAttribute('aria-label', (t('Use') + ' ') + deck.title);
       use.onclick = () => create(i);
       grid.append(card);
       previews.push(preview(card.querySelector('.tpl-screen'), deck, itemMarkup, renderConnections));
@@ -554,14 +555,14 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
     content.className = 'tpl-detail';
     content.innerHTML = `<div class="tpl-screen"></div>
       <div class="tpl-transport">
-        <button id="template-prev" aria-label="Previous stop">${icon('arrow-left')}</button>
+        <button id="template-prev" aria-label="${t('Previous stop')}">${icon('arrow-left')}</button>
         <div id="template-position" aria-live="polite"></div>
-        <button id="template-next" aria-label="Next stop">${icon('arrow-right')}</button>
+        <button id="template-next" aria-label="${t('Next stop')}">${icon('arrow-right')}</button>
       </div>
       <div class="tpl-footer">
-        <p></p><button id="template-use" class="tpl-use">Use this template ${icon('arrow-right')}</button>
+        <p></p><button id="template-use" class="tpl-use">${t('Use this template')} ${icon('arrow-right')}</button>
       </div>`;
-    content.querySelector('p').textContent = designs[i].description;
+    content.querySelector('p').textContent = t(designs[i].description);
     dialog.append(content);
     const player = preview(content.querySelector('.tpl-screen'), deck, itemMarkup, renderConnections);
     previews.push(player);
@@ -580,16 +581,16 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
       screen.style.background = deck.frames[0].items[0].color;
       const instruction = document.createElement('p');
       instruction.className = 'tpl-map-instruction';
-      instruction.textContent = 'Choose a destination to zoom in. Return to the map to try another.';
+      instruction.textContent = t('Choose a destination to zoom in. Return to the map to try another.');
       screen.before(instruction);
-      content.querySelector('.tpl-footer p').textContent = 'This preview leaves your deck untouched.';
+      content.querySelector('.tpl-footer p').textContent = t('This preview leaves your deck untouched.');
       const percent = n => n * 100 + '%';
       for (const [index, step] of steps.entries()) {
         if (step.target.type === 'canvas') continue;
         const rect = viewForStop(deck, step).rect;
         const button = document.createElement('button');
         button.className = 'tpl-hotspot';
-        button.setAttribute('aria-label', 'Zoom to ' + step.title);
+        button.setAttribute('aria-label', (t('Zoom to') + ' ') + step.title);
         Object.assign(button.style, {
           left: percent((rect.x - bounds.x) / bounds.w),
           top: percent((rect.y - bounds.y) / bounds.h),
@@ -606,7 +607,7 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
       }
       backToMap = document.createElement('button');
       backToMap.id = 'template-map';
-      backToMap.innerHTML = icon('map') + ' Return to map';
+      backToMap.innerHTML = icon('map') + (' ' + t('Return to map'));
       backToMap.onclick = () => {
         navigate((origin?.cursor ?? 0) - cursor);
         (origin?.button ?? hotspots[0]).focus({ preventScroll: true });

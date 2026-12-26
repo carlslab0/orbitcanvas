@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { cloudModels, CLOUD_MODEL_ID, CLOUD_LIMIT, routerBase } from './ai-cloud.js';
 import { validateCustom } from './ai-custom.js';
 
@@ -52,14 +53,14 @@ export function setupProviders(el, dialog, refresh, error) {
   let controller;
   function showPrice() {
     const found = catalogue?.find(item => item.id === field.value.trim());
-    el('price').textContent = found ? found.price : 'Enter a model ID or browse the public list. Only text models that allow private routing can respond.';
+    el('price').textContent = found ? found.price : t('Enter a model ID or browse the public list. Only text models that allow private routing can respond.');
   }
   field.oninput = () => { error(''); showPrice(); };
   function hideList() {
     controller?.abort();
     controller = null;
     browse.setAttribute('aria-expanded','false');
-    browse.textContent = 'Browse models';
+    browse.textContent = t('Browse models');
     el('catalogue').hidden = true;
     el('model-list').replaceChildren();
   }
@@ -67,8 +68,8 @@ export function setupProviders(el, dialog, refresh, error) {
     const q = el('search').value.toLowerCase().trim();
     const matches = (catalogue || []).filter(item => (item.name + ' ' + item.id).toLowerCase().includes(q));
     const status = el('model-status');
-    status.textContent = matches.length > 40 ? 'Showing 40 of ' + matches.length + '. Type to narrow the list.' :
-      matches.length ? matches.length + ' matching models' : 'No matches. Try a different name or paste the ID above.';
+    status.textContent = matches.length > 40 ? (t('Showing 40 of') + ' ') + matches.length + t('. Type to narrow the list.') :
+      matches.length ? matches.length + (' ' + t('matching models')) : t('No matches. Try a different name or paste the ID above.');
     el('model-list').replaceChildren(...matches.slice(0,40).map(item => {
       const row = document.createElement('button');
       const detail = document.createElement('small');
@@ -88,11 +89,11 @@ export function setupProviders(el, dialog, refresh, error) {
     if (!el('catalogue').hidden) return hideList();
     const job = controller = new AbortController();
     browse.setAttribute('aria-expanded','true');
-    browse.textContent = 'Close list';
+    browse.textContent = t('Close list');
     el('catalogue').hidden = false;
     el('search').value = '';
     el('search').disabled = true;
-    el('model-status').textContent = 'Loading model names from OpenRouter…';
+    el('model-status').textContent = t('Loading model names from OpenRouter…');
     try {
       const items = catalogue || await cloudModels({signal:job.signal});
       if (job.signal.aborted) return;
@@ -102,7 +103,7 @@ export function setupProviders(el, dialog, refresh, error) {
       el('search').disabled = false;
       el('search').focus();
     } catch {
-      if (!job.signal.aborted) el('model-status').textContent = 'Model list unavailable. Enter an ID above or close and retry.';
+      if (!job.signal.aborted) el('model-status').textContent = t('Model list unavailable. Enter an ID above or close and retry.');
     }
   };
   el('search').oninput = showList;
@@ -115,12 +116,12 @@ export function setupProviders(el, dialog, refresh, error) {
     key.required = router || endpoint?.hostname === 'api.openai.com';
     el('key-hint').textContent = key.required ? '(required)' : '(optional)';
     if (router) {
-      el('trust').textContent = 'Use a restricted key. Orbit keeps it in this tab only. When you generate, OpenRouter receives your key and routes your prompt to the model provider. ' +
-        'Your key’s limits apply. Orbit’s $' + CLOUD_LIMIT + ' cap and one-hour expiry do not apply.';
+      el('trust').textContent = (t('Use a restricted key. Orbit keeps it in this tab only. When you generate, OpenRouter receives your key and routes your prompt to the model provider.') + ' ') +
+        t('Your key’s limits apply. Orbit’s $') + CLOUD_LIMIT + (' ' + t('cap and one-hour expiry do not apply.'));
       return;
     }
-    el('trust').textContent = 'Use a temporary, restricted key on a trusted copy of Orbit. ' +
-      (endpoint ? 'Only ' + endpoint.origin + ' will receive your key and prompt when you generate.' : 'Enter a trusted endpoint. Use HTTPS or a local server.');
+    el('trust').textContent = (t('Use a temporary, restricted key on a trusted copy of Orbit.') + ' ') +
+      (endpoint ? (t('Only') + ' ') + endpoint.origin + (' ' + t('will receive your key and prompt when you generate.')) : t('Enter a trusted endpoint. Use HTTPS or a local server.'));
   }
   function reset() {
     const preset = presets[service.value];
@@ -134,8 +135,8 @@ export function setupProviders(el, dialog, refresh, error) {
     el('configured').hidden = !connection;
     el('custom-form').hidden = !!connection;
     el('host').textContent = connection?.baseURL || '';
-    el('remote-model').textContent = connection ? connection.model + ' · This tab only' +
-      (connection.baseURL === routerBase ? ' · Your key’s limits apply' : '') : '';
+    el('remote-model').textContent = connection ? connection.model + (' ' + t('· This tab only')) +
+      (connection.baseURL === routerBase ? (' ' + t('· Your key’s limits apply')) : '') : '';
   }
   reset();
   update();
@@ -175,7 +176,7 @@ export function setupProviders(el, dialog, refresh, error) {
     },
     model() {
       const model = field.value.trim();
-      if (!model || /\s/.test(model)) throw Error('Enter an OpenRouter model ID or choose one from the list.');
+      if (!model || /\s/.test(model)) throw Error(t('Enter an OpenRouter model ID or choose one from the list.'));
       return selected = model;
     },
   };

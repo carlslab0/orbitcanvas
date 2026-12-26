@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { storySteps } from '../core/story.js';
 
 // Commands reuse the current editor actions so host, portable and shared
@@ -56,20 +57,20 @@ export function openFinder({ deck, icon, insert, visit, title, labels }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog';
   dialog.id = 'finder';
-  dialog.setAttribute('aria-label','Find tools and content');
+  dialog.setAttribute('aria-label',t('Find tools and content'));
   dialog.innerHTML = `
     <div class="editor-search-input">${icon('search')}
       <input id="editor-search-query" type="text" autocomplete="off" spellcheck="false" autofocus
-        placeholder="Find tools and content" aria-label="Find tools and content"
+        placeholder="${t('Find tools and content')}" aria-label="${t('Find tools and content')}"
         role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="editor-search-list" aria-expanded="true">
-      <button class="icon-button" aria-label="Close">${icon('close')}</button>
+      <button class="icon-button" aria-label="${t('Close')}">${icon('close')}</button>
     </div>
-    <div class="editor-search-filters" role="group" aria-label="Search in">
-      <button aria-pressed="true">All</button><button aria-pressed="false">Tools</button><button aria-pressed="false">This deck</button>
+    <div class="editor-search-filters" role="group" aria-label="${t('Search in')}">
+      <button aria-pressed="true">${t('All')}</button><button aria-pressed="false">${t('Tools')}</button><button aria-pressed="false">${t('This deck')}</button>
       <span role="status" id="editor-search-count"></span>
     </div>
-    <div id="editor-search-list" role="listbox" aria-label="Results"></div>
-    <div class="editor-search-footer">↑ ↓ to browse · Enter to choose · Esc to close</div>`;
+    <div id="editor-search-list" role="listbox" aria-label="${t('Results')}"></div>
+    <div class="editor-search-footer">${t('↑ ↓ to browse · Enter to choose · Esc to close')}</div>`;
   const entries = [];
   function add(name, group, symbol, hint, run, keywords='', key='') {
     const value = name.trim() || group;
@@ -79,13 +80,13 @@ export function openFinder({ deck, icon, insert, visit, title, labels }) {
   for (const [id,name,symbol,keywords,key] of commands) {
     const direct = id==='circle' || id==='line';
     if (!available(direct ? 'add-shape' : id)) continue;
-    add(name,'Tool',symbol,'',()=>direct ? insert(id) : byId(id)?.click(),keywords,key);
+    add(t(name),t('Tool'),symbol,'',()=>direct ? insert(id) : byId(id)?.click(),name+' '+keywords,key);
   }
   for (const frame of deck.frames) {
-    const name = frame.free ? 'Free canvas' : (frame.title || 'Untitled frame');
-    if (!frame.free) add(name,'Frame','frame',frame.subtitle || frame.eyebrow || '',()=>visit({frame}),frame.eyebrow || '');
+    const name = frame.free ? t('Free canvas') : (frame.title || t('Untitled frame'));
+    if (!frame.free) add(name,t('Frame'),'frame',frame.subtitle || frame.eyebrow || '',()=>visit({frame}),frame.eyebrow || '');
     for (const item of frame.items) {
-      const type = labels[item.type] || 'Object';
+      const type = t(labels[item.type]) || t('Object');
       const hint = item.layerName && item.text ? name+' · '+item.layerName : name;
       add(item.text || item.layerName || type, type, item.type==='text' ? 'text' : 'layers',
         hint,()=>visit({frame,item}));
@@ -93,7 +94,7 @@ export function openFinder({ deck, icon, insert, visit, title, labels }) {
   }
   storySteps(deck).forEach((stop,i)=>{
     const label = title(stop);
-    add(label,'Stop','route','Stop '+(i+1),()=>visit({stop}));
+    add(label,t('Stop'),'route',(t('Stop') + ' ')+(i+1),()=>visit({stop}));
   });
 
   document.body.append(dialog);
@@ -113,7 +114,7 @@ export function openFinder({ deck, icon, insert, visit, title, labels }) {
       row.innerHTML = icon(result.symbol) + '<span><strong></strong><small></small></span><kbd></kbd>';
       row.querySelector('strong').textContent = result.name.slice(0,200);
       row.querySelector('small').textContent = result.hint.slice(0,120);
-      row.querySelector('kbd').textContent = result.key || (result.group==='Tool'?'':result.group);
+      row.querySelector('kbd').textContent = result.key || (result.group===t('Tool')?'':result.group);
       fragment.append(row);
     }
     list.append(fragment);
@@ -131,7 +132,7 @@ export function openFinder({ deck, icon, insert, visit, title, labels }) {
   function render() {
     const query = fold(input.value.trim());
     const words = query.split(/\s+/u);
-    results = entries.filter(entry => (!filter || (entry.group==='Tool')===(filter===1)) &&
+    results = entries.filter(entry => (!filter || (entry.group===t('Tool'))===(filter===1)) &&
       words.every(word=>entry.words.includes(word)));
     if (query) {
       const rank = entry => entry.start===query ? 0 : entry.start.startsWith(query) ? 1 :
@@ -140,7 +141,7 @@ export function openFinder({ deck, icon, insert, visit, title, labels }) {
     }
     shown = 0;
     list.replaceChildren();
-    byId('editor-search-count').textContent = results.length + (results.length===1 ? ' result' : ' results');
+    byId('editor-search-count').textContent = t(results.length === 1 ? '{0} result' : '{0} results', results.length);
     input.removeAttribute('aria-activedescendant');
     if (results.length) {
       showMore();
@@ -148,7 +149,7 @@ export function openFinder({ deck, icon, insert, visit, title, labels }) {
       select(0,false);
     } else {
       const help = document.createElement('p');
-      help.textContent = 'No results. Try a tool, a frame title or a word on the canvas.';
+      help.textContent = t('No results. Try a tool, a frame title or a word on the canvas.');
       list.append(help);
     }
   }

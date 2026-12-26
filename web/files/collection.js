@@ -1,3 +1,4 @@
+import { bindMarkup, t } from '../i18n/index.js';
 import { createBlankDeck, makeId, newFrame, parseDeck } from '../core/model.js';
 import { duplicateItems } from '../canvas/creative.js';
 import { boundsForFrames } from '../core/story.js';
@@ -11,7 +12,7 @@ function openStore() {
       opening.result.createObjectStore('entries', { keyPath: 'id' });
       opening.result.createObjectStore('designs');
     };
-    opening.onerror = opening.onblocked = () => reject(new Error('Collection storage unavailable.'));
+    opening.onerror = opening.onblocked = () => reject(new Error(t('Collection storage unavailable.')));
     opening.onsuccess = () => {
       const db = opening.result;
       db.onversionchange = () => db.close();
@@ -47,8 +48,8 @@ function databaseAction(db, action, entry, payload) {
       };
     }
     tx.oncomplete = () => resolve(request?.result);
-    tx.onabort = () => reject(conflict ? new Error('This design changed in another tab. Reopen My collection.')
-      : tx.error || new Error('Could not update My collection.'));
+    tx.onabort = () => reject(conflict ? new Error(t('This design changed in another tab. Reopen My collection.'))
+      : tx.error || new Error(t('Could not update My collection.')));
   });
 }
 
@@ -65,7 +66,7 @@ function temporaryStore() {
 
 function checkPictures(items) {
   if (items.some(item => item.type === 'image' && item.src && !/^data:image\//i.test(item.src))) {
-    throw new Error('This design includes a linked picture. Insert the picture from a local file before saving.');
+    throw new Error(t('This design includes a linked picture. Insert the picture from a local file before saving.'));
   }
 }
 
@@ -90,9 +91,9 @@ function cloneDesign(layer, items, layout) {
 }
 
 function readDesign(payload) {
-  if (!payload) throw new Error('This design is no longer available. Reopen My collection.');
+  if (!payload) throw new Error(t('This design is no longer available. Reopen My collection.'));
   const frame = parseDeck(payload).frames[0];
-  if (!frame) throw new Error('This design is empty.');
+  if (!frame) throw new Error(t('This design is empty.'));
   checkPictures(frame.items);
   return frame;
 }
@@ -146,6 +147,7 @@ function createDialog() {
     <p id="collection-message" role="status"></p>
     <p id="collection-storage">Saved in this browser. Story stops, links and presenter notes stay with the original deck.</p>`;
   document.body.append(dialog);
+  bindMarkup(dialog, { live: true });
   return dialog;
 }
 
@@ -201,14 +203,14 @@ export function setupCollection({ getFrame, selection, notify, itemMarkup, artMa
           store = (...args) => databaseAction(db, ...args);
         } catch {
           store = temporaryStore();
-          el('storage').textContent = 'Browser storage unavailable. Your temporary collection lasts only for this tab.';
+          el('storage').textContent = t('Browser storage unavailable. Your temporary collection lasts only for this tab.');
           el('storage').className = 'collection-error';
         }
       }
       await task();
     } catch (error) {
-      message(error.name === 'QuotaExceededError' ? 'Browser storage is full. Free up some space before saving.'
-        : error.message || 'This design could not be saved.', true);
+      message(error.name === 'QuotaExceededError' ? t('Browser storage is full. Free up some space before saving.')
+        : error.message || t('This design could not be saved.'), true);
     } finally {
       busy = false;
       dialog.removeAttribute('aria-busy');
@@ -237,12 +239,12 @@ export function setupCollection({ getFrame, selection, notify, itemMarkup, artMa
       const label = document.createElement('strong');
       label.textContent = row.name;
       const meta = document.createElement('small');
-      meta.textContent = row.layout ? 'Frame layout' : row.count === 1 ? 'One object' : row.count + ' objects';
+      meta.textContent = row.layout ? t('Frame layout') : row.count === 1 ? t('One object') : row.count + ' objects';
       button.append(label, meta);
       button.onclick = () => run(() => show(row));
       return button;
     }));
-    if (!filtered.length) list.textContent = query ? 'No matching designs.' : 'Your saved designs will appear here.';
+    if (!filtered.length) list.textContent = query ? t('No matching designs.') : t('Your saved designs will appear here.');
     return filtered;
   }
 
@@ -255,7 +257,7 @@ export function setupCollection({ getFrame, selection, notify, itemMarkup, artMa
     el('name-label').hidden = removing;
     name.disabled = removing;
     el('question').hidden = !removing;
-    el('confirm').textContent = removing ? 'Delete design' : action === 'add' ? 'Save design' : 'Save name';
+    el('confirm').textContent = removing ? 'Delete design' : action === 'add' ? t('Save design') : t('Save name');
     el('confirm').classList.toggle('collection-danger', removing);
     el('save').disabled = !!action || !source();
     search.disabled = !!action;
@@ -282,16 +284,16 @@ export function setupCollection({ getFrame, selection, notify, itemMarkup, artMa
     }
     if (!row) {
       const finding = !!search.value.trim();
-      el('empty-title').textContent = finding ? 'Try another name' : rows.length ? 'Choose a saved design' : 'Keep a design for next time';
-      el('empty-help').textContent = finding ? 'Clear the search to see your full collection.'
-        : rows.length ? 'Select a design to preview it or add a copy to this deck.'
-          : 'Select a frame or a few objects on your canvas and choose Save to collection. Reuse them in any local deck.';
+      el('empty-title').textContent = finding ? t('Try another name') : rows.length ? t('Choose a saved design') : t('Keep a design for next time');
+      el('empty-help').textContent = finding ? t('Clear the search to see your full collection.')
+        : rows.length ? t('Select a design to preview it or add a copy to this deck.')
+          : t('Select a frame or a few objects on your canvas and choose Save to collection. Reuse them in any local deck.');
       return;
     }
     el('heading').textContent = row.name;
-    el('description').textContent = (row.layout ? 'Frame layout' : 'Selection') +
+    el('description').textContent = (row.layout ? t('Frame layout') : t('Selection')) +
       (row.count ? ' · ' + row.count + (row.count === 1 ? ' object' : ' objects') : '');
-    el('use').textContent = row.layout ? 'Insert frame' : 'Insert selection';
+    el('use').textContent = row.layout ? t('Insert frame') : t('Insert selection');
     el('use').disabled = true;
     el('rename').disabled = el('delete').disabled = true;
     try {
@@ -317,11 +319,11 @@ export function setupCollection({ getFrame, selection, notify, itemMarkup, artMa
 
   function beginSave(kind) {
     const current = source(kind);
-    if (!current) throw new Error('First select a frame or objects on the canvas.');
+    if (!current) throw new Error(t('First select a frame or objects on the canvas.'));
     const { frame, items, layout } = current;
     const design = cloneDesign(frame, items, layout);
     const label = (layout && frame.title.trim()) || items.find(item => item.id.startsWith('plot-title-'))?.text.trim() ||
-      items.find(item => item.type === 'text')?.text.trim() || (layout ? 'My frame' : 'My selection');
+      items.find(item => item.type === 'text')?.text.trim() || (layout ? t('My frame') : t('My selection'));
     return show({ name: label.slice(0, 80), layout, count: items.length }, design);
   }
 
@@ -333,7 +335,7 @@ export function setupCollection({ getFrame, selection, notify, itemMarkup, artMa
     list.replaceChildren();
     dialog.showModal();
     const current = source(kind);
-    el('save').textContent = current?.layout ? '+ Save frame' : '+ Save selection';
+    el('save').textContent = current?.layout ? t('+ Save frame') : t('+ Save selection');
     run(async () => {
       if (!saving) return reload();
       // Saving a new item should not require loading any earlier designs.
@@ -356,18 +358,18 @@ export function setupCollection({ getFrame, selection, notify, itemMarkup, artMa
     event.preventDefault();
     run(async () => {
       const label = name.value.trim();
-      if (!label && pending !== 'delete') throw new Error('Give the design a name.');
+      if (!label && pending !== 'delete') throw new Error(t('Give the design a name.'));
       if (pending === 'add') {
         const entry = { ...selected, name: label, created: Date.now(), revision: 1, id: makeId('design') };
         const payload = JSON.stringify({ ...createBlankDeck(), frames: [layer] });
         await store('add', entry, payload);
         await reload(entry.id);
-        message('Saved to My collection.');
+        message(t('Saved to My collection.'));
       } else {
         const removing = pending === 'delete';
         await store(pending, selected, label);
         await reload(selected.id);
-        message(removing ? 'Saved design deleted.' : 'Design renamed.');
+        message(removing ? t('Saved design deleted.') : t('Design renamed.'));
       }
     });
   };
@@ -388,7 +390,7 @@ export function setupCollection({ getFrame, selection, notify, itemMarkup, artMa
     const ok = selected.layout ? await insertLayout(fresh) : await insertItems(fresh.items);
     if (ok === false) return;
     dialog.close();
-    notify('Inserted ' + selected.name);
+    notify((t('Inserted') + ' ') + selected.name);
   });
   dialog.oncancel = event => {
     if (busy || pending) event.preventDefault();

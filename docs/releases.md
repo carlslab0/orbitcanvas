@@ -1,3 +1,14 @@
+# Orbit 0.40.0 · English and German
+
+[Quick start](start.md) · [Add a language](development.md#add-a-language) · [All guides](README.md)
+
+- Orbit follows the browser’s preferred languages on first use. German regional variants such as `de-AT` and `de-CH` use German. English is the fallback.
+- **File → Language** or **Datei → Sprache** switches the editor in place. The preference is local to this browser. Choose **System** to follow the browser again.
+- Search for tools in either language in the German interface. New AI drafts start with the interface language when supported. Choose a different output language in Orbit AI.
+- The standalone editor includes both languages, German quick help and the full English reference. The offline HTML presentation carries its playback labels with it. Existing slide text, speaker notes and titles keep their original wording.
+
+Project format 8 is unchanged. For an offline upgrade, save a `.orbit` copy in the previous editor, then import it in the new file. When updating a hosted copy, close all open Orbit tabs before reopening.
+
 # Orbit 0.39.0 · Repository refresh
 
 [Quick start](start.md) · [All guides](README.md) · [Development](development.md)

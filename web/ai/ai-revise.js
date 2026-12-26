@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { collectFields, applyFields } from './ai-fields.js';
 import { revisionBatches, readRevision } from './ai-revision-plan.js';
 import { localRevision } from './ai-local-revision.js';
@@ -30,16 +31,16 @@ export function setupRevision(el, {deck, checkProject, refresh}) {
     const fields = inputs.filter(({box}) => box.checked).map(({field}) => field);
     try {
       batches = revisionBatches(fields,spec);
-      if (!fields.length) problem = 'Include at least one field to continue.';
+      if (!fields.length) problem = t('Include at least one field to continue.');
     } catch (reason) { problem = reason.message; batches = []; }
     const count = batches.length;
     const notes = fields.filter(f => f.kind === 'notes').length;
     el('request-count').textContent = fields.length + ' of ' + inputs.length + ' fields · ' + count +
       (spec.manual ? (count === 1 ? ' prompt' : ' prompts') : (count === 1 ? ' request' : ' requests'));
-    el('toggle-fields').textContent = fields.length ? 'Deselect all' : 'Select all';
-    el('confirm-hint').textContent = problem || ((notes ? 'Includes ' + notes + ' private speaker note' + (notes===1?'':'s') + '. ' : '') +
-      (spec.manual ? 'You choose when to copy each prompt. ' : spec.compact ? 'Processing stays on your device. ' :
-        'Each request may use credits. ') + 'Review the results before anything changes.');
+    el('toggle-fields').textContent = fields.length ? t('Deselect all') : t('Select all');
+    el('confirm-hint').textContent = problem || ((notes ? (t('Includes') + ' ') + t(notes === 1 ? '{0} private speaker note' : '{0} private speaker notes', notes) + '. ' : '') +
+      (spec.manual ? (t('You choose when to copy each prompt.') + ' ') : spec.compact ? (t('Processing stays on your device.') + ' ') :
+        (t('Each request may use credits.') + ' ')) + t('Review the results before anything changes.'));
     cursor = 0;
     skipped = 0;
     responses = new Map();
@@ -53,11 +54,11 @@ export function setupRevision(el, {deck, checkProject, refresh}) {
   function prepare(options) {
     checkProject();
     const fields = collectFields(deck,options);
-    if (!fields.length) throw Error('No editable wording in this selection. Include another frame or change the scope.');
+    if (!fields.length) throw Error(t('No editable wording in this selection. Include another frame or change the scope.'));
     spec = options;
-    el('where').textContent = options.manual ? 'Copy the checked text and instructions into ChatGPT yourself.' :
-      (options.compact ? 'Runs locally with ' : 'Send only the checked text and instructions to ') + options.destination + '.';
-    const action = {translate:'Translate to ' + options.target, improve:'Improve wording', shorten:'Shorten', custom:'Custom instructions'};
+    el('where').textContent = options.manual ? t('Copy the checked text and instructions into ChatGPT yourself.') :
+      (options.compact ? (t('Runs locally with') + ' ') : (t('Send only the checked text and instructions to') + ' ')) + options.destination + '.';
+    const action = {translate:(t('Translate to') + ' ') + options.target, improve:t('Improve wording'), shorten:'Shorten', custom:t('Custom instructions')};
     el('direction').textContent = [action[options.action],options.text].filter(Boolean).join(' · ');
     // Keep exclusions when retrying, including when switching models.
     inputs = fields.map(field => {
@@ -83,7 +84,7 @@ export function setupRevision(el, {deck, checkProject, refresh}) {
     const latest = collectFields(deck,spec);
     if (inputs.some(({field,box},i) => box.checked &&
         (field.ref !== latest[i]?.ref || field.text !== latest[i]?.text)))
-      throw Error('The deck changed. Go back and check the text again.');
+      throw Error(t('The deck changed. Go back and check the text again.'));
   }
   function addResult() {
     const fields = batches.flatMap(batch=>batch.fields);
@@ -131,14 +132,14 @@ export function setupRevision(el, {deck, checkProject, refresh}) {
     const task = batches[cursor];
     el('clipboard').value = task.prompt;
     el('paste').value = '';
-    el('handoff').querySelector('h3').textContent = 'ChatGPT · Prompt ' + (cursor+1) + ' of ' + batches.length;
+    el('handoff').querySelector('h3').textContent = (t('ChatGPT · Prompt') + ' ') + (cursor+1) + ' of ' + batches.length;
   }
   function apply(edits,fresh) {
     checkProject();
-    if (!edits.size) throw Error('Select at least one change.');
+    if (!edits.size) throw Error(t('Select at least one change.'));
     const next = applyFields(deck,active.fields,edits);
     if (fresh && next.title === deck.title) {
-      const suffix = ' · ' + (active.options.action === 'translate' ? active.options.target : 'Revised');
+      const suffix = ' · ' + (active.options.action === 'translate' ? active.options.target : t('Revised'));
       next.title = next.title.slice(0,160-suffix.length).trimEnd() + suffix;
     }
     return next;

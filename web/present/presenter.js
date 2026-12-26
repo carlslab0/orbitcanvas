@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 // The reader embeds these functions as source. Keep their dependencies local.
 export function mapPresenterPoint(stage, point, toWorld = true) {
   if (!Number.isFinite(point?.x) || !Number.isFinite(point?.y)) return null;
@@ -23,10 +24,10 @@ export function presenterInkConfig() {
     keepStrokes: 24,
     keepPoints: 128,
     colors: [
-      { id: 'gold', name: 'Gold', value: '#ffd36e' },
-      { id: 'coral', name: 'Coral', value: '#ff7899' },
-      { id: 'mint', name: 'Mint', value: '#72efd7' },
-      { id: 'white', name: 'White', value: '#ffffff' },
+      { id: 'gold', name: t('Gold'), value: '#ffd36e' },
+      { id: 'coral', name: t('Coral'), value: '#ff7899' },
+      { id: 'mint', name: t('Mint'), value: '#72efd7' },
+      { id: 'white', name: t('White'), value: '#ffffff' },
     ],
   };
 }
@@ -135,36 +136,36 @@ export function setupPresenterTools(stage, onChange) {
     show: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m9 9 5 3-5 3z"/>',
   };
   const icon = name => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + icons[name] + '</svg>';
-  const labels = { laser: 'Laser pointer', spotlight: 'Spotlight', pen: 'Pen', blank: 'Blank screen' };
+  const labels = { laser: t('Laser pointer'), spotlight: t('Spotlight'), pen: t('Pen'), blank: t('Blank screen') };
   const keys = { laser: 'L', spotlight: 'S', pen: 'P', blank: 'B' };
   const ink = presenterInkConfig();
   const wrapper = document.createElement('div');
   wrapper.className = 'presenter-highlights';
   wrapper.innerHTML = `
-    <button class="presenter-highlights-toggle" type="button" aria-label="Presentation highlights"
-      aria-expanded="false" aria-controls="presenter-highlights-panel" title="Presentation highlights">${icon('tools')}</button>
-    <div id="presenter-highlights-panel" class="presenter-highlights-panel" role="group" aria-label="Presentation highlights" hidden>
+    <button class="presenter-highlights-toggle" type="button" aria-label="${t('Presentation highlights')}"
+      aria-expanded="false" aria-controls="presenter-highlights-panel" title="${t('Presentation highlights')}">${icon('tools')}</button>
+    <div id="presenter-highlights-panel" class="presenter-highlights-panel" role="group" aria-label="${t('Presentation highlights')}" hidden>
       <div class="presenter-highlights-title">
-        <span aria-hidden="true">Highlights</span>
-        <button type="button" class="presenter-highlights-dismiss" aria-label="Close highlights" aria-keyshortcuts="Escape" title="Close highlights (Esc)">
+        <span aria-hidden="true">${t('Highlights')}</span>
+        <button type="button" class="presenter-highlights-dismiss" aria-label="${t('Close highlights')}" aria-keyshortcuts="Escape" title="${t('Close highlights (Esc)')}">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M5 15 15 5"/></svg>
         </button>
       </div>
       ${Object.keys(labels).map(mode => `<button type="button" data-highlight-mode="${mode}"
         aria-pressed="false" aria-keyshortcuts="${keys[mode]}">${icon(mode)}<span>${labels[mode]}</span><kbd aria-hidden="true">${keys[mode]}</kbd></button>`).join('')}
       <div class="presenter-ink-options" hidden>
-        <div class="presenter-ink-colors" role="group" aria-label="Ink color">
+        <div class="presenter-ink-colors" role="group" aria-label="${t('Ink color')}">
           ${ink.colors.map((color, i) => `<button type="button" class="presenter-ink-swatch"
             data-ink-color="${color.id}" style="--ink-swatch:${color.value}" aria-pressed="${i === 0}"
             aria-label="${color.name} ink" title="${color.name} ink"><span class="presenter-ink-dot" aria-hidden="true"></span>${color.name}</button>`).join('')}
         </div>
-        <button type="button" class="presenter-pencil" aria-pressed="false" title="Ignore finger marks while using a pen">Pencil only</button>
+        <button type="button" class="presenter-pencil" aria-pressed="false" title="${t('Ignore finger marks while using a pen')}">${t('Pencil only')}</button>
         <div class="presenter-ink-actions">
-          <button type="button" class="presenter-ink-undo" title="Undo stroke (Ctrl/Cmd+Z)" disabled>Undo stroke</button>
-          <button type="button" class="presenter-ink-clear" disabled>Clear ink</button>
+          <button type="button" class="presenter-ink-undo" title="${t('Undo stroke (Ctrl/Cmd+Z)')}" disabled>${t('Undo stroke')}</button>
+          <button type="button" class="presenter-ink-clear" disabled>${t('Clear ink')}</button>
         </div>
       </div>
-      <p class="presenter-highlights-hint">Move, drag, or use arrow keys to point.</p>
+      <p class="presenter-highlights-hint">${t('Move, drag, or use arrow keys to point.')}</p>
     </div>
     <span class="presenter-tool-status" role="status" aria-atomic="true"></span>`;
   const header = stage.querySelector('.presentation-header');
@@ -190,8 +191,8 @@ export function setupPresenterTools(stage, onChange) {
   restore.className = 'presenter-unblank';
   restore.type = 'button';
   restore.hidden = true;
-  restore.title = 'Show presentation (B)';
-  restore.innerHTML = icon('show') + '<span>Show presentation</span><kbd aria-hidden="true">B</kbd>';
+  restore.title = t('Show presentation (B)');
+  restore.innerHTML = icon('show') + '<span>' + t('Show presentation') + '</span><kbd aria-hidden="true">B</kbd>';
   stage.append(restore);
   stage.setAttribute('data-presenter-local', '');
   paintPresenterTools(stage, null);
@@ -232,18 +233,18 @@ export function setupPresenterTools(stage, onChange) {
       for (const button of buttons) {
         const name = button.dataset.highlightMode;
         button.setAttribute('aria-pressed', String(mode === name));
-        if (name === 'blank') button.querySelector('span').textContent = isBlank ? 'Show presentation' : labels.blank;
+        if (name === 'blank') button.querySelector('span').textContent = isBlank ? t('Show presentation') : labels.blank;
       }
       toggle.innerHTML = icon(mode || 'tools');
-      toggle.title = mode ? 'Presentation highlights · ' + labels[mode] : 'Presentation highlights';
+      toggle.title = mode ? (t('Presentation highlights ·') + ' ') + labels[mode] : t('Presentation highlights');
       restore.hidden = !isBlank;
       options.hidden = mode !== 'pen';
-      hint.textContent = mode === 'pen' ? 'Ink clears when you change stops or leave Pen.'
-        : 'Move, drag, or use arrow keys to point.';
-      status.textContent = isBlank ? 'Screen blanked. Press B to show the presentation.'
-        : mode === 'pen' ? 'Pen on. Draw on the slide or press Escape to stop.'
+      hint.textContent = mode === 'pen' ? t('Ink clears when you change stops or leave Pen.')
+        : t('Move, drag, or use arrow keys to point.');
+      status.textContent = isBlank ? t('Screen blanked. Press B to show the presentation.')
+        : mode === 'pen' ? t('Pen on. Draw on the slide or press Escape to stop.')
         : mode ? labels[mode] + ' on. Use arrow keys to point or Escape to stop.'
-        : 'Presentation highlights off.';
+        : t('Presentation highlights off.');
       if (isBlank) restore.focus({ preventScroll: true });
       else if (wasRestoring) toggle.focus({ preventScroll: true });
     }
@@ -370,7 +371,7 @@ export function setupPresenterTools(stage, onChange) {
     else if (strokes.length) strokes = strokes.slice(0, -1);
     else return;
     publishInk();
-    status.textContent = 'Last ink stroke removed.';
+    status.textContent = t('Last ink stroke removed.');
   }
   function consume(event) {
     event.preventDefault();
@@ -412,7 +413,7 @@ export function setupPresenterTools(stage, onChange) {
     for (const button of swatches) button.setAttribute('aria-pressed', String(button === swatch));
   };
   undoInk.onclick = undoStroke;
-  clearInkButton.onclick = () => { clearInk(); status.textContent = 'Ink cleared.'; };
+  clearInkButton.onclick = () => { clearInk(); status.textContent = t('Ink cleared.'); };
   restore.onclick = () => reset();
   stage.addEventListener('click', event => {
     if (!panel.hidden && !wrapper.contains(event.target)) setOpen(false);

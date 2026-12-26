@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 // A tab-local playback bookmark. Never put presenter text, media or links in
 // storage. Only local library projects with a stable identity survive reload.
 import { timelineForStop } from '../core/animation.js';
@@ -68,9 +69,9 @@ export function locateBookmark(deck, record) {
       routeId: deck.activeRouteId, map: !!saved.map, changed: !!changed };
   }
   const position = locate(record);
-  const label = position.detail ? 'detail' : position.index < 0 ? 'overview' : 'stop ' + (position.index + 1);
+  const label = position.detail ? t('detail') : position.index < 0 ? t('overview') : t('stop {0}', position.index + 1);
   const history = record.history.map(locate);
-  const warning = position.changed ? 'Story changed' : history.some(h => h.changed) ? 'Return changed' : '';
-  return { ...position, history, label: (warning ? warning + ' · ' : '') + 'Resume ' + label +
-    (position.cursor ? ' · effect ' + position.cursor : '') };
+  const warning = position.changed ? t('Story changed') : history.some(h => h.changed) ? t('Return changed') : '';
+  return { ...position, history, label: (warning ? warning + ' · ' : '') + t('Resume {0}', label) +
+    (position.cursor ? ' ' + t('· effect {0}', position.cursor) : '') };
 }

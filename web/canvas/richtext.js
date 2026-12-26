@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 // Ranges use the same UTF-16 indices as textarea.selectionStart/selectionEnd.
 // Runs only add emphasis to the box style. No source HTML or user CSS is stored.
 const LIMIT = 256;
@@ -213,23 +214,23 @@ export function bindRichText({ item, input, mutate, notify, inline = false, onCa
   const panel = document.createElement('div');
   const prefix = inline ? 'inline' : 'rich';
   panel.className = inline ? 'rich-controls rich-inline' : 'rich-controls';
-  panel.innerHTML = `<span class="rich-caption">Select words above to format</span>
-    <div role="group" aria-label="Format selected text">
-      <button type="button" id="${prefix}-bold" title="Bold selection (Ctrl/⌘ + B)" aria-label="Bold selection">B</button>
-      <button type="button" id="${prefix}-italic" title="Italic selection (Ctrl/⌘ + I)" aria-label="Italic selection">I</button>
-      <button type="button" id="${prefix}-underline" title="Underline selection (Ctrl/⌘ + U)" aria-label="Underline selection">U</button>
-      <input id="${prefix}-color" type="color" aria-label="Selection color" title="Selection color">
-      <button type="button" id="${prefix}-clear" aria-label="Clear selection formatting" title="Clear selection formatting">
+  panel.innerHTML = `<span class="rich-caption">${t('Select words above to format')}</span>
+    <div role="group" aria-label="${t('Format selected text')}">
+      <button type="button" id="${prefix}-bold" title="${t('Bold selection (Ctrl/⌘ + B)')}" aria-label="${t('Bold selection')}">B</button>
+      <button type="button" id="${prefix}-italic" title="${t('Italic selection (Ctrl/⌘ + I)')}" aria-label="${t('Italic selection')}">I</button>
+      <button type="button" id="${prefix}-underline" title="${t('Underline selection (Ctrl/⌘ + U)')}" aria-label="${t('Underline selection')}">U</button>
+      <input id="${prefix}-color" type="color" aria-label="${t('Selection color')}" title="${t('Selection color')}">
+      <button type="button" id="${prefix}-clear" aria-label="${t('Clear selection formatting')}" title="${t('Clear selection formatting')}">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
           <path d="M3 5V3h14v2M10 3v12M7 15h5M3 17 17 3"/>
         </svg>
       </button>
     </div>
-    <div role="group" class="list-tools" aria-label="Format selected lines">
-      <button type="button" id="${prefix}-bullets" aria-label="Bulleted list" title="Bulleted list">• ≡</button>
-      <button type="button" id="${prefix}-numbers" aria-label="Numbered list" title="Numbered list">1. ≡</button>
-      <button type="button" id="${prefix}-outdent" aria-label="Decrease indent" title="Decrease indent">← ≡</button>
-      <button type="button" id="${prefix}-indent" aria-label="Increase indent" title="Increase indent">→ ≡</button>
+    <div role="group" class="list-tools" aria-label="${t('Format selected lines')}">
+      <button type="button" id="${prefix}-bullets" aria-label="${t('Bulleted list')}" title="${t('Bulleted list')}">• ≡</button>
+      <button type="button" id="${prefix}-numbers" aria-label="${t('Numbered list')}" title="${t('Numbered list')}">1. ≡</button>
+      <button type="button" id="${prefix}-outdent" aria-label="${t('Decrease indent')}" title="${t('Decrease indent')}">← ≡</button>
+      <button type="button" id="${prefix}-indent" aria-label="${t('Increase indent')}" title="${t('Increase indent')}">→ ≡</button>
     </div>`;
   const control = key => panel.querySelector('#' + prefix + '-' + key);
   const color = control('color');
@@ -284,7 +285,7 @@ export function bindRichText({ item, input, mutate, notify, inline = false, onCa
       const above = bounds.top - panel.offsetHeight - 10;
       panel.style.top = Math.max(y + 5, Math.min(bottom - panel.offsetHeight - 5,
         above > y + 6 ? above : bounds.bottom + 10)) + 'px';
-    } else panel.querySelector('.rich-caption').textContent = selected ? 'Format selected text' : 'Select words above to format';
+    } else panel.querySelector('.rich-caption').textContent = selected ? t('Format selected text') : t('Select words above to format');
     for (const key of marks) {
       control(key).disabled = !selected;
       control(key).setAttribute('aria-pressed', selectionState(runs, start, end, key));
@@ -309,7 +310,7 @@ export function bindRichText({ item, input, mutate, notify, inline = false, onCa
     const { start, end } = selection();
     if (start === end) return;
     const runs = format(draft.runs || [], start, end, key, color.value);
-    if (runs.length > LIMIT) return notify('Too many styles in one box. Try splitting the text.');
+    if (runs.length > LIMIT) return notify(t('Too many styles in one box. Try splitting the text.'));
     storeRuns(draft, runs);
     if (!inline) commit();
     else preview?.(draft);

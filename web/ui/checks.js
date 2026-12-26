@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { storySteps, viewForStop, visualBox } from '../core/story.js';
 import { objectsInStop } from '../core/animation.js';
 import { paintView, stageCamera } from '../present/playback.js';
@@ -21,7 +22,7 @@ export function checkPresentation(deck, world, title) {
     const view = viewForStop(deck, stop);
     const target = { stop, name: (i+1) + ' · ' + title(stop) };
     if (!view) {
-      groups[0].push({ ...target, problem:'Skipped stop', advice:'Choose a camera target that still exists.' });
+      groups[0].push({ ...target, problem:t('Skipped stop'), advice:t('Choose a camera target that still exists.') });
       return;
     }
     playable.add(stop.id);
@@ -32,24 +33,24 @@ export function checkPresentation(deck, world, title) {
       const neighbor = deck.frames.some(frame => !frame.free && frame.id !== stop.target.frameId &&
         frame.x * scale + x < 1280 && (frame.x + frame.w) * scale + x > 0 &&
         frame.y * scale + y < 720 && (frame.y + frame.h) * scale + y > 0);
-      if (neighbor) groups[1].push({ ...target, problem:'Neighboring frame visible', field:'stop-stage',
-        advice:'In a 16∶9 preview another frame is visible. Choose Clean to hide it or Context to keep it.' });
+      if (neighbor) groups[1].push({ ...target, problem:t('Neighboring frame visible'), field:'stop-stage',
+        advice:t('In a 16∶9 preview another frame is visible. Choose Clean to hide it or Context to keep it.') });
     }
     if (stop.target.type === 'wide' && view.frameIds.length < stop.target.frameIds.length) {
-      groups[1].push({ ...target, problem:'Incomplete zoom-out', advice:'Select the frames to include in this view again.' });
+      groups[1].push({ ...target, problem:t('Incomplete zoom-out'), advice:t('Select the frames to include in this view again.') });
     }
-    if (!view.frameIds.length) groups[1].push({ ...target, problem:'Empty view', advice:'Check where the camera lands.' });
+    if (!view.frameIds.length) groups[1].push({ ...target, problem:t('Empty view'), advice:t('Check where the camera lands.') });
     if (stop.effects.length) {
       const visible = new Set(objectsInStop(deck, stop).map(({item})=>item.id));
       if (stop.effects.some(effect => !visible.has(effect.itemId))) {
-        groups[1].push({ ...target, tab:'animations', problem:'Unused effect', advice:'Choose another object or remove the effect.' });
+        groups[1].push({ ...target, tab:'animations', problem:t('Unused effect'), advice:t('Choose another object or remove the effect.') });
       }
     }
   });
-  if (!playable.size) groups[0].unshift({ problem:'No playable stops', advice:'Add a frame or draw a view for your first stop.' });
+  if (!playable.size) groups[0].unshift({ problem:t('No playable stops'), advice:t('Add a frame or draw a view for your first stop.') });
   for (const frame of deck.frames) {
     const element = frames.get(frame.id);
-    const name = frame.free ? 'Free canvas' : (frame.title || 'Untitled frame');
+    const name = frame.free ? t('Free canvas') : (frame.title || t('Untitled frame'));
     if (!frame.free) {
       for (const part of ['title','subtitle','kicker']) {
         const node = element?.querySelector('.frame-' + part);
@@ -57,8 +58,8 @@ export function checkPresentation(deck, world, title) {
         if (overflows(node) || node.offsetTop + node.offsetHeight > frame.h + 2 ||
             node.offsetLeft + node.offsetWidth > frame.w + 2) {
           groups[1].push({ frame, name, field:part==='kicker' ? 'edit-headings' : 'frame-'+part,
-            problem:'Clipped ' + (part==='kicker'?'small heading':part),
-            advice:'Try fewer words, a smaller size or a new position.' });
+            problem:(t('Clipped') + ' ') + (part==='kicker'?t('small heading'):part),
+            advice:t('Try fewer words, a smaller size or a new position.') });
         }
       }
     }
@@ -69,27 +70,27 @@ export function checkPresentation(deck, world, title) {
         groups[priority].push({ ...where, problem, advice, field });
       }
       if (item.jumpId && !playable.has(item.jumpId)) {
-        flag(0,'Broken jump','Choose a playable destination for this object.','item-jump');
+        flag(0,t('Broken jump'),t('Choose a playable destination for this object.'),'item-jump');
       } else if (item.href) {
-        flag(2,'Website link','Opening this link may require internet access.','item-url');
+        flag(2,t('Website link'),t('Opening this link may require internet access.'),'item-url');
       }
       const {x,y,w,h} = visualBox(item);
       const hidden = !frame.free && (x+w <= 0 || y+h <= 0 || x >= frame.w || y >= frame.h);
-      if (hidden) flag(1,'Outside the frame','Move the object into the frame or detach it.');
+      if (hidden) flag(1,t('Outside the frame'),t('Move the object into the frame or detach it.'));
       else if (['text','audio','video'].includes(item.type) && !item.rotation && !frame.free &&
           (x < -2 || y < -2 || x+w > frame.w + 2 || y+h > frame.h + 2)) {
-        flag(1,'Partly outside the frame','Move the object inward or enlarge the frame.');
+        flag(1,t('Partly outside the frame'),t('Move the object inward or enlarge the frame.'));
       }
       if (['image','audio','video'].includes(item.type)) {
-        if (!item.src) flag(0,'Missing media','Insert the picture or clip again.');
-        else if (!item.src.startsWith('data:')) flag(1,'External media','Insert a local copy for offline playback.');
+        if (!item.src) flag(0,t('Missing media'),t('Insert the picture or clip again.'));
+        else if (!item.src.startsWith('data:')) flag(1,t('External media'),t('Insert a local copy for offline playback.'));
         if (!item.text.trim()) {
-          if (item.type === 'image') flag(2,'No alt text','Describe the image if it conveys information.','item-text');
-          else flag(2,'Unlabeled clip','Add a descriptive media label.','item-text');
+          if (item.type === 'image') flag(2,t('No alt text'),t('Describe the image if it conveys information.'),'item-text');
+          else flag(2,t('Unlabeled clip'),t('Add a descriptive media label.'),'item-text');
         }
       }
       if (!hidden && item.type === 'text' && item.opacity !== 0 && item.text.trim() && overflows(items.get(item.id))) {
-        flag(1,'Clipped text','Increase the box size or shorten the text.','item-text');
+        flag(1,t('Clipped text'),t('Increase the box size or shorten the text.'),'item-text');
       }
     }
   }
@@ -105,17 +106,17 @@ function audiencePreview({ steps, html, surface }, active, icon) {
   dialog.id = 'checks-preview';
   dialog.setAttribute('aria-labelledby', 'preview-heading');
   dialog.innerHTML = `<div class="dialog-heading">
-    <h2 id="preview-heading">Audience preview</h2>
-    <button class="icon-button" aria-label="Close preview">${icon('close')}</button></div>
+    <h2 id="preview-heading">${t('Audience preview')}</h2>
+    <button class="icon-button" aria-label="${t('Close preview')}">${icon('close')}</button></div>
     <div class="checks-screen" inert aria-hidden="true">
       <div class="presentation"><div class="viewport"><div class="world"></div></div></div>
     </div>
     <div class="checks-nav">
-      <button class="secondary-button" aria-label="Previous moment">${icon('arrow-left')}</button>
+      <button class="secondary-button" aria-label="${t('Previous moment')}">${icon('arrow-left')}</button>
       <span role="status"></span>
-      <button class="secondary-button" aria-label="Next moment">${icon('arrow-right')}</button>
+      <button class="secondary-button" aria-label="${t('Next moment')}">${icon('arrow-right')}</button>
     </div>
-    <p>16∶9 · Step through each reveal. Rehearse in Present to test motion, sound and links.</p>`;
+    <p>${t('16∶9 · Step through each reveal. Rehearse in Present to test motion, sound and links.')}</p>`;
   const screen = dialog.querySelector('.checks-screen');
   const stage = screen.firstElementChild;
   const content = document.createElement('template');
@@ -138,7 +139,7 @@ function audiencePreview({ steps, html, surface }, active, icon) {
     prev.disabled = i === 0 && cursor === 0;
     next.disabled = i + 1 === steps.length && cursor === step.effects.length;
     dialog.querySelector('[role=status]').textContent = (i+1) + ' / ' + steps.length + ' · ' + step.label +
-      (step.effects.length ? ' · Reveal ' + cursor + ' / ' + step.effects.length : '');
+      (step.effects.length ? (' ' + t('· Reveal') + ' ') + cursor + ' / ' + step.effects.length : '');
     paintView(stage, step, cursor, 1280, 720);
   }
   prev.onclick = () => show(-1);
@@ -199,9 +200,9 @@ async function localResources(deck, signal) {
     else if (!src.startsWith('data:')) external++;
     else if (!media.has(src)) media.set(src, {kind, where});
   }
-  if (deck.backdrop?.src) addMedia('image', deck.backdrop.src, {name:'Canvas background'});
+  if (deck.backdrop?.src) addMedia('image', deck.backdrop.src, {name:t('Canvas background')});
   for (const frame of deck.frames) {
-    const where = {frame, name:frame.free ? 'Free canvas' : frame.title || 'Untitled frame'};
+    const where = {frame, name:frame.free ? t('Free canvas') : frame.title || t('Untitled frame')};
     if (frame.backdrop?.src) addMedia('image', frame.backdrop.src, where);
     addFont(frame.layout?.fontFamily, where);
     for (const heading of Object.values(frame.headings || {})) addFont(heading.fontFamily, where);
@@ -217,8 +218,8 @@ async function localResources(deck, signal) {
     if (signal.aborted) return;
     try { await new FontFace('OrbitCheck', 'local(' + JSON.stringify(family) + ')').load(); }
     catch {
-      failures.push({...where, problem:'Check font · ' + family,
-        advice:'This browser could not confirm the local font. Review line breaks or use System.'});
+      failures.push({...where, problem:(t('Check font ·') + ' ') + family,
+        advice:t('This browser could not confirm the local font. Review line breaks or use System.')});
     }
   }
   const queue = media.entries();
@@ -226,8 +227,8 @@ async function localResources(deck, signal) {
     for (const [src, {kind, where}] of queue) {
       if (signal.aborted) return;
       if (!await decodeLocal(kind, src, signal)) failures.push({...where,
-        problem:'Check embedded ' + kind,
-        advice:'This browser could not decode the start of this file. Test it here or replace it before presenting.'});
+        problem:(t('Check embedded') + ' ') + kind,
+        advice:t('This browser could not decode the start of this file. Test it here or replace it before presenting.')});
     }
   }
   await Promise.all([next(),next()]);
@@ -241,17 +242,17 @@ export function openChecks({deck, world, title, inspect, icon, snapshot, active}
   dialog.className = 'utility-dialog';
   dialog.setAttribute('aria-labelledby','checks-heading');
   dialog.innerHTML = `<div class="dialog-heading">
-    <h2 id="checks-heading">${icon('check')} Check presentation</h2>
-    <button class="icon-button" aria-label="Close">${icon('close')}</button></div>
+    <h2 id="checks-heading">${icon('check')} ${t('Check presentation')}</h2>
+    <button class="icon-button" aria-label="${t('Close')}">${icon('close')}</button></div>
     <div class="checks-summary"></div>
-    <div class="checks-resources" role="status">Checking local fonts and media…</div>
-    <div class="checks-filter" role="group" aria-label="Filter results"></div>
-    <div class="checks-list" tabindex="0" aria-label="Results"></div>
-    <div class="checks-foot"><span>Checks run on this device. Reopen after editing to check again.</span>
-      <button class="secondary-button" id="preview-audience">Audience preview</button></div>`;
+    <div class="checks-resources" role="status">${t('Checking local fonts and media…')}</div>
+    <div class="checks-filter" role="group" aria-label="${t('Filter results')}"></div>
+    <div class="checks-list" tabindex="0" aria-label="${t('Results')}"></div>
+    <div class="checks-foot"><span>${t('Checks run on this device. Reopen after editing to check again.')}</span>
+      <button class="secondary-button" id="preview-audience">${t('Audience preview')}</button></div>`;
   const summary = dialog.querySelector('.checks-summary');
-  summary.textContent = playable + ' of ' + stops + ' stops playable · ' +
-    (groups[0].length ? 'Fix playback issues before presenting.' : 'No blocking issues found.');
+  summary.textContent = t('{0} of {1} stops playable ·', playable, stops) + ' ' +
+    (groups[0].length ? t('Fix playback issues before presenting.') : t('No blocking issues found.'));
   const filters = dialog.querySelector('.checks-filter');
   const list = dialog.querySelector('.checks-list');
   const rowsByTile = new WeakMap();
@@ -265,7 +266,7 @@ export function openChecks({deck, world, title, inspect, icon, snapshot, active}
     if (!rows.length) {
       const empty = document.createElement('p');
       empty.className = 'checks-empty';
-      empty.textContent = 'No issues found in these checks. Rehearse once to confirm timing and playback.';
+      empty.textContent = t('No issues found in these checks. Rehearse once to confirm timing and playback.');
       list.append(empty);
     }
     let count = 0;
@@ -280,13 +281,13 @@ export function openChecks({deck, world, title, inspect, icon, snapshot, active}
         tile.className = 'checks-row';
         tile.dataset.level = level;
         tile.innerHTML = '<span class="checks-level"></span><span class="checks-detail"><strong></strong><span></span><small></small></span>';
-        tile.firstElementChild.textContent = level === 2 ? 'Tip' : labels[level];
+        tile.firstElementChild.textContent = level === 2 ? t('Tip') : t(labels[level]);
         tile.querySelector('strong').textContent = row.problem;
         tile.querySelector('.checks-detail span').textContent = row.advice;
         tile.querySelector('small').textContent = (row.name || '').slice(0,100);
         if (canOpen) {
           const label = document.createElement('span');
-          label.textContent = 'Open';
+          label.textContent = t('Open');
           label.className = 'checks-open';
           tile.append(label);
           tile.onclick = () => { dialog.close(); inspect(row); };
@@ -297,14 +298,14 @@ export function openChecks({deck, world, title, inspect, icon, snapshot, active}
       if (count < rows.length) {
         const load = document.createElement('button');
         load.className = 'secondary-button';
-        load.textContent = 'Show more';
+        load.textContent = t('Show more');
         load.onclick = () => { load.remove(); more(); };
         list.append(load);
       }
     }
     more();
   }
-  ['All', ...labels].forEach((label,i)=>{
+  [t('All'), ...labels.map(label => t(label))].forEach((label,i)=>{
     const button = document.createElement('button');
     const count = (i?groups[i-1]:all).length;
     button.textContent = label + ' ' + count;
@@ -327,15 +328,15 @@ export function openChecks({deck, world, title, inspect, icon, snapshot, active}
     const { failures, external, missing, count } = result;
     const problems = failures.length + external + missing;
     resources.textContent = problems
-      ? 'Offline playback needs review · ' + problems + (problems === 1 ? ' issue' : ' issues')
-      : 'Local fonts and media checked' + (count ? ' · ' + count + ' embedded' : '') + ' · Rehearse on this device';
+      ? (t('Offline playback needs review ·') + ' ') + problems + (problems === 1 ? ' issue' : ' issues')
+      : t('Local fonts and media checked') + (count ? ' · ' + count + ' embedded' : '') + (' ' + t('· Rehearse on this device'));
     if (!failures.length) return;
     groups[1].push(...failures);
     all = groups.flat();
     for (const i of [0,2]) {
       const button = filters.children[i];
       button.disabled = false;
-      button.textContent = (i ? labels[1] : 'All') + ' ' + (i ? groups[1] : all).length;
+      button.textContent = (i ? t(labels[1]) : t('All')) + ' ' + (i ? groups[1] : all).length;
     }
     // Keep keyboard focus, scroll and any already expanded result pages.
     if (selected === 0 || selected === 2) {
@@ -349,5 +350,5 @@ export function openChecks({deck, world, title, inspect, icon, snapshot, active}
       if (index >= 0) list.children[index]?.focus({preventScroll:true});
       list.scrollTop = scroll;
     }
-  }).catch(() => { resources.textContent = 'Local playback unconfirmed · Rehearse on this device'; });
+  }).catch(() => { resources.textContent = t('Local playback unconfirmed · Rehearse on this device'); });
 }

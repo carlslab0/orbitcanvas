@@ -1,7 +1,7 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.39.0';
+const version = prefix + '0.40.0';
 const assets = [
   './',
   // Editor and companion pages
@@ -12,6 +12,9 @@ const assets = [
   './index.html',
   './styles.css',
   './vote.html',
+  // Languages
+  './i18n/index.js',
+  './i18n/de.js',
   // ai
   './ai/ai-animate.js',
   './ai/ai-animation.js',

@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { makeId } from '../core/model.js';
 import { storyEntries, storySteps } from '../core/story.js';
 
@@ -5,7 +6,7 @@ import { storyEntries, storySteps } from '../core/story.js';
 // gives the existing player and every export a single ordered list of visits.
 // Inactive routes store only visits and internal links, never artwork.
 export function activeRoute(deck) {
-  return deck.routes?.find(route => route.id === deck.activeRouteId) ?? {id:'', name:'Briefing'};
+  return deck.routes?.find(route => route.id === deck.activeRouteId) ?? {id:'', name:t('Briefing')};
 }
 
 export function allRouteEntries(deck) {
@@ -41,9 +42,9 @@ export function planRoute(deck, action, value) {
   let routes = deck.routes ?? [{id:current, name:activeRoute(deck).name}];
   if (action !== 'switch' && action !== 'delete') {
     value = value.trim();
-    if (!value || value.length > 80) throw Error('Enter a route name of up to 80 characters.');
+    if (!value || value.length > 80) throw Error(t('Enter a route name of up to 80 characters.'));
     if (routes.some(r => r.name.toLowerCase() === value.toLowerCase() && (action !== 'rename' || r.id !== current))) {
-      throw Error('Choose a different name. A route already uses this one.');
+      throw Error(t('Choose a different name. A route already uses this one.'));
     }
   }
   if (action === 'rename') {
@@ -57,7 +58,7 @@ export function planRoute(deck, action, value) {
     routes = routes.filter(r => r.id !== current);
     next = routes[0];
   } else if (action === 'switch') next = routes.find(r => r.id === value);
-  if (!next?.story) throw Error('Choose another route.');
+  if (!next?.story) throw Error(t('Choose another route.'));
   routes = routes.map(route => {
     if (route === next) return {id:route.id, name:route.name};
     if (route.id !== current) return route;
@@ -84,7 +85,7 @@ export function routeChoices(select, deck) {
   const choices = deck.routes ?? [current];
   select.replaceChildren(...choices.map(r => new Option(r.name, r.id)));
   select.value = current.id;
-  select.title = 'Active route · ' + current.name;
+  select.title = (t('Active route ·') + ' ') + current.name;
   select.disabled = choices.length === 1;
 }
 
@@ -96,25 +97,25 @@ export function manageRoutes(deck, change, print) {
   dialog.setAttribute('aria-labelledby', 'route-heading');
   dialog.innerHTML = `
     <div class="dialog-heading">
-      <h2 id="route-heading">Story routes</h2>
-      <button id="route-close" class="icon-button" aria-label="Close routes">×</button>
+      <h2 id="route-heading">${t('Story routes')}</h2>
+      <button id="route-close" class="icon-button" aria-label="${t('Close routes')}">×</button>
     </div>
     <div class="route-content">
-      <label>Active route<select id="route-current"></select></label>
-      <p>Every route shares the same frames, charts and objects. Each visit has its own notes, timing, reveals and positions. Internal links follow the route.</p>
+      <label>${t('Active route')}<select id="route-current"></select></label>
+      <p>${t('Every route shares the same frames, charts and objects. Each visit has its own notes, timing, reveals and positions. Internal links follow the route.')}</p>
       <form>
-        <label>Action<select id="route-action">
-          <option value="copy">Copy visits and cues</option>
-          <option value="empty">Start with no visits</option>
-          <option value="rename">Rename active route</option>
-          <option value="delete">Delete active route</option>
+        <label>${t('Action')}<select id="route-action">
+          <option value="copy">${t('Copy visits and cues')}</option>
+          <option value="empty">${t('Start with no visits')}</option>
+          <option value="rename">${t('Rename active route')}</option>
+          <option value="delete">${t('Delete active route')}</option>
         </select></label>
-        <label>Route name<input id="route-name" maxlength="80" required autocomplete="off"></label>
-        <p id="route-warning" hidden>Delete this route, including its notes and cues? All frames and other routes stay in the project.</p>
+        <label>${t('Route name')}<input id="route-name" maxlength="80" required autocomplete="off"></label>
+        <p id="route-warning" hidden>${t('Delete this route, including its notes and cues? All frames and other routes stay in the project.')}</p>
         <p role="alert" id="route-error"></p>
         <div class="route-actions">
-          <button type="button" class="secondary-button" id="route-pdf">Print / PDF</button>
-          <button class="primary-button" id="route-save">Create route</button>
+          <button type="button" class="secondary-button" id="route-pdf">${t('Print / PDF')}</button>
+          <button class="primary-button" id="route-save">${t('Create route')}</button>
         </div>
       </form>
     </div>`;
@@ -128,9 +129,9 @@ export function manageRoutes(deck, change, print) {
   function configure() {
     const action = el('action').value;
     field.parentElement.hidden = field.disabled = action === 'delete';
-    field.value = action === 'rename' ? current.name : !deck.routes?.some(r => r.name.toLowerCase() === 'workshop') ? 'Workshop' : '';
+    field.value = action === 'rename' ? current.name : !deck.routes?.some(r => r.name.toLowerCase() === 'workshop') ? t('Workshop') : '';
     el('warning').hidden = !field.disabled;
-    el('save').textContent = action === 'rename' ? 'Rename route' : field.disabled ? 'Delete route' : 'Create route';
+    el('save').textContent = action === 'rename' ? t('Rename route') : field.disabled ? 'Delete route' : t('Create route');
     el('error').textContent = '';
     if (!field.disabled) field.select();
   }

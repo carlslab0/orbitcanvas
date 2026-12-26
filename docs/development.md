@@ -9,6 +9,7 @@ Run `python3 serve.py` from the checkout with Python 3.11 or newer. Open [the lo
 | Location | Responsibility | Start here |
 | --- | --- | --- |
 | [web/](../web/) | Browser entry points, global styles and boot sequence | [HTML](../web/index.html) · [Editor wiring](../web/app.js) |
+| [web/i18n/](../web/i18n/) | Language selection and interface messages | [Registry](../web/i18n/index.js) · [German](../web/i18n/de.js) |
 | [web/core/](../web/core/) | Project format, camera geometry and reveal timing | [Model](../web/core/model.js) · [Timeline](../web/core/animation.js) |
 | [web/canvas/](../web/canvas/) | Shapes, text, drawing, images, charts, layers and layout | [Object transforms](../web/canvas/creative.js) |
 | [web/story/](../web/story/) | Routes, stops, chapters, camera paths and storyboard | [Chapters](../web/story/chapters.js) |
@@ -30,6 +31,27 @@ Run `python3 serve.py` from the checkout with Python 3.11 or newer. Open [the lo
 3. List new client files in [offline.js](../web/offline.js). The local server, cache and builders share that list. Keep the worker, editor and [OpenRouter callback](../web/ai-cloud.html) at the site root.
 4. For a saved field, check [model parsing](../web/core/model.js), undo, older decks, [server validation](../server/collab.py) and audience exports. Confirm which data should remain private.
 5. Update [Help](../web/help.html), the relevant [guide](README.md) and [Ask Orbit](../web/ai/ai-features.js) for new user-facing controls. Run the [core checks](testing.md#core-checks) and exercise the feature in both the served and standalone editors.
+
+## Add a language
+
+1. Create a module such as `web/i18n/fr.js` exporting a plain object. Copy keys from [the German catalog](../web/i18n/de.js). Use the exact English message as the key. Untranslated keys use the source string.
+2. Import the module in [the registry](../web/i18n/index.js) and add an entry such as `{ code: 'fr', name: 'Français', messages: french }`. Use a lowercase base language code and the native name. The picker and system matching use this list.
+3. Add `'./i18n/fr.js'` to [the offline manifest](../web/offline.js). This includes it in the server, static archive, service worker and portable editor. Optional translated help belongs in a matching `help-fr` template in [help.html](../web/help.html), using the existing section IDs and translated title and back link. Without a translated guide, readers see the English reference.
+4. Add regional and fallback cases to [the language tests](../tests/js/languages.mjs). Check narrow screens, the offline file and the exported reader using the [browser tests](testing.md#language-checks).
+
+For example, the new module can start small.
+
+```js
+export default {
+  'File': 'Fichier',
+  'Language': 'Langue',
+  'Frame {0}': 'Cadre {0}',
+};
+```
+
+Use `t('Frame {0}', number)` for runtime messages. Keep placeholders intact and choose complete singular and plural messages for counts. Keep markup out of translations. Escape dynamic content when building HTML. Use `bindMarkup` on static application markup before filling it with project data. Reserve `live: true` for panels that stay mounted for the entire editor session. Give options stable values. Keep project strings, identifiers, protocol fields and provider model IDs out of translation lookups.
+
+The browser preference uses `orbit.ui.language` in local storage. System mode clears the override and checks each browser language in order, then falls back to English. It does not send language preferences to a translation service.
 
 ## Build and check a release
 

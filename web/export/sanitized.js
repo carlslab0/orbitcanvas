@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { paintView } from '../present/playback.js';
 import { slideCanvas, slideStyles } from './exports.js';
 import { encodeClip } from '../present/audience-clips.js';
@@ -94,7 +95,7 @@ export function audienceSlide(snapshot, {index, cursor}, edits, clipsOnly = fals
 }
 
 function assetFailure(asset, page) {
-  return Object.assign(Error('Stop ' + (page.index + 1) + ' · Could not process ' + asset.kind + '.'), {
+  return Object.assign(Error((t('Stop') + ' ') + (page.index + 1) + (' ' + t('· Could not process') + ' ') + asset.kind + '.'), {
     asset: { key:asset.key, kind:asset.kind },
   });
 }
@@ -134,13 +135,13 @@ export async function audienceFile(snapshot, {plan, edits, approved, signal, pro
     }
     const canvas = await slideCanvas(slide, css);
     const image = canvas.toDataURL('image/png');
-    if (!image.startsWith('data:image/png;base64,')) throw Error('Could not render the artwork.');
+    if (!image.startsWith('data:image/png;base64,')) throw Error(t('Could not render the artwork.'));
     bytes += image.length;
-    if (bytes > 180 * 1024 * 1024) throw Error('Choose fewer stops or shorter clips.');
+    if (bytes > 180 * 1024 * 1024) throw Error(t('Choose fewer stops or shorter clips.'));
     pages.push({stop, image, media});
   }
   signal.throwIfAborted();
-  if (!pages.length) throw Error('Select at least one stop.');
+  if (!pages.length) throw Error(t('Select at least one stop.'));
   return packageHTML({pages, clips});
 }
 
@@ -222,12 +223,12 @@ export function audienceOptions(el, snapshot, refresh) {
     replace.value = '';
     if (!file) return;
     if (file.size > 24 * 1024 * 1024) {
-      el('failure').textContent = 'Choose a file under 24 MB.';
+      el('failure').textContent = t('Choose a file under 24 MB.');
       return;
     }
     const reader = new FileReader();
     reader.onload = () => { if (asset === failed) change(reader.result); };
-    reader.onerror = () => { el('failure').textContent = 'Could not open this file.'; };
+    reader.onerror = () => { el('failure').textContent = t('Could not open this file.'); };
     reader.readAsDataURL(file);
   };
   function update(pages) {
@@ -250,8 +251,8 @@ export function audienceOptions(el, snapshot, refresh) {
           label.className = 'out-check';
           const range = (player.dataset.clipStart || '0') + 's – ' +
             (player.dataset.clipEnd ? player.dataset.clipEnd + 's' : 'end');
-          const name = edits.has(key) ? 'Replacement' : player.getAttribute('aria-label') || kind;
-          label.append(input, 'Stop ' + (page.index + 1) + ' · ' + name + ' · ' + range +
+          const name = edits.has(key) ? t('Replacement') : player.getAttribute('aria-label') || kind;
+          label.append(input, (t('Stop') + ' ') + (page.index + 1) + ' · ' + name + ' · ' + range +
             (kind === 'video' ? ' · silent video' : ' · audio'));
           list.append(label);
         }
@@ -264,7 +265,7 @@ export function audienceOptions(el, snapshot, refresh) {
   function block(error) {
     failed = error.asset;
     panel.hidden = repair.hidden = false;
-    el('failure').textContent = error.message + ' Omit it or replace it for this download. Existing crops and time ranges apply.';
+    el('failure').textContent = error.message + (' ' + t('Omit it or replace it for this download. Existing crops and time ranges apply.'));
     replace.accept = ['audio','video'].includes(failed.kind) ? failed.kind + '/*' : 'image/png,image/jpeg,image/gif,image/webp';
     el('save').disabled = true;
     el('omit').focus();

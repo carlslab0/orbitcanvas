@@ -1,10 +1,11 @@
+import { t } from '../i18n/index.js';
 // Shared by Present, the hosted viewer and the portable audience file.
 // Keep dependencies explicit. A connected projector has no navigation UI.
 export function setupNavigator(stage, read, go, paint, snapshot, onExit) {
   const marker = stage.querySelector('.presentation-counter') || stage.querySelector('#presentation-progress');
   const button = document.createElement('button');
   button.className = 'stop-finder';
-  button.title = 'Find a stop (G)';
+  button.title = t('Find a stop (G)');
   button.type = 'button';
   button.setAttribute('aria-label', button.title);
   button.setAttribute('aria-keyshortcuts', 'G');
@@ -31,8 +32,8 @@ export function setupNavigator(stage, read, go, paint, snapshot, onExit) {
     const detail = saved.detail && details.find(frame => frame.id === saved.detail || frame.frameId === saved.detail);
     const missing = saved.changed || routeId !== saved.routeId || (saved.index >= 0 && index < 0) || (saved.detail && !detail);
     const target = index < 0 && saved.index >= 0 ? Math.min(saved.index, steps.length - 1) : index;
-    const label = detail ? 'frame detail' : target < 0 ? 'overview' : 'stop ' + (target + 1);
-    return { target, detail, missing, label: (saved.changed ? 'View changed · ' : missing ? 'View removed · ' : '') + 'Return to ' + label };
+    const label = detail ? t('frame detail') : target < 0 ? t('overview') : t('stop {0}', target + 1);
+    return { target, detail, missing, label: (saved.changed ? (t('View changed ·') + ' ') : missing ? (t('View removed ·') + ' ') : '') + (t('Return to') + ' ') + label };
   }
   function refreshReturn() {
     const previous = destination();
@@ -109,37 +110,37 @@ export function setupNavigator(stage, read, go, paint, snapshot, onExit) {
     const data = snapshot();
     const { steps } = data;
     const entries = steps.map((step, i) => ({
-      index: i, title: step.label || 'Stop ' + (i + 1), section: step.section || '', type: step.target.type,
+      index: i, title: step.label || (t('Stop') + ' ') + (i + 1), section: step.section || '', type: step.target.type,
     }));
-    entries.unshift({ index: -1, title: 'Overview', type: 'canvas', section: '' });
+    entries.unshift({ index: -1, title: t('Overview'), type: 'canvas', section: '' });
     const panel = document.createElement('dialog');
     modal = panel;
     panel.id = 'stop-finder';
     panel.setAttribute('aria-labelledby', 'finder-heading');
     panel.innerHTML = `
       <div class="finder-bar">
-        <h2 id="finder-heading">Find a stop</h2>
-        <button id="finder-close" aria-label="Close stop finder" type="button">×</button>
+        <h2 id="finder-heading">${t('Find a stop')}</h2>
+        <button id="finder-close" aria-label="${t('Close stop finder')}" type="button">×</button>
       </div>
       <div class="finder-body">
         <div class="finder-choices">
-          <input type="search" id="finder-query" autocomplete="off" placeholder="Number, name or section" aria-label="Search stops"
+          <input type="search" id="finder-query" autocomplete="off" placeholder="${t('Number, name or section')}" aria-label="${t('Search stops')}"
             role="combobox" aria-expanded="true" aria-controls="finder-list" aria-autocomplete="list">
-          <div id="finder-list" role="listbox" aria-label="Story stops"></div>
-          <div id="finder-empty" role="status" hidden>No matching stops</div>
+          <div id="finder-list" role="listbox" aria-label="${t('Story stops')}"></div>
+          <div id="finder-empty" role="status" hidden>${t('No matching stops')}</div>
         </div>
         <div class="finder-result">
           <div id="finder-preview" inert aria-hidden="true">
             <div class="presentation"><div class="viewport"><div class="world"></div></div></div>
           </div>
           <div class="finder-caption"><strong id="finder-title"></strong>
-            <select id="finder-moment" aria-label="Reveal to show"></select>
+            <select id="finder-moment" aria-label="${t('Reveal to show')}"></select>
           </div>
         </div>
       </div>
       <div class="finder-foot">
         <button type="button" id="finder-back"></button>
-        <button type="button" id="finder-go">Go to stop</button>
+        <button type="button" id="finder-go">${t('Go to stop')}</button>
       </div>`;
     const el = key => panel.querySelector('#finder-' + key);
     const query = el('query'), list = el('list'), restore = el('back');
@@ -163,7 +164,7 @@ export function setupNavigator(stage, read, go, paint, snapshot, onExit) {
     let highlighted = index, choices = [], selected;
     const normalize = value => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const rows = new Map();
-    const previous = exploration ? { label: 'Back to story' } : destination();
+    const previous = exploration ? { label: t('Back to story') } : destination();
     restore.hidden = !previous;
     if (previous) {
       restore.textContent = previous.label;
@@ -191,11 +192,11 @@ export function setupNavigator(stage, read, go, paint, snapshot, onExit) {
       selected.scrollIntoView({ block: 'nearest' });
       query.setAttribute('aria-activedescendant', selected.id);
       const count = steps[number]?.effects.length || 0;
-      moment.replaceChildren(new Option('Start', '0'));
+      moment.replaceChildren(new Option(t('Start'), '0'));
       moment.hidden = !count;
-      for (let n = 1; n <= count; n++) moment.add(new Option('Reveal ' + n, String(n)));
+      for (let n = 1; n <= count; n++) moment.add(new Option((t('Reveal') + ' ') + n, String(n)));
       if (number === index) moment.value = String(Math.min(cursor, count));
-      confirm.textContent = number < 0 ? 'Show overview' : 'Go to stop ' + (number + 1);
+      confirm.textContent = number < 0 ? t('Show overview') : (t('Go to stop') + ' ') + (number + 1);
       refresh();
     }
     function filter() {
@@ -218,7 +219,7 @@ export function setupNavigator(stage, read, go, paint, snapshot, onExit) {
         const title = document.createElement('span');
         title.textContent = entry.title;
         const extra = document.createElement('small');
-        extra.textContent = entry.section || ({frame: 'Frame', wide: 'Zoom out', object: 'Object', canvas: 'Canvas', region: 'View'})[entry.type];
+        extra.textContent = entry.section || ({frame: t('Frame'), wide: t('Zoom out'), object: t('Object'), canvas: t('Canvas'), region: t('View')})[entry.type];
         row.append(number, title, extra);
         row.onclick = () => choose(entry.index);
         row.ondblclick = () => confirm.click();

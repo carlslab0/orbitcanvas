@@ -3,7 +3,7 @@
 // can supply a command. Keep in step with Help, Finder and editor controls.
 const topics = {
   start: [
-    ['Get started', 'Use Blank slides or Import on the welcome bar for a separate deck. Try a talk explores The 15-minute city. File beside the deck name offers New presentation or Open sample deck.', 'beginner tutorial first steps starting from scratch welcome blank slides', 'templates'],
+    ['Get started', 'Use Blank slides or Import on the welcome bar for a separate deck. Try a talk explores The 15-minute city. File beside the deck name offers New presentation or Open sample deck. File → Language follows the browser by default. Choose English or Deutsch for this device, or System to follow the browser again. This changes the editor, not project text.', 'beginner tutorial first steps starting from scratch welcome blank slides interface language German Deutsch Sprache Englisch', 'templates'],
     ['Templates', 'Preview the path with arrows, then Use this template. Try Mind map, Portfolio, Roadmap, Lesson, Report or Workshop. First flight demonstrates reveals, Bloom shows curved motion and Coastlines teaches drawing.', 'starter example design gallery sample tour', 'templates'],
     ['Find tools and content', 'Press / outside text or use the magnifier by zoom. Search Tools or This deck for a frame, object or stop. Browse with arrows and Enter. Speaker notes are excluded.', 'search finder magnifying glass command palette locate', 'find-tools'],
     ['Help', 'Open Help in the editor for step-by-step guides. On phones the arrow beside the deck name opens File. Story and Edit toggle the story panel and Inspector.', 'support manual instructions mobile phone missing panel inspector', 'find-tools'],

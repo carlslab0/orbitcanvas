@@ -1,3 +1,4 @@
+import { t, language as uiLanguage, bindMarkup } from '../i18n/index.js';
 import { localPlan } from './ai-structured.js';
 import { buildPrompt, readDraft } from './ai-drafts.js';
 import { routeSource, routePrompt, readRoute, routePatch } from './ai-route.js';
@@ -80,7 +81,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
           </div>
           <p id="ai-key-budget"></p>
           ${modelPicker}
-          <p id="ai-billing">Up to $${CLOUD_LIMIT} in OpenRouter credits per hour-long key. Linked providers may also charge.
+          <p id="ai-billing">${t('Up to ${0} in OpenRouter credits per hour-long key. Linked providers may also charge.', CLOUD_LIMIT)}
             <a href="https://openrouter.ai/settings/keys" rel="noopener noreferrer" target="_blank">Manage keys</a></p>
         </div>
         <div id="ai-tasks">
@@ -106,7 +107,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
         <div id="ai-settings">
           <label>Slides<select id="ai-count"><option>3</option><option selected>5</option><option>8</option></select></label>
           <label>Tone<select id="ai-tone"><option>Professional</option><option>Conversational</option><option>Persuasive</option></select></label>
-          <label>Action<select id="ai-style"><option>Polish</option><option>Shorten</option><option>Expand</option></select></label>
+          <label>Action<select id="ai-style"><option value="Polish">Polish text</option><option>Shorten</option><option>Expand</option></select></label>
           <label>Time<select id="ai-time"><option value="3">3 minutes</option><option value="5" selected>5 minutes</option><option value="10">10 minutes</option></select></label>
           <label>Language<select id="ai-language"><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option><option value="ja">日本語</option></select></label>
         </div>
@@ -153,7 +154,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
         <div id="ai-route"><label for="ai-name">Route name</label><input type="text" id="ai-name" dir="auto" maxlength="80"><ol></ol></div>
         <label id="ai-target" hidden>Destination<select id="ai-destination"><option value="new">New deck</option><option value="current">Add to this deck</option></select></label>
         </div>${slidePreview}</div>
-        <p id="ai-facts">Check facts and wording before applying.${shared ? ' Changes will sync to this shared deck.' : ''}</p>
+        <p id="ai-facts">Check facts and wording before applying.${shared ? (' ' + t('Changes will sync to this shared deck.')) : ''}</p>
       </section>
       <section id="ai-switch-panel" aria-labelledby="ai-switch-title" hidden>
         <h3 id="ai-switch-title" tabindex="-1">Switch OpenRouter account</h3>
@@ -180,8 +181,10 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       </div>
       <button class="secondary-button" id="ai-back">Cancel</button><button class="primary-button" id="ai-next"></button>
     </footer>`;
+  bindMarkup(dialog);
   const el = key => dialog.querySelector('#ai-' + key);
   const radio = (name, value) => dialog.querySelector('input[name="ai-' + name + '"][value="' + value + '"]');
+  if (Array.from(el('language').options).some(option => option.value === uiLanguage)) el('language').value = uiLanguage;
   const frames = routeSource(deck);
   const input = { draft:'', rewrite:initialText, route:'', ask:'', revise:'', image:'', animate:'', visual:'' };
   let task = initialText ? 'rewrite' : 'draft', mode = preferredMode, stage = 'compose', request, stops, controller;
@@ -233,19 +236,19 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     el('animate-options').hidden = !moving;
     el('image-scope').hidden = !drawing;
     el('image-scope').textContent = switchImage ?
-      'Image generation requires OpenRouter. Switching providers does not send anything.' :
-      imageProvider + ' creates one square picture per request. For editable charts and diagrams, choose Visual.';
+      t('Image generation requires OpenRouter. Switching providers does not send anything.') :
+      imageProvider + (' ' + t('creates one square picture per request. For editable charts and diagrams, choose Visual.'));
     el('image-review').hidden = !drawing;
     el('animate-review').hidden = !moving;
     el('return-review').hidden = !revising || !revision.current();
-    if (revising) el('label').textContent = action === 'custom' ? 'What should change?' : 'Direction (optional)';
+    if (revising) el('label').textContent = action === 'custom' ? t('What should change?') : t('Direction (optional)');
     el('text').rows = revising ? 2 : moving ? 3 : 4;
-    el('history-hint').textContent = task === 'rewrite' && initialText ? 'Selected text stays out of prompt history.' :
-      prompts.enabled() ? 'Prompt history is on for this browser. Pause or clear it in History.' : 'Prompt history is paused.';
+    el('history-hint').textContent = task === 'rewrite' && initialText ? t('Selected text stays out of prompt history.') :
+      prompts.enabled() ? t('Prompt history is on for this browser. Pause or clear it in History.') : t('Prompt history is paused.');
     const status = engine(), device = mode === 'device', custom = mode === 'custom';
     const configure = custom && !providers.connection();
-    const providerName = manual() ? 'ChatGPT · Copy and paste' : cloud ? 'OpenRouter' : device ? 'On this device' :
-      (providers.connection()?.routerPreset || (configure && el('service').value === 'openrouter')) ? 'OpenRouter · API key' : 'Custom provider';
+    const providerName = manual() ? t('ChatGPT · Copy and paste') : cloud ? 'OpenRouter' : device ? t('On this device') :
+      (providers.connection()?.routerPreset || (configure && el('service').value === 'openrouter')) ? t('OpenRouter · API key') : t('Custom provider');
     if (el('provider-name').textContent !== providerName) {
       el('provider-name').textContent = providerName;
       el('provider-symbol').innerHTML = manual() ? icon('copy') : device ? deviceIcon : cloud ? cloudIcon : icon('sliders');
@@ -258,14 +261,14 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     el('picker').hidden = manual() || drawing;
     el('cloud').hidden = !cloud;
     el('engine-row').hidden = !canRun(local.native) || !canRun(local.gpu);
-    el('support').textContent = status ? status.message + (canRun(status) ? '' : ' Or choose another provider.') : 'Checking this browser…';
+    el('support').textContent = status ? t(status.message) + (canRun(status) ? '' : (' ' + t('Or choose another provider.'))) : t('Checking this browser…');
     if (revising && device && canRun(status) && el('engine').value === 'gpu') {
-      el('support').textContent += ' Qwen 0.5B revises one field at a time. ' +
-        (action === 'translate' ? 'Translation is experimental. This small model can change facts and dates. Try a stronger model for translation.' :
-          'Check each suggestion for missing or changed facts.');
+      el('support').textContent += (' ' + t('Qwen 0.5B revises one field at a time.') + ' ') +
+        (action === 'translate' ? t('Translation is experimental. This small model can change facts and dates. Try a stronger model for translation.') :
+          t('Check each suggestion for missing or changed facts.'));
     }
     el('account-bar').hidden = !cloud || manual() || !['compose','confirm','review'].includes(stage);
-    el('account').textContent = connected ? 'Connected' : 'Disconnected';
+    el('account').textContent = connected ? t('Connected') : t('Disconnected');
     el('account').classList.toggle('connected',connected);
     el('switch-account').disabled = el('connect').disabled = busy;
     el('connect').hidden = !connected;
@@ -274,22 +277,23 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     el('key-options').hidden = connected || manual();
     el('use-key').hidden = connected || !!providers.connection();
     el('key-budget').textContent = budget && !manual() ?
-      'Key at last check · ' + (budget.remaining < 0.01 ? 'under $0.01' : '$' + budget.remaining.toFixed(2)) +
-      ' of $' + budget.limit + ' remaining · Expires ' + new Date(budget.expires).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' }) : '';
+      t('Key at last check · {0} of ${1} remaining · Expires {2}',
+        budget.remaining < 0.01 ? t('under $0.01') : '$' + budget.remaining.toFixed(2), budget.limit,
+        new Date(budget.expires).toLocaleTimeString(uiLanguage, { hour:'numeric', minute:'2-digit' })) : '';
     el('billing').hidden = manual();
-    el('frames').querySelector('summary').textContent = frames.length ? selected().length + ' of ' + frames.length + ' frame titles included' : 'Add a titled frame to plan a talk.';
-    const payload = drawing ? 'only your image prompt' : diagram ? 'your brief and visual type' :
-      moving ? 'your direction, checked titles, stop types, relative camera moves and object counts' :
-      revising ? 'your directions and the text you approve' :
-      task === 'route' ? 'your brief and checked titles' :
-      task === 'draft' && el('table').value.trim() ? 'your brief and chart data' :
-      task === 'ask' ? 'your question and the Orbit guide' : 'your text';
-    const destination = cloud ? 'OpenRouter and your selected provider' : providers.connection()?.baseURL;
-    el('scope').textContent = (manual() ? 'Review the prompt before you copy it. No API connection needed.' :
-      device ? 'Runs locally. No prompt or deck data is sent to a provider.' :
-      configure ? 'Confirm the endpoint first. No request until you generate.' :
-      'Generation sends ' + payload + ' with instructions and settings to ' + destination + '.') +
-      (shared && task !== 'ask' ? ' Applied changes sync to collaborators.' : '');
+    el('frames').querySelector('summary').textContent = frames.length ? t('{0} of {1} frame titles included', selected().length, frames.length) : t('Add a titled frame to plan a talk.');
+    const payload = drawing ? t('only your image prompt') : diagram ? t('your brief and visual type') :
+      moving ? t('your direction, checked titles, stop types, relative camera moves and object counts') :
+      revising ? t('your directions and the text you approve') :
+      task === 'route' ? t('your brief and checked titles') :
+      task === 'draft' && el('table').value.trim() ? t('your brief and chart data') :
+      task === 'ask' ? t('your question and the Orbit guide') : t('your text');
+    const destination = cloud ? t('OpenRouter and your selected provider') : providers.connection()?.baseURL;
+    el('scope').textContent = (manual() ? t('Review the prompt before you copy it. No API connection needed.') :
+      device ? t('Runs locally. No prompt or deck data is sent to a provider.') :
+      configure ? t('Confirm the endpoint first. No request until you generate.') :
+      (t('Generation sends') + ' ') + payload + (' ' + t('with instructions and settings to') + ' ') + destination + '.') +
+      (shared && task !== 'ask' ? (' ' + t('Applied changes sync to collaborators.')) : '');
     dialog.classList.toggle('ai-designing', stage === 'review' && task === 'draft');
     for (const name of ['compose','handoff','review','confirm']) {
       el(name).hidden = stage !== name;
@@ -299,46 +303,46 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     const next = el('next');
     next.hidden = busy || stage === 'history' || stage === 'switch';
     el('close').disabled = el('back').disabled = saving;
-    el('back').textContent = busy ? 'Stop' : stage === 'compose' ? 'Cancel' : 'Back';
+    el('back').textContent = busy ? t('Stop generation') : stage === 'compose' ? t('Cancel') : t('Back');
     const connect = cloud && !connected && !manual();
     next.disabled = stage === 'compose' && ((device && !canRun(status)) ||
       (!connect && !configure && (task === 'route' ? !selected().length :
         revising ? action === 'custom' && !el('text').value.trim() : !el('text').value.trim())));
     if (stage === 'compose' && switchImage && !configure) {
       next.disabled = false;
-      next.textContent = 'Use OpenRouter';
+      next.textContent = t('Use OpenRouter');
     } else if (stage === 'compose' && moving && !configure && !connect) {
       next.disabled ||= !movement.enabled();
-      next.textContent = manual() ? 'Prepare prompt' : 'Plan animation';
+      next.textContent = manual() ? t('Prepare prompt') : t('Plan animation');
     } else if (stage === 'confirm' && connect) {
-      next.textContent = 'Connect OpenRouter';
+      next.textContent = t('Connect OpenRouter');
     } else if (stage === 'confirm') {
       next.disabled = !revision.enabled();
-      next.textContent = manual() ? 'Prepare prompt' : revision.progress() ? 'Resume' :
-        action === 'translate' ? 'Translate' : 'Generate revisions';
+      next.textContent = manual() ? t('Prepare prompt') : revision.progress() ? t('Resume') :
+        action === 'translate' ? t('Translate') : t('Generate revisions');
     } else if (stage === 'review' && revising) {
       const count = changes.selected().size;
       next.disabled = changes.invalid() || !count;
-      next.textContent = changes.fresh() ? 'Save new copy' : 'Apply ' + count + (count === 1 ? ' change' : ' changes');
+      next.textContent = changes.fresh() ? t('Save new copy') : (t('Apply') + ' ') + t(count === 1 ? '{0} change' : '{0} changes', count);
     } else if (stage === 'review' && moving) {
       next.disabled = !movement.selected();
-      next.textContent = 'Apply animation';
+      next.textContent = t('Apply animation');
     } else if (stage === 'review' && diagram) {
       next.disabled = !visual.valid() || (!canPlace && el('visual-destination').value === 'current');
-      next.textContent = 'Insert visual';
+      next.textContent = t('Insert visual');
     } else if (stage === 'review' && drawing) {
       next.disabled = !canPlace && el('image-destination').value === 'current';
-      next.textContent = 'Insert image';
+      next.textContent = t('Insert image');
     } else if (stage === 'review') {
-      next.textContent = task === 'ask' ? 'Done' : task === 'draft' ? 'Preview slides' : task === 'route' ? 'Add route' :
-        initialText ? 'Replace text' : canInsert ? 'Insert text' : 'Copy text';
-    } else if (stage === 'handoff') next.textContent = 'Review response';
-    else if (connect) next.textContent = 'Connect OpenRouter';
-    else if (configure) next.textContent = 'Use for this tab';
-    else if (revising) next.textContent = 'Review included text';
-    else if (manual()) next.textContent = 'Prepare prompt';
+      next.textContent = task === 'ask' ? t('Done') : task === 'draft' ? t('Preview slides') : task === 'route' ? t('Add route') :
+        initialText ? t('Replace text') : canInsert ? t('Insert text') : t('Copy text');
+    } else if (stage === 'handoff') next.textContent = t('Review response');
+    else if (connect) next.textContent = t('Connect OpenRouter');
+    else if (configure) next.textContent = t('Use for this tab');
+    else if (revising) next.textContent = t('Review included text');
+    else if (manual()) next.textContent = t('Prepare prompt');
     else if (pictureAction) next.textContent = pictureAction;
-    else next.textContent = (device && status?.state === 'download' ? 'Download & ' + modes[task][2].toLowerCase() : modes[task][2]);
+    else next.textContent = (device && status?.state === 'download' ? (t('Download &') + ' ') + t(modes[task][2]).toLowerCase() : t(modes[task][2]));
   }
   function revisionLanguage() {
     if (el('action').value !== 'translate') return 'en';
@@ -351,7 +355,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     refresh();
     const language = task === 'revise' ? revisionLanguage() : el('language').value;
     const [native,gpu] = await Promise.all([language ? deviceAvailability(language) :
-      {state:'unavailable',message:'Choose another model for this language.'}, gpuAvailability()]);
+      {state:'unavailable',message:t('Choose another model for this language.')}, gpuAvailability()]);
     if (!dialog.open || id !== probeId) return;
     local = {native,gpu};
     el('engine').value = canRun(local[preferredEngine]) ? preferredEngine :
@@ -366,18 +370,18 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     region.replaceChildren();
     if (!items.length) return;
     const title = document.createElement('p');
-    title.textContent = 'From Orbit Help · Available offline';
+    title.textContent = t('From Orbit Help · Available offline');
     region.append(title);
     for (const {title,detail,command} of items) {
       const row = document.createElement('details'), label = document.createElement('summary'), description = document.createElement('p');
-      label.textContent = title;
+      label.textContent = t(title);
       description.textContent = detail;
       row.append(label,description);
       const target = command && document.getElementById(command);
       if (target && !target.hidden && !target.disabled && target.tagName === 'BUTTON') {
         const open = document.createElement('button');
         open.className = 'ai-link';
-        open.textContent = 'Open ' + (target.getAttribute('aria-label') || target.textContent.trim() || title) + ' →';
+        open.textContent = (t('Open') + ' ') + (target.getAttribute('aria-label') || target.textContent.trim() || title) + ' →';
         open.onclick = () => {
           if (!target.isConnected || target.hidden || target.disabled || controller) return;
           dialog.close();
@@ -389,10 +393,10 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     }
   }
   function showTask() {
-    el('label').textContent = modes[task][0];
-    el('text').placeholder = modes[task][1];
+    el('label').textContent = t(modes[task][0]);
+    el('text').placeholder = t(modes[task][1]);
     el('text').value = input[task];
-    el('handoff').querySelector('h3').textContent = 'Use your ChatGPT account';
+    el('handoff').querySelector('h3').textContent = t('Use your ChatGPT account');
     el('example').hidden = task !== 'draft' || !!input[task];
     el('frames').hidden = task !== 'route';
     el('data').hidden = task !== 'draft';
@@ -425,7 +429,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     showTask();
     show('compose');
     if (mode === 'device') checkModels();
-    el('status').textContent = 'Prompt restored. Review the current provider and inputs before generating.';
+    el('status').textContent = t('Prompt restored. Review the current provider and inputs before generating.');
     el('text').focus();
   }
   function remember(job) {
@@ -512,38 +516,38 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       if (task === 'visual') {
         checkProject();
         visual.review(visualRequest.decode(answer));
-        el('result-title').textContent = 'Review visual';
-        el('check').textContent = 'Edit the labels and layout. Orbit inserts editable objects. One Undo removes the visual.';
+        el('result-title').textContent = t('Review visual');
+        el('check').textContent = t('Edit the labels and layout. Orbit inserts editable objects. One Undo removes the visual.');
       } else if (task === 'animate') {
         checkProject();
         el('facts').hidden = !shared;
         movement.review(motion.decode(answer));
-        el('result-title').textContent = 'Review animation';
-        el('check').textContent = 'Preview the path and adjust each stop. Only checked stops change. Choose Keep to preserve existing motion. One Undo restores the original.';
+        el('result-title').textContent = t('Review animation');
+        el('check').textContent = t('Preview the path and adjust each stop. Only checked stops change. Choose Keep to preserve existing motion. One Undo restores the original.');
       } else {
         generatedImage = answer;
         el('image-review').querySelector('img').src = answer.src;
         el('alt').value = '';
-        el('result-title').textContent = 'Review image';
-        el('check').textContent = canPlace ? 'Choose where to place the picture. One Undo removes it.' :
-          'This picture will be added to a new frame. One Undo removes it.';
+        el('result-title').textContent = t('Review image');
+        el('check').textContent = canPlace ? t('Choose where to place the picture. One Undo removes it.') :
+          t('This picture will be added to a new frame. One Undo removes it.');
       }
     } else if (ask) {
-      if (typeof answer !== 'string' || !answer.trim() || answer.length > 12000) throw Error('Try a shorter question.');
-      el('result-title').textContent = 'Ask Orbit';
+      if (typeof answer !== 'string' || !answer.trim() || answer.length > 12000) throw Error(t('Try a shorter question.'));
+      el('result-title').textContent = t('Ask Orbit');
       el('check').textContent = mode === 'device' && el('engine').value === 'gpu' ?
-        'From Orbit Help · Qwen selected instructions from the English editor guide.' :
-        'AI guidance · Check the matching help topics for exact steps.';
+        t('From Orbit Help · Qwen selected instructions from the English editor guide.') :
+        t('AI guidance · Check the matching help topics for exact steps.');
       el('answer').textContent = answer.trim().replace(/\*\*([^*\n]+)\*\*/g, '$1');
       el('answer').after(el('help-matches'));
     } else if (draft) {
       el('result').maxLength = 12000;
-      el('check').textContent = 'Click a title to preview the slide and its animation. Use # for chapters and indent the details.';
+      el('check').textContent = t('Click a title to preview the slide and its animation. Use # for chapters and indent the details.');
       reviewSlides.start(answer, request);
     } else if (task === 'route') {
       stops = readRoute(answer, request);
       el('result-title').textContent = stops.length + (stops.length === 1 ? ' stop · ' : ' stops · ') + request.minutes + ' minutes';
-      el('check').textContent = 'The original talk stays intact. Times are speaking cues. This route shares the same frames.';
+      el('check').textContent = t('The original talk stays intact. Times are speaking cues. This route shares the same frames.');
       el('name').value = request.minutes + '-minute talk';
       el('route').querySelector('ol').replaceChildren(...stops.map((stop,i) => {
         const row = document.createElement('li'), label = document.createElement('label');
@@ -561,10 +565,10 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     } else {
       el('result').maxLength = 3000;
       el('result').value = readDraft(answer, request);
-      el('result-title').textContent = 'Review your rewrite';
+      el('result-title').textContent = t('Review your rewrite');
       el('check').textContent =
-        initialText ? 'This replaces the selected text. You can undo it.' :
-          canInsert ? 'This adds an editable text box.' : 'Copy this text, then select a slide to paste it.';
+        initialText ? t('This replaces the selected text. You can undo it.') :
+          canInsert ? t('This adds an editable text box.') : t('Copy this text, then select a slide to paste it.');
     }
     show('review');
   }
@@ -575,9 +579,9 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     const destination = device ? model : (mode === 'cloud' ? 'OpenRouter' : providers.connection().baseURL) + ' · ' + model;
     const translating = options.action === 'translate';
     const language = revisionLanguage();
-    if (translating && !options.target) throw Error('Enter a language or region.');
-    if (device && !gpu && !language) throw Error('Choose a different model for this language.');
-    if (options.frameIds && !options.frameIds.length) throw Error('Choose at least one frame.');
+    if (translating && !options.target) throw Error(t('Enter a language or region.'));
+    if (device && !gpu && !language) throw Error(t('Choose a different model for this language.'));
+    if (options.frameIds && !options.frameIds.length) throw Error(t('Choose at least one frame.'));
     request = {task, ...options, model, destination, text:el('text').value.trim(), language:language || 'en',
       compact:device, gpu, manual:manual()};
     revision.prepare(request);
@@ -587,12 +591,12 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   function displayRevision(result) {
     el('answer').hidden = el('workbench').hidden = true;
     el('facts').hidden = el('revision-review').hidden = el('versions').hidden = false;
-    el('result-title').textContent = 'Review revisions';
+    el('result-title').textContent = t('Review revisions');
     el('check').textContent = result.options.gpu ?
-      'Qwen can change facts or omit details. Check each suggestion and select the ones you want.' :
-      'Choose changes and edit the replacements. Unchecked text stays as it is.';
-    if (result.skipped) el('check').textContent += ' Skipped ' + result.skipped +
-      (result.skipped === 1 ? ' invalid response.' : ' invalid responses.') + ' Original wording kept.';
+      t('Qwen can change facts or omit details. Check each suggestion and select the ones you want.') :
+      t('Choose changes and edit the replacements. Unchecked text stays as it is.');
+    if (result.skipped) el('check').textContent += (' ' + t('Skipped') + ' ') + result.skipped +
+      (result.skipped === 1 ? (' ' + t('invalid response.')) : (' ' + t('invalid responses.'))) + (' ' + t('Original wording kept.'));
     const attempts = revision.attempts();
     el('attempt').parentElement.hidden = attempts.length < 2;
     el('attempt').replaceChildren(...attempts.map(({options},index) =>
@@ -618,7 +622,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     el('attempt').focus();
   };
   function drawImage(prompt, controls) {
-    if (!canIllustrate()) throw Error('Choose OpenRouter before generating images.');
+    if (!canIllustrate()) throw Error(t('Choose OpenRouter before generating images.'));
     return makeImage(prompt,mode === 'custom' ? providers.connection() : null,controls);
   }
   // The text model proposes subjects. Only a user action can authorize
@@ -627,7 +631,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     if (!jobs.length) return;
     for (const [i,item] of jobs.entries()) {
       signal.throwIfAborted();
-      const progress = 'Image ' + (i+1) + ' of ' + jobs.length + ' · Slide ' + item.number;
+      const progress = (t('Image') + ' ') + (i+1) + ' of ' + jobs.length + (' ' + t('· Slide') + ' ') + item.number;
       report(progress);
       try {
         const image = await drawImage(item.prompt,{model,signal,onStatus:msg=>{
@@ -637,13 +641,13 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
         item.accept(image);
       } catch (reason) {
         signal.throwIfAborted();
-        report('Stopped at slide ' + item.number + '. ' + (i ? 'Completed images are kept. ' : '') +
-          'You can try again or continue with built-in artwork.');
+        report((t('Stopped at slide') + ' ') + item.number + '. ' + (i ? (t('Completed images are kept.') + ' ') : '') +
+          t('You can try again or continue with built-in artwork.'));
         throw reason;
       }
     }
-    report(jobs.length === 1 ? 'Image added to slide ' + jobs[0].number + '.' :
-      'Images added to slides ' + jobs.map(item=>item.number).join(', ') + '.');
+    report(jobs.length === 1 ? (t('Image added to slide') + ' ') + jobs[0].number + '.' :
+      (t('Images added to slides') + ' ') + jobs.map(item=>item.number).join(', ') + '.');
     el('status').textContent = '';
   }
   async function illustrate(jobs,model,report) {
@@ -659,7 +663,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       await drawBatch(jobs,model,report,signal);
       return true;
     } catch (reason) {
-      if (!signal.aborted) { el('status').textContent = ''; error(reason.message); }
+      if (!signal.aborted) { el('status').textContent = ''; error(t(reason.message)); }
     } finally {
       if (controller === job) { controller = null; el('progress').hidden = true; refresh(); }
     }
@@ -674,13 +678,13 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     let prefix = '';
     const onStatus = msg => {
       if (signal.aborted) return;
-      el('status').textContent = prefix + msg;
+      el('status').textContent = prefix + t(msg);
       el('status').scrollIntoView({block:'nearest'});
     };
     const onProgress = fraction => {
       if (signal.aborted) return;
       el('progress').value = fraction;
-      onStatus(fraction < 1 ? 'Preparing local model · ' + Math.round(fraction * 100) + '%' : 'Writing on this device…');
+      onStatus(fraction < 1 ? (t('Preparing local model ·') + ' ') + Math.round(fraction * 100) + '%' : t('Writing on this device…'));
     };
     error('');
     el('progress').hidden = false;
@@ -688,10 +692,10 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     refresh();
     try {
       if (connect) {
-        await cloudConnect({signal,onStatus});
+        await cloudConnect({signal,onStatus,bindMarkup});
         signal.throwIfAborted();
         if (stage === 'switch') show(returnStage);
-        onStatus('Connected. No prompt sent. Review your inputs before generating.');
+        onStatus(t('Connected. No prompt sent. Review your inputs before generating.'));
         return;
       }
       const send = (prompt,schema) => {
@@ -708,8 +712,8 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
           return;
         }
         const result = await revision.generate(send,signal,(i,n) => {
-          prefix = 'Request ' + i + ' of ' + n + ' · ';
-          onStatus('Revising…');
+          prefix = (t('Request') + ' ') + i + ' of ' + n + ' · ';
+          onStatus(t('Revising…'));
         });
         signal.throwIfAborted();
         if (device) checkModels();
@@ -751,7 +755,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
         show('handoff');
         return;
       }
-      onStatus(device ? 'Preparing local model…' : 'Connecting…');
+      onStatus(device ? t('Preparing local model…') : t('Connecting…'));
       const plan = gpu && task !== 'animate' && task !== 'visual' ? localPlan(request, prompt) :
         {prompt, schema:task === 'animate' ? motion.schema : task === 'visual' ? visualRequest.schema : undefined, decode:value => value};
       const answer = await send(plan.prompt,plan.schema);
@@ -761,12 +765,12 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       if (request.autoImages) {
         const jobs = reviewSlides.automatic(request.autoImages);
         if (jobs.length) await drawBatch(jobs,request.pictureModel,reviewSlides.report,signal);
-        else el('status').textContent = 'This draft uses built-in artwork. No image requests were sent.';
+        else el('status').textContent = t('This draft uses built-in artwork. No image requests were sent.');
       }
     } catch (reason) {
       if (!signal.aborted) {
         el('status').textContent = '';
-        error((reason.message || 'Generation failed. Please try again.') + (connect ? ' No prompt was sent.' : ''));
+        error((t(reason.message) || t('Generation failed. Please try again.')) + (connect ? (' ' + t('No prompt was sent.')) : ''));
         if (connect && stage === 'compose' && !providers.connection()) {
           el('recover').hidden = false;
           el('recover').scrollIntoView({block:'nearest'});
@@ -786,23 +790,23 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   }
   function stop() {
     if (task === 'draft' && stage === 'review' && !connecting)
-      reviewSlides.report('Stopped. Any completed images are kept.');
+      reviewSlides.report(t('Stopped. Any completed images are kept.'));
     controller?.abort();
     controller = null;
     el('progress').hidden = true;
-    el('status').textContent = connecting ? 'Sign-in stopped. No prompt was sent.' :
-      mode !== 'device' ? 'Stopped. A submitted request may still use credits.' : 'Stopped. No edits applied.';
+    el('status').textContent = connecting ? t('Sign-in stopped. No prompt was sent.') :
+      mode !== 'device' ? t('Stopped. A submitted request may still use credits.') : t('Stopped. No edits applied.');
     connecting = false;
     refresh();
   }
   async function copy(field) {
     try {
       await navigator.clipboard.writeText(field.value);
-      el('status').textContent = 'Copied.';
+      el('status').textContent = t('Copied.');
     } catch {
       field.focus();
       field.select();
-      error('Copy the selected text using your keyboard or the Edit menu.');
+      error(t('Copy the selected text using your keyboard or the Edit menu.'));
     }
   }
   el('copy').onclick = () => copy(el('clipboard'));
@@ -817,7 +821,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     pictures.reset();
     cloudDisconnect();
     error('');
-    el('status').textContent = 'Disconnected from this tab. OpenRouter stays signed in on its website. You can revoke the key under Manage keys.';
+    el('status').textContent = t('Disconnected from this tab. OpenRouter stays signed in on its website. You can revoke the key under Manage keys.');
     refresh();
     el('switch-account').focus();
   };
@@ -888,7 +892,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
         else return copy(el('result'));
       }
       dialog.close();
-    } catch (reason) { error(reason.message); }
+    } catch (reason) { error(t(reason.message)); }
   };
   el('back').onclick = () => {
     if (controller) return stop();
@@ -923,7 +927,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   };
   const expired = () => {
     if (mode !== 'cloud' || manual()) return;
-    if (!controller && stage === 'compose') el('status').textContent = 'The temporary key expired. Connect again to generate.';
+    if (!controller && stage === 'compose') el('status').textContent = t('The temporary key expired. Connect again to generate.');
     refresh();
   };
   window.addEventListener('orbit-openrouter-expired', expired);

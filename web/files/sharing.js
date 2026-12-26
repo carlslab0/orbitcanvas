@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { parseDeck, headingObjects } from '../core/model.js';
 import { storySteps } from '../core/story.js';
 
@@ -20,12 +21,12 @@ export function mediaDisclosure(deck) {
     }
   }
   const sources = [
-    images && (images + ' cropped or masked image' + (images === 1 ? '' : 's')),
-    backgrounds && (backgrounds + ' background photo' + (backgrounds === 1 ? '' : 's')),
-    clips && (clips + ' trimmed clip' + (clips === 1 ? '' : 's')),
+    images && t(images === 1 ? '{0} cropped or masked image' : '{0} cropped or masked images', images),
+    backgrounds && t(backgrounds === 1 ? '{0} background photo' : '{0} background photos', backgrounds),
+    clips && t(clips === 1 ? '{0} trimmed clip' : '{0} trimmed clips', clips),
   ].filter(Boolean);
-  return sources.length ? 'Originals included for ' + sources.join(', ') +
-    '. Recipients can recover hidden areas or trimmed sections. Replace sensitive files first.' : '';
+  return sources.length ? (t('Originals included for') + ' ') + sources.join(', ') +
+    t('. Recipients can recover hidden areas or trimmed sections. Replace sensitive files first.') : '';
 }
 
 // Keep the inputs immutable. Replaying a merge with a choice per stable
@@ -148,15 +149,15 @@ function remember(token, details) {
 
 function ownerLink(owner, revision) {
   const fixed = owner.mode === 'fixed';
-  const label = fixed ? 'Fixed publication' : 'Working deck';
-  const link = node('a', 'Manage ' + label.toLowerCase() + ' ↗', 'share-counterpart');
+  const label = fixed ? t('Fixed publication') : t('Working deck');
+  const link = node('a', (t('Manage') + ' ') + label.toLowerCase() + ' ↗', 'share-counterpart');
   link.href = shareURL(owner.token);
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   const details = [];
   if (owner.sourceRevision) details.push('From local r' + owner.sourceRevision);
-  if (owner.revision) details.push((fixed ? 'Viewers see r' : 'Last seen at hosted r') + owner.revision);
-  if (revision > owner.sourceRevision) details.push('Local r' + revision + ' has separate changes');
+  if (owner.revision) details.push((fixed ? t('Viewers see r') : t('Last seen at hosted r')) + owner.revision);
+  if (revision > owner.sourceRevision) details.push('Local r' + revision + (' ' + t('has separate changes')));
   const row = node('div', '', 'share-fork');
   row.append(link, node('small', details.join(' · ')));
   return row;
@@ -199,7 +200,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
   const find = id => dialog.querySelector('#' + id);
   const status = document.getElementById('save-status');
   const statusText = (message, warning = false) => {
-    const label = 'Hosted · ' + message;
+    const label = (t('Hosted ·') + ' ') + message;
     status.querySelector('span').textContent = label;
     status.title = label;
     status.classList.toggle('save-error', warning);
@@ -214,7 +215,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
   }
   function shell(title, html, blocked = false) {
     dialog.innerHTML = `<div class="dialog-heading"><h2 id="share-heading">${title}</h2>
-      ${blocked ? '' : '<button type="button" class="icon-button" aria-label="Close sharing">×</button>'}</div>
+      ${blocked ? '' : '<button type="button" class="icon-button" aria-label="' + t('Close sharing') + '">×</button>'}</div>
       <div class="share-content">${html}<p id="share-message" role="status"></p></div>`;
     dialog.oncancel = event => { if (blocked) event.preventDefault(); };
     if (!blocked) dialog.querySelector('.icon-button').onclick = () => dialog.close();
@@ -225,9 +226,9 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
     if (!dialog.isConnected) document.body.append(dialog);
     document.body.classList.add('share-blocked');
     for (const el of document.querySelectorAll('dialog[open]')) if (el !== dialog) el.close();
-    shell('Shared presentation', `<p id="share-info"></p><div class="share-row">
-      ${retry ? '<button id="share-retry">Try again</button>' : ''}
-      <a href="./">Back to local decks</a></div>`, true);
+    shell(t('Shared presentation'), `<p id="share-info"></p><div class="share-row">
+      ${retry ? '<button id="share-retry">' + t('Try again') + '</button>' : ''}
+      <a href="./">${t('Back to local decks')}</a></div>`, true);
     find('share-info').textContent = text;
     if (retry) find('share-retry').onclick = () => location.reload();
   }
@@ -238,8 +239,8 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
     pending = base = review = draft = undefined;
     backups.length = 0;
     if (reader()) document.body.replaceChildren(dialog);
-    document.title = 'Orbit · Access ended';
-    block('This link is no longer available. Ask the owner for a new invitation.');
+    document.title = t('Orbit · Access ended');
+    block(t('This link is no longer available. Ask the owner for a new invitation.'));
   }
   async function request(path, method = 'GET', body, token = session) {
     const headers = { Accept: 'application/json' };
@@ -274,7 +275,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
   function showHosted(parent, project, revision) {
     const matches = rememberedOwners().filter(row => row.project === project);
     if (!matches.length) return;
-    parent.append(node('small', 'Local original · private owner access'));
+    parent.append(node('small', t('Local original · private owner access')));
     for (const owner of matches) parent.append(ownerLink(owner, revision));
   }
 
@@ -282,11 +283,11 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
     const list = find('share-owners');
     const owners = rememberedOwners();
     list.replaceChildren();
-    if (owners.length) list.append(node('h3', 'Your hosted copies · private owner access'));
+    if (owners.length) list.append(node('h3', t('Your hosted copies · private owner access')));
     for (const owner of owners) {
       const current = source?.project && source.project === owner.project;
       const row = ownerLink(owner, current ? source.sourceRevision : undefined);
-      row.prepend(node('strong', (current ? 'This deck · ' : '') + (owner.title || 'Untitled presentation')));
+      row.prepend(node('strong', (current ? (t('This deck ·') + ' ') : '') + (owner.title || t('Untitled presentation'))));
       list.append(row);
     }
   }
@@ -303,9 +304,9 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
   }
 
   const issuedLink = `<div id="share-issued" hidden><label id="share-kind" for="share-link"></label>
-    <div class="share-row"><input readonly id="share-link"><button id="share-copy">Copy link</button></div></div>`;
+    <div class="share-row"><input readonly id="share-link"><button id="share-copy">${t('Copy link')}</button></div></div>`;
   function issue(link) {
-    find('share-kind').textContent = titleCase(link.role) + ' link · ' + String(link.id).slice(-6) + ' · Copy now';
+    find('share-kind').textContent = titleCase(link.role) + ' link · ' + String(link.id).slice(-6) + (' ' + t('· Copy now'));
     find('share-link').value = shareURL(link.token);
     find('share-link').dataset.linkId = link.id;
     find('share-issued').hidden = false;
@@ -314,42 +315,42 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
       find('share-link').select();
       try {
         await navigator.clipboard.writeText(find('share-link').value);
-        find('share-kind').textContent = 'Link copied';
-      } catch { find('share-kind').textContent = 'Copy the selected link manually'; }
+        find('share-kind').textContent = t('Link copied');
+      } catch { find('share-kind').textContent = t('Copy the selected link manually'); }
     });
   }
 
   async function localDialog() {
-    shell('Share this presentation', `
+    shell(t('Share this presentation'), `
       <div id="share-start" class="share-card">
-        <h3>Local deck · <span id="share-title"></span></h3>
+        <h3>${t('Local deck ·')} <span id="share-title"></span></h3>
         <p id="share-source"></p>
-        <p>Upload a separate copy to this server. Later local edits stay here.</p>
-        <fieldset id="share-mode"><legend>What should people see?</legend>
-          <label><input type="radio" name="mode" value="fixed"><span><strong>Fixed publication</strong>Viewers stay on this version. Notes and comments stay off the server.</span></label>
-          <label><input type="radio" name="mode" value="working" checked><span><strong>Shared working deck</strong>Viewers follow hosted edits. Owners and editors can read speaker notes and comments. Reviewers can comment without seeing notes.</span></label>
+        <p>${t('Upload a separate copy to this server. Later local edits stay here.')}</p>
+        <fieldset id="share-mode"><legend>${t('What should people see?')}</legend>
+          <label><input type="radio" name="mode" value="fixed"><span><strong>${t('Fixed publication')}</strong>${t('Viewers stay on this version. Notes and comments stay off the server.')}</span></label>
+          <label><input type="radio" name="mode" value="working" checked><span><strong>${t('Shared working deck')}</strong>${t('Viewers follow hosted edits. Owners and editors can read speaker notes and comments. Reviewers can comment without seeing notes.')}</span></label>
         </fieldset>
-        <p id="share-roles">Anyone with a viewer link and site access receives the whole canvas and original media, without notes or comments. Remote pictures can change.</p>
+        <p id="share-roles">${t('Anyone with a viewer link and site access receives the whole canvas and original media, without notes or comments. Remote pictures can change.')}</p>
         <p id="share-originals" class="share-media" hidden></p>
-        <div class="share-row"><button id="share-cancel">Cancel</button>
-          <button id="share-create" disabled aria-describedby="share-roles share-originals" class="share-primary">Create working deck</button></div>
+        <div class="share-row"><button id="share-cancel">${t('Cancel')}</button>
+          <button id="share-create" disabled aria-describedby="share-roles share-originals" class="share-primary">${t('Create working deck')}</button></div>
       </div>
       <div class="share-card" id="share-created" hidden>
-        <h3>Hosted copy created · you’re still editing locally</h3>
+        <h3>${t('Hosted copy created · you’re still editing locally')}</h3>
         <p id="share-result"></p>
         ${issuedLink}
-        <p>Save your private owner link. Open the URL in the file to recover access in another browser. Anyone with it can delete this copy.</p>
-        <button id="share-backup">Download private owner link</button>
-        <a id="share-owner" class="share-primary" target="_blank" rel="noopener noreferrer">Open shared editor ↗</a>
+        <p>${t('Save your private owner link. Open the URL in the file to recover access in another browser. Anyone with it can delete this copy.')}</p>
+        <button id="share-backup">${t('Download private owner link')}</button>
+        <a id="share-owner" class="share-primary" target="_blank" rel="noopener noreferrer">${t('Open shared editor ↗')}</a>
       </div>
       <div id="share-owners"></div>`);
     const deck = structuredClone(getDeck());
     find('share-title').textContent = deck.title;
     showMedia(deck);
-    if (!find('share-originals').hidden) find('share-originals').append(' For rendered slides, use Export → Sanitized audience.');
+    if (!find('share-originals').hidden) find('share-originals').append((' ' + t('For rendered slides, use Export → Sanitized audience.')));
     const create = find('share-create'), choices = find('share-mode');
     const fixed = () => choices.querySelector(':checked').value === 'fixed';
-    choices.onchange = () => { create.textContent = fixed() ? 'Publish fixed version' : 'Create working deck'; };
+    choices.onchange = () => { create.textContent = fixed() ? t('Publish fixed version') : t('Create working deck'); };
     find('share-cancel').onclick = () => dialog.close();
     showOwners();
     let source;
@@ -360,7 +361,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
       return;
     }
     if (!create.isConnected) return;
-    find('share-source').textContent = source ? 'Local original · revision ' + source.sourceRevision : 'Current local draft';
+    find('share-source').textContent = source ? (t('Local original · revision') + ' ') + source.sourceRevision : t('Current local draft');
     showOwners(source);
     create.disabled = false;
     bind('share-create', async () => {
@@ -368,16 +369,16 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
       const close = dialog.querySelector('.icon-button'), cancel = find('share-cancel');
       choices.disabled = cancel.disabled = close.disabled = true;
       dialog.oncancel = event => event.preventDefault();
-      message('Checking sharing service…');
+      message(t('Checking sharing service…'));
       let state;
       try {
         const service = await request('status').catch(error => {
           if (error.code) throw error;
-          throw Error('Cannot reach the sharing service. Reconnect or use Export for an offline copy.');
+          throw Error(t('Cannot reach the sharing service. Reconnect or use Export for an offline copy.'));
         });
         if (!service.enabled || !(service.modes ?? ['working']).includes(mode))
-          throw Error('This server needs an update to share this version.');
-        message('Uploading hosted copy…');
+          throw Error(t('This server needs an update to share this version.'));
+        message(t('Uploading hosted copy…'));
         state = await request('decks', 'POST', { mode, deck: fixed() ? publication(deck) : normalize(deck) });
       } finally {
         choices.disabled = cancel.disabled = close.disabled = false;
@@ -387,16 +388,16 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
       const { token, revision } = state;
       const saved = remember(token, { title: deck.title, mode, revision, ...source });
       showOwners(source);
-      if (!saved) message('Download the owner link now. This browser could not save it.');
+      if (!saved) message(t('Download the owner link now. This browser could not save it.'));
       find('share-start').hidden = true;
       find('share-created').hidden = false;
       find('share-result').textContent = fixed()
-        ? 'Viewers stay on fixed revision ' + revision + '. Publish again for a new link.'
-        : 'Working deck · revision ' + revision + '. Open the shared editor to invite people and make live edits.';
+        ? (t('Viewers stay on fixed revision') + ' ') + revision + t('. Publish again for a new link.')
+        : (t('Working deck · revision') + ' ') + revision + t('. Open the shared editor to invite people and make live edits.');
       find('share-owner').href = shareURL(token);
       bind('share-backup', () => backup(token));
       if (fixed()) {
-        find('share-owner').textContent = 'Manage fixed publication ↗';
+        find('share-owner').textContent = t('Manage fixed publication ↗');
         issue(state.viewer);
       } else find('share-owner').focus();
     });
@@ -415,7 +416,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
     list.replaceChildren();
     for (const link of links) {
       const row = node('div', '', 'share-row');
-      const remove = button('Revoke', async () => {
+      const remove = button(t('Revoke'), async () => {
         await request('links/' + encodeURIComponent(link.id), 'DELETE');
         links = links.filter(item => item.id !== link.id);
         if (find('share-link')?.dataset.linkId === String(link.id)) {
@@ -423,7 +424,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
           find('share-link').value = '';
         }
         showLinks();
-        message('Link revoked.');
+        message(t('Link revoked.'));
       });
       remove.dataset.revoke = link.id;
       row.append(node('span', titleCase(link.role) + ' · ' + String(link.id).slice(-6)), remove);
@@ -435,7 +436,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
     const list = find('share-presence');
     if (!list || !presence) return;
     const counts = Object.entries(presence).map(([kind, count]) => count + ' ' + kind + (count === 1 ? '' : 's'));
-    list.textContent = counts.length ? 'Active tabs · ' + counts.join(' · ') : 'No recent activity';
+    list.textContent = counts.length ? (t('Active tabs ·') + ' ') + counts.join(' · ') : t('No recent activity');
   }
 
   function showComments() {
@@ -447,10 +448,10 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
     const short = text => text.replace(/\s+/g, ' ').slice(0, 55);
     storySteps(deck).forEach((stop, index) => {
       const name = stop.title || frames.get(stop.target.frameId) || stop.target.type;
-      labels.set('stop:' + stop.id, 'Stop ' + (index + 1) + ' · ' + short(name));
+      labels.set('stop:' + stop.id, (t('Stop') + ' ') + (index + 1) + ' · ' + short(name));
     });
     deck.frames.forEach((frame, index) => {
-      const prefix = frame.free ? 'Canvas' : 'Frame ' + (index + 1) + ' · ' + short(frame.title);
+      const prefix = frame.free ? t('Canvas') : (t('Frame') + ' ') + (index + 1) + ' · ' + short(frame.title);
       labels.set('object:' + frame.id, prefix);
       for (const heading of headingObjects(frame)) {
         labels.set('object:' + heading.id, prefix + ' · ' + titleCase(heading.field) + ' · ' + short(heading.text));
@@ -464,7 +465,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
     const selected = draft?.target || target.value ||
       (currentObject ? 'object:' + currentObject : currentStop ? 'stop:' + currentStop : '');
     target.replaceChildren(...[...labels].map(([value, name]) => new Option(name, value)));
-    if (selected && !labels.has(selected)) target.add(new Option('Target unavailable · choose another', selected));
+    if (selected && !labels.has(selected)) target.add(new Option(t('Target unavailable · choose another'), selected));
     if (selected) target.value = selected;
     const check = () => { find('share-post').hidden = !labels.has(target.value); };
     target.onchange = check;
@@ -472,7 +473,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
     for (const comment of comments) {
       const card = node('article', '', 'share-card');
       const row = node('div', '', 'share-row');
-      const resolve = button(comment.resolved ? 'Reopen' : 'Resolve', async () => {
+      const resolve = button(comment.resolved ? t('Reopen') : t('Resolve'), async () => {
         const result = await request('comments/' + encodeURIComponent(comment.id), 'PUT', { resolved: !comment.resolved });
         comments = result.comments;
         showComments();
@@ -481,7 +482,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
       card.classList.toggle('resolved', comment.resolved);
       row.append(node('strong', comment.author), resolve);
       const key = comment.objectId ? 'object:' + comment.objectId : 'stop:' + comment.stopId;
-      const label = labels.get(key) || (comment.objectId ? 'Removed object' : 'Stop outside this route or removed');
+      const label = labels.get(key) || (comment.objectId ? t('Removed object') : t('Stop outside this route or removed'));
       const anchor = node('small', label);
       anchor.dataset.anchor = key;
       card.append(row, anchor, node('p', comment.text));
@@ -502,7 +503,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
   function beginReview(before, local, remote, result) {
     review = {before, local, remote, ...result, choices: new Map()};
     backups.unshift({ local, remote });
-    notify('Conflicting changes. Choose which values to keep in Share.');
+    notify(t('Conflicting changes. Choose which values to keep in Share.'));
     showConflicts();
   }
 
@@ -533,16 +534,16 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
     if (!panel) return;
     panel.replaceChildren();
     if (review) {
-      panel.append(node('h3', 'Resolve changes'),
-        node('p', 'Choose one value for each field. Sync resumes when you apply your choices.'));
-      const apply = button('Apply choices', applyChoices);
+      panel.append(node('h3', t('Resolve changes')),
+        node('p', t('Choose one value for each field. Sync resumes when you apply your choices.')));
+      const apply = button(t('Apply choices'), applyChoices);
       apply.id = 'share-apply';
       apply.className = 'share-primary';
       const check = () => { apply.disabled = review.fields.some(field => !review.choices.has(field.key)); };
       for (const {key, path, ours, theirs} of review.fields) {
         const card = node('fieldset', '', 'share-card');
         card.append(node('legend', path.join(' › ')));
-        for (const [which, label, value] of [['local', 'Keep mine', ours], ['remote', 'Keep shared', theirs]]) {
+        for (const [which, label, value] of [['local', t('Keep mine'), ours], ['remote', t('Keep shared'), theirs]]) {
           const option = node('label');
           const radio = node('input');
           radio.type = 'radio';
@@ -560,38 +561,38 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
       check();
       panel.append(apply);
     }
-    if (backups.length) panel.append(node('small', 'Both original copies include private notes. Download before leaving this tab.'));
+    if (backups.length) panel.append(node('small', t('Both original copies include private notes. Download before leaving this tab.')));
     backups.forEach(({local, remote}, index) => {
       const row = node('div', '', 'share-row');
       const suffix = index ? ' · earlier ' + index : '';
-      row.append(conflictBackup('Download conflicting edits' + suffix, local, 'conflict'),
-        conflictBackup('Download shared copy' + suffix, remote, 'shared'));
+      row.append(conflictBackup(t('Download conflicting edits') + suffix, local, 'conflict'),
+        conflictBackup(t('Download shared copy') + suffix, remote, 'shared'));
       panel.append(row);
     });
   }
 
   function remoteDialog() {
     const owner = role === 'owner', fixed = mode === 'fixed';
-    shell(fixed ? 'Manage fixed publication' : reader() ? 'Review &amp; comments' : 'Working deck · Share &amp; comments', `
-      <div class="share-row"><span id="share-sync"></span><a href="./">Local decks</a></div>
-      ${fixed ? '<h3 id="share-publication"></h3><p>Viewers stay on this revision. To change it, publish a new version from your local deck.</p>' :
-        '<small id="share-presence" title="Sessions active in the past 20 seconds, including this tab"></small><div id="share-conflicts"></div>'}
-      ${fixed || reader() ? '' : '<p>Viewers follow synced changes here. Keep this tab open until synced. Resolve conflicting changes here.</p>'}
-      ${owner ? `<section class="share-card"><h3>Invite people</h3>
-        <p>Anyone with the link and site access can use it. ${fixed ? '' : 'Owners and editors can read speaker notes and comments. Reviewers receive the same canvas and media as viewers and can read, post and resolve comments without seeing notes. '}Viewers receive the whole canvas and original media without notes or comments.</p>
+    shell(fixed ? t('Manage fixed publication') : reader() ? 'Review &amp; comments' : 'Working deck · Share &amp; comments', `
+      <div class="share-row"><span id="share-sync"></span><a href="./">${t('Local decks')}</a></div>
+      ${fixed ? '<h3 id="share-publication"></h3><p>' + t('Viewers stay on this revision. To change it, publish a new version from your local deck.') + '</p>' :
+        '<small id="share-presence" title="' + t('Sessions active in the past 20 seconds, including this tab') + '"></small><div id="share-conflicts"></div>'}
+      ${fixed || reader() ? '' : '<p>' + t('Viewers follow synced changes here. Keep this tab open until synced. Resolve conflicting changes here.') + '</p>'}
+      ${owner ? `<section class="share-card"><h3>${t('Invite people')}</h3>
+        <p>${t('Anyone with the link and site access can use it.')} ${fixed ? '' : (t('Owners and editors can read speaker notes and comments. Reviewers receive the same canvas and media as viewers and can read, post and resolve comments without seeing notes.') + ' ')}${t('Viewers receive the whole canvas and original media without notes or comments.')}</p>
         <p class="share-media" hidden></p>
-        <div class="share-row"><button id="share-viewer">Viewer link</button>${fixed ? '' : '<button id="share-reviewer">Reviewer link</button><button id="share-editor">Editor link</button>'}</div>
+        <div class="share-row"><button id="share-viewer">${t('Viewer link')}</button>${fixed ? '' : '<button id="share-reviewer">' + t('Reviewer link') + '</button><button id="share-editor">' + t('Editor link') + '</button>'}</div>
         ${issuedLink}<div id="share-links"></div></section>
-        <p>Keep this owner URL private. Open it to recover access in another browser.</p>
-        <button id="share-backup">Download private owner link</button>` : `
-        <p>Owners, editors and reviewers can read and resolve comments. Only owners and editors see speaker notes and can edit. Viewers receive the whole canvas and original media without notes or comments.</p>
+        <p>${t('Keep this owner URL private. Open it to recover access in another browser.')}</p>
+        <button id="share-backup">${t('Download private owner link')}</button>` : `
+        <p>${t('Owners, editors and reviewers can read and resolve comments. Only owners and editors see speaker notes and can edit. Viewers receive the whole canvas and original media without notes or comments.')}</p>
         <p class="share-media" hidden></p>`}
-      ${fixed ? '' : `<form id="share-form"><h3>Comments</h3><label for="share-target">Comment on a stop, frame or object</label><select id="share-target"></select>
-        <input aria-label="Display name" placeholder="Display name" maxlength="80" id="share-author" required>
-        <textarea id="share-text" aria-label="Comment" rows="2" placeholder="Leave a comment" required maxlength="2000"></textarea>
-        <button id="share-post" class="share-primary" type="submit">Post comment</button>
+      ${fixed ? '' : `<form id="share-form"><h3>${t('Comments')}</h3><label for="share-target">${t('Comment on a stop, frame or object')}</label><select id="share-target"></select>
+        <input aria-label="${t('Display name')}" placeholder="${t('Display name')}" maxlength="80" id="share-author" required>
+        <textarea id="share-text" aria-label="${t('Comment')}" rows="2" placeholder="${t('Leave a comment')}" required maxlength="2000"></textarea>
+        <button id="share-post" class="share-primary" type="submit">${t('Post comment')}</button>
       </form><div id="share-comments"></div>`}
-      ${owner ? '<button class="share-danger" id="share-delete">Delete hosted copy</button>' : ''}`, fixed);
+      ${owner ? '<button class="share-danger" id="share-delete">' + t('Delete hosted copy') + '</button>' : ''}`, fixed);
     find('share-sync').textContent = status.title;
     showMedia(fixed ? base : getDeck());
     if (fixed) find('share-publication').textContent = base.title;
@@ -615,8 +616,8 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
         const author = authorInput.value.trim();
         const text = textInput.value.trim();
         const [kind, id] = find('share-target').value.split(':');
-        if (!author || !text || !id) return message('Choose a target, enter a name and a comment.');
-        if (pending) return message('Wait for your edits to sync, then post again.');
+        if (!author || !text || !id) return message(t('Choose a target, enter a name and a comment.'));
+        if (pending) return message(t('Wait for your edits to sync, then post again.'));
         const anchor = kind === 'stop' ? {stopId: id} : {objectId: id};
         postingId ??= [...crypto.getRandomValues(new Uint32Array(4))].join('-');
         const requestId = postingId;
@@ -654,7 +655,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
   }
 
   function synced() {
-    const label = (mode === 'fixed' ? 'Fixed' : 'Working') + ' · r' + revision;
+    const label = (mode === 'fixed' ? t('Fixed') : t('Working')) + ' · r' + revision;
     if (role === 'viewer') {
       document.title = base.title + ' · ' + label;
       return;
@@ -666,9 +667,9 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
     }
     const share = document.getElementById('share-now');
     share?.classList.toggle('share-conflict', !!review);
-    if (reviewButton) reviewButton.textContent = 'Comments · ' + comments.filter(c => !c.resolved).length;
-    if (review) return statusText('Conflict · Open Share', true);
-    statusText(pending ? 'Syncing…' : titleCase(role) + ' · Synced · ' + label);
+    if (reviewButton) reviewButton.textContent = (t('Comments ·') + ' ') + comments.filter(c => !c.resolved).length;
+    if (review) return statusText(t('Conflict · Open Share'), true);
+    statusText(pending ? t('Syncing…') : titleCase(role) + (' ' + t('· Synced ·') + ' ') + label);
   }
 
   function schedule(delay) {
@@ -711,7 +712,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
         review.seen = state.revision;
       } else if (state.deck && state.revision !== revision) {
         if (!reader() && !canSync()) {
-          statusText('Changes waiting');
+          statusText(t('Changes waiting'));
           return;
         }
         const incoming = normalize(state.deck);
@@ -731,11 +732,11 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
     } catch (error) {
       if (!stopped) {
         delay = error.code === 403 ? 0 : 3000;
-        const text = error.code === 413 ? 'Deck too large · export a backup' :
-          pending ? 'Unsynced · retrying' : 'Offline · retrying';
-        if (find('share-presence')) find('share-presence').textContent = 'Activity unavailable';
-        if (reviewButton) reviewButton.textContent = 'Comments · offline';
-        if (!reader() && status.title !== 'Hosted · ' + text && delay) notify(text);
+        const text = error.code === 413 ? t('Deck too large · export a backup') :
+          pending ? t('Unsynced · retrying') : t('Offline · retrying');
+        if (find('share-presence')) find('share-presence').textContent = t('Activity unavailable');
+        if (reviewButton) reviewButton.textContent = t('Comments · offline');
+        if (!reader() && status.title !== (t('Hosted ·') + ' ') + text && delay) notify(text);
         statusText(text, true);
       }
     } finally {
@@ -745,7 +746,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
   }
 
   async function connect() {
-    block('Opening shared presentation…');
+    block(t('Opening shared presentation…'));
     try {
       const state = await request('session', 'POST', {}, secret);
       if (stopped) return;
@@ -759,7 +760,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
       presence = state.presence;
       nextPulse = Date.now() + 6000;
       if (role === 'owner' && mode === 'fixed') {
-        document.title = base.title + ' · Manage fixed publication';
+        document.title = base.title + (' ' + t('· Manage fixed publication'));
         synced();
         remoteDialog();
         schedule(1500);
@@ -771,14 +772,14 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
       if (reader()) showViewer(structuredClone(base), true);
       else replaceRemote(structuredClone(base), true);
       if (role === 'reviewer') {
-        reviewButton = button('Comments', remoteDialog);
+        reviewButton = button(t('Comments'), remoteDialog);
         reviewButton.id = 'review-comments';
         document.body.append(reviewButton, dialog);
       }
       synced();
       schedule(1500);
     } catch (error) {
-      if (!stopped) block('Unable to open the shared deck. ' + error.message, true);
+      if (!stopped) block((t('Unable to open the shared deck.') + ' ') + error.message, true);
     }
   }
   if (active()) {

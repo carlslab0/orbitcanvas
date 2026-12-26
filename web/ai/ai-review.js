@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { designSlides, designPalette } from './ai-design.js';
 import { styleDesign } from './ai-presentation-style.js';
 import { animations, visitLimits } from './ai-animation.js';
@@ -92,34 +93,34 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       const slides = designSlides(rows,{theme,motion,presentationStyle});
       if (strict) {
         const missing = rows.findIndex((r,i)=>r.image && !slides[i].frame.items.some(item=>item.src === r.image.src));
-        if (missing !== -1) throw Error('Slide ' + (missing+1) + ' has a picture outside its layout. Choose an artwork layout or restore built-in artwork.');
+        if (missing !== -1) throw Error((t('Slide') + ' ') + (missing+1) + (' ' + t('has a picture outside its layout. Choose an artwork layout or restore built-in artwork.')));
       }
-      el('result-title').textContent = 'Review ' + rows.length + (rows.length === 1 ? ' slide' : ' slides');
+      el('result-title').textContent = (t('Review') + ' ') + t(rows.length === 1 ? '{0} slide' : '{0} slides', rows.length);
       preview.innerHTML = renderFrame(slides[index].frame);
       slidePreview = slides[index];
       cursor = 0;
-      el('play').textContent = 'Preview animation';
+      el('play').textContent = t('Preview animation');
       el('play-draft').disabled = false;
       pictures.update(rows,plan,index);
       fit();
       el('prev').disabled = index === 0;
       el('forward').disabled = index === rows.length-1;
-      el('slide-index').textContent = 'Slide ' + (index+1) + ' of ' + rows.length;
+      el('slide-index').textContent = (t('Slide') + ' ') + (index+1) + ' of ' + rows.length;
       el('layout').value = slide.layout;
       el('art').value = slide.visual;
       const slot = imageLayouts.includes(slide.layout);
       const enabled = canIllustrate();
       el('art').disabled = !slot || !!slide.image;
       el('illustrate').hidden = !pictures.enabled() || (!slot && !slide.image);
-      el('image-info').textContent = !slot ? 'Choose Hero, Section, Editorial or Closing to display this image.' :
-        enabled ? imageProvider + '. Sends this image prompt only. Each generation uses additional credits.' :
-        'Use OpenRouter for this draft to generate pictures. You can also add them later with AI → Image.';
+      el('image-info').textContent = !slot ? t('Choose Hero, Section, Editorial or Closing to display this image.') :
+        enabled ? imageProvider + t('. Sends this image prompt only. Each generation uses additional credits.') :
+        t('Use OpenRouter for this draft to generate pictures. You can also add them later with AI → Image.');
       el('illustration-form').hidden = !enabled && !slide.image;
       el('image-edit').hidden = !slide.image;
       el('image-alt').value = slide.image?.text || '';
       el('image-prompt').value = plan.specs[index].imagePrompt || '';
       el('image-generate').disabled = !enabled || !slot || !el('image-prompt').value.trim();
-      el('image-generate').textContent = slide.image ? 'Generate another' : 'Generate image';
+      el('image-generate').textContent = slide.image ? t('Generate another') : t('Generate image');
       el('animation').value = slide.animation;
       el('animation').disabled = motion === 'None';
       const details = slidePreview.motionSettings;
@@ -129,12 +130,12 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       el('move').value = details.camera;
       el('move').disabled = motion === 'None';
       const moving = details.camera !== 'cut';
-      const sequence = {click:'On each click',together:'Together',after:'One by one',stagger:'Stagger'};
+      const sequence = {click:t('On each click'),together:t('Together'),after:t('One by one'),stagger:t('Stagger')};
       const entrance = details.animation[0].toUpperCase()+details.animation.slice(1);
       el('draft-caption').textContent = [
         builds ? [slide.animation === 'auto' && entrance,multiple && sequence[details.sequence],
-          details.revealMs + ' ms'].filter(Boolean).join(' · ') : 'Still objects',
-        moving ? details.camera + ' camera · ' + details.duration + ' ms' : 'camera cut'
+          details.revealMs + ' ms'].filter(Boolean).join(' · ') : t('Still objects'),
+        moving ? details.camera + ' camera · ' + details.duration + ' ms' : t('camera cut')
       ].join('  /  ');
       el('draft-timing').hidden = !moving && !builds;
       for (const [key,visible] of Object.entries({sequence:multiple,revealMs:builds,staggerMs:multiple && details.sequence==='stagger',
@@ -149,8 +150,8 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       el('points-label').hidden = !stage && !points.length;
       if (document.activeElement !== el('points')) el('points').value = points.join('\n');
       if (document.activeElement !== el('notes')) el('notes').value = slides[index].stop.notes;
-      el('layout-tip').textContent = bad ? 'Text layout shown. Add ' + (slide.layout === 'comparison' ? 'two' : 'two to four') +
-        ' short points for this layout.' : slide.layout === 'metric' ? 'Highlights the first value in your data.' : '';
+      el('layout-tip').textContent = bad ? (t('Text layout shown. Add') + ' ') + (slide.layout === 'comparison' ? 'two' : t('two to four')) +
+        (' ' + t('short points for this layout.')) : slide.layout === 'metric' ? t('Highlights the first value in your data.') : '';
       error('');
       return {slides, theme, motion, presentationStyle, palette:designPalette(theme), arrangement:defaults.arrangement};
     } catch (reason) {
@@ -188,8 +189,8 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
     if (!slidePreview) return;
     const step = playBuilds(preview,slidePreview.frame,slidePreview.stop,cursor);
     cursor = step.cursor;
-    el('play').textContent = cursor === step.total ? 'Replay animation' :
-      'Next build (' + (cursor+1) + ' of ' + step.total + ')';
+    el('play').textContent = cursor === step.total ? t('Replay animation') :
+      t('Next build (') + (cursor+1) + ' of ' + step.total + ')';
   };
   el('delivery').onchange = () => {
     const defaults = styleDesign(el('delivery').value,plan);

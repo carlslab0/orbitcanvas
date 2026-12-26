@@ -19,7 +19,7 @@ const top = text => featureMatches(text, 1)[0]?.title;
 // Map public controls to their reference topics. Both missing topics and
 // newly shipped buttons should prompt a review, even for non-navigable tools.
 const controls = {
-  'Get started': 'deck-name file-toggle new-deck open-sample welcome-tour welcome-blank welcome-dismiss',
+  'Get started': 'deck-name file-toggle ui-language new-deck open-sample welcome-tour welcome-blank welcome-dismiss',
   'Find tools and content': 'menu-search find-tools',
   'Orbit AI': 'menu-ai open-ai',
   'Templates': 'new-template templates',
@@ -82,9 +82,12 @@ test('every static editor control is assigned to an existing reference topic', (
 });
 
 test('Help sections, indexed help questions and Finder commands stay covered', () => {
-  const help = read('help.html');
+  const [help, ...translations] = read('help.html').split('<template id="help-');
   const sections = [...help.matchAll(/<section id="([^"]+)" class="help-card/g)].map(m => m[1]);
   assert.deepEqual(sections, [...source.matchAll(/^  (\w+): \[$/gm)].map(m => m[1]));
+  for (const translation of translations) {
+    assert.deepEqual([...translation.matchAll(/<section id="([^"]+)"/g)].map(m => m[1]), sections);
+  }
   const indexed = help.split('<section id="shortcuts"')[0];
   const questions = [...indexed.matchAll(/<dt>([^<]+)<\/dt>/g)].map(m => m[1]);
   assert.ok(questions.length >= 60);

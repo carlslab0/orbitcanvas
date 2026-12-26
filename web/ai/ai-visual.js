@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { languageInstruction } from './ai-drafts.js';
 import { chartItems, parseChartTable } from '../canvas/charts.js';
 import { createBlankDeck, makeId, newFrame, newItem, parseDeck } from '../core/model.js';
@@ -253,7 +254,7 @@ export function setupVisual(el,{renderFrame,refresh}) {
   let artwork;
   function options() {
     el('visual-source').hidden = kind.value !== 'chart';
-    el('visual-hint').textContent = guidance[kind.value];
+    el('visual-hint').textContent = t(guidance[kind.value]);
   }
   options();
   kind.onchange = options;
@@ -280,9 +281,9 @@ export function setupVisual(el,{renderFrame,refresh}) {
       fit();
       problem.textContent = '';
       const cells = artwork.items[0].chartData;
-      caption.textContent = cells ? cells.cells.length + ' data rows · Edit the source after insertion with ' +
-        (type.value === 'table' ? 'Edit table.' : 'Edit chart.') :
-        'Move as a group. Ungroup to edit individual shapes and text.';
+      caption.textContent = cells ? cells.cells.length + (' ' + t('data rows · Edit the source after insertion with') + ' ') +
+        (type.value === 'table' ? t('Edit table.') : t('Edit chart.')) :
+        t('Move as a group. Ungroup to edit individual shapes and text.');
     } catch (reason) {
       artwork = null;
       panel.replaceChildren();
@@ -303,7 +304,7 @@ export function setupVisual(el,{renderFrame,refresh}) {
     update();
   }
   function finish() {
-    if (!artwork) throw Error('Review the visual before inserting it.');
+    if (!artwork) throw Error(t('Review the visual before inserting it.'));
     const copy = parseDeck(JSON.stringify({...createBlankDeck(),frames:[previewFrame(artwork)]})).frames[0];
     return {...artwork,items:copy.items};
   }

@@ -18,6 +18,7 @@ Open [Bloom](http://127.0.0.1:3000/?demo=bloom) and press **→** to follow the 
 
 ## Make it yours
 
+- **[Choose English or German](docs/start.md#choose-a-language)** under **File → Language**. Orbit follows your browser by default.
 - **[Design a story](docs/presenting.md)** with frames, close-ups, timed reveals and camera paths. Save multiple routes through one project.
 - **[Draft with AI](docs/ai.md#create-slides)** or start with a blank canvas. Review OpenRouter image costs before generating pictures.
 - **[Share the result](docs/export.md)** as an interactive offline show, PowerPoint deck, PDF, video or reading view.
@@ -26,4 +27,4 @@ For a **single-file editor** you can take offline, run `python3 tools/portable.p
 
 ---
 
-**Orbit 0.39.0 · Browser Studio** · [MIT license](LICENSE) · [Project map](docs/development.md#project-map) · [Testing](docs/testing.md)
+**Orbit 0.40.0 · Browser Studio** · [MIT license](LICENSE) · [Project map](docs/development.md#project-map) · [Testing](docs/testing.md)

@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 // Reports stay in editor memory. Keep source labels out of the deck, snapshots,
 // share records and audience exports. Never build markup from imported strings.
 const names = { editable: 'Editable', font: 'Font substitution', fixed: 'Fixed image', omitted: 'Omitted' };
@@ -14,7 +15,7 @@ function counts(rows) {
   for (const { status } of rows) totals.set(status, (totals.get(status) || 0) + 1);
   return Object.entries(names).filter(([key]) => totals.has(key))
     .map(([key, name]) => totals.get(key) + ' ' + name.toLowerCase() +
-      (totals.get(key) > 1 && ['font', 'fixed'].includes(key) ? 's' : '')).join(' · ') || 'No objects';
+      (totals.get(key) > 1 && ['font', 'fixed'].includes(key) ? 's' : '')).join(' · ') || t('No objects');
 }
 
 export function showConversions(container, pages, attach) {
@@ -22,7 +23,7 @@ export function showConversions(container, pages, attach) {
   container.append(element('strong', counts(pages.flatMap(page => page.rows))));
   for (const { number, rows } of pages) {
     const details = element('details');
-    const summary = element('summary', 'Slide ' + number + ' · ' + counts(rows));
+    const summary = element('summary', (t('Slide') + ' ') + number + ' · ' + counts(rows));
     details.append(summary);
     if (attach) attach(details, number);
     // Expand only requested lists. A 24-slide review can have 12,000 entries.
@@ -58,7 +59,7 @@ export function rememberConversion(direction, pages) {
     const heading = element('h2', 'PowerPoint ' + direction + ' report');
     heading.id = 'ppt-report-title';
     const close = element('button', '✕', 'icon-button');
-    close.setAttribute('aria-label', 'Close');
+    close.setAttribute('aria-label', t('Close'));
     close.onclick = () => dialog.close();
     header.append(heading, close);
     const content = element('div', '', 'ppt-review');

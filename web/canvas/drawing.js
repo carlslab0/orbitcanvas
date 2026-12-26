@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 // SVG paths are controlled by Orbit. Imported decks can supply numeric points
 // and named variants only, never arbitrary SVG markup or path commands.
 const symbols = {
@@ -252,12 +253,12 @@ export function bindDrawingInspector(item, container, mutate) {
   const brush = isBrush(item.variant);
   const controls = document.createElement('div');
   controls.className = 'field-group drawing-fields';
-  controls.innerHTML = `<label class="field-label"><span>${brush ? 'Brush' : 'Shape'}</span>
+  controls.innerHTML = `<label class="field-label"><span>${brush ? t('Brush') : t('Shape')}</span>
     <select id="drawing-variant">${Object.entries(brush ? brushes : DRAW_SHAPES).map(([name, label]) =>
-      `<option value="${name}"${name === item.variant ? ' selected' : ''}>${label}</option>`).join('')}</select>
-    </label><div class="geometry-grid"><label class="field-label"><span>${brush ? 'Weight' : 'Outline'} (px)</span>
+      `<option value="${name}"${name === item.variant ? ' selected' : ''}>${t(label)}</option>`).join('')}</select>
+    </label><div class="geometry-grid"><label class="field-label"><span>${brush ? t('Weight') : t('Outline')} (px)</span>
     <input id="drawing-weight" type="number" step="any" min="${brush ? .1 : 0}" max="4096" value="${item.strokeWidth}">
-    </label>${brush ? '' : `<label class="field-label"><span>Outline color</span>
+    </label>${brush ? '' : `<label class="field-label"><span>${t('Outline color')}</span>
       <input id="drawing-outline" type="color" value="${item.strokeColor}"></label>`}</div>`;
   if (container.firstElementChild) container.firstElementChild.after(controls);
   else container.append(controls);
@@ -298,7 +299,7 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
   const panel = document.createElement('section');
   panel.id = 'drawing-controls';
   panel.hidden = true;
-  panel.setAttribute('aria-label', 'Drawing controls');
+  panel.setAttribute('aria-label', t('Drawing controls'));
   viewport.parentElement.append(panel);
   const preview = document.createElement('div');
   preview.className = 'drawing-preview';
@@ -461,42 +462,42 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
     hideHover();
     const erasing = brush === 'eraser', lasso = brush === 'lasso';
     const { color, size } = lasso ? settings.pen : current();
-    const colorNames = brush === 'marker' ? ['Yellow','Pink','Orange','Mint','Sky','Lilac']
-      : ['Navy','Violet','Blue','Teal','Red','White'];
+    const colorNames = brush === 'marker' ? [t('Yellow'),t('Pink'),t('Orange'),t('Mint'),t('Sky'),t('Lilac')]
+      : [t('Navy'),t('Violet'),t('Blue'),t('Teal'),t('Red'),t('White')];
     const tones = brush === 'marker'
       ? ['#ffcb35','#ff718b','#fca15c','#37d6b4','#5cb7ff','#b599ff']
       : ['#302854','#6250e6','#1979e1','#09876f','#eb484b','#ffffff'];
     const symbol = path => '<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="' + path + '"/></svg>';
     const tool = (id, label, icon, pressed, title = label) =>
-      `<button id="draw-${id}" type="button" aria-label="${label}" title="${title}" aria-pressed="${pressed}">
-        ${symbol(icon)}<span>${label}</span></button>`;
+      `<button id="draw-${id}" type="button" aria-label="${t(label)}" title="${title}" aria-pressed="${pressed}">
+        ${symbol(icon)}<span>${t(label)}</span></button>`;
     panel.innerHTML = `<div class="drawing-row drawing-main">
       <div class="drawing-choices">
-        ${tool('pen','Pen','M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4M5 15l4 4',brush === 'pen')}
-        ${tool('marker','Highlighter','M10 17l-5-5 10-10 5 5zM6 13l-3 5h5l2-1M3 21h17',brush === 'marker')}
-        ${tool('eraser','Eraser','M8 20l-5-5 11-12 7 7-10 10H8zm0-10 7 7m-4 3h10',erasing,'Erase whole strokes')}
-        ${tool('lasso','Lasso','M6 17c-8-4-3-14 6-14 13 0 12 14 0 14H9M9 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0zm-2 2c1 3 6 3 7 0',lasso,'Circle ink to select it')}
-        ${tool('line','Line','M5 19 19 5M3 17l4 4m10-18 4 4',straight && !erasing && !lasso,'Straight lines (Shift)')}
+        ${tool('pen',t('Pen'),'M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4M5 15l4 4',brush === 'pen')}
+        ${tool('marker',t('Highlighter'),'M10 17l-5-5 10-10 5 5zM6 13l-3 5h5l2-1M3 21h17',brush === 'marker')}
+        ${tool('eraser',t('Eraser'),'M8 20l-5-5 11-12 7 7-10 10H8zm0-10 7 7m-4 3h10',erasing,t('Erase whole strokes'))}
+        ${tool('lasso',t('Lasso'),'M6 17c-8-4-3-14 6-14 13 0 12 14 0 14H9M9 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0zm-2 2c1 3 6 3 7 0',lasso,t('Circle ink to select it'))}
+        ${tool('line',t('Line'),'M5 19 19 5M3 17l4 4m10-18 4 4',straight && !erasing && !lasso,t('Straight lines (Shift)'))}
       </div>
-      ${tool('pencil','Pencil only','M8 14l-2 5 5-2L21 7l-3-3zM8 14l3 3M5 5l-2-2m6 1V2M4 9H2',pencilOnly,'Ignore single-finger touches. Pinch or pan with two fingers.')}
-      <button id="draw-fold" aria-controls="draw-options" aria-label="Collapse palette" title="Collapse palette">
+      ${tool('pencil',t('Pencil only'),'M8 14l-2 5 5-2L21 7l-3-3zM8 14l3 3M5 5l-2-2m6 1V2M4 9H2',pencilOnly,t('Ignore single-finger touches. Pinch or pan with two fingers.'))}
+      <button id="draw-fold" aria-controls="draw-options" aria-label="${t('Collapse palette')}" title="${t('Collapse palette')}">
         ${symbol('M6 15l6-6 6 6')}</button>
-      <button id="drawing-done" title="Exit drawing (Esc)">Done</button>
+      <button id="drawing-done" title="${t('Exit drawing (Esc)')}">${t('Done')}</button>
     </div>
     <div class="drawing-row drawing-options" id="draw-options">
-      ${lasso ? '<span class="lasso-tip">Circle the centers of strokes in one frame or on the canvas.</span>' : `
-      ${erasing ? '<span class="erase-tip">Swipe over ink to erase strokes</span>' :
-        `<div class="ink-swatches" role="group" aria-label="Ink colors">
+      ${lasso ? '<span class="lasso-tip">' + t('Circle the centers of strokes in one frame or on the canvas.') + '</span>' : `
+      ${erasing ? '<span class="erase-tip">' + t('Swipe over ink to erase strokes') + '</span>' :
+        `<div class="ink-swatches" role="group" aria-label="${t('Ink colors')}">
           ${tones.map((tone,i) => `<button type="button" data-tone="${tone}" aria-label="${colorNames[i]} ink" title="${colorNames[i]}"
             style="--ink-swatch:${tone}" aria-pressed="${tone === color}"></button>`).join('')}
-          <label class="drawing-color" title="Custom ink color"><input type="color" id="draw-color" value="${color}" aria-label="Ink color"></label>
+          <label class="drawing-color" title="${t('Custom ink color')}"><input type="color" id="draw-color" value="${color}" aria-label="${t('Ink color')}"></label>
         </div>`}
       <label class="drawing-thickness">
         <span class="ink-sample" aria-hidden="true"></span>
-        <input type="range" id="draw-weight" min="1" max="48" value="${size}" aria-label="${erasing ? 'Eraser size' : 'Brush size'}">
+        <input type="range" id="draw-weight" min="1" max="48" value="${size}" aria-label="${erasing ? t('Eraser size') : t('Brush size')}">
         <output for="draw-weight">${size}px</output>
       </label>
-      ${brush === 'pen' ? tool('pressure','Pressure','M2 16q5-13 9-5t11-1M2 16q5-5 9 0t11-6',pressure,'Vary width with Pencil pressure') : ''}`}
+      ${brush === 'pen' ? tool('pressure',t('Pressure'),'M2 16q5-13 9-5t11-1M2 16q5-5 9 0t11-6',pressure,t('Vary width with Pencil pressure')) : ''}`}
     </div>`;
     const field = id => panel.querySelector('#' + id);
     const refresh = () => {
@@ -529,7 +530,7 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
       panel.classList.toggle('folded', folded);
       const button = field('draw-fold');
       button.setAttribute('aria-expanded', String(!folded));
-      button.title = folded ? 'Expand palette' : 'Collapse palette';
+      button.title = folded ? t('Expand palette') : t('Collapse palette');
       button.setAttribute('aria-label', button.title);
     }
     setFolded(panel.classList.contains('folded'));
@@ -539,7 +540,7 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
       pencilOnly = !pencilOnly;
       field('draw-pencil').setAttribute('aria-pressed', String(pencilOnly));
       saveSettings();
-      notify(pencilOnly ? 'Pencil only · Use two fingers to move and zoom' : 'Finger drawing enabled');
+      notify(pencilOnly ? t('Pencil only · Use two fingers to move and zoom') : t('Finger drawing enabled'));
     };
     if (field('draw-pressure')) field('draw-pressure').onclick = () => {
       pressure = !pressure;
@@ -567,25 +568,25 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
     const { color, size } = current();
     const glyph = name => drawingMarkup({ variant: name, w: 36, h: 36, color: '#5844c8' });
     panel.innerHTML = `<div class="drawing-row">
-      <button id="shape-choice" aria-expanded="${expanded}" aria-controls="shape-grid" title="Choose a shape">
+      <button id="shape-choice" aria-expanded="${expanded}" aria-controls="shape-grid" title="${t('Choose a shape')}">
         <span class="draw-symbol">${glyph(shape)}</span>${DRAW_SHAPES[shape]}
         <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
       </button>
       <label class="drawing-color" title="Fill color">
-        <input type="color" id="draw-color" value="${color}" aria-label="Fill color">
+        <input type="color" id="draw-color" value="${color}" aria-label="${t('Fill color')}">
       </label>
-      <label class="drawing-thickness" title="Outline width">
-        <input type="range" id="draw-weight" min="0" max="16" value="${size}" aria-label="Outline width">
+      <label class="drawing-thickness" title="${t('Outline width')}">
+        <input type="range" id="draw-weight" min="0" max="16" value="${size}" aria-label="${t('Outline width')}">
         <output for="draw-weight">${size}px</output>
       </label>
-      <button id="drawing-done" title="Exit drawing (Esc)">Done</button>
+      <button id="drawing-done" title="${t('Exit drawing (Esc)')}">${t('Done')}</button>
     </div>
-    <div id="shape-grid" role="group" aria-label="Shape library" ${expanded ? '' : 'hidden'}>
+    <div id="shape-grid" role="group" aria-label="${t('Shape library')}" ${expanded ? '' : 'hidden'}>
       ${Object.entries(DRAW_SHAPES).map(([name, label]) =>
-        `<button data-draw-shape="${name}" title="${label}" aria-label="${label}" aria-pressed="${shape === name}">
+        `<button data-draw-shape="${name}" title="${t(label)}" aria-label="${t(label)}" aria-pressed="${shape === name}">
           <span class="draw-symbol">${glyph(name)}</span></button>`).join('')}
     </div>
-    <div class="drawing-tip">Click to place or drag to size. Hold Shift for a square.</div>`;
+    <div class="drawing-tip">${t('Click to place or drag to size. Hold Shift for a square.')}</div>`;
     const field = id => panel.querySelector('#' + id);
     field('shape-choice').onclick = () => {
       const grid = field('shape-grid');
@@ -776,8 +777,8 @@ export function setupDrawing({ viewport, getCamera, getScale, setTool, insert, e
       const items = selectInk(point => enclosed(point, polygon));
       if (items) {
         cancel();
-        notify(items === 1 ? 'One stroke selected' : items + ' strokes selected · Drag to move together');
-      } else notify('Circle unlocked ink in a single frame or on the canvas');
+        notify(items === 1 ? t('One stroke selected') : items + (' ' + t('strokes selected · Drag to move together')));
+      } else notify(t('Circle unlocked ink in a single frame or on the canvas'));
       return;
     }
     const item = drawGeometry(gesture);

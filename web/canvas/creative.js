@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 // Geometry here is in frame coordinates. Only handle sizes and snap tolerance use screen pixels.
 import { boundsForFrames, visualBox } from '../core/story.js';
 import { makeId, newItem } from '../core/model.js';
@@ -74,10 +75,10 @@ export function selectionHandles(items, scale) {
   const data = collective ? '' : ' data-item-id="' + items[0].id + '"';
   return `<div class="transform-controls${collective ? ' collective' : ''}"
       style="left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px;transform:rotate(${rect.rotation || 0}deg);--handle-scale:${1 / scale}">
-      <span class="rotate-handle" data-rotate${data} title="Rotate · Shift for 15° steps" aria-hidden="true">
+      <span class="rotate-handle" data-rotate${data} title="${t('Rotate · Shift for 15° steps')}" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 11a7 7 0 1 0-2 6M19 5v6h-6"/></svg>
       </span>
-      <span class="resize-handle item-resize" data-resize${data} title="Resize · Shift to keep proportions" aria-hidden="true"></span>
+      <span class="resize-handle item-resize" data-resize${data} title="${t('Resize · Shift to keep proportions')}" aria-hidden="true"></span>
     </div>`;
 }
 

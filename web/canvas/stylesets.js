@@ -1,3 +1,4 @@
+import { bindMarkup, t } from '../i18n/index.js';
 import { backdropStyle } from '../core/model.js';
 
 const styles = [
@@ -154,7 +155,7 @@ export function applyStyle(deck, styleId, includeFreeText = false) {
 }
 
 function describeCount(count, noun, plural = noun + 's') {
-  return `${count} ${count === 1 ? noun : plural}`;
+  return t('{0} ' + (count === 1 ? noun : plural), count);
 }
 
 function createDialog() {
@@ -210,6 +211,7 @@ function createDialog() {
       <button id="styleset-apply" type="button">Apply style</button>
     </div>`;
   document.body.append(dialog);
+  bindMarkup(dialog, { live: true });
   return dialog;
 }
 
@@ -228,7 +230,7 @@ function populatePreview(dialog, style, plan, includeFreeText) {
     sample.className = 'styleset-frame theme-' + theme;
     if (frame.backdrop) sample.style.cssText = backdropStyle(frame.backdrop);
     const title = document.createElement('strong');
-    title.textContent = frame.title || 'Untitled frame';
+    title.textContent = frame.title || t('Untitled frame');
     sample.append(title);
     return sample;
   }));
@@ -242,29 +244,29 @@ function populatePreview(dialog, style, plan, includeFreeText) {
       empty.append(text);
     } else {
       empty.className = 'styleset-preview-empty';
-      empty.textContent = freeSample ? 'Enable free text styling to preview a text box.' : 'Add a frame to use deck styles.';
+      empty.textContent = freeSample ? t('Enable free text styling to preview a text box.') : t('Add a frame to use deck styles.');
     }
     previews.append(empty);
   }
   find('styleset-preview-count').textContent = samples.length
-    ? (samples.length < frames.length ? `${samples.length} of ${describeCount(frames.length, 'frame')}` : describeCount(samples.length, 'frame'))
-    : includeFreeText && freeSample ? 'Free canvas' : '';
+    ? (samples.length < frames.length ? t('{0} of {1}', samples.length, describeCount(frames.length, 'frame')) : describeCount(samples.length, 'frame'))
+    : includeFreeText && freeSample ? t('Free canvas') : '';
   find('styleset-letter').style.fontFamily = styleFontStack(style.font);
-  find('styleset-font').textContent = style.font === 'system-ui' ? 'System sans' : style.font;
+  find('styleset-font').textContent = style.font === 'system-ui' ? t('System sans') : style.font;
   let textChanges = plan.textBoxes ? describeCount(plan.textBoxes, 'text box', 'text boxes') : '';
   if (plan.freeTextBoxes) {
     textChanges += plan.freeTextBoxes === plan.textBoxes
-      ? ' on the free canvas'
-      : `, including ${plan.freeTextBoxes} on the free canvas`;
+      ? (' ' + t('on the free canvas'))
+      : t(', including {0} on the free canvas', plan.freeTextBoxes);
   }
   const changes = [
     plan.frameColors ? describeCount(plan.frameColors, 'frame color') : '',
     textChanges,
   ].filter(Boolean);
   const details = [
-    changes.length ? `Changes ${changes.join(' and ')}.` : samples.length ? 'This style has no changes to apply.' : '',
-    plan.adaptedInks ? 'Standard text colors adapt to the palette.' : '',
-    plan.keptColors ? `Contrast checks excluded ${describeCount(plan.keptColors, 'frame color')}.` : '',
+    changes.length ? t('Changes {0}.', changes.join(' ' + t('and') + ' ')) : samples.length ? t('This style has no changes to apply.') : '',
+    plan.adaptedInks ? t('Standard text colors adapt to the palette.') : '',
+    plan.keptColors ? t('Contrast checks excluded {0}.', describeCount(plan.keptColors, 'frame color')) : '',
   ].filter(Boolean);
   find('styleset-impact').textContent = details.join(' ');
 }

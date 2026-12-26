@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { chartItems } from './charts.js';
 import { FRAME_LAYOUTS, FONT_FAMILIES, headingObjects, newItem } from '../core/model.js';
 
@@ -40,23 +41,23 @@ export function layoutDefaults(id, frames) {
 
 export function seedLayout(frame, id, layoutItems) {
   if (id === 'chart') {
-    frame.eyebrow = 'Quarterly review';
-    frame.title = 'Growth';
-    frame.subtitle = 'What changed this quarter?';
-    frame.items = chartItems({ type:'bar', title:'Quarterly sales', color:'#6447db',
+    frame.eyebrow = t('Quarterly review');
+    frame.title = t('Growth');
+    frame.subtitle = t('What changed this quarter?');
+    frame.items = chartItems({ type:'bar', title:t('Quarterly sales'), color:'#6447db',
       rows:[12, 19, 17, 26].map((value,i) => ({label:'Q'+(i+1),value})) });
   } else if (id === 'closing') {
-    frame.eyebrow = 'Discussion';
-    frame.title = 'Questions?';
-    frame.subtitle = 'What would you like to explore?';
-    frame.items = [newItem('text', {text:'Add contact details', layoutRole:'body'})];
+    frame.eyebrow = t('Discussion');
+    frame.title = t('Questions?');
+    frame.subtitle = t('What would you like to explore?');
+    frame.items = [newItem('text', {text:t('Add contact details'), layoutRole:'body'})];
   } else if (id === 'compare' || id === 'process') {
-    frame.title = id === 'compare' ? 'Compare' : 'Our process';
+    frame.title = id === 'compare' ? t('Compare') : t('Our process');
     frame.items = layoutItems(id);
     frame.items.forEach((item, i) => { item.layoutRole = ['panel','number','body'][i%3]; });
   } else {
-    frame.subtitle = 'Add a subtitle';
-    if (id !== 'cover') frame.items = [newItem('text', { text:'Add your text', layoutRole:'body' })];
+    frame.subtitle = t('Add a subtitle');
+    if (id !== 'cover') frame.items = [newItem('text', { text:t('Add your text'), layoutRole:'body' })];
   }
   return frame;
 }
@@ -164,12 +165,12 @@ export function planLayout(source, { layout, reset, logo }) {
     item.layoutBase = base;
     item.layoutRole = role;
   }
-  if (frame.illustration && !frame.backdrop) unmatched.push('Illustration');
+  if (frame.illustration && !frame.backdrop) unmatched.push(t('Illustration'));
   if (logo) {
     const h = Math.min(frame.h*.07, frame.w*.18/logo.aspect), w = h*logo.aspect;
     const existing = logoOf(frame);
     const mark = newItem('image', { src:logo.src, x:frame.w*.96-w, y:frame.h*.97-h, w,h,
-      text:'Brand logo', locked:true, layoutRole:'brand', layerName:'Brand logo' });
+      text:t('Brand logo'), locked:true, layoutRole:'brand', layerName:t('Brand logo') });
     if (existing) frame.items[frame.items.indexOf(existing)] = { ...mark, id:existing.id };
     else frame.items.push(mark);
   }
@@ -210,44 +211,44 @@ export function openLayouts({ frames, selected, add, make, render, icon, apply }
   dialog.id = 'layouts';
   dialog.setAttribute('aria-labelledby','layout-title');
   dialog.innerHTML = `
-    <div class="dialog-heading"><h2 id="layout-title">Layout gallery</h2>
-      <button id="layout-close" class="icon-button" aria-label="Close">${icon('close')}</button></div>
+    <div class="dialog-heading"><h2 id="layout-title">${t('Layout gallery')}</h2>
+      <button id="layout-close" class="icon-button" aria-label="${t('Close')}">${icon('close')}</button></div>
     <div class="layout-body">
-      <label class="layout-target">Apply to <select id="layout-scope"></select></label>
-      <div class="layout-picks" role="group" aria-label="Frame layout">
+      <label class="layout-target">${t('Apply to')} <select id="layout-scope"></select></label>
+      <div class="layout-picks" role="group" aria-label="${t('Frame layout')}">
         ${Object.entries(FRAME_LAYOUTS).map(([id,name]) => '<button data-layout="'+id+'">'+swatch(id)+name+'</button>').join('')}
       </div>
       <div class="layout-main">
         <section>
           <div id="layout-preview" inert></div>
-          <label class="layout-target">Preview <select id="layout-page"></select></label>
+          <label class="layout-target">${t('Preview')} <select id="layout-page"></select></label>
           <div id="layout-summary" aria-live="polite"></div>
           <div id="layout-details"></div>
         </section>
         <section class="layout-style">
-          <strong>Inherited style</strong>
-          <label>Font <select id="layout-font"><option value="">Theme font</option></select></label>
-          <label class="layout-row"><input type="checkbox" id="layout-tint">Text color
-            <input id="layout-color" aria-label="Text color" type="color" value="#26233e"></label>
-          <label class="layout-row"><input type="checkbox" id="layout-reset">Reset local overrides</label>
-          <small>Reset restores heading styles and matched object positions, fonts, sizes, alignment and colors.</small>
-          <strong>Locked logo</strong>
-          <label id="layout-reuse"><input type="checkbox" id="layout-copy">Use this layout’s logo</label>
-          <label>Set or replace logo<input id="layout-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
-          <small>PNG, JPEG or WebP up to 5 MB. Unlock in Layers to edit a logo separately.</small>
+          <strong>${t('Inherited style')}</strong>
+          <label>${t('Font')} <select id="layout-font"><option value="">${t('Theme font')}</option></select></label>
+          <label class="layout-row"><input type="checkbox" id="layout-tint">${t('Text color')}
+            <input id="layout-color" aria-label="${t('Text color')}" type="color" value="#26233e"></label>
+          <label class="layout-row"><input type="checkbox" id="layout-reset">${t('Reset local overrides')}</label>
+          <small>${t('Reset restores heading styles and matched object positions, fonts, sizes, alignment and colors.')}</small>
+          <strong>${t('Locked logo')}</strong>
+          <label id="layout-reuse"><input type="checkbox" id="layout-copy">${t('Use this layout’s logo')}</label>
+          <label>${t('Set or replace logo')}<input id="layout-file" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <small>${t('PNG, JPEG or WebP up to 5 MB. Unlock in Layers to edit a logo separately.')}</small>
         </section>
       </div>
     </div>
-    <footer><span role="alert" id="layout-error"></span><button id="layout-cancel">Cancel</button>
+    <footer><span role="alert" id="layout-error"></span><button id="layout-cancel">${t('Cancel')}</button>
       <button id="layout-apply"></button></footer>`;
   const el = key => dialog.querySelector('#layout-'+key);
   const scope = el('scope'), page = el('page'), preview = el('preview');
   const current = selected[0];
   const linked = current?.layout ? frames.filter(f => f.layout?.id === current.layout.id) : [];
-  scope.add(new Option('New frame','add'));
-  if (selected.length) scope.add(new Option('Change layout · Selected ('+selected.length+')','selected'));
-  if (linked.length) scope.add(new Option('All using '+FRAME_LAYOUTS[current.layout.id]+' ('+linked.length+')','linked'));
-  if (frames.length) scope.add(new Option('All frames ('+frames.length+')','all'));
+  scope.add(new Option(t('New frame'),'add'));
+  if (selected.length) scope.add(new Option(t('Change layout · Selected (')+selected.length+')','selected'));
+  if (linked.length) scope.add(new Option((t('All using') + ' ')+FRAME_LAYOUTS[current.layout.id]+' ('+linked.length+')','linked'));
+  if (frames.length) scope.add(new Option(t('All frames (')+frames.length+')','all'));
   scope.value = add || !selected.length ? 'add' : 'selected';
   for (const font of FONT_FAMILIES) el('font').add(new Option(font,font));
 
@@ -275,12 +276,12 @@ export function openLayouts({ frames, selected, add, make, render, icon, apply }
     preview.replaceChildren(template.content);
     fit();
     el('details').textContent = [
-      plan.unmatched.length ? 'Unmatched, kept in place · '+plan.unmatched.join(', ') : '',
-      plan.overrides.length ? 'Local overrides kept · '+plan.overrides.join(', ') : '',
+      plan.unmatched.length ? (t('Unmatched, kept in place ·') + ' ')+plan.unmatched.join(', ') : '',
+      plan.overrides.length ? (t('Local overrides kept ·') + ' ')+plan.overrides.join(', ') : '',
       plan.frame.layout.id === 'chart' && !plan.frame.items.some(i => i.chartData) ?
-        'Changing layout preserves the existing content. Add a new Chart frame for editable sample data.' : '',
+        t('Changing layout preserves the existing content. Add a new Chart frame for editable sample data.') : '',
       plan.frame.layout.id === 'split' && !plan.frame.items.some(i => i.layoutRole === 'photo') ?
-        'Use Image after applying to fill the photo slot on the right.' : '',
+        t('Use Image after applying to fill the photo slot on the right.') : '',
     ].filter(Boolean).join('\n');
   }
   function update() {
@@ -296,12 +297,12 @@ export function openLayouts({ frames, selected, add, make, render, icon, apply }
     plans = targets.map(f => planLayout(f,opts));
     const i = page.selectedIndex;
     page.replaceChildren(...plans.map(({ frame, unmatched },index) =>
-      new Option((index+1)+' · '+(frame.title || 'Untitled')+(unmatched.length ? ' ('+unmatched.length+' unmatched)' : ''), index)));
+      new Option((index+1)+' · '+(frame.title || t('Untitled'))+(unmatched.length ? ' ('+unmatched.length+' unmatched)' : ''), index)));
     page.selectedIndex = Math.max(0, Math.min(i,plans.length-1));
     const count = plans.reduce((sum,p) => sum+p.unmatched.length,0);
     const affected = plans.filter(p=>p.unmatched.length).length;
-    el('summary').textContent = count ? count+' unmatched across '+affected+(affected === 1 ? ' frame' : ' frames') : 'All content matched';
-    el('apply').textContent = inserting ? 'Add frame' : 'Change layout ('+plans.length+')';
+    el('summary').textContent = count ? count+(' ' + t('unmatched across') + ' ')+affected+(affected === 1 ? ' frame' : ' frames') : t('All content matched');
+    el('apply').textContent = inserting ? t('Add frame') : t('Change layout (')+plans.length+')';
     show();
   }
   function pick(key) {
@@ -331,7 +332,7 @@ export function openLayouts({ frames, selected, add, make, render, icon, apply }
       if (ticket !== request) return;
       event.target.value = '';
       logo = undefined;
-      el('error').textContent = 'Choose a PNG, JPEG or WebP image up to 5 MB.';
+      el('error').textContent = t('Choose a PNG, JPEG or WebP image up to 5 MB.');
     }
     if (ticket === request && dialog.open) { el('apply').disabled = false; update(); }
   };

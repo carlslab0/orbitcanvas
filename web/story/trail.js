@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { paintView, trailKeyframes } from '../present/playback.js';
 
 const clamp = (n,low=-100000,high=100000) => Math.round(Math.max(low,Math.min(n,high)));
@@ -36,15 +37,15 @@ function trailDialog(exit, icon) {
   dialog.setAttribute('aria-labelledby','trail-title');
   dialog.innerHTML = `
     <div class="dialog-heading">
-      <h2 id="trail-title">${icon('route')} ${exit ? 'Exit' : 'Entrance'} path</h2>
-      <button id="trail-close" class="icon-button" aria-label="Close motion editor">${icon('close')}</button>
+      <h2 id="trail-title">${icon('route')} ${exit ? t('Exit') : t('Entrance')} path</h2>
+      <button id="trail-close" class="icon-button" aria-label="${t('Close motion editor')}">${icon('close')}</button>
     </div>
     <div class="trail-body">
-      <div class="trail-tip" id="trail-tip">Draw out from the dot or tap for a straight line. ${exit
-        ? 'The object follows the line and fades away.' : 'The object starts at the other end and travels back to the dot.'}</div>
+      <div class="trail-tip" id="trail-tip">${t('Draw out from the dot or tap for a straight line.')} ${exit
+        ? t('The object follows the line and fades away.') : t('The object starts at the other end and travels back to the dot.')}</div>
       <div id="trail-stage">
         <div class="presentation hide-story-path" aria-hidden="true" inert><div class="viewport"><div class="world"></div></div></div>
-        <svg id="trail-surface" viewBox="0 0 1280 720" tabindex="0" role="group" aria-label="Draw motion path" aria-describedby="trail-tip">
+        <svg id="trail-surface" viewBox="0 0 1280 720" tabindex="0" role="group" aria-label="${t('Draw motion path')}" aria-describedby="trail-tip">
           <path id="trail-outline"/><path id="trail-line"/>
           <circle id="trail-anchor" r="13"/>
           <circle id="trail-end" r="11"/>
@@ -52,42 +53,42 @@ function trailDialog(exit, icon) {
           <g id="trail-points"/>
         </svg>
       </div>
-      <div class="trail-presets" role="group" aria-label="Path presets">
-        <button data-trail="left">${icon('arrow-left')} Left</button>
-        <button data-trail="right">${icon('arrow-right')} Right</button>
-        <button data-trail="below">${icon('arrow-down')} Below</button>
-        <button data-trail="arc">${icon('route')} Arc</button>
-        <button data-trail="loop">${icon('undo')} Loop</button>
+      <div class="trail-presets" role="group" aria-label="${t('Path presets')}">
+        <button data-trail="left">${icon('arrow-left')} ${t('Left')}</button>
+        <button data-trail="right">${icon('arrow-right')} ${t('Right')}</button>
+        <button data-trail="below">${icon('arrow-down')} ${t('Below')}</button>
+        <button data-trail="arc">${icon('route')} ${t('Arc')}</button>
+        <button data-trail="loop">${icon('undo')} ${t('Loop')}</button>
       </div>
       <div class="trail-edit">
-        <button id="trail-mode" aria-pressed="false" aria-controls="trail-controls">Edit points</button>
+        <button id="trail-mode" aria-pressed="false" aria-controls="trail-controls">${t('Edit points')}</button>
         <div id="trail-controls" hidden>
-          <button id="trail-prev" aria-label="Previous point">${icon('arrow-left')}</button>
+          <button id="trail-prev" aria-label="${t('Previous point')}">${icon('arrow-left')}</button>
           <span id="trail-index" role="status"></span>
-          <button id="trail-next" aria-label="Next point">${icon('arrow-right')}</button>
-          <button id="trail-add" title="Insert before this point">Insert</button>
-          <button id="trail-remove">Remove</button>
+          <button id="trail-next" aria-label="${t('Next point')}">${icon('arrow-right')}</button>
+          <button id="trail-add" title="${t('Insert before this point')}">${t('Insert')}</button>
+          <button id="trail-remove">${t('Remove')}</button>
         </div>
       </div>
       <div class="trail-values">
-        <label>Offset X<input id="trail-x" type="number" step="1" min="-100000" max="100000"></label>
-        <label>Offset Y<input id="trail-y" type="number" step="1" min="-100000" max="100000"></label>
-        <label>Time (ms)<input id="trail-duration" type="number" min="50" max="5000" step="50"></label>
-        <button id="trail-play">${icon('play')} Preview</button>
+        <label>${t('Offset X')}<input id="trail-x" type="number" step="1" min="-100000" max="100000"></label>
+        <label>${t('Offset Y')}<input id="trail-y" type="number" step="1" min="-100000" max="100000"></label>
+        <label>${t('Time (ms)')}<input id="trail-duration" type="number" min="50" max="5000" step="50"></label>
+        <button id="trail-play">${icon('play')} ${t('Preview')}</button>
       </div>
       <span id="trail-report" role="status"></span>
     </div>
     <div class="trail-foot">
-      <button id="trail-reset">Reset</button>
-      <button id="trail-cancel">Cancel</button>
-      <button id="trail-save">Apply</button>
+      <button id="trail-reset">${t('Reset')}</button>
+      <button id="trail-cancel">${t('Cancel')}</button>
+      <button id="trail-save">${t('Apply')}</button>
     </div>`;
   return dialog;
 }
 
 export function editTrail({effect, snapshot, step, icon, apply, notify}) {
   const view = snapshot.steps.find(v => v.id===step.id);
-  if (!view) return notify('Choose a stop with a visible object first.');
+  if (!view) return notify(t('Choose a stop with a visible object first.'));
   const exit = effect.kind === 'fade-out';
   const dialog = trailDialog(exit,icon), el = key => dialog.querySelector('#trail-'+key);
   const screen = el('stage'), surface = el('surface');
@@ -106,7 +107,7 @@ export function editTrail({effect, snapshot, step, icon, apply, notify}) {
   world.append(template.content);
   const target = Array.from(world.querySelectorAll('.frame-item,[data-heading-id]'))
     .find(node => (node.dataset.itemId ?? node.dataset.headingId) === effect.itemId);
-  if (!target) return notify('This object is unavailable. Choose a different stop or object.');
+  if (!target) return notify(t('This object is unavailable. Choose a different stop or object.'));
   if (snapshot.surface) world.insertAdjacentHTML('beforebegin',snapshot.surface);
   document.body.append(dialog);
   dialog.showModal();
@@ -203,8 +204,8 @@ export function editTrail({effect, snapshot, step, icon, apply, notify}) {
     el('y').value = points[active]?.[1] ?? 0;
     el('play').disabled = el('save').disabled = !valid;
     const outside = coords.some(([px,py])=>px<0 || px>1280 || py<0 || py>720);
-    el('report').textContent = !valid ? 'Draw a path or choose a direction.' : outside
-      ? 'Part of this path is outside the camera view.' : 'The frame clips anything that moves past its edge.';
+    el('report').textContent = !valid ? t('Draw a path or choose a direction.') : outside
+      ? t('Part of this path is outside the camera view.') : t('The frame clips anything that moves past its edge.');
   }
   function reset() {
     el('duration').value = effect.duration ?? 900;
@@ -220,7 +221,7 @@ export function editTrail({effect, snapshot, step, icon, apply, notify}) {
     el('controls').hidden = !editing;
     el('mode').setAttribute('aria-pressed',String(editing));
     el('tip').textContent = editing
-      ? 'Drag a point or use the arrow keys on the path. Page Up and Page Down select points. Insert adds a midpoint.'
+      ? t('Drag a point or use the arrow keys on the path. Page Up and Page Down select points. Insert adds a midpoint.')
       : tip;
     refresh(points);
   };

@@ -53,6 +53,10 @@ def build():
     html = html.replace('<script type="module" src="./app.js"></script>', scripts)
     help_page = read('help.html').replace('<link rel="stylesheet" href="./styles.css">',
                                           '<style>' + read('styles.css') + '</style>')
+    help_imports = {key: value for key, value in imports.items() if key.startswith('orbit/i18n/')}
+    help_page = help_page.replace('</head>', '<script type="importmap">' +
+                                  json.dumps({"imports": help_imports}) + '</script></head>')
+    help_page = help_page.replace("from './i18n/index.js'", "from 'orbit/i18n/index'")
     help_page = help_page.replace('href="./index.html"', 'href="#" onclick="window.close();return false"')
     html = html.replace('href="./help.html"', 'href="#"')
     html = html.replace('</body>', '<template id="portable-help">' + uri(help_page, 'text/html') +

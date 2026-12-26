@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { POSE_LIMITS } from '../core/model.js';
 import { paintView, paintPoses } from '../present/playback.js';
 
@@ -10,26 +11,26 @@ export function visitTiming(stop, cues, labels, escapeHtml) {
   const bar = (label, wait, duration) => `<div class="visit-row">
     <span>${escapeHtml(label)}</span><small>${wait ? wait + ' + ' : ''}${duration} ms</small>
     <div><i style="margin-left:${100 * wait / longest}%;width:${100 * duration / longest}%"></i></div></div>`;
-  return `<div class="field-group visit-timing"><h3>Travel and reveals</h3>
-    ${bar(ms ? 'Camera' : 'Instant cut',0,ms)}
+  return `<div class="field-group visit-timing"><h3>${t('Travel and reveals')}</h3>
+    ${bar(ms ? t('Camera') : t('Instant cut'),0,ms)}
     ${(stop.poses || []).filter(p => labels.has(p.itemId)).map(p => bar(labels.get(p.itemId),0,ms)).join('')}
-    ${cues.map((group,i) => `<strong>Click ${i+1} · ${rows[i]} ms</strong>
+    ${cues.map((group,i) => `<strong>${t('Click')} ${i+1} · ${rows[i]} ms</strong>
       ${group.map(e => bar(labels.get(e.itemId), e.wait, e.duration)).join('')}`).join('')}
-    <p class="inspector-hint">Shared objects move with the camera. Each click starts a group. Times show delay + duration.</p>
-    <button class="secondary-button inspector-action" id="preview-visit">Preview from previous stop</button>
+    <p class="inspector-hint">${t('Shared objects move with the camera. Each click starts a group. Times show delay + duration.')}</p>
+    <button class="secondary-button inspector-action" id="preview-visit">${t('Preview from previous stop')}</button>
   </div>`;
 }
 
 export function editVisit({stop, item, label, snapshot, apply, notify}) {
   const view = snapshot.steps.find(v => v.id === stop.id);
-  if (!view) return notify('Choose a playable stop.');
+  if (!view) return notify(t('Choose a playable stop.'));
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog';
   dialog.id = 'visit-dialog';
   dialog.setAttribute('aria-labelledby','visit-title');
   const defaults = {dx:0, dy:0, rotation:0, scale:100, opacity:item.opacity ?? 100};
-  const names = {dx:'Offset X', dy:'Offset Y', rotation:'Rotate (°)', scale:'Scale (%)', opacity:'Opacity (%)'};
-  dialog.innerHTML = `<div class="dialog-heading"><h2 id="visit-title">Move for this visit</h2></div>
+  const names = {dx:t('Offset X'), dy:t('Offset Y'), rotation:t('Rotate (°)'), scale:t('Scale (%)'), opacity:t('Opacity (%)')};
+  dialog.innerHTML = `<div class="dialog-heading"><h2 id="visit-title">${t('Move for this visit')}</h2></div>
     <form>
       <p class="visit-label"></p>
       <div id="visit-stage">
@@ -37,7 +38,7 @@ export function editVisit({stop, item, label, snapshot, apply, notify}) {
           <div class="viewport"><div class="world"></div></div>
         </div>
       </div>
-      <p>Drag to move the selected object. Offsets start at its shared position. All reveals are visible here.</p>
+      <p>${t('Drag to move the selected object. Offsets start at its shared position. All reveals are visible here.')}</p>
       <div class="visit-fields">
       ${Object.entries(names).map(([field,name]) => {
         const [min,max] = POSE_LIMITS[field];
@@ -45,9 +46,9 @@ export function editVisit({stop, item, label, snapshot, apply, notify}) {
       }).join('')}
       </div>
       <div class="visit-buttons">
-        <button type="button" class="secondary-button" id="visit-reset">Reset</button>
-        <button type="button" class="secondary-button" id="visit-cancel">Cancel</button>
-        <button type="submit" class="primary-button" id="visit-save">Apply</button>
+        <button type="button" class="secondary-button" id="visit-reset">${t('Reset')}</button>
+        <button type="button" class="secondary-button" id="visit-cancel">${t('Cancel')}</button>
+        <button type="submit" class="primary-button" id="visit-save">${t('Apply')}</button>
       </div>
     </form>`;
   const el = key => dialog.querySelector('#visit-' + key);
@@ -61,7 +62,7 @@ export function editVisit({stop, item, label, snapshot, apply, notify}) {
   });
   world.append(template.content);
   const target = world.querySelector('[data-item-id="' + item.id + '"],[data-heading-id="' + item.id + '"]');
-  if (!target) return notify('This object is unavailable.');
+  if (!target) return notify(t('This object is unavailable.'));
   target.classList.add('visit-target');
   const others = (view.poses || []).filter(p => p.itemId !== item.id);
   const current = view.poses?.find(p => p.itemId === item.id);

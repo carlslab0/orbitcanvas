@@ -1,10 +1,11 @@
+import { t, language } from '../i18n/index.js';
 import { createHistory } from './ai-history.js';
 
 // Keep the in-memory fallback alive when the dialog is closed and reopened.
 const history = createHistory();
 const tasks = { draft:'Create slides', rewrite:'Rewrite', route:'Shorter talk', ask:'Ask Orbit', revise:'Revise deck',image:'Generate image',animate:'Animate',visual:'Visual' };
 const providers = { device:'On device', manual:'Copy and paste', cloud:'OpenRouter', custom:'Custom provider' };
-const dateFormat = new Intl.DateTimeFormat(undefined, {dateStyle:'medium', timeStyle:'short'});
+const dateFormat = () => new Intl.DateTimeFormat(language, {dateStyle:'medium', timeStyle:'short'});
 const icon = path => `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`;
 const pinIcon = icon('M15 3l6 6-3 1-4 5v4l-9-9h4l5-4zM10 14l-7 7');
 const trashIcon = icon('M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7');
@@ -44,9 +45,9 @@ export const historyPanel = `
   </section>`;
 
 function details(row) {
-  const format = row.task === 'draft' ? row.count + ' slides · ' + row.style :
+  const format = row.task === 'draft' ? t('{0} slides', row.count) + ' · ' + t(row.style) :
     row.task === 'route' ? row.minutes + ' min' : row.action || row.style;
-  return [format, row.presentationStyle, row.target || row.language.toUpperCase(), providers[row.provider], row.model]
+  return [format, row.presentationStyle, row.target || row.language.toUpperCase(), t(providers[row.provider]), row.model]
     .filter(Boolean).join(' · ');
 }
 
@@ -65,8 +66,8 @@ export function setupHistory(dialog, el, { restore, show, error, refresh }) {
   }
   function ask(button, row) {
     pending = {button,row};
-    get('question').textContent = row ? 'Delete this prompt?' : 'Clear all prompts, including pinned ones?';
-    confirm.textContent = row ? 'Delete' : 'Clear all';
+    get('question').textContent = row ? t('Delete this prompt?') : t('Clear all prompts, including pinned ones?');
+    confirm.textContent = row ? t('Delete') : t('Clear all');
     if (row) button.closest('li').append(confirmation);
     else summary.after(confirmation);
     confirmation.hidden = false;
@@ -103,26 +104,26 @@ export function setupHistory(dialog, el, { restore, show, error, refresh }) {
       <button type="button" class="icon-button" data-history-action="pin">${pinIcon}</button>
       <button type="button" class="icon-button" data-history-action="delete">${trashIcon}</button>`;
     const [reuse, pin, remove] = li.querySelectorAll('button');
-    reuse.querySelector('strong').textContent = tasks[row.task];
+    reuse.querySelector('strong').textContent = t(tasks[row.task]);
     const time = reuse.querySelector('time');
     time.dateTime = new Date(row.at).toISOString();
-    time.textContent = dateFormat.format(row.at);
-    const title = row.text || (row.target ? 'Translate to ' + row.target : row.action === 'shorten' ? 'Shorten' : 'Improve wording');
+    time.textContent = dateFormat().format(row.at);
+    const title = row.text || (row.target ? (t('Translate to') + ' ') + row.target : row.action === 'shorten' ? t('Shorten') : t('Improve wording'));
     reuse.querySelector('.ai-history-text').textContent = title;
     reuse.querySelector('small').textContent = details(row);
-    reuse.title = 'Reuse prompt for editing';
-    reuse.setAttribute('aria-label', 'Reuse ' + tasks[row.task] + ' prompt · ' + title);
+    reuse.title = t('Reuse prompt for editing');
+    reuse.setAttribute('aria-label', (t('Reuse') + ' ') + t('{0} prompt · {1}', t(tasks[row.task]), title));
     reuse.onclick = () => {
       const current = history.list().find(entry=>entry.id === row.id);
       if (current) restore(current);
       else render();
     };
     pin.setAttribute('aria-pressed', String(row.pinned));
-    pin.setAttribute('aria-label', pin.title = row.pinned ? 'Unpin prompt' : 'Pin prompt');
+    pin.setAttribute('aria-label', pin.title = row.pinned ? t('Unpin prompt') : t('Pin prompt'));
     remove.setAttribute('aria-label', remove.title = 'Delete prompt');
     remove.onclick = () => ask(remove, row);
     pin.onclick = () => {
-      if (!history.pin(row.id)) return error('You can pin up to 10 prompts. Unpin one to add another.');
+      if (!history.pin(row.id)) return error(t('You can pin up to 10 prompts. Unpin one to add another.'));
       render();
       (list.querySelector(`[data-history-id="${row.id}"] [data-history-action="pin"]`) || pinned).focus();
     };
@@ -135,18 +136,18 @@ export function setupHistory(dialog, el, { restore, show, error, refresh }) {
     const enabled = history.enabled, rows = history.list(search.value).filter(row =>
       (!onlyPinned || row.pinned) && (!task.value || row.task === task.value));
     const filtered = !!search.value.trim() || !!task.value || onlyPinned;
-    pause.textContent = enabled ? 'Pause saving' : 'Resume saving';
-    get('privacy').textContent = (enabled ? '' : 'Saving is paused. ') +
-      (history.persistent ? 'This browser stores up to 40 prompts and their settings across decks. ' :
-        'Browser storage unavailable. Changes may last only until reload. ') +
-      'Anyone using this browser profile can see saved prompts. Reuse opens a prompt for editing without sending it.';
+    pause.textContent = enabled ? t('Pause saving') : t('Resume saving');
+    get('privacy').textContent = (enabled ? '' : (t('Saving is paused.') + ' ')) +
+      (history.persistent ? (t('This browser stores up to 40 prompts and their settings across decks.') + ' ') :
+        (t('Browser storage unavailable. Changes may last only until reload.') + ' ')) +
+      t('Anyone using this browser profile can see saved prompts. Reuse opens a prompt for editing without sending it.');
     pinned.setAttribute('aria-pressed', String(onlyPinned));
     get('reset').hidden = !filtered;
     clear.hidden = !rows.length && !(filtered && history.list().length);
-    get('count').textContent = rows.length + (rows.length === 1 ? ' prompt' : ' prompts');
+    get('count').textContent = t(rows.length === 1 ? '{0} prompt' : '{0} prompts', rows.length);
     list.replaceChildren(...rows.map(item));
-    get('empty').textContent = rows.length ? '' : filtered ? 'No matching prompts. Try a different search or reset the filters.' :
-      enabled ? 'No prompts yet. Your recent prompts will appear here.' : 'No saved prompts. Resume saving to keep new ones.';
+    get('empty').textContent = rows.length ? '' : filtered ? t('No matching prompts. Try a different search or reset the filters.') :
+      enabled ? t('No prompts yet. Your recent prompts will appear here.') : t('No saved prompts. Resume saving to keep new ones.');
   }
   get('reset').onclick = () => {
     search.value = task.value = '';
@@ -171,7 +172,7 @@ export function setupHistory(dialog, el, { restore, show, error, refresh }) {
     toggle.hidden = !active && stage !== 'compose';
     toggle.disabled = panel.inert = !!busy;
     toggle.setAttribute('aria-expanded', String(active));
-    toggle.querySelector('span').textContent = active ? 'Compose' : 'History';
+    toggle.querySelector('span').textContent = active ? t('Compose') : t('History');
     panel.hidden = !active;
     if (entering) {
       render();
