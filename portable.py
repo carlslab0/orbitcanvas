@@ -42,11 +42,6 @@ def build():
     html = html.replace('</body>', '<template id="portable-help">' + uri(help_page, 'text/html') +
                         '</template></body>')
     html = html.replace('id="share-deck"', 'id="share-deck" hidden')
-    map_file = 'story_map.html' if (ROOT / 'story_map.html').is_file() else 'orbit_mcp/story_map.html'
-    map_data = base64.b64encode(read(map_file).encode()).decode()
-    html = html.replace('</body>', f'<template id="portable-map">{map_data}</template></body>')
-    installer_data = base64.b64encode((ROOT / 'assets/orbit-connect.py').read_bytes()).decode()
-    html = html.replace('</body>', f'<template id="portable-connect">{installer_data}</template></body>')
     for name in ('media-pdf', 'media-pdf-worker'):
         source = base64.b64encode((ROOT / ('assets/' + name + '.js')).read_bytes()).decode()
         html = html.replace('</body>', f'<template id="{name}">{source}</template></body>')

@@ -398,7 +398,7 @@ const designs = [
   { recipe: coastlines, category: 'Coastlines', description: 'Try Apple Pencil, a finger or a mouse. Choose Use this template to open Draw. Add waves on the right, then try the lasso.' },
 ];
 
-// Shared by the gallery and the optional MCP server. Return a fresh editable deck.
+// Return a fresh editable deck for the requested template.
 export function starterDeck(name) {
   const design = designs.find(entry => entry.category.toLowerCase().replaceAll(' ', '-') === name);
   if (!design) throw new Error('Unknown template.');

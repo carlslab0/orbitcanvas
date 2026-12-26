@@ -16,7 +16,6 @@ import { openBackdrop } from './backdrop.js';
 import { setupStyles, styleFontStack } from './stylesets.js';
 import { installLayers } from './layers.js';
 import { setupCollection } from './collection.js';
-import { setupWorkspace } from './workspace.js';
 import { setupCharts } from './charts.js';
 import { bindRichText, textMarkup } from './richtext.js';
 import { setupTopics } from './topics.js';
@@ -3026,11 +3025,11 @@ function downloadFile(text, filename, type = 'application/json') {
 
 function exportDeck() {
   const name = deck.title.trim().replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-+|-+$/g, '') || 'presentation';
-  downloadFile(JSON.stringify(deck, null, 2), `${name}.orbit.json`);
+  downloadFile(JSON.stringify(deck, null, 2), `${name}.orbit`);
 }
 
 byId('download-saved').onclick = () => {
-  if (savedDeck.raw !== null) downloadFile(savedDeck.raw, 'orbit-stored-recovery.orbit.json');
+  if (savedDeck.raw !== null) downloadFile(savedDeck.raw, 'orbit-stored-recovery.orbit');
 };
 byId('recover-saved').onclick = () => {
   if (saveConflict) {
@@ -3581,13 +3580,13 @@ function planChapters({ fresh = false, existing = false, pages, title, design } 
             frameSet.clear();
             selectedIds.clear();
             selectedStoryId = selectedItemId = selectedConnectionId = undefined;
-            selectedFrameId = hubs[0].id;
+            selectedFrameId = (hubs[0] ?? frames[0]).id;
             inspectorTab = 'frame';
           });
           focusFrame(boundsForFrames([...hubs, ...frames]));
         }
         if (pages) rememberConversion('import', pages);
-        notify('Chapters ready. Select an overview card during playback to jump.');
+        notify(hubs.length ? 'Chapters ready. Select an overview card during playback to jump.' : 'Slides ready. Choose Present to play in order.');
       },
     });
   } catch (reason) {
@@ -3611,7 +3610,33 @@ byId('open-ai').onclick = byId('menu-ai').onclick = () => {
   openAIStudio({
     icon, deck, shared: remotePage, library: !!library, initialText: replaceable ? original : '',
     canInsert: !editorViews.previewing,
-    renderFrame:previewFrame,
+    renderFrame:previewFrame, checkProject,
+    insertImage(image) {
+      checkProject();
+      if (editorViews.previewing || selectedFrame() !== frame || frame?.locked)
+        throw Error('Select an unlocked frame or switch to Map before adding an image.');
+      if (new Blob([JSON.stringify(deck,null,2),image.src]).size > 25 * 1024 ** 2 - 2048)
+        throw Error('This image would exceed the 25 MB file limit.');
+      const scale = Math.min(1,(frame ? frame.w * 0.4 : 320)/image.w,(frame ? frame.h * 0.6 : 320)/image.h);
+      addItem('image',{src:image.src,text:image.text,w:Math.round(image.w*scale),h:Math.round(image.h*scale)});
+    },
+    animate(next) {
+      checkProject();
+      mutate(()=>{ deck = next; });
+      notify('Animation applied. Select a stop to edit the sequence or undo to restore it.');
+    },
+    selection:frameSet.size ? [...frameSet] : frame ? [frame.id] : [],
+    async revise(next, fresh) {
+      checkProject();
+      if (fresh) {
+        if (remotePage || !library) throw Error('Create a local copy before revising this deck separately.');
+        if (await replaceDeck(next) === false) throw Error('Could not save your copy. Check local storage.');
+        notify('Opened your revised copy. The original is in Deck library.');
+      } else {
+        mutate(() => { deck = next; });
+        notify('Presentation updated. Undo restores the previous wording.');
+      }
+    },
     slides(design, fresh) {
       checkProject();
       planChapters({ design, fresh: !remotePage && !!library && fresh });
@@ -4624,12 +4649,11 @@ if (demo) {
   deck = starterDeck(demoName);
   startReader(audienceSnapshot());
 } else if (remotePage) {
-  for (const id of ['templates', 'new-template', 'new-deck', 'open-library', 'open-sample', 'import-deck', 'mcp-workspace', 'collection', 'deck-styles']) byId(id).hidden = true;
+  for (const id of ['templates', 'new-template', 'new-deck', 'open-library', 'open-sample', 'import-deck', 'collection', 'deck-styles']) byId(id).hidden = true;
   byId('local-decks').hidden = false;
   byId('open-help').onclick = event => { event.currentTarget.target = '_blank'; };
 } else {
   setupStyles({ getDeck: () => deck, apply: operation => mutate(operation), closeMenu: () => openMenu(false), notify });
-  const openWorkspace = setupWorkspace({ getDeck: () => deck, replaceDeck, notify, openMenu });
   if (!savedDeck.error) {
     document.body.inert = true;
     try {
@@ -4684,14 +4708,7 @@ if (demo) {
   if (!savedDeck.error) {
     const url = new URL(location.href);
     const template = url.searchParams.get('template');
-    const client = url.searchParams.get('connect');
-    if (['codex', 'claude', 'claude-code', 'claude-desktop', 'chatgpt'].includes(client)) {
-      openWorkspace(client === 'claude' ? 'claude-desktop' : client);
-      if (!portable) {
-        url.searchParams.delete('connect');
-        window.history.replaceState(window.history.state, '', url);
-      }
-    } else if (template) {
+    if (template) {
       // Preview only. The visitor chooses whether to create a project.
       await showTemplates(template);
       if (!portable) {
@@ -4715,7 +4732,7 @@ async function refreshOfflineStatus() {
   if (demo || remotePage) return;
   const status = byId('offline-state');
   if (portable) {
-    status.textContent = 'Offline editor · save a JSON backup before moving this file';
+    status.textContent = 'Offline editor · save a copy (.orbit) before moving this file';
   } else {
     if (!offlineRegistration) return;
     const generation = ++offlineCheck;

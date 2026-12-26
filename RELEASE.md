@@ -1,3 +1,17 @@
+# Orbit 0.36.0-ai-revisions.4 · Development build
+
+The latest stable release is **Orbit 0.35.0**.
+
+- **Choose a presentation style.** In **AI → Create slides**, choose **Zoom map** for linked topics, **Classic slides** for a full-screen sequence with cuts or **Auto** for a suggested layout. Edit the outline, switch styles or preview entrances during review without another request.
+- **Generate one picture at a time.** Open **AI → Image** or expand **Generate image** on a supported draft slide. Each request uses Gemini 2.5 Flash Image through OpenRouter and can cost extra. Review and describe the picture before inserting it. See [image setup and costs](README.md#image).
+- **Animate an existing story.** Choose **AI → Animate**, check up to 12 full-frame stops and describe the movement. Preview entrances and adjust camera moves. Applying replaces effects, starting visibility and camera moves on checked stops. Edit the effects in the Inspector or use Undo once to restore the previous settings.
+- **Revise a presentation.** Open **AI → Revise deck** to improve wording, shorten text, translate it or give your own instructions. Work on the whole deck or choose frames. Locked objects and charts stay unchanged. A change to a shared frame appears on every route that uses it.
+- **Check what goes to the model.** Choose **Review included text** to inspect the destination, request count and individual fields. Deselect anything you want to keep private. Speaker notes from the active story are off by default. Large revisions can use several requests, each of which may incur charges with a remote provider.
+- **Compare drafts.** Choose **Try another model** to get a second opinion. **Compare drafts** lets you switch between the last four results while the dialog is open. Open **Preview frames** to compare eligible frames before and after the checked edits. Filter the suggestions, compare each replacement with the original and check flagged numbers or longer lines.
+- **Keep the edits you want.** Edit replacements and select which changes to apply. With a local deck library, the default is **New copy**. Applying to **Current deck** creates one undoable edit. On a shared working deck, that edit syncs to collaborators.
+- **Reuse instructions.** Open **AI → History** to search up to 40 recent prompts and pin up to 10. Reuse opens a prompt for editing without sending it. The browser saves eligible prompts and settings across decks by default. Anyone using the same browser profile can see them. Pause saving, delete individual prompts or clear the history there.
+- **Save editable files as `.orbit`.** Choose **File → Save a copy (.orbit)**. The file still contains version 8 JSON, including private notes. **File → Import .orbit** also accepts older `.orbit.json` and `.json` projects without renaming them. Prompt history stays in the browser.
+
 # Orbit 0.35.0 · Browser Studio and Orbit AI
 
 - **Create a presentation with AI.** Open **AI** or **File → Orbit AI**. Generate on your device, select a text model with OpenRouter, or connect a compatible Chat Completions server. You can also copy a prompt into ChatGPT and paste the response back. [Orbit AI setup](README.md#orbit-ai) explains downloads, credentials, costs and browser requirements.
@@ -6,31 +20,18 @@
 - **Prepare an audience copy.** Preview framing and reveals, check the PowerPoint conversion report, export a reading view or tagged PDF, or render selected views for a sanitized audience file. Review retained media and off-route content before sharing.
 - **Present and collaborate.** On a compatible Orbit server, create a fixed publication or a working deck. Invite reviewers to comment, compare conflicting edits and let an audience vote on the next stop. The presenter confirms each jump.
 
-The editable project format remains **version 8**. Older editors can discard newer optional fields when saving. Keep a backup, use the same release across collaborators and close existing editor tabs to let an offline update activate. The editor, offline cache and optional MCP tools use version 0.35.0. See the [Browser Studio guide](BROWSER-STUDIO.md) for what each export contains and how to verify the packages.
-
-# Orbit 0.34.0 · Portable MCP launcher
-
-- Download **Orbit-MCP.zip** in **File → MCP workspace → Client setup**. The archive includes launchers for Mac, Windows and Linux, a local test and the read-only Claude Desktop extension. Use uv or Python 3.11+ with internet access for initial setup.
-- Share saved copies from any Orbit site or the offline editor. Local clients can register directly, copy JSON settings or connect to a read-only local URL with a temporary bearer token.
-- Eligible ChatGPT workspaces can use OpenAI's official tunnel client in a read-only session. The [setup guide](MCP.md#download-orbit-mcp) explains permissions and what is shared. No change to your website is required for file exchange.
-
-# Orbit 0.33.0 · Connect Codex and Claude
-
-- Open **File → MCP workspace → Client setup** and choose a client. Copy a single command for Codex or Claude Code, or open the read-only extension in compatible versions of Claude Desktop. A downloaded installer works with Python 3.11+ or uv.
-- The local setup checks the server and makes a dedicated **Orbit Decks** folder. The client sees copies shared there. Writing requires an explicit option. The server runs locally over stdio.
-- Previous setup options are under **Advanced setup**. The standalone editor includes both downloads. First-time setup needs internet for dependencies.
-- For hosting, the static site archive includes the installer and extension. Deep links open the setup instructions without changing settings. See [the setup guide](MCP.md#connect-codex-or-claude).
+The editable project format remains **version 8**. Older editors can discard newer optional fields when saving. Keep a backup, use the same release across collaborators and close existing editor tabs to let an offline update activate. The editor and offline cache use version 0.35.0. See the [Browser Studio guide](BROWSER-STUDIO.md) for what each export contains and how to verify the packages.
 
 # Orbit 0.32.0 · Editing and playback polish
 
-- Choose **File → Save a copy (.orbit.json)** or press **Ctrl/⌘ + S** to download an editable backup, including notes. On narrow screens the arrow beside the deck name opens the same menu. Use the arrow keys to move between commands and Escape to close the menu.
+- Choose **File → Save a copy** or press **Ctrl/⌘ + S** to download an editable backup, including notes. On narrow screens the arrow beside the deck name opens the same menu. Use the arrow keys to move between commands and Escape to close the menu.
 - Local editing now shows **Editing…** while a text field holds a draft. Orbit finishes the active text edit when the page goes into the background or reloads, before recording pending library saves. Browser storage limits and abrupt crashes can still interrupt a save.
 - Type a title, subtitle or text label to see line breaks on the canvas. When a label is clipped, choose **Fit text** to reduce its font size without moving its box. One Undo restores the previous size.
 - On phones, **Story** and **Edit** switch between full-width panels. Short landscape windows use a side panel. The canvas keeps its center when a zoomed view changes size. The text field opens above Arrange.
 - In Draw, hold Space and drag to pan. Pen input takes priority over overlapping touch contacts. Tapered lines follow quick curves and the eraser follows the visible ink more closely. Hover a compatible pen or mouse to preview the eraser size.
 - During presentations, long marks keep their overall shape. The live ink controls fit smaller screens and handle keyboard navigation. Stray touches during a stroke no longer advance the show. Standalone HTML players include these fixes.
 
-The editable file format remains version 8. The local MCP package and offline assets use the same release number as the editor.
+The editable file format remains version 8. The offline assets use the same release number as the editor.
 
 # Orbit 0.31.0 · Pencil and ink
 
@@ -50,7 +51,7 @@ The interval control keeps a dark background and a visible chevron in mobile Web
 
 # Orbit 0.30.0 · Bloom
 
-This release brings the offline editor, presenter, export tools and optional local MCP server together on the main branch. Orbit is free software under the MIT license.
+This release brings the offline editor, presenter and export tools together on the main branch. Orbit is free software under the MIT license.
 
 ## Try it in three minutes
 
@@ -64,7 +65,7 @@ This release brings the offline editor, presenter, export tools and optional loc
 
 Choose **Templates → Bloom → Use**. Press Present to follow a bee, zoom into the surface of a strawberry and pull back to four connected frames. Every illustration is made of editable Orbit objects. The gallery previews the same camera curves and connecting arrows as the editor. Connector text gets a contrasting outline even when you change its color.
 
-The standalone player opens at `?demo=bloom` on a hosted or portable editor. It leaves local projects alone. For an editable file use `node examples/bloom.mjs` or the optional MCP command `create_from_template` with `bloom`.
+The standalone player opens at `?demo=bloom` on a hosted or portable editor. It leaves local projects alone. For an editable file, open the Bloom template and choose **File → Save a copy**.
 
 ## New in 0.29
 
@@ -82,10 +83,6 @@ Press **/** in the editor or tap the magnifier next to the zoom controls. Search
 
 Draw an entrance or exit path for an object. Choose **Animate → Fade in** or **Fade out**, add the effect and pick **Draw path**. Drag, tap for a straight line or choose a preset. Use Preview and adjust the timing. The projector, HTML player and video follow the same route. Reduced-motion mode skips the live movement.
 
-## New in 0.25
-
-A client with editing access can place or replace photos from a folder you explicitly enable. The optional server checks both file revisions, rotates and scales the image, strips metadata, and embeds it inside the project. Open **MCP workspace → Client setup** for settings. Only include photos the client and audience may see. See [the image guide](MCP.md#place-a-photo-from-a-separate-folder) for supported formats and limits.
-
 ## New in 0.24
 
 Press **B** in the editor or choose **Storyboard** in the project menu. See every stop on arrival or after its reveals. Drag stops across sections, repeat a visit, then apply the changes in one undo step. Only the visible previews and their neighbors are rendered. Use the arrow keys to select and Alt + Left or Right to rearrange.
@@ -100,7 +97,7 @@ Drag a line between frames into a curve. Use a two-way arrow to show an exchange
 
 ## New in 0.21
 
-Double-click or double-tap a photo to position it by dragging, mask it with one of five shapes, change its colors or replace it without breaking the story. Mirroring keeps the same crop in view. The optional MCP server can edit the same settings. Photos in editable projects and HTML presentations still include the pixels you cropped out.
+Double-click or double-tap a photo to position it by dragging, mask it with one of five shapes, change its colors or replace it without breaking the story. Mirroring keeps the same crop in view. Photos in editable projects and HTML presentations still include the pixels you cropped out.
 
 ## New in 0.20
 
@@ -108,7 +105,7 @@ Double-tap the words in a frame title, subtitle or small heading to change the t
 
 ## New in 0.19
 
-Choose **Export → Video** to make a WebM with camera motion and timed reveals. Set reading time per view, select stops and optionally add one audio track from this device. Orbit renders locally without screen recording. Videos show clip posters. Use HTML to retain interactive media. The optional MCP renderer accepts `webm` for silent video.
+Choose **Export → Video** to make a WebM with camera motion and timed reveals. Set reading time per view, select stops and optionally add one audio track from this device. Orbit renders locally without screen recording. Videos show clip posters. Use HTML to retain interactive media.
 
 ## New in 0.18
 
@@ -128,11 +125,11 @@ Press **G** during a talk to search by section, name or number, preview a reveal
 
 ## New in 0.14
 
-Find objects with **L**, even when other artwork covers them. Rename, move or lock groups from Layers. Right-click or long-press for quick actions and drag a copy with Ctrl or Cmd. The MCP editor can group, ungroup, translate and restack objects with the same revision checks as other edits.
+Find objects with **L**, even when other artwork covers them. Rename, move or lock groups from Layers. Right-click or long-press for quick actions and drag a copy with Ctrl or Cmd.
 
 ## New in 0.13
 
-Preview a stop, pick a sequence such as `3, 5-7, 1` and download the result. For PDF and PowerPoint, choose to add a separate page for each reveal. Save one stop as a PNG in HD, Full HD or 4K. The editable PowerPoint option keeps supported text, shapes, images and groups editable over a picture of the remaining artwork. Font metrics and wrapping vary between apps. Both PowerPoint modes and PNG are also available through local MCP.
+Preview a stop, pick a sequence such as `3, 5-7, 1` and download the result. For PDF and PowerPoint, choose to add a separate page for each reveal. Save one stop as a PNG in HD, Full HD or 4K. The editable PowerPoint option keeps supported text, shapes, images and groups editable over a picture of the remaining artwork. Font metrics and wrapping vary between apps.
 
 ## New in 0.12
 
@@ -141,11 +138,11 @@ Preview a stop, pick a sequence such as `3, 5-7, 1` and download the result. For
 - Local sound and video can loop, start muted or start on entry and after a reveal. Browsers can require a manual Play gesture. Overview, zoom-out and region views leave playback manual.
 - Deleting a focused story row preserves its frame. Keyboard nudges can carry objects out to the free canvas without breaking their close-ups. Undo cancels a stale region draft. Offscreen links and media no longer pull the camera out of position when tabbing.
 - During offline playback, a frame outside the route opens as a temporary detail. Previous or Next returns to the same reveal.
-- The [MCP guide](MCP.md) covers typed timing, media and chart edits, the interactive story map and optional local rendering. No model or account is required to edit in the browser.
+- No model or account is required to edit in the browser.
 
 ## Upgrading
 
-Export projects as editable JSON first. A local project belongs to the browser and site where it was created. Service workers update the cached editor when you next connect. If you use a standalone HTML file, keep a backup before changing its location. For self-hosting, update all application files together.
+Save an editable copy of each project first. A local project belongs to the browser and site where it was created. Service workers update the cached editor when you next connect. If you use a standalone HTML file, keep a backup before changing its location. For self-hosting, update all application files together.
 
 Editable decks stay at version 8. All new fields are optional. Older editors can drop custom motion paths, photo settings, heading styles, connector styles and backgrounds on save. Keep a backup before editing with a different version. Folder and favorite choices live only in the local library. Speaker notes remain in the editable file. Share a player or static export when notes are private.
 
@@ -153,4 +150,4 @@ Editable decks stay at version 8. All new fields are optional. Older editors can
 
 HTML keeps camera moves and interactions. PDF and the original PowerPoint option use a picture for each chosen view. Editable PowerPoint files preserve supported objects without animation. Importing complex slide masters, embedded charts or PowerPoint animations can lose detail. Mobile testing uses simulated touch. The export panel was also exercised in Firefox and WebKit. Real devices, Safari and every assistive technology combination have not been verified. Shared editing requires the optional server. Orbit does not provide hosted audience polling, viewer analytics or live webcam production.
 
-See [README](README.md) for running Orbit and the test commands. [ROADMAP](ROADMAP.md) records the release milestones.
+See [README](README.md) for running Orbit and the test commands.

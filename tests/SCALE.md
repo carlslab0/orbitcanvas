@@ -11,7 +11,7 @@ python3 tests/scale.py http://127.0.0.1:8790/ --profile --output ../profile-afte
 for engine in chromium firefox webkit
 do
   python3 tests/scale.py http://127.0.0.1:8790/ --browser "$engine" --check-flight --enforce \
-    --fixture ../scale.orbit.json --output "../scale-$engine.json"
+    --fixture ../scale.orbit --output "../scale-$engine.json"
   python3 tests/document_compatibility.py http://127.0.0.1:8790/ --browser "$engine"
 done
 ```

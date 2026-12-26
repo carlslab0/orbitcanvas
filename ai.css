@@ -47,8 +47,8 @@
 #orbit-ai .ai-options input:checked + span::after { border:4px solid var(--accent); width:13px; height:13px; }
 #orbit-ai .ai-options label:hover span { border-color:var(--focus); }
 #orbit-ai .ai-line { justify-content:space-between; gap:6px; }
-#orbit-ai p { margin:8px 0 0; color:#5a6077; font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
-#orbit-ai p:empty { display:none; }
+#orbit-ai p:not(.frame *) { margin:8px 0 0; color:#5a6077; font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
+#orbit-ai p:empty:not(.frame *) { display:none; }
 #orbit-ai :is(a,#ai-example) { color:#4734c8; }
 #ai-example { background:none; padding:4px 0; border:0; font-size:12px; font-weight:610; flex:none; }
 #orbit-ai #ai-error { color:#a2203e; background:#fff0f3; padding:10px; border-radius:8px; }

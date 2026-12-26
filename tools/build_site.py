@@ -1,35 +1,27 @@
-"""Pack only the static website, including the client downloads.
+"""Pack the static website for hosting without Python.
 
 Upload the contents of the resulting archive at your site's web root.
 Existing API routes and any private data belong outside this archive.
 """
 import argparse
 from pathlib import Path
-import re
+import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from build_connect import build, ROOT, SCRIPT, download_package
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from browser_assets import site_files
 
 
 def pack(output):
-    installer, extension = build()
-    if installer != SCRIPT.read_bytes():
-        raise ValueError('Run python3 tools/build_connect.py before packaging.')
-    worker = (ROOT / 'offline.js').read_text(encoding='utf-8')
-    manifest = worker.split('const assets = [')[1].split('].map(')[0]
-    paths = {name for name in re.findall(r"'\./([^']*)'", manifest) if name}
-    paths.update(('offline.js', 'LICENSE', 'assets/EXPORT-LICENSES.txt', 'assets/media-LICENSE.txt'))
-    if not {'index.html','app.js','help.html','workspace.js'} <= paths:
-        raise ValueError('Review the list of offline assets.')
+    paths = site_files()
     with ZipFile(output, 'w', compression=ZIP_DEFLATED) as site:
         for name in sorted(paths):
             source = (ROOT / name).resolve(strict=True)
-            if not source.is_relative_to(ROOT) or not source.is_file() or source.suffix not in ('', '.js','.html','.txt','.css'):
+            if (not source.is_relative_to(ROOT) or not source.is_file()
+                    or source.suffix not in ('', '.js', '.html', '.txt', '.css')):
                 raise ValueError(f'Unexpected file {name}')
             site.write(source, name)
-        site.writestr('assets/orbit-connect.py', installer)
-        site.writestr('Orbit.mcpb', extension)
-        site.writestr('Orbit-MCP.zip', download_package(installer, extension))
     with ZipFile(output) as site:
         if site.testzip():
             raise ValueError('Damaged site archive')

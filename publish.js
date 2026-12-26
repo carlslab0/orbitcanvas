@@ -11,7 +11,7 @@ const formats = {
   'pptx-editable': { label: 'Editable PowerPoint', ext: 'PPTX', help: 'Edit supported text, pictures and shapes in PowerPoint. Complex artwork stays in a picture. Text may wrap differently.' },
   pptx: { label: 'PowerPoint slides', ext: 'PPTX', help: 'Keep the original layout by using one full-slide picture per view.' },
   png: { label: 'PNG image', ext: 'PNG', help: 'Save the previewed view as a picture. Choose a reveal to capture a specific moment.' },
-  deck: { label: 'Orbit project', ext: 'JSON', help: 'Back up the entire editable project. Open it in Orbit on another device.' },
+  deck: { label: 'Orbit project', ext: '.orbit', help: 'Back up the entire editable project. Open it in Orbit on another device.' },
 };
 
 // Preserve a custom presentation order without duplicates. Repeated visits
@@ -194,7 +194,7 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
       fit();
     }
     message.classList.toggle('out-error', !total && format.value !== 'deck');
-    message.textContent = format.value === 'deck' ? 'Editable .orbit.json' :
+    message.textContent = format.value === 'deck' ? 'Editable .orbit' :
       !total ? 'Enter valid stop numbers from 1 to ' + steps.length + '.' :
       format.value === 'html' ? 'Interactive · ' + total + (total === 1 ? ' stop' : ' stops') :
       sanitized() ? total + (total === 1 ? ' view' : ' views') + ' · Offline' :

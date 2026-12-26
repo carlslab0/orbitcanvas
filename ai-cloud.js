@@ -3,7 +3,10 @@
 export const CLOUD_PROVIDER = 'OpenRouter';
 export const CLOUD_MODEL = 'GPT-4.1 mini';
 export const CLOUD_MODEL_ID = 'openai/gpt-4.1-mini';
+export const CLOUD_IMAGE_MODEL = 'google/gemini-2.5-flash-image';
 export const CLOUD_LIMIT = 1;
+const routerBase = 'https://openrouter.ai/api/v1';
+const imageTimeout = 120000;
 
 let session = null;
 let expiryTimer;
@@ -24,7 +27,7 @@ if (typeof window !== 'undefined') window.addEventListener('pagehide', cloudDisc
 
 async function run(signal, timeout, work) {
   signal?.throwIfAborted();
-  if (pending) throw new Error('Cancel the current OpenRouter request first.');
+  if (pending && !pending.signal.aborted) throw new Error('Cancel the current OpenRouter request first.');
   if (!window.isSecureContext || !crypto.subtle) throw new Error('Open Orbit over HTTPS or localhost to connect securely.');
   const controller = new AbortController();
   pending = controller;
@@ -32,12 +35,14 @@ async function run(signal, timeout, work) {
   signal?.addEventListener('abort', abort);
   const timer = setTimeout(() => controller.abort(new Error('OpenRouter timed out. Check your connection and try again.')), timeout);
   try {
-    return await work(controller.signal);
+    const result = await work(controller.signal);
+    controller.signal.throwIfAborted();
+    return result;
   } catch (error) {
     controller.signal.throwIfAborted();
     throw error;
   } finally {
-    pending = null;
+    if (pending === controller) pending = null;
     clearTimeout(timer);
     signal?.removeEventListener('abort', abort);
   }
@@ -149,6 +154,24 @@ async function authorize(verifier, signal) {
   }
 }
 
+// Limit decoded bytes as they arrive. Content-Length may be missing or reflect
+// the compressed transfer size, especially for inline images.
+async function readJSON(response, signal, limit) {
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let bytes = 0, text = '';
+  for (;;) {
+    const {value, done} = await reader.read();
+    signal.throwIfAborted();
+    if (done) return JSON.parse(text + decoder.decode());
+    bytes += value.byteLength;
+    if (bytes > limit) {
+      reader.cancel().catch(() => {});
+      throw new Error();
+    }
+    text += decoder.decode(value, {stream:true});
+  }
+}
+
 async function request(path, signal, key, payload) {
   signal.throwIfAborted();
   const headers = {};
@@ -156,11 +179,15 @@ async function request(path, signal, key, payload) {
   if (payload) headers['Content-Type'] = 'application/json';
   let response, result;
   try {
-    response = await fetch('https://openrouter.ai/api/v1/' + path, {
+    response = await fetch(routerBase + '/' + path, {
       method: payload ? 'POST' : 'GET', headers, body: JSON.stringify(payload),
       signal, cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
     });
-    if (response.ok) result = await response.json();
+    if (response.redirected) throw new Error();
+    if (response.ok) {
+      const megabytes = path === 'models' ? 16 : payload?.modalities?.includes('image') ? 8 : 1;
+      result = await readJSON(response, signal, megabytes * 1024 ** 2);
+    }
   } catch {
     signal.throwIfAborted();
     throw new Error('Could not read the OpenRouter response. Check your connection.');
@@ -171,7 +198,8 @@ async function request(path, signal, key, payload) {
     const status = response.ok ? Number(result.error.code) : response.status;
     if (path === 'models') throw new Error('Could not load the OpenRouter catalog. Try again later.');
     if (status === 401) {
-      session = null;
+      // A rejected custom provider key must not clear an unrelated OAuth session.
+      if (key === session?.key) session = null;
       throw new Error('OpenRouter authorization expired or was revoked. Connect again.');
     }
     if (status === 402) throw new Error('Check your OpenRouter credits and key limit before trying again.');
@@ -270,15 +298,20 @@ export async function cloudModels({ signal } = {}) {
   }
 }
 
-async function chat(prompt, model, key, signal, maxTokens = 4096) {
-  if (!chatModel(model)) throw new Error('Choose a text chat model from the OpenRouter list.');
+function completion(prompt, model, key, signal, maxTokens, image = false) {
   const provider = { data_collection: 'deny', allow_fallbacks: false };
   if (model === CLOUD_MODEL_ID) provider.only = ['openai', 'azure'];
-  const result = await request('chat/completions', signal, key, {
+  return request('chat/completions', signal, key, {
     model, messages: [{ role: 'user', content: prompt }],
     provider, plugins: [{ id: 'web', enabled: false }],
+    ...(image ? { modalities:['image', 'text'], image_config:{aspect_ratio:'1:1'} } : {}),
     max_tokens: maxTokens, stream: false,
   });
+}
+
+async function chat(prompt, model, key, signal, maxTokens = 4096) {
+  if (!chatModel(model)) throw new Error('Choose a text chat model from the OpenRouter list.');
+  const result = await completion(prompt, model, key, signal, maxTokens);
   const answer = result?.choices?.[0];
   const text = answer?.message?.content;
   if (answer?.finish_reason === 'length') throw new Error('The reply was cut short. Try a shorter request.');
@@ -289,15 +322,67 @@ async function chat(prompt, model, key, signal, maxTokens = 4096) {
   return text.trim();
 }
 
-export async function cloudGenerate(prompt, { signal, onStatus, model = CLOUD_MODEL_ID } = {}) {
+// Only inline raster bytes may reach the editor. Verify the declared format
+// against the file signature before handing it to the browser's image decoder.
+function rasterURL(url) {
+  if (typeof url !== 'string') return false;
+  const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(url);
+  if (!match || match[2].length < 24 || match[2].length % 4) return false;
+  const header = atob(match[2].slice(0, 24));
+  if (match[1] === 'png') return header.startsWith('\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR');
+  if (match[1] === 'jpeg') return header.startsWith('\xff\xd8\xff');
+  return header.startsWith('RIFF') && /^WEBPVP8[ LX]/.test(header.slice(8));
+}
+
+function checkImageRequest(prompt, model, key) {
+  if (model !== CLOUD_IMAGE_MODEL) throw new Error('Choose the supported OpenRouter image model.');
+  if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('Enter an image prompt first.');
+  if (typeof key !== 'string' || !/^[!-~]{1,4096}$/.test(key) || (key.length >= 8 && prompt.includes(key)))
+    throw new Error('Check the OpenRouter API key. Enter it only in the key field.');
+}
+
+async function imageChat(prompt, model, key, signal) {
+  checkImageRequest(prompt, model, key);
+  const result = await completion(prompt, model, key, signal, 4096, true);
+  const answer = result?.choices?.[0], message = answer?.message;
+  const image = message?.images?.[0], url = image?.image_url?.url;
+  if (answer?.finish_reason !== 'stop' || message?.tool_calls?.length || message?.function_call || message?.refusal ||
+      !Array.isArray(message?.images) || message.images.length !== 1 || image?.type !== 'image_url' ||
+      !rasterURL(url) || (key.length >= 8 && url.includes(key))) {
+    throw new Error('OpenRouter returned no usable image. Try rephrasing the request.');
+  }
+  return url;
+}
+
+async function connectedGeneration(prompt, model, signal, onStatus, image) {
   if (!cloudConnected()) throw new Error('Connect OpenRouter first.');
-  if (!chatModel(model)) throw new Error('Choose a text chat model from the OpenRouter list.');
+  if (image) checkImageRequest(prompt, model, session.key);
+  else if (!chatModel(model)) throw new Error('Choose a text chat model from the OpenRouter list.');
   if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('Enter a prompt first.');
-  return run(signal, 90000, async active => {
+  return run(signal, image ? imageTimeout : 90000, async active => {
     const { key } = session;
     onStatus?.('Checking your OpenRouter credit limit…');
     await checkKey(key, active);
     onStatus?.('Generating with ' + (model === CLOUD_MODEL_ID ? CLOUD_MODEL : model) + ' via OpenRouter…');
-    return chat(prompt, model, key, active);
+    return image ? imageChat(prompt, model, key, active) : chat(prompt, model, key, active);
+  });
+}
+
+export async function cloudGenerate(prompt, { signal, onStatus, model = CLOUD_MODEL_ID } = {}) {
+  return connectedGeneration(prompt, model, signal, onStatus, false);
+}
+
+export async function cloudImage(prompt, { signal, onStatus, model = CLOUD_IMAGE_MODEL } = {}) {
+  return connectedGeneration(prompt, model, signal, onStatus, true);
+}
+
+// A custom key belongs to its confirmed endpoint and never becomes the OAuth
+// session. Only the built-in connection has a verified one-hour credit limit.
+export async function customRouterImage(prompt, { signal, onStatus, model = CLOUD_IMAGE_MODEL, key, baseURL } = {}) {
+  if (baseURL !== routerBase) throw new Error('Confirm the OpenRouter API address before generating an image.');
+  checkImageRequest(prompt, model, key);
+  return run(signal, imageTimeout, active => {
+    onStatus?.('Generating with ' + model + ' via OpenRouter…');
+    return imageChat(prompt, model, key, active);
   });
 }

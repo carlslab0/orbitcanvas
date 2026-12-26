@@ -113,6 +113,19 @@ test('only static assets are requested, then a second draft works fully offline'
   assert.equal((await gpuAvailability()).state, 'download');
 });
 
+test('one revision run reuses a worker and never adds previous messages to a prompt', async () => {
+  const run = mock.gpuRun();
+  try {
+    assert.equal(await run.send('first field'), 'Draft');
+    assert.equal(await run.send('second field'), 'Draft');
+    assert.deepEqual(prompts.map(p=>p[0].content), ['first field','second field']);
+    assert.ok(prompts.every(p=>p.length === 1));
+    assert.equal(terminated, 0);
+  } finally { run.close(); }
+  assert.equal(terminated, 1);
+  assert.equal(resolveObjectURL(workerURL), undefined);
+});
+
 test('portable files use a classic worker and pass an explicit JSON schema to WebLLM', async () => {
   globalThis.location = { protocol: 'file:' };
   const schema = { type: 'object', properties: { text: { type: 'string' } } };

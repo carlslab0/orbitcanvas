@@ -1,4 +1,4 @@
-"""Audience projection and optional workspace reuse of heading effects."""
+"""Audience projection of heading effects."""
 import unittest
 
 from collab import audience_deck
@@ -29,21 +29,3 @@ class HeadingProjectionTest(unittest.TestCase):
         self.assertEqual(public['frames'][0]['layout'],
                          dict(id='split', fontFamily='Georgia', color='#abcdef'))
         self.assertEqual(public['frames'][0]['items'], [dict(type='shape', id='card')])
-
-    def test_workspace(self):
-        try:
-            from orbit_mcp.audit import audit
-            from orbit_mcp.operations import apply_operations
-            from orbit_mcp.reuse import insert_layout
-        except ModuleNotFoundError as e:
-            if e.name not in ('pydantic', 'PIL'):
-                raise
-            self.skipTest('Optional workspace dependencies unavailable')
-        edited = apply_operations(self.deck, [
-            dict(op='add_effect', id='second', stopId='visit', itemId='heading-subtitle-frame', kind='appear')])
-        copy = insert_layout(edited, edited, 'frame', x=800, y=10)
-        duplicate = copy['frames'][-1]
-        self.assertNotIn('headingIds', duplicate)
-        self.assertEqual([e['itemId'] for e in copy['story'][-1]['effects']],
-                         [f'heading-{role}-{duplicate["id"]}' for role in ('title', 'subtitle')])
-        self.assertNotIn('unused_effect', [issue['code'] for issue in audit(copy)['issues']])

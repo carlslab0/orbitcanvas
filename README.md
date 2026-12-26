@@ -1,6 +1,6 @@
 # Orbit
 
-**Orbit 0.35.0 · Browser Studio** is the current release. See the [release notes](RELEASE.md) for changes and compatibility, or follow the [Browser Studio guide](BROWSER-STUDIO.md) for a walkthrough of routes, sharing and exports.
+**Orbit 0.36.0-ai-revisions.4 · Browser Studio** is a development build. See the [release notes](RELEASE.md) for changes and compatibility, or follow the [Browser Studio guide](BROWSER-STUDIO.md) for a walkthrough of AI slides, images, animation, revisions and exports.
 
 Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on a shared canvas, put them in story order, and present by moving the camera from frame to frame. The included **Beyond the Horizon** deck demonstrates the workflow.
 
@@ -8,29 +8,73 @@ Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on
 
 Run `python3 serve.py` and open [the editor](http://localhost:3000/) on the same computer, or make a single offline file with `python3 portable.py Orbit.html`. Editing requires no login. On a phone, open a hosted HTTPS copy and tap the arrow beside the deck name for **File**.
 
-Choose **File → Save a copy (.orbit.json)** or press **Ctrl/⌘ + S** before switching builds or devices. Orbit writes version 8 projects and reads versions 1–8. Keep the backup private. It includes all routes, speaker notes and original media. Older builds may discard newer features when saving.
+Choose **File → Save a copy (.orbit)** or press **Ctrl/⌘ + S** before switching builds or devices. The editable `.orbit` file contains version 8 JSON. Keep it private. It includes all routes, speaker notes and embedded media. Older builds may discard newer features when saving.
 
-Try [Bloom](http://localhost:3000/?demo=bloom) for a six-stop tour with coordinated object motion, a close-up and a connected map. Choose **Templates → Bloom → Use** to edit your own copy. Run `node examples/bloom.mjs > bloom.orbit.json` for the same project as a file.
+Use **File → Import .orbit** to open Orbit projects up to 25 MB. Orbit reads versions 1–8, including older `.orbit.json` and `.json` files. Each import opens as a separate project in the local library. If the library is unavailable, back up your current deck first.
+
+Try [Bloom](http://localhost:3000/?demo=bloom) for a six-stop tour with coordinated object motion, a close-up and a connected map. Choose **Templates → Bloom → Use** to edit your own copy. Run `node examples/bloom.mjs > bloom.orbit` for the same project as a file.
 
 ## Orbit AI
 
-Choose **AI** in the top bar or **File → Orbit AI**. On a phone, tap the arrow beside the deck name to open **File**. Choose where to generate and review the inputs. Orbit never switches to a cloud model automatically. No MCP setup is required.
+Choose **AI** in the top bar or **File → Orbit AI**. On a phone, tap the arrow beside the deck name to open **File**. Choose where to generate and review the inputs. Six tasks can run locally. **Image** requires OpenRouter. Orbit never switches to a cloud model automatically. Open [History](#prompt-history) to pause local prompt saving before entering private text.
 
 On-device prompts stay in the browser. During remote generation, OpenRouter and its selected provider, or your confirmed custom server, receive task instructions and the relevant inputs described below. Stopping a request may still incur charges. On a shared working deck, only owners and editors can use Orbit AI. Changes you approve sync like other edits.
 
-- **On this device** runs a model in the browser. On an Apple Silicon Mac use current Chrome on HTTPS or localhost. Qwen2.5 0.5B uses [WebLLM](https://webllm.mlc.ai/) in a worker. The explicit first download verifies about 297 MB of pinned files from jsDelivr, GitHub and Hugging Face, then caches them separately from the editor. It needs WebGPU with shader-f16, sufficient storage and GPU memory. [Chrome's Prompt API](https://developer.chrome.com/docs/ai/prompt-api) offers Gemini Nano on eligible devices. Hardware, language and browser policy determine availability. The editor’s **Ready offline** status does not guarantee that a model is cached. Test generation offline before relying on it.
+- **On this device** runs a model in the browser. When both engines are available, choose one under **Local model**. On an Apple Silicon Mac use current Chrome on HTTPS or localhost. Qwen2.5 0.5B uses [WebLLM](https://webllm.mlc.ai/) in a worker. The explicit first download verifies about 297 MB of pinned files from jsDelivr, GitHub and Hugging Face, then caches them separately from the editor. It needs WebGPU with shader-f16, sufficient storage and GPU memory. [Chrome's Prompt API](https://developer.chrome.com/docs/ai/prompt-api) offers Gemini Nano on eligible devices. Hardware, language and browser policy determine availability. The editor’s **Ready offline** status does not guarantee that a model is cached. Test generation offline before relying on it.
 - **OpenRouter** lets you search the public catalog, compare token prices or enter a model ID. GPT-4.1 mini is the default. Choose a text Chat Completions model with a provider that allows private routing. Connect through [OpenRouter OAuth with PKCE](https://openrouter.ai/docs/guides/overview/auth/oauth). In a standalone file, paste the single-use authorization code back into Orbit when prompted. Generation uses your OpenRouter credits. A [linked provider](https://openrouter.ai/docs/guides/overview/auth/byok) may charge separately. A one-hour key with a nonrenewing limit of at most $1 stays in tab memory until disconnect, expiration or page exit. Disconnect removes the local session. Revoke issued keys at [OpenRouter settings](https://openrouter.ai/settings/keys). No Orbit API key is required. Under **OpenRouter**, ChatGPT users can also prepare a prompt, copy it into ChatGPT and paste the response for review. This manual flow does not connect a ChatGPT subscription to Orbit.
 - **Custom provider** sends requests directly to a trusted OpenAI-compatible Chat Completions endpoint. Choose OpenAI, Ollama, LM Studio or Other compatible API. Enter the base URL including the API version (e.g. `https://example.com/v1`), its model ID and any required key. Orbit appends `/chat/completions`. Choose **Use for this tab** to confirm the destination. Only generation sends the request. The server must allow the editor origin through CORS and accept non-streaming JSON responses. For local servers use a loopback address, allow the specific Orbit origin and grant browser local network access if requested. Remote servers require HTTPS. Model features and context limits vary.
-- **Credentials** stay in page memory. Only the provider mode is remembered in local storage. Use a short-lived, restricted personal credential only on a trusted installation. Anyone controlling scripts on the page could access it. Use a controlled gateway for shared or production credentials. Clear the custom session with **Forget connection** or reload. OpenRouter spending limits apply only to its built-in connection.
+- **Credentials** stay in page memory. This browser can remember the provider mode and save prompt history including model names. Use a short-lived, restricted personal credential only on a trusted installation. Anyone controlling scripts on the page could access it. Use a controlled gateway for shared or production credentials. Clear the custom session with **Forget connection** or reload. OpenRouter spending limits apply only to its built-in connection.
 - **Hosting** requires the full static bundle, including `ai-cloud.html` at the same path level as the editor. Allow its OAuth callback query parameters. Exclude these query strings from access logs and analytics. Serve the editor without third-party scripts. A restrictive CSP must allow the model file hosts, blob workers and WebAssembly for Qwen, and connections to openrouter.ai for cloud generation. Allow specific trusted custom providers in connect-src as needed. Neither model files nor cloud credentials are bundled into an Orbit export. Applied content follows ordinary deck sharing rules.
 
-**Create slides** uses your brief and optional chart data for 3, 5 or 8 slides. Under **Add chart data**, paste 2–10 label and number pairs separated by commas or tabs. Only supplied values can populate a chart or metric. Local models write a short outline. Qwen can also choose artwork. Cloud and compatible models can additionally choose layouts, speaker cues, camera moves, key points and themes. Review the facts, edit individual slides and check the destination. Choose **Preview slides** to inspect the chapter layout and links before applying. The resulting text, charts and artwork are editable.
+### Create slides
+
+Give **AI → Create slides** a topic, audience and takeaway. Choose 3, 5 or 8 slides. For a chart or metric, paste 2–10 label and number pairs under **Add chart data**. Separate columns with commas or tabs. Orbit uses your values.
+
+| Presentation style | What the draft looks like |
+|---|---|
+| **Auto** | Starts with a suggested arrangement. Choose Map, Row or Timeline in the chapter planner. |
+| **Zoom map** | A Prezi-style overview links to chapters. The camera moves smoothly within topics and pulls back between them. |
+| **Classic slides** | A sequence like PowerPoint or Keynote starts on the first slide. Frames sit in one row with cuts by default and no added overview. |
+
+Local models draft an outline. Qwen can also suggest built-in artwork. Compatible remote models can propose layouts, themes, key points, speaker cues and motion. Click a title to preview its slide. Edit the outline or switch styles to update the draft without another request. **Animation** controls entrances on each slide. **Preview animation** plays them. Set **Motion → None** to remove entrances and use cuts throughout. Check the destination, then choose **Preview slides** to inspect chapters. Apply or go **Back to design**.
+
+### Image
+
+Select an unlocked frame or use the canvas in Map. Choose **AI → Image**, describe the picture and choose **Generate image**. Review it, enter an **Image description** and choose **Insert image**. Orbit embeds a JPEG you can move, crop or replace. Undo removes the insertion.
+
+During an OpenRouter draft, **Generate image** is also available on Hero, Section, Editorial and Closing layouts. Enter a separate image prompt or choose **Use slide title** to fill it in. Check that text before generating. You can **Restore built-in artwork** during review.
+
+Each generation or retry requests one square picture from **Gemini 2.5 Flash Image** via OpenRouter and can use additional credits. Only the image prompt and fixed drawing instructions go to the image model. Drafting slides never starts image generation. Use the built-in OpenRouter connection or choose **Custom provider → Other compatible API**. For the latter, enter exactly `https://openrouter.ai/api/v1`, a text model ID and an OpenRouter key. The image model stays fixed. The built-in one-hour credit cap does not cover custom keys. Manual ChatGPT mode cannot generate pictures in Orbit.
+
+### Animate
+
+Choose **AI → Animate** and check 1–12 unlocked full-frame stops on the active route. Describe the movement and choose **Plan animation**. The model receives your direction, the checked frame titles and object counts. Adjust each entrance and camera. **Preview** plays the entrances. Uncheck stops you want to keep unchanged.
+
+**Apply animation** replaces effects, starting visibility and camera moves on checked stops. Orbit groups the new entrances into one click. The effects remain editable. Use **Present** to see camera travel and the Inspector to adjust individual effects. One Undo restores the previous settings.
+
+### Revise deck
+
+1. Choose **AI → Revise deck**. Pick **Improve wording**, **Shorten**, **Translate** or **Custom instructions**. Add up to 2,000 characters of direction. For translation choose a target or enter a language or region under **Other language…**. Orbit limits Gemini Nano targets to English, French, German, Japanese and Spanish, subject to browser support. Qwen 0.5B processes one field per request and leaves its suggestions unchecked. Its experimental translations can change names, dates or facts. For important translations select a stronger model and review every field. Try a single frame first.
+2. Select **Whole deck**, the current frame selection or **Choose frames…**. Orbit looks for editable headings, text, image descriptions and media labels. It skips locked content and charts. Whole-deck revisions can also include the deck title, connection labels and active story titles. **Private speaker notes** is off by default and covers the active story only.
+3. Choose **Review included text**. Check the destination and request count. Deselect any fields to exclude, then choose **Generate revisions** or **Translate**. The model receives instructions and checked text in batches with temporary field numbers. Media files stay in the editor. If a single field is too long, exclude it or shorten it before trying again. Each remote request may incur charges. For manual ChatGPT use, copy and review one prompt and response at a time.
+4. Use **Preview frames** to compare eligible frames with the selected changes. Review warnings about numbers and longer text. Edit the wording or uncheck changes. A filter leaves hidden selections intact. Review numbers, names and line breaks even when no warning appears. Use **Try another model** to run another revision after checking the inputs again. **Compare drafts** lets you switch among the last four results while this dialog is open.
+5. Choose **New copy** to keep the original in the local library, or **Current deck** to apply the selected edits in one undo step. The new copy retains all routes and notes, including notes excluded from generation. Shared decks and browsers without a local library offer only **Current deck**. Frame changes appear in every route using that frame. Run **Check → Audience preview** to inspect line wrapping and emphasis after applying.
+
+### Prompt history
+
+Open **AI → History** to search by text or model, filter by task and pin up to 10 favorites. **Reuse** opens the prompt for editing without sending it or switching providers. Check the current model and selection. Reusing a draft restores its presentation style. Add chart data again. Reusing a revision resets the scope to the whole deck and unchecks speaker notes.
+
+Orbit saves prompts by default. Anyone using this browser profile on this site can see up to 40 prompts across decks, along with settings such as the provider and model name. Orbit can save text you type or paste before a request succeeds. A revision with no typed instructions saves its action, target language and model settings. Standalone image prompts and animation directions can be saved. Image prompts entered inside a slide draft stay out of history. Orbit excludes selected deck text, chart cells, model responses and connection credentials from history. Keep secrets out of prompts.
+
+Choose **Pause saving** before entering sensitive material. Delete an entry or choose **Clear all** to remove all entries, including pins. This affects local history only. Deck files and shared projects omit prompt history. If browser storage is unavailable, changes may last only until reload.
+
+### Other AI tasks
 
 **Rewrite** uses the text you select or paste, up to 2,000 characters. Select a heading or an unlocked, ungrouped plain text box to replace it directly. Review the result before choosing **Replace text**, **Insert text** or **Copy text**, as available.
 
 **Shorter talk** uses your brief and up to 60 checked frame titles. Choose 3, 5 or 10 minutes, then review the proposed order and speaker cues. **Add route** makes the new route active and keeps the original. Suggested speaking times do not control playback.
 
-**Ask Orbit** searches a built-in feature guide as you type. Expand suggestions or open the suggested editor tools without a model. Generation sends a question and reference text to the selected model. Local models use a shorter set of matching entries. Qwen chooses an existing topic and displays its exact English instructions. The guide contains no project data. Update `ai-features.js` alongside Help and Finder when adding features. Run `tests/ai_features.mjs` with Node to check coverage. Only the design, text and route actions in the review UI can change a presentation. Sharing, uploading files and exporting stay under the author's control.
+**Ask Orbit** searches a built-in feature guide as you type. Expand suggestions or open the suggested editor tools without a model. Generation sends a question and reference text to the selected model. Local models use a shorter set of matching entries. Qwen chooses an existing topic and displays its exact English instructions. The guide contains no project data. Update `ai-features.js` alongside Help and Finder when adding features. Run `tests/ai_features.mjs` with Node to check coverage. Ask Orbit answers questions without editing your deck.
 
 See [Verify](#verify) for simulated provider tests and optional live checks.
 
@@ -41,7 +85,7 @@ Open Orbit in Safari and tap **Draw** with Apple Pencil, or bookmark [the drawin
 - **Pencil only** turns on when the browser identifies a pen. Turn it off to allow finger drawing. Between strokes, use two fingers to pan and pinch. Pressure changes width only on supported pens. A mouse, the highlighter and pens without pressure use a fixed width.
 - Choose **Line** for straight ink, **Eraser** to remove entire strokes, or **Lasso** to select multiple strokes in one frame or on the canvas. Drag the selection to move it. **Group** keeps it together.
 - Strokes fully inside a frame belong to it. Cross its edge to draw on the free canvas. Draw during a talk with **Highlights → Pen** for temporary marks instead.
-- Wait for **Ready offline** on the hosted page before going offline. Save a JSON copy for backup, especially before changing devices or clearing Safari website data.
+- Wait for **Ready offline** on the hosted page before going offline. Save an editable `.orbit` backup, especially before changing devices or clearing Safari website data.
 
 ## Creative editing and presenting
 
@@ -60,43 +104,20 @@ Open Orbit in Safari and tap **Draw** with Apple Pencil, or bookmark [the drawin
 - Choose **File → Canvas background** or select frames and choose **Background**. Start with a solid color or two-color gradient. Add an embedded photo, adjust its focal point and darken it for contrast.
 - Use **File → Object layers** to name, arrange and lock objects. Ctrl-drag or Cmd-drag to make a copy. During a talk, press **G** to find any stop, including a particular reveal. The private presenter can also time each stop.
 - In **Export**, pick individual stops and reveal steps for the PDF or PowerPoint. Use editable PowerPoint for common shapes, text and photos. Complex artwork can be flattened. Save PNG images up to 4K.
-- Try **First flight** at [localhost:3000/?demo=first-flight](http://localhost:3000/?demo=first-flight) when running the editor. Choose **Templates → First flight → Use** to open an editable copy. Generate the same example with `node examples/flightpath.mjs > flightpath.orbit.json`.
+- Try **First flight** at [localhost:3000/?demo=first-flight](http://localhost:3000/?demo=first-flight) when running the editor. Choose **Templates → First flight → Use** to open an editable copy. Generate the same example with `node examples/flightpath.mjs > flightpath.orbit`.
 - Shift-click frame backgrounds or use **Multi**. Drag, align, distribute and duplicate several frames with their internal story and notes. Use **Add zoom-out stop** to visit the whole selection in one step.
 - Select several objects and open **Animate**. Play them together or open **Timing** to stagger their entrances. Preview fades, rises, wipes and pops. Rewind or skip a group in one press.
 - In Present or offline HTML, use **P** to draw temporary ink, **L** for a laser pointer, **S** for a spotlight and **B** to blank the screen. **Esc** clears a tool. Open an unlisted frame from a wide view, then return to the same reveal with Next.
 - Compare up to three bar or line series. Paste a table with a header row or edit the data directly. Play a local audio or video clip on entry, loop it, or start muted.
-- Search, sort, star and file local decks in folders. The organization stays in the browser. The optional [MCP server](MCP.md) can edit timings, playback flags and series data.
+- Search, sort, star and file local decks in folders. The organization stays in the browser.
 - The [release notes](RELEASE.md) cover compatibility and known limits. The in-app Help has step-by-step instructions.
-
-The [MCP guide](MCP.md#place-a-photo-from-a-separate-folder) explains how to let a local client place images from a separate folder. This option requires Pillow, edit access and a folder explicitly selected for sharing. It is off by default.
-
-## Orbit 0.11 · Interactive MCP
-
-- Open **File → MCP workspace → Story map** for an offline preview of the route in the current project. In a connected client, call `show_story` for the same interactive map of a workspace file. Clients without MCP Apps get a text outline.
-- Use **Client setup** to configure your local Python installation. The [server guide](MCP.md) covers the installable wheel, source installation, Codex, VS Code, stdio and Streamable HTTP. The MCP server works independently of Orbit AI.
 - Choose **File → Deck styles** to preview five combinations of frame colors and type. Include free text to try a different font on gallery templates. The choice is optional and the edit is undoable.
 - In **Present**, zoom with the magnifier, wheel or pinch. Select **+ Save view** to remember a camera position. Exit Present to insert the new regions after their original stops. Undo once to remove the set.
-
-## Orbit 0.10 · Explore and reuse
-
 - During a talk, wheel or pinch to zoom. You can also press **E** or use the magnifier, tap to enlarge a detail and drag to pan. **Back to story** or **Esc** restores the same view and animation step. This works in the live audience window and exported HTML too.
-- Select a frame or objects and choose **Save to collection**. In another local project, open **File → My collection** to place a fresh, editable copy. Collections live in this browser. Move projects between devices with JSON.
-- MCP clients can preview unsaved changes as an image, reuse a frame across files and reorder a section in one operation. See the [tool reference](MCP.md#tools).
-
-## Orbit 0.34 · Download Orbit MCP
-
-In **File → MCP workspace → Client setup**, download **Orbit-MCP.zip**. Extract it and open the launcher for Mac, Windows or Linux. Use uv or Python 3.11+. Press Return to test, then Return again to choose a client. Save a copy of your deck in **Orbit Decks** in your home folder. Ask the client to list your decks.
-
-The same files work with any Orbit site and the standalone editor. Read-only access is the default. See the [setup guide](MCP.md#download-orbit-mcp) for Codex, Claude, VS Code, other local clients and the optional OpenAI tunnel for eligible ChatGPT workspaces. The [static site build](MCP.md#self-host-the-setup-page) provides the downloads without running an MCP server on your host.
-
-## Orbit 0.9 · MCP workspace
-
-Open **File → MCP workspace** to exchange files with a local Model Context Protocol client. The optional [Orbit MCP server](MCP.md) inspects and audits decks, turns supplied outlines into linked presentations, edits objects and camera stops, and can render previews and exports. The server has no model or generation API, runs separately from the web editor and starts read-only.
-
+- Select a frame or objects and choose **Save to collection**. In another local project, open **File → My collection** to place a fresh, editable copy. Collections live in this browser. Move projects between devices with an editable `.orbit` file.
 - Use the **Chart** tool to insert editable bar, line and donut charts from spreadsheet data. Select the group to edit its data and design.
 - Highlight a phrase in the Inspector or inline text editor and apply bold, italic, underline or a distinct color.
 - PowerPoint import handles grouped objects, simple master and layout content, theme colors and mixed text styles.
-- The MCP server accepts project versions 7 and 8. Open older files in the browser and export a fresh copy.
 
 ## Creative Studio
 
@@ -114,11 +135,11 @@ Run the development server from this directory. It requires Python 3 and uses on
 python3 serve.py
 ```
 
-Open [localhost:3000](http://localhost:3000/). The editor works without a build step. Static hosting supports local editing and exports. Follow the [packaging guide](BROWSER-STUDIO.md#packaging) to build the complete static bundle. Keep private workspace files outside the site.
+Open [localhost:3000](http://localhost:3000/). The editor works without a build step. Static hosting supports local editing and exports. Follow the [packaging guide](BROWSER-STUDIO.md#packaging) to build the complete static bundle. Keep private files outside the site.
 
 ## Offline editing
 
-For a standalone editor, run `python3 portable.py Orbit.html` and open the resulting file in a current Chromium browser. It includes the editor, Help and the export tools. Back up work as editable JSON. Browser storage for file URLs can depend on the browser and file path.
+For a standalone editor, run `python3 portable.py Orbit.html` and open the resulting file in a current Chromium browser. It includes the editor, Help and the export tools. Back up work as editable `.orbit` files. Browser storage for file URLs can depend on the browser and file path.
 
 On HTTPS or localhost, open **File** and wait for **Ready offline** before disconnecting. The service worker caches the application shell, Help, presenter and export dependencies. Hosted copies, API responses and remote images are excluded. Increment the cache version in offline.js whenever publishing changed assets.
 
@@ -130,11 +151,11 @@ Double-click empty space and type. Tap a spot before choosing Shape or Arrow. Dr
 
 **Editing…** marks a text draft. **Draft saved locally** means the local editor saved the current text in this browser while the field was still focused. Leave the field to finish the edit. Press Escape in inline canvas text to restore the previous value. A reload or background switch also finishes the active draft. Text entered after the last checkpoint can still be lost in a crash. If **Storage full** or **Tab conflict** appears, choose **Recover** to download the unsaved deck or save a separate copy. Editable backups include private notes.
 
-Choose **File → Version history** to name a checkpoint, download its editable JSON or reopen it as an independent copy. The browser library stores versions separately from the deck. Sharing the current deck or exporting a player excludes version history. Downloads of editable versions include their own notes and original media.
+Choose **File → Version history** to name a checkpoint, download its `.orbit` file or reopen it as an independent copy. The browser library stores versions separately from the deck. Sharing the current deck or exporting a player excludes version history. Downloads of editable versions include their own notes and original media.
 
 While editing, Orbit keeps the pre-edit state up to once per five minutes. Automatic history is bounded to 12 versions and 48 MiB per deck. When an edit runs out of storage, Orbit may reclaim that deck’s automatic history to make room. Manual versions remain until removed or browser storage is cleared or evicted. Keep important versions as files on disk. This feature requires IndexedDB and is available for local decks.
 
-Choose **File → Deck library** for new projects, switching, renaming, duplication and trash recovery. Each browser stores decks and embedded images in IndexedDB. Orbit imports the previous browser save once, keeping the old localStorage keys intact. Two tabs editing the same local project can diverge. In the stale tab use **Recover → Save as copy**. When IndexedDB is unavailable the editor falls back to one localStorage deck. Export portable JSON backups before clearing site data.
+Choose **File → Deck library** for new projects, switching, renaming, duplication and trash recovery. Each browser stores decks and embedded images in IndexedDB. Orbit imports the previous browser save once, keeping the old localStorage keys intact. Two tabs editing the same local project can diverge. In the stale tab use **Recover → Save as copy**. When IndexedDB is unavailable the editor falls back to one localStorage deck. Download `.orbit` backups before clearing site data.
 
 To enable optional collaboration, choose a private database location outside the project. For example, run the following from the project directory.
 
@@ -171,8 +192,6 @@ For a network deployment, use an HTTPS reverse proxy with site-level access cont
 - The map button shows all frames at any time. The path button shows or hides the dotted story path. Labeled frame connections are visible in the overview and in zoom-out steps that include both endpoints.
 - Choose **Help** in the top bar for a plain-language guide to the editor, story, animations, presentation controls, and file handling.
 
-Use **File → Save a copy (.orbit.json)** for an editable backup of the entire project. JSON imports open as separate projects in the library.
-
 ## Deliver a presentation
 
 Choose **Export → Video** to render an HD WebM in a browser with VP8 WebCodecs support. Camera moves and reveals use the deck’s timings. Choose how many seconds to hold each view. Audio and video objects are represented by their posters. A single optional soundtrack (up to 50 MB for a film up to ten minutes) runs from the beginning and is trimmed or padded to fit. This file is used only for the current export. For live clips and interactive navigation, use **Offline presentation**. Long video exports can use several GiB of memory. Select smaller ranges of stops on devices with limited memory. Compressed video and audio packets are capped at 512 MiB. Some Chromium players can report up to 7 ms of additional playback time for Opus soundtracks.
@@ -195,13 +214,13 @@ With the server running, use the Chromium smoke suite. The suite requires Python
 ```sh
 node --test tests/ai_*.mjs
 python3 tests/ai_cloud.py
-for scenario in ai_editor ai_editor_cloud ai_providers ai_ask ai_rich
+for scenario in ai_editor ai_editor_cloud ai_providers ai_ask ai_rich ai_create ai_animate ai_history ai_revise ai_revision_stress project_files
 do
   python3 "tests/$scenario.py" http://localhost:3000/ || exit 1
 done
 ```
 
-For a live local check, generate a sample, wait for the offline indicator, disconnect from the network and reload. Repeat all four tasks. Verify approval, export, reopening and undo. To opt in to a single paid synthetic request, set `OPENROUTER_API_KEY_ORBITTESTING` in the environment and run `node tests/ai_cloud_smoke.mjs --live` with an authorized account.
+For a live local check, generate a sample, wait for the offline indicator, disconnect from the network and reload. Try the six local tasks, including animation planning and a revision on selected frames. The image test uses a simulated OpenRouter reply. Check prompt reuse and paused history. Verify approval, export, reopening and undo. To opt in to a single paid synthetic request, set `OPENROUTER_API_KEY_ORBITTESTING` in the environment and run `node tests/ai_cloud_smoke.mjs --live` with an authorized account.
 
 The broader editor and sharing checks follow.
 
@@ -231,11 +250,9 @@ python3 tests/backdrop.py http://localhost:3000/
 python3 tests/background_exports.py http://localhost:3000/ --engine chromium --rounds 3
 python3 tests/richtext.py http://localhost:3000/
 python3 tests/charts.py http://localhost:3000/
-python3 tests/workspace.py http://localhost:3000/
 python3 tests/explore.py http://localhost:3000/
 python3 tests/rehearsal.py http://localhost:3000/
 python3 tests/stylesets.py http://localhost:3000/
-python3 tests/local_map.py http://localhost:3000/
 python3 tests/collection.py http://localhost:3000/
 python3 tests/drawing.py http://localhost:3000/
 python3 tests/media.py http://localhost:3000/

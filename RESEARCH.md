@@ -1,5 +1,7 @@
 # Product research
 
+These comparisons describe the Orbit versions named in each section. See the [release notes](RELEASE.md) for current features and file compatibility.
+
 ## Canvas-first editing review · Orbit 0.7
 
 The open canvas changes the order in which you make decisions. Prezi documents arranging content first, drawing a frame around it later, and detaching content when you change your mind. Orbit 0.6 could move the camera to a region, but its insertion code created a frame for the first object. Its drag code constrained the entire selection to that container. Those two behaviors explain a specific source of friction. This review compares documentation with Orbit code and browser tests. It does not measure subjective ease of use or include a signed-in Prezi trial.
@@ -64,13 +66,13 @@ The comparison here builds on the documented Prezi Present workflows above. The 
 | Creative need | Orbit change | Remaining difference |
 | --- | --- | --- |
 | Follow a question during a talk | The camera can temporarily leave its planned position, zoom around a pointer and return at the same reveal. A projector follows the same world location. | The excursion is temporary. To repeat it, add a story stop in the editor. |
-| Keep a useful arrangement for another project | My collection saves groups and frames in the browser. The MCP workspace can reuse a frame from another file. | Collections do not automatically travel across browsers. |
+| Keep a useful arrangement for another project | My collection saves groups and frames in the browser. | Collections do not automatically travel across browsers. |
 | Reuse research and team material | Spreadsheet data becomes editable bar, line or donut charts. Pasted slide elements keep common theme colors, grouping and rich text on import. | Charts use a single series. Complex PowerPoint effects and charts need manual adaptation. |
-| Start from an outline | A local MCP client can supply the titles and ordering. The server lays them out as editable linked topics and camera stops. | This is deterministic composition of supplied material. Orbit contains no generative drafting service. |
+| Start from an outline | Orbit 0.10 could arrange supplied titles in order as linked topics and camera stops. | The author supplied all wording. |
 
-## Interactive MCP and rehearsal · Orbit 0.11
+## Rehearsal and visual styles · Orbit 0.11
 
-Follow-up to the comparison above. The editor now turns unscripted camera positions into editable region stops. This addresses the earlier gap around keeping a useful excursion. A deck-wide style picker combines five palettes with simple typography, including optional free-canvas fonts. The MCP Apps view shows the route, supports navigation and can request rendered slides from the local server. The MCP integration is an Orbit-specific design choice. Comparison to Prezi still concerns creative workflows and presentation behavior.
+The editor now turns unscripted camera positions into editable region stops. This addresses the earlier gap around keeping a useful excursion. A deck-wide style picker combines five palettes with simple typography, including optional free-canvas fonts.
 
 ## Motion and presenting · Orbit 0.12
 
@@ -83,7 +85,7 @@ This update applies the earlier [Prezi Present](https://prezi.com/product/) and 
 | Compare results | Editable grouped bar and line charts with legends, value tables and CSV or TSV import | Up to three series and ten categories. Spreadsheet data is imported as a snapshot. |
 | Organize projects | Search and sort decks, assign folders and star favorites in the browser. | Other devices need the editable file. Folder membership is local. |
 
-[Live polls](https://prezi.com/features/live-polls/), [audience questions](https://prezi.com/features/qa/) and [team branding](https://prezi.com/features/brand-kit/) illustrate areas where services and organizational controls would extend beyond the current local editor. Orbit intentionally leaves generative authoring out. The optional MCP server connects external clients to files chosen by the author.
+[Live polls](https://prezi.com/features/live-polls/), [audience questions](https://prezi.com/features/qa/) and [team branding](https://prezi.com/features/brand-kit/) illustrate areas where services and organizational controls would extend beyond the local editor in Orbit 0.12. That version also left out generative authoring.
 
 ## From zooming story to handout · Orbit 0.13
 
@@ -99,4 +101,3 @@ The [Prezi Present overview](https://prezi.com/product/) and the [product update
 | Tell a story | Arrange repeat visits in the storyboard. Use curved arrows, automatic zoom-outs and editable motion paths with coordinated timing. | Objects animate on entrance and exit. Arbitrary persistent timelines and animated 3D scenes are outside the current model. |
 | Present flexibly | Jump to any reveal, follow a question with the camera, annotate with temporary ink, and return to the planned stop. | Local projector controls and rehearsal data. No hosted polling, attendee tracking or live webcam studio. |
 | Take work elsewhere | Offline HTML, JSON, PDF, PNG, editable or picture-based PowerPoint and WebM. Review common playback and layout problems before presenting. | Browser fonts and codecs vary. Embedded clips appear as stills in video export. Complex Office objects can flatten. |
-| Connect local tools | An optional MCP server can edit decks and place photos from a folder the author enables. | Each client needs access to a compatible local server. No generation service is bundled. |

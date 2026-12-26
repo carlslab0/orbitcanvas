@@ -1,6 +1,6 @@
 """Build a local browser preview with the optional sharing API and no user data.
 
-Run python3 tools/build_preview.py ../Orbit-preview.zip after build_connect.py.
+Run python3 tools/build_preview.py ../Orbit-preview.zip.
 The static website stays a separate distribution for hosting without Python.
 """
 import argparse
@@ -10,7 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from browser_assets import browser_assets
+from browser_assets import site_files
 
 
 START = """Orbit · Local team preview
@@ -36,9 +36,7 @@ without running this server. Shared sessions require the matching API.
 
 def files():
     # Explicit distribution boundary. Never recurse over a development folder.
-    return (*browser_assets(), 'offline.js', 'LICENSE', 'assets/EXPORT-LICENSES.txt',
-            'assets/media-LICENSE.txt', 'assets/orbit-connect.py',
-            'serve.py', 'collab.py', 'live.py', 'browser_assets.py')
+    return (*site_files(), 'serve.py', 'collab.py', 'live.py', 'browser_assets.py')
 
 
 def pack(output):

@@ -1,6 +1,7 @@
 import { languageInstruction } from './ai-drafts.js';
 import { visuals, localContext } from './ai-storyboard.js';
 import { helpTopics } from './ai-features.js';
+import { stylePrompt } from './ai-presentation-style.js';
 
 // Fixed slots keep even small local models within the selected slide count.
 // For a short talk, take one stop from each consecutive group of frames.
@@ -51,6 +52,7 @@ export function localPlan(request, prompt) {
     'Create a ' + style.toLowerCase() + ' presentation on this topic: ' + JSON.stringify(text),
     'Write ' + n + ' distinct slides in JSON. Give each a title under 7 words and one specific, useful sentence under 20 words as its detail. Stay within the supplied facts. End with a takeaway.',
     localContext(request),
+    stylePrompt(request.presentationStyle),
     'Pick a relevant visual for each slide from ' + visuals.join(', ') + '.'
   ];
   return {

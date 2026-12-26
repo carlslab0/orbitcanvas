@@ -125,7 +125,7 @@ function libraryDialog() {
       <button id="library-download">Download unsaved deck</button>
     </div>
     <div id="library-list"></div>
-    <p class="library-note"><span id="library-space"></span>Decks and versions stay in this browser. Export a JSON backup before changing devices. Backups include private notes.</p>`;
+    <p class="library-note"><span id="library-space"></span>Decks and versions stay in this browser. Save a copy (.orbit) before changing devices. Backups include private notes.</p>`;
   dialog.querySelector('.icon-button').onclick = () => dialog.close();
   document.body.append(dialog);
   return dialog;
@@ -541,7 +541,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     newProject(deck, true);
   };
   dialog.querySelector('#library-download').onclick = () => {
-    if (unsaved) download(unsaved, 'orbit-unsaved.orbit.json');
+    if (unsaved) download(unsaved, 'orbit-unsaved.orbit');
   };
   for (const tab of views) tab.onclick = () => {
     view = tab.dataset.view;
@@ -626,7 +626,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     download: key => versionAction(async target => {
       const { row, json } = await transaction(db, tx => versionData(tx, target.id, key), 'readonly');
       const name = (row.label || row.title).replace(/[^\p{L}\p{N}-]+/gu, '-').slice(0, 100);
-      download(json, (name || 'Orbit') + '-v' + row.revision + '.orbit.json');
+      download(json, (name || 'Orbit') + '-v' + row.revision + '.orbit');
     }),
     copy: key => versionAction(async target => {
       requireSaved();

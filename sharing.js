@@ -492,7 +492,7 @@ export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, n
   function conflictBackup(label, deck, name) {
     return button(label, () => {
       const link = node('a');
-      link.download = 'orbit-' + name + '.orbit.json';
+      link.download = 'orbit-' + name + '.orbit';
       link.href = URL.createObjectURL(new Blob([JSON.stringify(deck)], { type: 'application/json' }));
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 5000);

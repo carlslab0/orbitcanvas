@@ -50,7 +50,7 @@ def exercise(browser, url, mobile):
     prompt = page.evaluate('aiTest.prompts[0]')
     assert question in prompt and 'Create linked chart' in prompt and 'Edit table' in prompt
     assert 'Beyond the Horizon' not in prompt and 'Make it real' not in prompt
-    assert 'MCP workspace' not in prompt and len(prompt) < 4000
+    assert 'Invitation links' not in prompt and len(prompt) < 4000
     page.click('#ai-next')
     expect(page.locator('#orbit-ai')).to_have_count(0)
     assert download(page) == original

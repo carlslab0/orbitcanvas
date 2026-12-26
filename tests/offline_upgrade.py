@@ -118,12 +118,11 @@ def upgrade(browser, old, destination):
                 assert note in json.dumps(project) and project['title']==title
                 page.click('#versions-close')
                 page.click('#file-toggle')
-                page.click('#mcp-workspace')
-                page.click('#workspace-map')
-                frame=page.frame_locator('#workspace-map-panel iframe')
-                expect(frame.locator('#title')).to_have_text(title)
-                assert note not in frame.locator('body').inner_text()
-                print('PASS',before,'to',after,'offline, one cache, saved notes, local JSON and private map')
+                with page.expect_download() as downloaded:
+                    page.click('#export-html')
+                audience=downloaded.value.path().read_text(encoding='utf-8')
+                assert title in audience and note not in audience
+                print('PASS',before,'to',after,'offline, one cache, saved notes, local JSON and note-free audience HTML')
         finally:
             server.shutdown()
 

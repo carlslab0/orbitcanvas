@@ -1,6 +1,7 @@
-import { newEffect, newFrame, newItem, newStop } from './model.js';
+import { newFrame, newItem, newStop } from './model.js';
 import { chartItems } from './charts.js';
 import { illustration } from './ai-design-art.js';
+import { animateStop } from './ai-animation.js';
 
 const palettes = {
   Studio: {
@@ -129,7 +130,7 @@ function compose(slide, index, count, theme, chapter) {
   const backdrop = feature ? {kind:'gradient', color:palette.dark, color2:palette.deep, angle:124}
     : {kind:'solid', color:palette.paper};
   const frame = newFrame({w:1200, h:675, x:index*1330, title, backdrop, eyebrow:chapter});
-  const reveal = [];
+  const reveal = [], builds = [];
   function add(type,x,y,w,h,color,props) {
     const item = newItem(type, {x,y,w,h,color,...props});
     frame.items.push(item);
@@ -151,6 +152,23 @@ function compose(slide, index, count, theme, chapter) {
   const combined = [detail,...points].filter(Boolean).join('\n');
   const visual = chooseVisual(slide,index,theme,layout);
   const art = {...palette, ink, light:night ? palette.light : palette.tint};
+  function artwork(x,y,size) {
+    // Only the local image pipeline supplies pixels. Never accept remote
+    // URLs, SVG markup, navigation targets or object IDs from the slide.
+    const image = slide.image;
+    if (typeof image?.src === 'string' && /^data:image\/(?:png|jpeg|webp);base64,/i.test(image.src) &&
+        [image.w,image.h].every(n => Number.isSafeInteger(n) && n > 0)) {
+      const scale = size/Math.max(image.w,image.h);
+      const w = image.w*scale, h = image.h*scale;
+      const photo = newItem('image', {x:x+(size-w)/2,y:y+(size-h)/2,w,h,src:image.src,
+        text:single(image.text) || title});
+      if (photo.src) {
+        frame.items.push(photo);
+        return;
+      }
+    }
+    frame.items.push(...illustration(visual,x,y,size,art));
+  }
   if (charts.includes(layout)) {
     const belowTitle = title.length > 35 || combined.length > 150;
     if (belowTitle) {
@@ -180,8 +198,9 @@ function compose(slide, index, count, theme, chapter) {
       add('line',600,338,2,221,accent,{opacity:47});
       points.forEach((point,i) => {
         const x = i ? 644 : 72;
-        add('drawing',x,337,62,62,accent,{variant:i ? 'spark' : 'ring'});
+        const icon = add('drawing',x,337,62,62,accent,{variant:i ? 'spark' : 'ring'});
         body(point,x,421,475,160,36,ink,620);
+        builds.push([icon,reveal.at(-1)]);
       });
     } else {
       const process = layout === 'process';
@@ -194,12 +213,14 @@ function compose(slide, index, count, theme, chapter) {
       }
       points.forEach((point,i) => {
         const cx = center(i);
+        const start = frame.items.length;
         if (!process) add('line',cx-1,338,3,37,accent);
         else if (i) add('arrow',cx-step+60,top+24,step-120,24,accent);
         add('circle',cx-36,top,72,72,palette.accent);
         if (process) text(numbers(i+1),cx-36,top+15,72,43,29,'#ffffff',720,'center');
         else add('drawing',cx-18,top+18,36,36,'#ffffff',{variant:['spark','hexagon','plus','ring'][i]});
         body(point,cx-step/2+9,top+94,step-18,491-top,30,ink,610,'center');
+        builds.push(frame.items.slice(start));
       });
     }
   } else if (layout === 'quote') {
@@ -212,10 +233,10 @@ function compose(slide, index, count, theme, chapter) {
     const style = titleSize(84,150,76);
     heading(8,301,84,style,'center');
     if (combined) body(combined,114,329+style.height,972,265-style.height,32,muted,500,'center');
-    frame.items.push(...illustration(visual,502,87,196,art));
+    artwork(502,87,196);
   } else {
     const section = layout === 'section';
-    const wide = combined.length > 350 || title.length > 80;
+    const wide = !slide.image && (combined.length > 350 || title.length > 80);
     const width = wide ? 88 : 51;
     const x = section && !wide ? 43 : 6;
     const style = titleSize(width,combined ? 240 : 329,section ? 89 : feature ? 82 : 69);
@@ -223,10 +244,11 @@ function compose(slide, index, count, theme, chapter) {
     const top = 342 - (style.height + (combined ? size.height+34 : 0))/2;
     heading(x,top,width,style);
     if (combined) body(combined,x*12,top+style.height+34,width*12,size.height+6,size.size,muted);
-    if (!wide) frame.items.push(...illustration(visual,section ? 72 : 717,130,411,art));
+    if (!wide) artwork(section ? 72 : 717,130,411);
   }
 
   // Consistent folio and progress line, sized independently of the content.
+  const content = frame.items.slice();
   if (chapter) {
     const kicker = fit(chapter.toUpperCase(),855,43,18,{weight:750,limit:2,leading:1.15});
     frame.headings.eyebrow = {x:10,y:8,width:72,size:kicker.size,bold:true,fontFamily:'system-ui',color:accent};
@@ -235,10 +257,10 @@ function compose(slide, index, count, theme, chapter) {
   text(numbers(index+1) + ' / ' + numbers(count),1000,51,128,28,18,muted,610,'right');
   add('line',72,616,1056,3,accent,{opacity:20});
   add('line',72,616,1056*(index+1)/count,3,pop);
-  return {frame,reveal};
+  return {frame,reveal,builds,content};
 }
 
-export function designSlides(slides, {theme='Studio',motion='Subtle'} = {}) {
+export function designSlides(slides, {theme='Studio',motion,reducedMotion} = {}) {
   if (!Array.isArray(slides) || !slides.length || slides.length > 100)
     throw Error('Use 1 to 100 slides for a presentation.');
   let chapter = '';
@@ -246,18 +268,11 @@ export function designSlides(slides, {theme='Studio',motion='Subtle'} = {}) {
     const slide = prepare(source,index,slides.length);
     const label = single(slide.chapter);
     if (label) chapter = label;
-    const {frame,reveal} = compose(slide,index,slides.length,theme,chapter);
-    const cinematic = motion === 'Cinematic';
-    const still = motion === 'None' || motion === false;
-    const wide = slide.transition === 'wide' || (cinematic && !slide.transition && ['section','closing'].includes(slide.layout));
-    const transition = still || slide.transition === 'cut' ? {travel:'cut',duration:100} :
-      {travel:wide ? 'wide' : 'custom', pullback:cinematic ? 32 : 9,
-        bend:(index%2 ? 1 : -1)*(cinematic ? 135 : 26),duration:cinematic ? 1050 : 560,easing:'smooth'};
+    const {frame,reveal,builds,content} = compose(slide,index,slides.length,theme,chapter);
+    const transition = slide.transition || (motion === 'Cinematic' && ['section','closing'].includes(slide.layout) ? 'wide' : 'smooth');
     const notes = typeof slide.notes === 'string' ? slide.notes : [slide.detail,...slide.points].filter(Boolean).join('\n');
-    const stop = newStop({type:'frame',frameId:frame.id},{automatic:true,notes,transition});
-    if (!still) stop.effects = reveal.map((item,i) => newEffect(item.id,'fade-in',{
-      start:i ? 'with' : undefined, delay:i*(cinematic ? 125 : 70), duration:cinematic ? 500 : 300,
-      motion:cinematic ? 'rise' : undefined }));
+    const visit = newStop({type:'frame',frameId:frame.id},{automatic:true,notes});
+    const stop = animateStop(frame,visit,slide.animation,{motion,reducedMotion,transition,index},{reveal,builds,content});
     return {frame,stop,chapter:label || undefined};
   });
 }

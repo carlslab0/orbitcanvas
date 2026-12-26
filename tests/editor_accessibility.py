@@ -21,7 +21,6 @@ DESKTOP = {
     'Chapter planner': ['file-toggle', 'paste-outline'], 'Audience preview': ['check-now', 'preview-audience'],
     'Presenter': ['present', 'presenter-toggle'], 'Board': ['board-shortcut'],
     'Keyboard': ['show-shortcuts'], 'Styles': ['file-toggle', 'deck-styles'],
-    'MCP workspace': ['file-toggle', 'mcp-workspace'],
     'Check': ['file-toggle', 'open-checks'], 'History': ['file-toggle', 'history-open'],
     'Blank deck': ['file-toggle', 'new-deck'], 'Draw view': ['draw-view'],
     'Motion': ['animation-tab'], 'Stop': ['stop-tab'], 'Connections': ['connect-tool'],

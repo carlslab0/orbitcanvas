@@ -22,7 +22,7 @@ def download(page, chord):
     with page.expect_download() as downloaded:
         page.keyboard.press(chord)
     copy = downloaded.value
-    assert copy.suggested_filename.endswith('.orbit.json')
+    assert copy.suggested_filename.endswith('.orbit'), copy.suggested_filename
     content = json.loads(Path(copy.path()).read_text())
     copy.delete()
     return content

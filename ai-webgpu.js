@@ -108,7 +108,7 @@ async function runWorker(record) {
   } catch { self.postMessage({ failed: true }); }
 }
 
-function generateWithWorker(script, prompt, signal, onProgress, schema) {
+function createWorker(script) {
   const record = {
     model_id: modelId, model, model_lib: wasm,
     overrides: { context_window_size: 4096 }, required_features: ['shader-f16'],
@@ -121,40 +121,43 @@ function generateWithWorker(script, prompt, signal, onProgress, schema) {
     '\n;(', runWorker.toString(), ')(', JSON.stringify(record), ');', portable ? '\n})();' : ''],
     { type: 'text/javascript' });
   const url = URL.createObjectURL(blob);
-  let worker, abort;
-  return new Promise((resolve, reject) => {
-    try { worker = new Worker(url, { type: portable ? 'classic' : 'module' }); }
-    catch { reject(new Error(loadError)); return; }
-    abort = () => reject(signal.reason);
-    signal?.addEventListener('abort', abort, { once: true });
-    worker.onerror = worker.onmessageerror = () => reject(new Error(loadError));
-    let ready = false;
-    worker.onmessage = ({ data }) => {
-      if (signal?.aborted) return;
-      if (data.ready) {
-        ready = true;
-        onProgress?.(1);
-        if (!signal?.aborted) worker.postMessage({ prompt, schema });
-      } else if (Number.isFinite(data.progress)) {
-        onProgress?.(0.8 + 0.19 * Math.max(0, Math.min(1, data.progress)));
-      } else if (data.tooLong) {
-        reject(new Error('The request or draft exceeds Qwen’s limit. Shorten your brief or choose fewer frames.'));
-      } else if (ready && typeof data.result === 'string' && data.result.trim()) {
-        resolve(data.result);
-      } else {
-        reject(new Error(ready ? 'Qwen could not draft this text. Try a shorter request.' : loadError));
-      }
-    };
-  }).finally(() => {
-    if (abort) signal?.removeEventListener('abort', abort);
-    worker?.terminate();
-    URL.revokeObjectURL(url);
-  });
+  let worker, ready = false;
+  try { worker = new Worker(url, { type: portable ? 'classic' : 'module' }); }
+  catch { URL.revokeObjectURL(url); throw new Error(loadError); }
+  return {
+    send(prompt, {signal,onProgress,schema}) {
+      let abort;
+      return new Promise((resolve, reject) => {
+        abort = () => reject(signal.reason);
+        signal?.addEventListener('abort', abort, { once: true });
+        worker.onerror = worker.onmessageerror = () => reject(new Error(loadError));
+        worker.onmessage = ({ data }) => {
+          if (signal?.aborted) return;
+          if (data.ready) {
+            ready = true;
+            onProgress?.(1);
+            if (!signal?.aborted) worker.postMessage({ prompt, schema });
+          } else if (Number.isFinite(data.progress)) {
+            onProgress?.(0.8 + 0.19 * Math.max(0, Math.min(1, data.progress)));
+          } else if (data.tooLong) {
+            reject(new Error('The request or draft exceeds Qwen’s limit. Shorten your brief or choose fewer frames.'));
+          } else if (ready && typeof data.result === 'string' && data.result.trim()) {
+            resolve(data.result);
+          } else {
+            reject(new Error(ready ? 'Qwen could not draft this text. Try a shorter request.' : loadError));
+          }
+        };
+        if (ready) worker.postMessage({prompt,schema});
+      }).finally(() => signal?.removeEventListener('abort',abort));
+    },
+    close() {
+      worker.terminate();
+      URL.revokeObjectURL(url);
+    }
+  };
 }
 
-export async function gpuGenerate(prompt, { signal, onProgress, schema } = {}) {
-  signal?.throwIfAborted();
-  if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('Enter a request before drafting.');
+async function loadWorker({signal,onProgress}) {
   const status = await gpuAvailability();
   signal?.throwIfAborted();
   if (status.state === 'unavailable') throw new Error(status.message);
@@ -172,5 +175,26 @@ export async function gpuGenerate(prompt, { signal, onProgress, schema } = {}) {
     if (asset[1] === runtime) script = bytes;
   }
   signal?.throwIfAborted();
-  return generateWithWorker(script, prompt, signal, onProgress, schema);
+  return createWorker(script);
+}
+
+// Verify assets once per run and send one isolated message per field.
+export function gpuRun() {
+  let worker;
+  return {
+    async send(prompt, controls = {}) {
+      controls.signal?.throwIfAborted();
+      if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('Enter a request before drafting.');
+      worker ??= await loadWorker(controls);
+      controls.signal?.throwIfAborted();
+      return worker.send(prompt,controls);
+    },
+    close() { worker?.close(); worker = undefined; }
+  };
+}
+
+export async function gpuGenerate(prompt, controls) {
+  const run = gpuRun();
+  try { return await run.send(prompt,controls); }
+  finally { run.close(); }
 }

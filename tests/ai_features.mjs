@@ -5,6 +5,8 @@ import { featureGuide, featureMatches, featureSummary } from '../ai-features.js'
 import { FRAME_LAYOUTS } from '../model.js';
 import { DRAW_SHAPES } from '../drawing.js';
 import { layouts, visuals, themes, transitions } from '../ai-storyboard.js';
+import { animations } from '../ai-animation.js';
+import { imageProvider } from '../ai-image.js';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const ui = read('index.html');
@@ -29,7 +31,6 @@ const controls = {
   'Deck library': 'open-library local-decks',
   'Version history': 'history-open',
   'My collection': 'collection',
-  'MCP workspace': 'mcp-workspace',
   'Share and collaborate': 'share-deck share-now',
   'Canvas background': 'canvas-background',
   'Deck styles': 'deck-styles',
@@ -98,15 +99,29 @@ test('Help sections, indexed help questions and Finder commands stay covered', (
 
 test('layout names, templates and AI choices match editor terminology', () => {
   const templates = [...read('templates.js').matchAll(/category: '([^']+)'/g)].map(m => m[1]);
-  const tasks = [...read('ai.js').matchAll(/name="ai-task" [^>]+><span>([^<]+)/g)].map(m => m[1]);
-  const providers = [...read('ai.js').matchAll(/name="ai-mode" [^>]+>.*?<b>([^<]+)/g)].map(m => m[1]);
-  assert.ok(templates.length >= 9 && tasks.length >= 4 && providers.length >= 3);
+  const studio = read('ai.js');
+  const tasks = [...studio.matchAll(/name="ai-task" [^>]+><span>([^<]+)/g)].map(m => m[1]);
+  const providers = [...studio.matchAll(/name="ai-mode" [^>]+>.*?<b>([^<]+)/g)].map(m => m[1]);
+  const styles = [...studio.matchAll(/name="ai-format" [^>]+><span>[\s\S]*?<b>([^<]+)/g)].map(m => m[1]);
+  assert.deepEqual(tasks.sort(), ['Animate', 'Ask Orbit', 'Create slides', 'Image', 'Revise deck', 'Rewrite', 'Shorter talk']);
+  assert.deepEqual(styles, ['Auto', 'Zoom map', 'Classic slides']);
+  assert.ok(templates.length >= 9 && providers.length >= 3);
   for (const name of [...Object.values(FRAME_LAYOUTS), ...Object.values(DRAW_SHAPES), ...templates, ...tasks, ...providers]) {
     assert.ok(guide.includes(name), name);
   }
-  for (const name of providers) assert.ok(featureSummary().includes(name), name);
+  for (const name of [...providers, ...tasks, ...styles]) assert.ok(featureSummary().includes(name), name);
   const ai = guide.split('Orbit AI — ')[1].split('Free canvas — ')[0].toLowerCase();
-  for (const name of [...layouts, ...visuals, ...themes, ...transitions, 'Preview slides', 'Apply chapters', 'Create deck']) {
+  const aiHelp = read('help.html').split('<section id="ai"')[1].split('</section>')[0];
+  for (const task of tasks) {
+    assert.ok(aiHelp.includes('<strong>' + task + '</strong>'), task);
+    // The toolbar also has Image and Animate. Each needs its own AI instructions.
+    const topic = ['Image', 'Animate'].includes(task) ? 'AI ' + task : task;
+    assert.ok(ai.includes(topic.toLowerCase() + ' — '), topic);
+  }
+  for (const name of [...layouts, ...visuals, ...themes, ...transitions, ...styles, ...animations,
+    ...imageProvider.split(' · '), 'Preview slides', 'Apply chapters', 'Create deck',
+    'Generate image', 'Use slide title', 'Insert image', 'Restore built-in artwork',
+    'Preview animation', 'Plan animation', 'Apply animation']) {
     assert.ok(ai.includes(name.toLowerCase()), name);
   }
 });
@@ -114,7 +129,7 @@ test('layout names, templates and AI choices match editor terminology', () => {
 test('every tool has a bounded local excerpt and optional navigation opens an existing panel', () => {
   const safe = new Set(('templates find-tools shapes-tool open-export media-tool chart-tool paste-outline ' +
     'organize-chapters topics-tool layout-gallery deck-styles canvas-background open-layers open-storyboard ' +
-    'manage-routes open-checks open-library history-open collection mcp-workspace show-shortcuts').split(' '));
+    'manage-routes open-checks open-library history-open collection show-shortcuts').split(' '));
   assert.equal(new Set(headings).size, headings.length);
   for (const title of headings) {
     const [item] = featureMatches(title);
@@ -131,6 +146,23 @@ test('every tool has a bounded local excerpt and optional navigation opens an ex
 
 test('natural questions prefer the action and object together', () => {
   for (const [question, answer] of Object.entries({
+    'How can I translate my slides?': 'Revise deck',
+    'Where can I reuse a prompt?': 'Prompt history',
+    'How do I make a Prezi-style presentation?': 'Presentation style',
+    'How do I make slides like PowerPoint?': 'Presentation style',
+    'How do I make slides like Keynote?': 'Presentation style',
+    'Can I import a PowerPoint deck?': 'Insert PowerPoint slides',
+    'How do I choose between Zoom map and Classic slides?': 'Presentation style',
+    'How do I edit a draft slide?': 'Review AI slides',
+    'How do I generate an image?': 'AI Image',
+    'How do I add an image to a draft slide?': 'Images in draft slides',
+    'How do I upload a photo?': 'Image',
+    'Can I generate images offline?': 'Image provider',
+    'How can I animate existing slides with AI?': 'AI Animate',
+    'How do I animate an object?': 'Animate',
+    'How do I preview animation?': 'Draft animation',
+    'What does Apply animation replace?': 'Apply animation',
+    '画像を生成': 'AI Image',
     'How do I create a linked chart from a table?': 'Create linked chart',
     'Can I import a PDF?': 'Import PDF',
     'How can I save a PDF?': 'Export PDF',
@@ -149,6 +181,22 @@ test('natural questions prefer the action and object together', () => {
   const mixed = featureGuide('How do I create a linked chart or make a zoomable topic map?', { compact: true });
   assert.match(mixed, /Create linked chart/);
   assert.match(mixed, /Create map/);
+});
+
+test('compact help retains image costs, animation scope and style differences', () => {
+  const local = query => featureGuide(query, {compact:true});
+  const image = local('How do I generate images with a custom key?');
+  assert.ok(image.includes('https://openrouter.ai/api/v1') && image.includes('Gemini 2.5 Flash Image'));
+  assert.match(image, /credits|spending limit/);
+  const animate = local('How do I animate existing slides with AI?');
+  assert.match(animate, /1–12 full-frame stops/);
+  assert.match(animate, /titles and object counts/);
+  assert.match(animate, /starting visibility/);
+  assert.match(animate, /Undo/);
+  const styles = local('Zoom map or Classic slides?');
+  assert.match(styles, /linked chapter overview/);
+  assert.match(styles, /cuts and no added overview/);
+  for (const excerpt of [image, animate, styles]) assert.ok(excerpt.length <= 3200);
 });
 
 test('queries cannot inject facts or commands and unknown topics fall back to a general summary', () => {

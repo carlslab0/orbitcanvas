@@ -113,7 +113,7 @@ export function openVersions({ api, notify, icon }) {
       </div>
       <div class="version-actions" role="group" aria-labelledby="${headingId}">
         <button data-version-action="copy">${icon('copy')}Open as copy</button>
-        <button data-version-action="download" aria-label="Download JSON" title="Download JSON">${icon('download')}<span>JSON</span></button>
+        <button data-version-action="download" aria-label="Download .orbit file" title="Download .orbit file">${icon('download')}<span>.orbit</span></button>
         <button data-version-action="remove" aria-label="Remove version" title="Remove version">${icon('trash')}</button>
       </div>
       <div class="version-confirm" role="group" aria-labelledby="${headingId}" hidden>
@@ -149,7 +149,7 @@ export function openVersions({ api, notify, icon }) {
     }, () => action('copy'));
     action('download').onclick = () => run(async () => {
       await api.download(version.id);
-      status.textContent = 'JSON download started.';
+      status.textContent = 'Orbit file download started.';
     }, () => action('download'));
     action('remove').onclick = () => {
       cancelRemoval?.();

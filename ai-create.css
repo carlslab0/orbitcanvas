@@ -1,0 +1,46 @@
+#orbit-ai #ai-formats { margin-bottom:15px; gap:8px; }
+#ai-formats legend { margin-bottom:8px; }
+#ai-formats label { min-width:0; }
+#ai-formats span {
+  display:flex; flex-direction:column; gap:3px; border:1px solid var(--rule); border-radius:11px;
+  padding:10px 12px; height:100%; background:white;
+}
+#ai-formats svg { width:35px; height:26px; margin-bottom:3px; fill:var(--surface); stroke:currentColor; stroke-width:1.75; stroke-linecap:round; }
+#ai-formats small { color:#555b73; font-size:12px; font-weight:470; }
+#ai-formats input:checked + span {
+  border-color:var(--accent); background:#f6f4ff; color:var(--accent-dark);
+  box-shadow:inset 0 0 0 .5px var(--accent);
+}
+#ai-formats label:hover span { border-color:var(--focus); }
+#orbit-ai #ai-deck-options { grid-template-columns:1.4fr 1fr 1fr; }
+#orbit-ai .ai-builds { margin:12px 0 0; }
+#ai-illustrate { padding:9px 12px; border:1px solid var(--rule); border-radius:10px; margin-top:12px; }
+#orbit-ai #ai-illustrate summary { color:var(--accent-dark); }
+#ai-illustration-form label { display:block; margin-top:10px; }
+#ai-illustration-form button { margin-top:6px; }
+#ai-image-review img { display:block; width:min(42dvh,100%); aspect-ratio:1; object-fit:contain; border-radius:12px; margin:16px auto; }
+#ai-animate-options,#orbit-ai #ai-image-scope { margin-bottom:14px; }
+#ai-animate-stops,#ai-animate-list { max-height:24dvh; overflow:auto; margin:8px 0; padding:6px; border:1px solid var(--rule); border-radius:10px; }
+#orbit-ai :is(#ai-animate-stops,#ai-animate-list) label {
+  display:flex; gap:8px; align-items:center; min-height:32px; font-weight:490; cursor:pointer; padding:5px 6px; overflow-wrap:anywhere;
+}
+#ai-animate-stops label:hover { background:#f7f6ff; }
+#ai-animate-list > div { display:grid; grid-template-columns:minmax(0,1fr) 116px 110px auto; align-items:center; gap:6px; padding:5px 4px; }
+#ai-animate-list > div + div { border-top:1px solid var(--rule); }
+#orbit-ai #ai-animate-list select { margin:0; }
+#ai-animate-preview { max-height:34dvh; margin:12px auto; }
+#orbit-ai .ai-tabs { gap:3px; }
+#orbit-ai .ai-tabs span { padding:4px 2px; font-size:12px; }
+#orbit-ai .ai-tabs label:nth-of-type(-n+2),#orbit-ai .ai-tabs label:nth-of-type(6) { flex:1.38; }
+@media (max-width:620px) {
+  #orbit-ai .ai-tabs { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); }
+  #orbit-ai .ai-tabs label:nth-of-type(n) { grid-column:span 4; }
+  #orbit-ai .ai-tabs label:nth-of-type(-n+4) { grid-column:span 3; }
+  #orbit-ai #ai-formats span { padding:8px; }
+  #orbit-ai #ai-formats small { font-size:11px; }
+  #orbit-ai #ai-deck-options { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #ai-deck-options label:first-child { grid-column:1/-1; }
+  #ai-animate-list > div { grid-template-columns:repeat(2,minmax(0,1fr)) auto; }
+  #ai-animate-list label { grid-column:1/-1; }
+  #ai-animate-stops,#ai-animate-list { max-height:33dvh; }
+}

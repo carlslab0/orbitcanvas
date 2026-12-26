@@ -197,7 +197,7 @@ export function firstFlight() {
   deck.connections = [[opening, hotel, 'Landing'], [hotel, patrol, 'Lights off'], [patrol, dawn, 'Next season']]
     .map(([from, to, label]) => ({ ...newConnection(from.id, to.id, label), id: from.id + '-to-' + to.id }));
 
-  // Stable IDs make this example reproducible and convenient to edit with MCP.
+  // Stable IDs make this example reproducible.
   for (const step of storySteps(deck)) step.effects.forEach((effect, i) => { effect.id = step.id + '-cue-' + i; });
   const checked = parseDeck(JSON.stringify(deck));
   for (const step of storySteps(checked)) {

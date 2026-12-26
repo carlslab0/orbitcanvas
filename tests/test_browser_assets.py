@@ -2,7 +2,9 @@
 from pathlib import Path
 import re
 import sys
+from tempfile import TemporaryDirectory
 import unittest
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -11,11 +13,25 @@ from portable import build
 
 
 class BrowserAssets(unittest.TestCase):
+    def test_site_contains_only_browser_files_and_licenses(self):
+        from tools.build_site import pack
+        expected = {*browser_assets(), 'offline.js', 'LICENSE',
+                    'assets/EXPORT-LICENSES.txt', 'assets/media-LICENSE.txt'}
+        with TemporaryDirectory() as work:
+            output = Path(work) / 'site.zip'
+            pack(output)
+            with ZipFile(output) as archive:
+                self.assertCountEqual(archive.namelist(), expected)
+                for name in expected:
+                    self.assertEqual(archive.read(name), (ROOT / name).read_bytes(), name)
+
     def test_preview_includes_only_browser_assets_and_server(self):
         from tools.build_preview import files
         bundle = files()
         self.assertTrue(set(browser_assets()).issubset(bundle))
-        self.assertTrue({'serve.py', 'collab.py', 'live.py', 'browser_assets.py', 'offline.js'}.issubset(bundle))
+        self.assertEqual({name for name in bundle if name.endswith('.py')},
+                         {'serve.py', 'collab.py', 'live.py', 'browser_assets.py'})
+        self.assertIn('offline.js', bundle)
         self.assertEqual(len(bundle), len(set(bundle)))
         self.assertFalse(any(name.endswith(('.db', '.sqlite', '.json', '.log')) or
                              name.startswith(('tests/', 'examples/', '.git/')) for name in bundle))

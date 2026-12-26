@@ -12,6 +12,11 @@ def browser_assets():
     if len(set(paths)) != len(paths) or not {'index.html', 'app.js', 'styles.css', 'help.html'} <= set(paths):
         raise ValueError('Check the offline asset list for missing or duplicate entries')
     for path in paths:
-        if not re.fullmatch(r'(?:assets/|orbit_mcp/)?[a-zA-Z0-9._-]+\.(?:js|html|css)', path):
+        if not re.fullmatch(r'(?:assets/)?[a-zA-Z0-9._-]+\.(?:js|html|css)', path):
             raise ValueError(f'Unexpected asset path {path}')
     return tuple(paths)
+
+
+def site_files():
+    return (*browser_assets(), 'offline.js', 'LICENSE', 'assets/EXPORT-LICENSES.txt',
+            'assets/media-LICENSE.txt')

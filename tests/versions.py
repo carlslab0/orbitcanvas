@@ -48,7 +48,7 @@ def snapshot(page,row):
     with page.expect_download() as save:
         action(row,'download')
     file=save.value
-    assert file.suggested_filename.endswith('.orbit.json')
+    assert file.suggested_filename.endswith('.orbit'), file.suggested_filename
     doc=json.loads(file.path().read_bytes())
     file.delete()
     return doc

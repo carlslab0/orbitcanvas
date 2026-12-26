@@ -128,19 +128,13 @@ Run the commands in README.md after starting the development server. To validate
 
 Potential next work includes editable charts, richer mixed text formatting, cross-frame groups and precise import of master layouts. Larger embedded projects need storage and export size management before increasing the current file limits.
 
-### MCP workspace · v0.9.0
-
-Branch `update/mcp-workspace` adds file-based MCP authoring in place of a built-in generation service. Python and Node are optional for browser users. See [the server guide](MCP.md) for access modes and test commands.
+### Creative editing · v0.9.0
 
 | Milestone | Delivered | Check |
 | --- | --- | --- |
-| Local file permissions | Explicit folder, read-only default, revision checks and atomic edits | test_workspace_storage.py, mcp_soak.py |
-| MCP interoperability | Official SDK stdio and authenticated loopback Streamable HTTP, resources, typed changes and audit | mcp_e2e.py, mcp_client.mjs |
-| Creation and export | Linked outline layouts, templates, native chart data, offline rendered stop previews and file exports | test_outline.py, test_mcp_charts.py, render_mcp.py |
-| Browser exchange | Workspace review, optional folder monitoring, note-free copies and client configurations | workspace.py |
 | Creative editing | Inline formatting, editable charts, CSV/TSV and grouped PowerPoint import | richtext.py, charts.py, powerpoint.py |
 
-Schema 8 stores formatting runs with UTF-16 offsets. Browser imports retain versions 1–7. The server reads versions 7 and 8. Keep JSON backups when switching versions.
+Schema 8 stores formatting runs with UTF-16 offsets. Browser imports retain versions 1–7. Keep local backups when switching versions.
 
 ### Explore and reuse · v0.10.0
 
@@ -150,21 +144,16 @@ Branch `update/interactive-presenting` keeps deck schema 8. The local v0.10.0 ta
 | --- | --- | --- |
 | Present flexibly | Pinch, wheel, tap, pan and restore a partial reveal, synchronized with the audience window | explore.py, presenter.py |
 | Collect designs | Local reusable frames, grouped selections, charts and embedded media | collection.py |
-| Review edits | Full detail pagination, draft PNGs, exact sibling ordering and chart guards | test_inspection.py, test_operations.py, mcp_e2e.py |
-| Reuse across files | Revision-checked layout copy with remapped effects and private fields stripped | test_reuse.py, mcp_e2e.py |
 
-### Interactive MCP · v0.11.0
+### Deck styles and rehearsal · v0.11.0
 
-Resume on GitHub branch `update/interactive-mcp` or from the local v0.11.0 tag in the Git bundle. Deck version 8 is unchanged. The optional region field `fit` allows tighter zoom for captured camera positions. Older readers may limit that zoom.
+Deck version 8 is unchanged. The optional region field `fit` allows tighter zoom for captured camera positions. Older readers may limit that zoom.
 
 | Milestone | Delivered | Check |
 | --- | --- | --- |
-| MCP Apps | Sandboxed story map, nonvisual fallback, user-triggered PNG preview, offline mirror in the editor | apps_bridge.py, local_map.py, mcp_client.mjs |
-| Easy setup | Python wheel, dependency check, source or installed launch, three client configuration formats | wheel_install.py, test_mcp_cli.py, workspace.py |
-| Deck styles | Five presets with preview and undo, optional gallery typography, matching MCP renderer | stylesets.py, mcp_e2e.py |
+| Deck styles | Five presets with preview and undo, optional gallery typography | stylesets.py |
 | Rehearse a path | Save one or more live camera positions, retain the original talk, insert the views on exit | rehearsal.py, explore.py |
 
-Test changes in a temporary MCP folder with read-only access first. Use a separate database for sharing tests. Further parity work could include multi-series charts, cross-layer groups, richer media timelines and physical phone testing. The server remains local and opt-in.
 
 ### Motion and presenting · v0.12.0
 
@@ -173,20 +162,20 @@ Integration branch `update/animation-sequences`. See [release notes](RELEASE.md)
 | Milestone | Delivered | Regression checks |
 | --- | --- | --- |
 | Frame editing | Select and move, align, distribute, duplicate a story subset and add a wide stop | frame_selection.mjs, frame_sets.py |
-| Animation timing | Simultaneous and sequential reveals, delays, adjustable duration, four motion styles, synchronized rewind | choreography.py, test_operations.py |
+| Animation timing | Simultaneous and sequential reveals, delays, adjustable duration, four motion styles, synchronized rewind | choreography.py |
 | Presenting | Highlights, blank screen, off-path detail, keyboard and focus fixes | presenter_tools.py, stage_focus.py, story_safety.py |
-| Local media and charts | Entry playback, loop and mute, editable comparison charts and MCP operations | media_controls.py, multiseries.py, test_media_options.py, test_mcp_charts.py |
+| Local media and charts | Entry playback, loop and mute, editable comparison charts | media_controls.py, multiseries.py, test_media_options.py |
 | Local library | Favorites, folders, filtering and sorting that survive other tabs editing deck content | library_organize.py, library_e2e.py |
 
 The next research priorities are native editable PowerPoint output, cross-layer selections, more flexible media timelines and testing on physical phones. Preserve a completely local authoring path. Treat an online audience service as an optional deployment with its own privacy and retention decisions.
 
 ## Export options · v0.13.0
 
-Preview and reorder a subset of stops, export separate reveal pages, choose a PNG moment and size, or create a PowerPoint deck with editable text, simple artwork and pictures. Preserve the earlier image-based output. Verify the panel with `tests/publish.py`, Office XML and import with `tests/editable_slides.py`, and the MCP format with `tests/mcp_e2e.py --render` and `tests/render_mcp.py`.
+Preview and reorder a subset of stops, export separate reveal pages, choose a PNG moment and size, or create a PowerPoint deck with editable text, simple artwork and pictures. Preserve the earlier image-based output. Verify the panel with `tests/publish.py`, and Office XML and import with `tests/editable_slides.py`.
 
 ## Layer editing · v0.14.0
 
-Check `tests/layers.py` and `tests/gestures.py` for editor-only names, group locks, keyboard and touch commands, Ctrl/Cmd-drag duplication and movement precision. Run `tests/mcp_e2e.py` for atomic layering commands. Groups remain within one frame or the free canvas. MCP can shift objects in multiple frames together by a specified offset.
+Check `tests/layers.py` and `tests/gestures.py` for editor-only names, group locks, keyboard and touch commands, Ctrl/Cmd-drag duplication and movement precision. Groups remain within one frame or the free canvas.
 
 ## Presentation navigation and timing · v0.15.0
 
@@ -194,7 +183,7 @@ Check `tests/navigator.py` against the hosted editor and portable build, includi
 
 ## Custom backgrounds · v0.16.0
 
-Check `tests/backdrop.py` for canvas and frame selection, undo, local photos and mobile layout. Use `tests/background_exports.py OrbitURL --engine webkit --rounds 3` for HD, Full HD and 4K PNG with pixel comparisons across PDF, both PowerPoint modes and HTML. The test needs Pillow and PyMuPDF. Check MCP operations with `tests/test_background.py`.
+Check `tests/backdrop.py` for canvas and frame selection, undo, local photos and mobile layout. Use `tests/background_exports.py OrbitURL --engine webkit --rounds 3` for HD, Full HD and 4K PNG with pixel comparisons across PDF, both PowerPoint modes and HTML. The test needs Pillow and PyMuPDF. Check saved background settings with `tests/test_background.py`.
 
 ## Camera paths and playback ranges · v0.17.0
 
@@ -206,19 +195,19 @@ Check `tests/versions.py` for named and automatic records, retention, downloads,
 
 ## Video delivery · v0.19.0
 
-Check `tests/movie.py` for decoded colors, timing and audio. Run `tests/video_show.py --repeats 10` to verify longer exports and seeking. These checks use Chromium with WebCodecs, ffmpeg and ffprobe. The color test uses NumPy. Check `tests/mcp_e2e.py --render` for WebM through the MCP server. Video uses stills for embedded clips.
+Check `tests/movie.py` for decoded colors, timing and audio. Run `tests/video_show.py --repeats 10` to verify longer exports and seeking. These checks use Chromium with WebCodecs, ffmpeg and ffprobe. The color test uses NumPy. Video uses stills for embedded clips.
 
 ## Movable frame headings · v0.20.0
 
-Check `tests/headings.py` for direct heading editing at phone and desktop sizes, preview drag, undo, reset and player rendering. `tests/test_heading_styles.py` covers the optional fields in the deck parser, MCP and viewer projection. Older editors can omit this formatting when saving.
+Check `tests/headings.py` for direct heading editing at phone and desktop sizes, preview drag, undo, reset and player rendering. `tests/test_heading_styles.py` covers the optional fields in the deck parser and viewer projection. Older editors can omit this formatting when saving.
 
 ## Photo editing · v0.21.0
 
-Check `tests/photo.py` for gestures, mirrored crop, masks, filtered PowerPoint pictures, replacement and file safety. Run `tests/test_image_styles.py` with unittest to check the MCP round trip. The original image is preserved in editable and HTML files.
+Check `tests/photo.py` for gestures, mirrored crop, masks, filtered PowerPoint pictures, replacement and file safety. Run `tests/test_image_styles.py` with unittest to check image settings. The original image is preserved in editable and HTML files.
 
 ## Curved frame connections · v0.22.0
 
-Check `tests/connections.py` for gestures, style changes, reversal, duplication and narrow-screen playback. Run `node tests/frame_selection.mjs` to verify wide view geometry across 432 combinations of position, size and curvature. `tests/test_connections.py` covers the MCP editor and viewer projection.
+Check `tests/connections.py` for gestures, style changes, reversal, duplication and narrow-screen playback. Run `node tests/frame_selection.mjs` to verify wide view geometry across 432 combinations of position, size and curvature. `tests/test_connections.py` covers the editor and viewer projection.
 
 ## Presenter pen · v0.23.0
 
@@ -227,10 +216,6 @@ Check `tests/presenter_ink.py` and `tests/presenter_tools.py` for mark alignment
 ## Visual storyboard · v0.24.0
 
 Check `tests/storyboard.py` for opening and closing reveal previews, lazy rendering, repeating visits, nested sections, drag and keyboard reordering, undo and cancel.
-
-## Local MCP photos · v0.25.0
-
-Check `tests/test_image_library.py` with Pillow installed. Start the server with a separate photo folder and write access to enable two additional tools. Run `tests/image_mcp.py --render` and `tests/image_mcp.py --http` for the official client tests. The default configuration only exposes Orbit decks.
 
 ## Custom object motion · v0.26.0
 
@@ -252,4 +237,4 @@ Check `tests/finder.py` with a 54-stop deck on desktop and a 320-pixel screen. T
 
 Check `tests/bloom.py` against the server and portable editor. Verify that opening the example does not change the active project, that the grouped motion cues stay in step and that the wide view includes all three arrows. The gallery contains eight editable templates. The latest tagged local source and GitHub release branch should have identical tree IDs. The local bundle preserves the intermediate tags.
 
-To resume, start at v0.30.0 or the corresponding merge on main. Build the portable file again with `python3 portable.py Orbit.html`. Run the test commands in README and the optional MCP checks in MCP.md. Keep the existing browser data format and the offline player working when adding features.
+To resume, start at v0.30.0 or the corresponding merge on main. Build the portable file again with `python3 portable.py Orbit.html`. Run the test commands in README. Keep the existing browser data format and the offline player working when adding features.

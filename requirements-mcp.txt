@@ -1,3 +1,0 @@
-# Optional. Browser editing, file exchange and the Python development server do not need this.
-mcp>=1.29.0,<2
-pydantic>=2.11,<3
