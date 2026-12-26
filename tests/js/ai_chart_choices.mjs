@@ -83,6 +83,59 @@ test('the legacy planner still supplies a bar in the middle without creative con
   assert.deepEqual(rows(plan).map(row=>row.layout),['hero','bar','closing']);
 });
 
+const mixed = [
+  {layout:'hero',title:'Store visit',detail:'Meet the staff.',imagePrompt:'People in a shop'},
+  {layout:'line',title:'Regional sales',detail:'Trace the pattern.'},
+  {layout:'metric',title:'West',detail:'Look closely.'},
+  {layout:'table',title:'All regions',detail:'Inspect the differences.'},
+  {layout:'bar',title:'Next steps',detail:'Compare sales.',notes:'Discuss regions.',imagePrompt:'A second shop'},
+  {layout:'closing',title:'Action',detail:'Choose a focus.'}
+];
+const mixedReply = JSON.stringify(mixed);
+
+test('explicit single chart requests keep the matching view and a distinct metric', () => {
+  for (const [text,index,layout] of [
+    ['Show monthly sales with exactly one line chart. No bar charts or tables.',1,'line'],
+    ['Use a single line graph.',1,'line'],
+    ['Zeige genau ein Liniendiagramm.',1,'line'],
+    ['Zeige genau 1 Liniendiagramm. Keine Balkendiagramme oder Tabellen.',1,'line'],
+    ['Nur ein Säulendiagramm.',4,'bar'],
+    ['Eine einzige Tabelle.',3,'table'],
+    ['Include only one pie chart.',3,'donut'],
+    ['Include one chart.',4,'bar'],
+    ['Zeige ein einziges Diagramm.',4,'bar']
+  ]) {
+    const plan = draft(text,parts,mixedReply,{planImages:true});
+    const slides = rows(plan);
+    assert.deepEqual(slides.filter(s=>s.data && s.layout !== 'metric'),[slides[index]],text);
+    assert.equal(slides[index].layout,layout,text);
+    assert.deepEqual(slides[index].data,parts.rows);
+    assert.deepEqual(slides[2].data,parts.rows.slice(0,1));
+    assert.deepEqual(slides.map(s=>[s.title,s.detail,s.notes]),mixed.map(s=>[s.title,s.detail,s.notes]));
+    assert.deepEqual(imageSuggestions(slides,plan.specs),[0]);
+    assert.equal(plan.specs[4].imagePrompt,undefined);
+  }
+});
+
+test('a metric comparing two regions cannot add a second chart to a single-chart brief', () => {
+  const reply = JSON.stringify(mixed.map(s=>s.layout === 'metric' ? {...s,title:'West versus East'} : s));
+  const slides = rows(draft('Show only one line chart.',parts,reply));
+  assert.deepEqual(slides.filter(s=>s.data).map(s=>s.layout),['line']);
+  assert.equal(slides[2].title,'West versus East');
+});
+
+test('numbers, incidental words and requests for multiple views preserve mixed charts', () => {
+  for (const text of [
+    'Show a line chart.', 'Review the Q1 chart for 2025.', 'Show one metric and a chart.',
+    'On slide 1 chart sales for 2025.', 'Show one table of contents.', 'Use one chart per slide.',
+    'Show one line chart and a table.', 'Zeige ein Liniendiagramm.', 'Nur ein Wert pro Diagramm.',
+    'Zeige genau ein Liniendiagramm und eine Tabelle.'
+  ]) {
+    const slides = rows(draft(text,parts,mixedReply));
+    assert.deepEqual(slides.map(s=>s.layout),mixed.map(s=>s.layout),text);
+  }
+});
+
 test('a short draft can keep a planned scene in the middle without trusting raw image fields', () => {
   const reply = imagePrompt=>JSON.stringify([
     {title:'Plans',detail:'Consider sales.',layout:'hero'},

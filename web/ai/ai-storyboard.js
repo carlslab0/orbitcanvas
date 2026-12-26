@@ -1,3 +1,4 @@
+import { pictureExclusion } from './ai-brief.js';
 import { metricIndex } from './ai-metric.js';
 import { t } from '../i18n/index.js';
 import { parseChartTable } from '../canvas/charts.js';
@@ -42,7 +43,7 @@ function chartIntent({text,table}) {
   const output = text.normalize('NFKC').replace(/\s+/g,' ')
     .replace(/\b(source|given|provided|pasted|attached|supplied|input|this|my|from (?:the|a)) table\b/gi,'')
     .replace(/\b((?:aus|von) der|dieser|meiner|mitgelieferten|gegebenen|eingefügten|beigefügten) tabelle\b/gi,'')
-    .replace(/\b(no|not|without|avoid|instead of|kein\w*|nicht|ohne|statt) (?:a |an |the |ein\w* )?[\p{L}-]+/giu,'');
+    .replace(/\b(no|not|without|avoid|instead of|kein\w*|nicht|ohne|statt) (?:a |an |the |ein\w* )?[\p{L}-]+(?: (?:charts?|graphs?|plots?)\b)?(?: (?:or|oder) (?:tables?|tabellen?)\b)?/giu,'');
   const choices = Object.keys(chartNames).filter(layout=>chartNames[layout].test(output));
   // "Keep every slide short" alone doesn't call for a chart on every slide.
   const repeated = output.split(/[.!?;]/).some(sentence=>
@@ -50,7 +51,12 @@ function chartIntent({text,table}) {
     /\b((?:each|every|all) (?:\w+ )?slides?|per slide|repeat|jede[rn]? folie|allen? folien|(?:je|pro) folie|wiederhol\w*)\b/i.test(sentence));
   const multiple = choices.length > 1 || repeated || /\b(charts|graphs|plots|tables|tabellen|\p{L}*diagramme)\b/iu.test(output);
   const layout = choices.length === 1 ? choices[0] : undefined;
-  return {layout:layout === 'donut' && !canShowParts(table) ? 'bar' : layout,multiple};
+  // Count words must qualify the chart itself, not a slide, year or value.
+  const single = !multiple && (
+    /\b(?:one|single|(?:exactly|only|just) 1) (?:(?:line|bar|column|pie|do(?:ugh)?nut)[- ])?(?:chart|graph|plot|table(?! of contents| tennis))\b/i.test(output) ||
+    /\b(?:(?:genau|nur) (?:eine?|1)|eine? einziges?) (?:(?:(?:linien|balken|säulen|kreis|torten|ring|donut)[- ]?)?diagramm|tabelle)\b/i.test(output)
+  );
+  return {layout:layout === 'donut' && !canShowParts(table) ? 'bar' : layout,multiple,single};
 }
 
 function fallbackChart({text,table}) {
@@ -64,22 +70,29 @@ function fallbackChart({text,table}) {
   return 'bar';
 }
 
-function ensureChart(specs,request,directed) {
+function ensureChart(specs,request,directed,rows) {
   const {table} = request;
   if (!table) return;
+  const intent = directed ? chartIntent(request) : null;
+  // Ambiguous metrics become full bars in designInput. Count those charts
+  // here too, without displacing a valid single-value highlight.
+  if (intent?.single) specs.forEach((spec,i)=>{
+    if (spec.layout !== 'metric') return;
+    const {title,frame} = rows[i];
+    if (metricIndex(table.rows,title,frame.items[0]?.text) === null) spec.layout = 'bar';
+  });
   const charts = specs.filter(spec=>chartLayouts.includes(spec.layout) && spec.layout !== 'metric');
   const middle = Math.floor(specs.length/2);
-  const intent = directed ? chartIntent(request) : null;
   if (charts.length) {
     if (!directed) return;
-    // All full charts share the same source. Keep a single copy near the
-    // middle and let directSlides choose layouts for the other claims.
-    const uniform = charts.every(spec=>spec.layout === charts[0].layout);
+    // Prefer a matching view, then the slide closest to the middle.
+    const consolidate = intent.single || charts.every(spec=>spec.layout === charts[0].layout);
+    const matching = charts.filter(spec=>intent.layout ? spec.layout === intent.layout : spec.layout !== 'table');
     const distance = spec=>Math.abs(specs.indexOf(spec)-middle);
-    const keep = charts.reduce((a,b)=>distance(a) <= distance(b) ? a : b);
+    const keep = (matching.length ? matching : charts).reduce((a,b)=>distance(a) <= distance(b) ? a : b);
     for (const spec of charts) {
-      if (uniform && !intent.multiple && spec !== keep) spec.layout = undefined;
-      else if (uniform && intent.layout) spec.layout = intent.layout;
+      if (consolidate && !intent.multiple && spec !== keep) spec.layout = undefined;
+      else if (consolidate && intent.layout) spec.layout = intent.layout;
       else if (spec.layout === 'donut' && !canShowParts(table)) spec.layout = fallbackChart(request);
     }
     return;
@@ -125,7 +138,13 @@ export function localContext(request) {
 export function storyPrompt(request) {
   const {text, count, style, language, table, presentationStyle, planImages} = request;
   if (typeof text !== 'string' || !text.trim() || text.length > 2000 || !slideCounts.includes(count)) throw Error(slideCountError);
-  const available = layouts.filter(name => table ? name !== 'donut' || canShowParts(table) : !chartLayouts.includes(name));
+  const excluded = pictureExclusion(text);
+  const noArt = excluded === 'text' || excluded === 'art';
+  const available = layouts.filter(name => {
+    if (chartLayouts.includes(name)) return table && (name !== 'donut' || canShowParts(table));
+    if (excluded === 'text') return name === 'statement';
+    return !noArt || !imageLayouts.includes(name);
+  });
   const plan = hasDirection(request) && creativeDirection(request);
   if (plan) plan.arrangement = styleDesign(presentationStyle,plan).arrangement;
   return [
@@ -139,9 +158,11 @@ export function storyPrompt(request) {
       (plan ? 'max 220 characters' : 'speaker cue adding context') + '), visual, transition.',
     plan ? 'Set chapter only on the first slide and at natural turns in the story. Give each chapter a short, descriptive name.' :
     'Set chapter on slide 1 and on slide ' + (Math.floor(count/2)+1) + ' to start a new section. Give the first chapter a descriptive name for the deck. Avoid generic labels like Introduction.',
-    'Layouts: ' + available.join(', ') + '. ' + (plan ? '' : 'Lead with hero, vary the interior layouts, end with closing. ') + 'Use statement for a short turning point in large type without artwork. Use quote only for a verbatim user quote.',
+    'Layouts: ' + available.join(', ') + '. ' + (plan || noArt ? '' : 'Lead with hero, vary the interior layouts, end with closing. ') + 'Use statement for a short turning point in large type without artwork. Use quote only for a verbatim user quote.',
+    excluded === 'text' ? 'Use only text, except for any chart explicitly supplied by the author.' :
     'For comparison include exactly 2 points. For process or diagram include 2 to 4 points. Use a points array of distinct short phrases (max 45 characters each).',
-    'Choose a native illustration from ' + visuals.join(', ') + '. ' + (presentationStyle === 'slides' ?
+    (noArt ? 'No pictures or illustrations. Use visual auto. ' :
+      'Choose a native illustration from ' + visuals.join(', ') + '. ') + (presentationStyle === 'slides' ?
       'Set transition to cut.' : 'Use a smooth transition within topics, wide for a chapter change or cut for an instant switch.'),
     plan ? 'Honor requested animation effects (' + animations.slice(1).join(', ') + '). Otherwise use animation auto for the ' +
       plan.direction + ' design at ' + (plan.pace === 'auto' ? 'a natural' : 'a ' + plan.pace) + ' pace.' :
@@ -151,7 +172,7 @@ export function storyPrompt(request) {
     'Moving camera fields are duration (100–4000 ms), bend (-2000 to 2000, 0 straight), easing (smooth, linear, classic) and pullback (0–95 percent, smooth only).',
     'Entrance fields are revealMs (50–5000), order (reading, across, reverse), sequence (together, stagger, after, or click if requested), staggerMs (0–5000 between groups). For trace or glide use direction (auto, left, right, top, bottom). For trace, glide or split use distance (1–100 percent).',
     stylePrompt(presentationStyle),
-    ...planImages === true ? [
+    ...planImages === true && !excluded ? [
       'Use at most ' + imageLimit(count) + (count===3 ? ' original picture.' : ' original pictures.') + ' Prioritize the hero and major topic changes. Only on selected ' + imageLayouts.join(', ') + ' layouts include imagePrompt (max 300 characters) and imageAlt (describe the visible action in the talk language, max 160 characters). If pictures would not help or the user requests none, set imagePrompt to null on the first slide.',
       (plan ? artFraming[plan.direction] + ' ' : '') + 'Show distinct, concrete scenes that explain the claims. Describe a centered subject in a square composition. Repeat one medium and palette matching the theme. Omit text, logos, private details, numbers, table content and notes.'
     ] : [],
@@ -303,9 +324,17 @@ export function storyboard(reply, request) {
   }
   // A malformed process or diagram may need a text layout. Never let a
   // repair upgrade an ineligible illustration into a paid image proposal.
-  if (request.planImages === true) planArtwork(rows,specs,info,plan.theme,tab,plan.direction);
-  ensureChart(specs,request,plan.direction);
+  const excluded = pictureExclusion(request.text);
+  if (request.planImages === true && !excluded) planArtwork(rows,specs,info,plan.theme,tab,plan.direction);
+  ensureChart(specs,request,plan.direction,rows);
   if (plan.direction) directSlides(rows,specs,plan,request.text);
+  if (excluded === 'text' || excluded === 'art') {
+    plan.noArt = true;
+    for (const spec of specs) {
+      if (chartLayouts.includes(spec.layout)) continue;
+      if (excluded === 'text' || !spec.layout || imageLayouts.includes(spec.layout)) spec.layout = 'statement';
+    }
+  }
   return {outline,specs,table:tab,...plan};
 }
 
@@ -360,7 +389,7 @@ export function designInput(outline, plan) {
   return rows.map(({title,chapter,frame},i) => {
     const detail = frame.items[0]?.text || '';
     const meta = specs[i];
-    const fallback = i === 0 ? 'hero' : i === rows.length-1 ? 'closing' : chapter ? 'section' : 'editorial';
+    const fallback = plan.noArt ? 'statement' : i === 0 ? 'hero' : i === rows.length-1 ? 'closing' : chapter ? 'section' : 'editorial';
     let layout = meta.layout || fallback;
     const table = plan.table;
     if (chartLayouts.includes(layout) && !table) layout = fallback;

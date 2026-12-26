@@ -273,6 +273,38 @@ def other_modes(page, mock, original):
     print('PASS Automatic generation respects its cap and resets to review. Off ignores unsolicited picture plans.')
 
 
+def text_only(page, mock, original):
+    page.click('#open-ai')
+    page.fill('#ai-text', TOPIC)
+    page.select_option('#ai-count', '3')
+    mode = page.locator('#ai-picture-mode')
+    mode.select_option('auto')
+    page.fill('#ai-text', 'Nur Text, keine Bilder. ' + TOPIC)
+    expect(mode).to_be_disabled()
+    expect(mode).to_have_value('review')
+    expect(page.locator('#ai-picture-hint')).to_contain_text('turns off image requests')
+    mock.answer = json.dumps(SLIDES[:3])
+    before = len(mock.images)
+    page.click('#ai-next')
+    expect(page.locator('#ai-slide-review')).to_be_visible()
+    assert 'imagePrompt' not in mock.prompts[-1]
+    expect(page.locator('#ai-picture-plan')).to_be_hidden()
+    for i in range(3):
+        expect(page.locator('#ai-layout')).to_have_value('statement')
+        expect(page.locator('#ai-illustrate')).to_be_hidden()
+        expect(page.locator('#ai-preview img')).to_have_count(0)
+        if i < 2:
+            page.click('#ai-forward')
+    page.click('#ai-back')
+    page.fill('#ai-text', TOPIC)
+    expect(mode).to_be_enabled()
+    expect(mode).to_have_value('review')
+    assert len(mock.images) == before
+    page.click('#ai-close')
+    assert save(page) == original
+    print('PASS A text-only brief cancels prior image consent and ignores unsolicited image prompts.')
+
+
 def count_mismatch(page, mock, original):
     # The same four-slide reply is too long for one request and too short for the other.
     mock.answer = json.dumps(SLIDES[:4])
@@ -407,6 +439,8 @@ def exercise(browser, url):
         assert len(mock.prompts) == 7 and len(mock.images) == 5
         count_mismatch(page, mock, original)
         assert len(mock.prompts) == 9 and len(mock.images) == 7
+        text_only(page, mock, original)
+        assert len(mock.prompts) == 10 and len(mock.images) == 7
     assert not mock.errors, mock.errors
 
 

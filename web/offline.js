@@ -19,6 +19,7 @@ const assets = [
   './ai/ai-alternatives.js',
   './ai/ai-animate.js',
   './ai/ai-animation.js',
+  './ai/ai-brief.js',
   './ai/ai-city-art.js',
   './ai/ai-closeups.js',
   './ai/ai-cloud.js',

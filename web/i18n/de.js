@@ -1,5 +1,6 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  'Your brief turns off image requests.': 'Deine Vorgaben schließen Bildanfragen aus.',
   'Review {0}': '{0} prüfen',
   'Select a title in the outline to preview that slide.': 'Wähle einen Titel in der Gliederung für die Vorschau.',
   'Use my photo': 'Eigenes Foto verwenden',

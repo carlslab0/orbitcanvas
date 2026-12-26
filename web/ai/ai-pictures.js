@@ -1,10 +1,11 @@
+import { pictureExclusion } from './ai-brief.js';
 import { t } from '../i18n/index.js';
 import { imageEstimate, imageModelSelect } from './ai-image.js';
 import { imageLayouts, imageSuggestions, imageIdea, imageLimit } from './ai-storyboard.js';
 
 export const pictureOptions = `
   <div id="ai-picture-options" hidden>
-    <div class="ai-line">
+    <div class="ai-line" id="ai-picture-row">
       <label for="ai-picture-mode">Slide images</label>
       <select id="ai-picture-mode" aria-describedby="ai-picture-hint">
         <option value="review">Review suggestions</option>
@@ -39,12 +40,15 @@ export function setupPictureOptions(el) {
   function reset() { mode.value = 'review'; }
   function update(enabled) {
     const data = !!el('table').value.trim();
+    const excluded = enabled && pictureExclusion(el('text').value);
     el('picture-options').hidden = !enabled;
     mode.querySelector('[value=auto]').disabled = data;
-    if ((!enabled || data) && mode.value === 'auto') reset();
+    if ((!enabled || data || excluded) && mode.value === 'auto') reset();
+    mode.disabled = el('picture-row').hidden = !!excluded;
     const auto = mode.value === 'auto', n = imageLimit(Number(el('count').value));
     el('picture-choice').hidden = !auto;
-    el('picture-hint').textContent = auto ?
+    el('picture-hint').textContent = excluded ? t('Your brief turns off image requests.') :
+      auto ?
       (t('For this draft, Orbit sends suggested prompts to OpenRouter for up to') + ' ') + countText(n) +
       ' (' + imageEstimate(model.value,n) + (' ' + t('extra if all are used). Actual charges may vary.')) :
       mode.value === 'off' ? t('Use editable Orbit artwork. No image requests.') :
@@ -53,7 +57,7 @@ export function setupPictureOptions(el) {
     return enabled && auto ? (t('Draft + up to') + ' ') + countText(n) + ' · ' + imageEstimate(model.value,n) + ' extra' : '';
   }
   function take(enabled) {
-    if (!enabled || mode.value === 'off') return {planImages:false};
+    if (!enabled || mode.value === 'off' || pictureExclusion(el('text').value)) return {planImages:false};
     const autoImages = mode.value === 'auto' && !el('table').value.trim() ? imageLimit(Number(el('count').value)) : 0;
     if (autoImages) reset();
     return {planImages:true, autoImages, pictureModel:model.value};
@@ -68,7 +72,7 @@ export function setupPictureReview(el, {render,generate,showSlide}) {
   const list = el('picture-list'), button = el('picture-generate'), message = el('picture-message');
   let active, entries = [], current, ready = true, seen, allowance = 0;
   function start(request,plan) {
-    active = !!request.planImages;
+    active = !!request.planImages && !pictureExclusion(request.text);
     // Consent applies to the requested draft. Editing a mismatched reply
     // back to the requested length must never restore automatic generation.
     const requested = request.count, returned = plan.specs.length;
