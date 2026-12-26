@@ -1,3 +1,32 @@
+# Orbit 0.38.0 · Motion and illustrations in Create slides
+
+- **One brief for the whole draft.** Create slides plans camera moves, object entrances and scene ideas alongside the slide outline. Orbit uses the layout to fill in missing motion settings. Charts and process diagrams reveal related labels, marks and connectors together. Classic slides default to cuts. **Motion → None** turns off movement.
+- **Choose how to handle pictures.** OpenRouter starts with **Review suggestions**. Edit prompts and approve selected images together, or skip them. **Generate automatically** authorizes up to 1, 2 or 3 paid image requests for a 3-, 5- or 8-slide draft. This choice resets after one draft and is unavailable with pasted chart data. **Built-in artwork only** skips image generation.
+- **Review before applying.** Use **Play draft** to see the story path, or **Preview animation** to step through a slide. Adjust timing, camera travel and bend. Completed images stay available if another request fails or you stop the batch. Retrying the remaining selections skips completed images.
+
+The editor and offline cache use version 0.38.0. Project format 8 is unchanged. For standalone upgrades, save your deck as `.orbit`, open the new HTML file and import the saved project. See the [Create slides guide](README.md#create-slides).
+
+# Orbit 0.37.0 · Editable visuals, image models and story animation
+
+- **Choose a provider.** A fresh page starts with **OpenRouter**. Open **Change provider** for **On this device** or **Custom provider**. With OpenRouter selected, check **Use ChatGPT by copy and paste instead** for a manual exchange. Orbit remembers your provider until reload. Switching sends no prompt.
+- **Create editable visuals.** Open **AI → Visual** for a flowchart, concept map, bar chart, line chart or table. The model receives the brief, visual type and language. Orbit uses your chart cells locally. Edit the layout, color, title and content. Orbit inserts a new frame by default. You can also use the current frame or canvas. [Try the walkthrough](BROWSER-STUDIO.md#create-an-editable-visual).
+- **Choose an image model.** **AI → Image** and supported slide drafts offer **MAI Image 2.7 Flash** and **Gemini 3.1 Flash Lite Image**. Each **Generate image** action requests one square picture through OpenRouter and can cost credits. Slide drafting and model selection never trigger an image request. See [image settings](README.md#image).
+- **Animate the story path.** Preview the incoming camera move and entrances for 1–12 stops, including close-ups, regions, wide shots and canvas views. Adjust travel, bend, zoom, timing and object paths. Use **Keep** for either camera or entrance, exclude individual groups or uncheck stops. **Apply animation** saves native effects and camera moves in one undo step. [Review the controls](README.md#animate).
+
+The editor and offline cache use version 0.37.0. The editable project format remains version 8. Close all Orbit tabs and reopen the editor to finish an offline update. For a standalone update, save a copy as `.orbit`, open the new HTML file and import the saved deck.
+
+# Orbit 0.36.2 · Switch OpenRouter accounts
+
+The editor and offline cache use version 0.36.2. **Switch account** and **Disconnect** stay within reach at the bottom of Orbit AI, including after a credit error. Switch accounts on the OpenRouter website, return to Orbit and choose **Reconnect OpenRouter**. This preserves the current task, model and prompt. You choose when to resume generation. See [OpenRouter sign-in](README.md#openrouter-sign-in).
+
+# Orbit 0.36.1 · OpenRouter sign-in
+
+- **Connect from the standalone editor.** The editor works offline, but OpenRouter needs internet access. Orbit now reports code exchange and key verification separately. A failed sign-in sends no prompt. Each network step times out after 15 seconds.
+- **See which limit applies.** Orbit shows the temporary key’s allowance at the last check and when it expires. When OpenRouter identifies the reason for a spending restriction, Orbit explains it without showing private provider responses.
+- **Bring a restricted key.** Choose **AI → OpenRouter → Use existing API key** to keep your selected model and skip the authorization code. This uses the key’s own spending limits. [Review the setup](README.md#openrouter-sign-in) before generating.
+
+The editor and offline cache use version 0.36.1. For a standalone update, save a copy of the current deck as `.orbit`, open the new HTML file and import the saved deck.
+
 # Orbit 0.36.0 · AI revisions, images and animation
 
 The editor and offline cache use version 0.36.0. Close all Orbit tabs and reopen the editor to finish an offline update.

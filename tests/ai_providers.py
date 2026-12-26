@@ -11,6 +11,7 @@ from publish import SECRET, fixture
 
 
 OPENAI = 'https://api.openai.com/v1'
+OPENROUTER = 'https://openrouter.ai/api/v1'
 OLLAMA = 'http://localhost:11434/v1'
 LMSTUDIO = 'http://localhost:1234/v1'
 CUSTOM = 'https://models.example.test/proxy/v1'
@@ -29,7 +30,7 @@ def exercise(browser, url):
 
     def provider(route):
         req = route.request
-        if req.url.startswith('https://openrouter.ai/'):
+        if req.url.startswith('https://openrouter.ai/') and req.headers.get('authorization') != 'Bearer ' + TOKEN:
             return route.fallback()
         headers = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type, Authorization',
                    'Access-Control-Allow-Methods': 'POST, OPTIONS'}
@@ -134,6 +135,44 @@ def exercise(browser, url):
     page.fill('#ai-url', CUSTOM)
     expect(page.locator('#ai-key')).to_have_value('')
     assert not calls
+
+    # A signed-in session must never supply a key for the manual preset.
+    page.fill('#ai-key', TOKEN)
+    page.select_option('#ai-service', 'openrouter')
+    expect(page.locator('#ai-key')).to_have_value('')
+    expect(page.locator('#ai-url')).to_have_value(OPENROUTER)
+    expect(page.locator('#ai-url')).not_to_be_editable()
+    expect(page.locator('#ai-custom-model')).to_have_value('openai/gpt-4.1-mini')
+    expect(page.locator('#ai-key-hint')).to_contain_text('required')
+    for notice in ('this tab only', '$1', 'one-hour', 'do not apply'):
+        expect(page.locator('#ai-trust')).to_contain_text(notice)
+    page.click('#ai-next')
+    expect(page.locator('#ai-error')).to_contain_text('API key')
+    expect(page.locator('#ai-custom-form')).to_be_visible()
+    page.fill('#ai-key', TOKEN)
+    select(page, 'mode', 'cloud')
+    expect(page.locator('#ai-use-key')).to_be_hidden()
+    page.click('#ai-connect')
+    page.click('#ai-use-key')
+    expect(page.locator('#ai-service')).to_have_value('openrouter')
+    expect(page.locator('#ai-custom-model')).to_have_value('test/other')
+    expect(page.locator('#ai-key')).to_have_value('')
+    expect(page.locator('#ai-key')).to_be_focused()
+    confirm(OPENROUTER, 'test/other', TOKEN)
+    select(page, 'mode', 'cloud')
+    expect(page.locator('#ai-use-key')).to_be_hidden()
+    expect(page.locator('#ai-next')).to_have_text('Connect OpenRouter')
+    select(page, 'mode', 'custom')
+    expect(page.locator('#ai-host')).to_have_text(OPENROUTER)
+    assert router.requests == prior_requests and len(router.auth) == 1 and not calls
+    generate(OPENROUTER, 'test/other', TOKEN)
+    body = calls[-1][2]
+    assert body['provider'] == dict(data_collection='deny', allow_fallbacks=False)
+    assert body['plugins'] == [dict(id='web', enabled=False)]
+    page.click('#ai-forget')
+    expect(page.locator('#ai-key')).to_have_value('')
+    print('PASS OpenRouter preset, explicit key, independent sign-in, model transfer and private routing')
+
     page.select_option('#ai-service', 'openai')
     confirm(OPENAI, 'gpt-4.1-mini', TOKEN)
     generate(OPENAI, 'gpt-4.1-mini', TOKEN)

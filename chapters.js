@@ -119,6 +119,23 @@ function overview(groups, offset, palette, zoom) {
   return frame;
 }
 
+// The AI draft player and the chapter dialog start with the same grouping.
+export function prepareChapters(rows,style) {
+  if (!rows.some(r => r.chapter != null && r.chapter !== '')) {
+    const stride = Math.ceil(rows.length / Math.min(3, Math.ceil(rows.length / 3)));
+    rows.forEach((row, i) => { if (i % stride === 0) row.chapter = shortName(row.title); });
+  }
+  rows.forEach((row, i) => {
+    if (row.chapter === '') row.chapter = undefined;
+    if (!i && row.chapter == null) row.chapter = shortName(row.title);
+  });
+  if (style === 'zoom' && rows.length > 1 && !rows.slice(1).some(row => row.chapter)) {
+    const next = rows[Math.floor(rows.length/2)];
+    next.chapter = shortName(next.title);
+  }
+  return rows;
+}
+
 // Calculate geometry and links against detached frames. The live deck remains
 // untouched through every preview, including reflows of existing slides.
 export function layoutChapters(deck, rows, mode, design) {
@@ -354,18 +371,7 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
       rows = outlineSource(el('text').value);
       lastText = el('text').value;
     }
-    if (!rows.some(r => r.chapter != null && r.chapter !== '')) {
-      const stride = Math.ceil(rows.length / Math.min(3, Math.ceil(rows.length / 3)));
-      rows.forEach((row, i) => { if (i % stride === 0) row.chapter = shortName(row.title); });
-    }
-    rows.forEach((row, i) => {
-      if (row.chapter === '') row.chapter = undefined;
-      if (!i && row.chapter == null) row.chapter = shortName(row.title);
-    });
-    if (style === 'zoom' && rows.length > 1 && !rows.slice(1).some(row => row.chapter)) {
-      const next = rows[Math.floor(rows.length/2)];
-      next.chapter = shortName(next.title);
-    }
+    prepareChapters(rows,style);
     el('heading').textContent = 'Organize chapters';
     el('input').hidden = true;
     el('editor').hidden = false;

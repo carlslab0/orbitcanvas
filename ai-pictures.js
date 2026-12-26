@@ -1,0 +1,182 @@
+import { imageEstimate, imageModelSelect } from './ai-image.js';
+import { imageLayouts, imageSuggestions, imageIdea, imageLimit } from './ai-storyboard.js';
+
+export const pictureOptions = `
+  <div id="ai-picture-options" hidden>
+    <div class="ai-line">
+      <label for="ai-picture-mode">Slide images</label>
+      <select id="ai-picture-mode" aria-describedby="ai-picture-hint">
+        <option value="review">Review suggestions</option>
+        <option value="auto">Generate automatically</option>
+        <option value="off">Built-in artwork only</option>
+      </select>
+    </div>
+    <div id="ai-picture-choice" hidden>${imageModelSelect('ai-auto-model')}</div>
+    <p id="ai-picture-hint"></p>
+  </div>`;
+
+export const pictureReview = `
+  <div id="ai-picture-bar" hidden>
+    <details id="ai-picture-plan">
+      <summary><strong id="ai-picture-title"></strong><span>Choose slides &amp; edit prompts</span></summary>
+      <div id="ai-picture-settings">
+        <p>Only checked prompts go to the image model through OpenRouter. Prices are estimates. Skip generation to keep built-in artwork.</p>
+        ${imageModelSelect('ai-picture-model')}
+      </div>
+      <div id="ai-picture-list"></div>
+    </details>
+    <button class="secondary-button" id="ai-picture-generate"></button>
+    <p id="ai-picture-message" role="status"></p>
+  </div>`;
+
+const countText = n => n + (n === 1 ? ' image' : ' images');
+
+// The only place that grants automatic image requests. This setting is never
+// sourced from a model response, prompt history, preferences or an imported file.
+export function setupPictureOptions(el) {
+  const mode = el('picture-mode'), model = el('auto-model');
+  function reset() { mode.value = 'review'; }
+  function update(enabled) {
+    const data = !!el('table').value.trim();
+    el('picture-options').hidden = !enabled;
+    mode.querySelector('[value=auto]').disabled = data;
+    if ((!enabled || data) && mode.value === 'auto') reset();
+    const auto = mode.value === 'auto', n = imageLimit(Number(el('count').value));
+    el('picture-choice').hidden = !auto;
+    el('picture-hint').textContent = auto ?
+      'For this draft, Orbit sends suggested prompts to OpenRouter for up to ' + countText(n) +
+      ' (' + imageEstimate(model.value,n) + ' extra if all are used). Actual charges may vary.' :
+      mode.value === 'off' ? 'Use editable Orbit artwork. No image requests.' :
+      data ? 'Review image prompts before generating. Automatic images are off for drafts with chart data.' :
+      'Orbit plans motion and suggests pictures. Review the prompts and cost before generating images.';
+    return enabled && auto ? 'Draft + up to ' + countText(n) + ' · ' + imageEstimate(model.value,n) + ' extra' : '';
+  }
+  function take(enabled) {
+    if (!enabled || mode.value === 'off') return {planImages:false};
+    const autoImages = mode.value === 'auto' && !el('table').value.trim() ? imageLimit(Number(el('count').value)) : 0;
+    if (autoImages) reset();
+    return {planImages:true, autoImages, pictureModel:model.value};
+  }
+  return {update,reset,take};
+}
+
+// A choice belongs to the slide spec, so moving a slide never transfers a
+// paid image or an approved prompt to whatever takes its old position.
+export function setupPictureReview(el, {render,generate,showSlide}) {
+  const model = el('picture-model'), single = el('illustration-model');
+  const list = el('picture-list'), button = el('picture-generate'), message = el('picture-message');
+  let active, entries = [], current, ready = true, seen;
+  function start(request,plan) {
+    active = !!request.planImages;
+    seen = new WeakSet(plan.specs.filter(spec=>!spec.layout || imageLayouts.includes(spec.layout)));
+    el('picture-plan').open = false;
+    model.value = single.value = request.pictureModel || model.options[0].value;
+    message.textContent = '';
+    entries = [];
+  }
+  const pending = () => entries.filter(({spec})=>!spec.image && spec.wantImage);
+  function refresh() {
+    const done = entries.filter(({spec})=>spec.image).length;
+    const picked = pending(), n = picked.length;
+    el('picture-title').textContent = [done ? countText(done) + ' ready' : '',
+      n ? countText(n) + ' selected' : ''].filter(Boolean).join(' · ') || 'Add images';
+    button.hidden = !n;
+    button.disabled = !ready || !n || picked.some(({spec})=>!spec.imagePrompt?.trim());
+    button.textContent = n ? 'Generate ' + countText(n) + ' · ' + imageEstimate(model.value,n) : '';
+  }
+  model.onchange = () => { single.value = model.value; refresh(); };
+  single.onchange = () => { model.value = single.value; refresh(); };
+  function edit(spec,value) {
+    spec.imagePrompt = value;
+    spec.imageAlt = '';
+    refresh();
+  }
+  function update(rows,plan,index) {
+    current = index;
+    ready = true;
+    entries = [];
+    list.replaceChildren();
+    if (active) {
+      rows.forEach((row,i)=>{
+        const spec = plan.specs[i];
+        if (!imageLayouts.includes(row.layout)) return;
+        if (!seen.has(spec)) {
+          seen.add(spec);
+          if (!plan.table) Object.assign(spec,imageIdea(row.title,plan.theme));
+        }
+        entries.push({spec,row,i});
+      });
+      const picks = new Set(imageSuggestions(rows,plan.specs));
+      for (const {spec,row,i} of entries) {
+        spec.wantImage ??= picks.has(i);
+        const line = document.createElement('div'), label = document.createElement('label'), box = document.createElement('input');
+        const text = document.createElement('span'), prompt = document.createElement('textarea');
+        box.type = 'checkbox';
+        box.checked = !!spec.wantImage && !spec.image;
+        box.disabled = !!spec.image;
+        box.setAttribute('aria-label','Generate image for slide ' + (i+1));
+        text.textContent = (i+1) + '. ' + row.title;
+        prompt.rows = 3;
+        prompt.maxLength = 1200;
+        prompt.spellcheck = false;
+        prompt.autocomplete = 'off';
+        prompt.dir = 'auto';
+        prompt.placeholder = 'Describe an image for this slide';
+        prompt.setAttribute('aria-label','Image prompt for slide ' + (i+1));
+        prompt.value = spec.imagePrompt || '';
+        // The text box has its own accessible name. Clicking into it must
+        // never implicitly check a paid generation.
+        prompt.oninput = () => {
+          edit(spec,prompt.value);
+          if (current === i) {
+            el('image-prompt').value = prompt.value;
+            el('image-generate').disabled = !prompt.value.trim();
+          }
+        };
+        box.onchange = () => { spec.wantImage = box.checked; refresh(); };
+        label.append(box,text);
+        line.append(label);
+        if (spec.image) {
+          const preview = document.createElement('button'), thumb = document.createElement('img');
+          preview.className = 'ai-link';
+          thumb.src = spec.image.src;
+          thumb.alt = '';
+          preview.append(thumb,'View slide');
+          preview.onclick = () => showSlide(i);
+          line.append(preview);
+        } else line.append(prompt);
+        list.append(line);
+      }
+    }
+    el('picture-bar').hidden = !entries.length;
+    refresh();
+  }
+  function syncSingle(spec,value) {
+    edit(spec,value);
+    const i = entries.findIndex(entry=>entry.spec === spec);
+    const prompt = list.children[i]?.querySelector('textarea');
+    if (prompt) prompt.value = value;
+  }
+  function invalidate() { ready = false; refresh(); }
+  function jobs(selected) {
+    return selected.map(({spec,i,row})=>({
+      number:i+1, prompt:spec.imagePrompt.trim(),
+      accept(image) {
+        spec.image = {...image,text:spec.imageAlt || row.title};
+        spec.wantImage = false;
+        render();
+      }
+    }));
+  }
+  function automatic(count) {
+    return jobs(pending().filter(({spec})=>spec.imagePrompt?.trim()).slice(0,count));
+  }
+  function report(text) { message.textContent = text; }
+  button.onclick = () => {
+    if (!ready || !render()) return;
+    const selected = pending();
+    if (!selected.length || selected.some(({spec})=>!spec.imagePrompt?.trim())) return;
+    generate(jobs(selected),model.value,report);
+  };
+  return {start,update,invalidate,syncSingle,automatic,report,enabled:()=>active};
+}

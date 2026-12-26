@@ -3607,16 +3607,64 @@ byId('open-ai').onclick = byId('menu-ai').onclick = () => {
   const checkProject = () => {
     if (deck !== project || viewerOnly || drag || presentation.open) throw Error('This project changed. Open Orbit AI again.');
   };
+  function canPlace() {
+    if (editorViews.previewing || selectedFrame() !== frame || frame?.locked) return false;
+    if (!selectedStoryId) return true;
+    // A close-up, region or overview can leave a different frame selected in Map.
+    const target = selectedStory()?.target;
+    return target?.type === 'frame' && target.frameId === frame?.id;
+  }
+  function insertArtFrame(art) {
+    drawing.cancel();
+    editorViews.map();
+    insertPages([art]);
+    chooseItems(art.items);
+    render();
+  }
   openAIStudio({
     icon, deck, shared: remotePage, library: !!library, initialText: replaceable ? original : '',
-    canInsert: !editorViews.previewing,
-    renderFrame:previewFrame, checkProject,
-    insertImage(image) {
+    canInsert: !editorViews.previewing, canPlace:canPlace(),
+    renderFrame:previewFrame, checkProject, selectedStopId:selectedStoryId ?? (frameSet.size ? undefined : slideVisit),
+    renderScene() {
       checkProject();
-      if (editorViews.previewing || selectedFrame() !== frame || frame?.locked)
-        throw Error('Select an unlocked frame or switch to Map before adding an image.');
-      if (new Blob([JSON.stringify(deck,null,2),image.src]).size > 25 * 1024 ** 2 - 2048)
+      const node = document.createElement('div');
+      renderWorld(node,false);
+      node.querySelectorAll('.frame-jump').forEach(button=>button.remove());
+      return {world:node, surface:surfaceMarkup()};
+    },
+    insertVisual(art,destination) {
+      checkProject();
+      if (new Blob([JSON.stringify([deck, art.items],null,2)]).size > 25 * 1024 ** 2 - 4096)
+        throw Error('This visual would exceed the 25 MB file limit.');
+      if (destination === 'new') {
+        insertArtFrame(art);
+      } else {
+        if (destination !== 'current' || !canPlace())
+          throw Error('Choose a new frame or select an unlocked frame on the map.');
+        if (frame && !frame.free) {
+          const box = boundsForFrames(art.items);
+          const scale = Math.min(1,frame.w * .9 / box.w,frame.h * .9 / box.h);
+          if (art.items.some(item=>item.type === 'text' && item.fontSize*scale < 6))
+            throw Error('This frame is too small to keep labels legible. Choose New frame in this story.');
+        }
+        insertGroupedItems(art.items);
+      }
+      notify('Editable visual inserted. Undo to remove it.');
+    },
+    insertImage(image,destination) {
+      checkProject();
+      if (new Blob([JSON.stringify(deck,null,2),image.src]).size > 25 * 1024 ** 2 - 4096)
         throw Error('This image would exceed the 25 MB file limit.');
+      if (destination === 'new') {
+        const ratio = 480 / Math.max(image.w,image.h);
+        const w = Math.round(image.w*ratio), h = Math.round(image.h*ratio);
+        const item = newItem('image',{src:image.src,text:image.text,x:0,y:0,w,h});
+        insertArtFrame({title:image.text || 'Illustration',w,h,items:[item]});
+        notify('Picture added to this story. Undo to remove it.');
+        return;
+      }
+      if (destination !== 'current' || !canPlace())
+        throw Error('Choose a new frame or select an unlocked frame on the map.');
       const scale = Math.min(1,(frame ? frame.w * 0.4 : 320)/image.w,(frame ? frame.h * 0.6 : 320)/image.h);
       addItem('image',{src:image.src,text:image.text,w:Math.round(image.w*scale),h:Math.round(image.h*scale)});
     },
@@ -3730,6 +3778,39 @@ const drawing = setupDrawing({ viewport, getCamera: () => camera,
   getScale: () => camera.scale, setTool(value) { editorViews.map(); setTool(value); }, insert: insertDrawing, notify,
   getInk: () => new Map(deck.frames.flatMap(frame => frame.items.map(item => [item.id, item]))),
   erase: eraseInk, selectInk, navigate: movePinch });
+function insertGroupedItems(items) {
+  if (new Blob([JSON.stringify([deck, items])]).size > 24 * 1024 ** 2) throw Error('This selection would make the project too large to import.');
+  drawing.cancel();
+  setTool('select');
+  const frame = selectedFrame();
+  const box = boundsForFrames(items);
+  const free = !frame || frame.free;
+  const point = free ? insertionPoint || {
+    x: (viewport.clientWidth / 2 - camera.x) / camera.scale,
+    y: (viewport.clientHeight / 2 - camera.y) / camera.scale,
+  } : { x: frame.w / 2, y: frame.h / 2 };
+  const scale = free ? 1 : Math.min(1, frame.w * .9 / box.w, frame.h * .9 / box.h);
+  for (const item of items) {
+    item.x = point.x + (item.x - box.x - box.w / 2) * scale;
+    item.y = point.y + (item.y - box.y - box.h / 2) * scale;
+    item.w *= scale;
+    item.h *= scale;
+    if (item.fontSize) item.fontSize = clamp(item.fontSize * scale, 6, 500);
+    if (item.strokeWidth) item.strokeWidth *= scale;
+  }
+  mutate(() => {
+    const layer = free ? ensureCanvas() : frame;
+    layer.items.push(...items);
+    selectedFrameId = layer.id;
+    selectedConnectionId = selectedStoryId = insertionPoint = undefined;
+    chooseItems(items);
+  });
+  if (!free) focusFrame(frame, 1);
+  else if (box.w * camera.scale > viewport.clientWidth || box.h * camera.scale > viewport.clientHeight) {
+    focusFrame(boundsForFrames(items), 1);
+  }
+}
+
 const collection = remotePage ? null : setupCollection({
   getFrame: selectedFrame, selection, notify, itemMarkup, artMarkup,
   insertLayout(frame) {
@@ -3741,38 +3822,7 @@ const collection = remotePage ? null : setupCollection({
     frame.y = deck.frames.length ? bounds.y : -frame.h / 2;
     placeFrame(frame);
   },
-  insertItems(items) {
-    if (new Blob([JSON.stringify([deck, items])]).size > 24 * 1024 ** 2) throw Error('This selection would make the project too large to import.');
-    drawing.cancel();
-    setTool('select');
-    const frame = selectedFrame();
-    const box = boundsForFrames(items);
-    const free = !frame || frame.free;
-    const point = free ? insertionPoint || {
-      x: (viewport.clientWidth / 2 - camera.x) / camera.scale,
-      y: (viewport.clientHeight / 2 - camera.y) / camera.scale,
-    } : { x: frame.w / 2, y: frame.h / 2 };
-    const scale = free ? 1 : Math.min(1, frame.w * .9 / box.w, frame.h * .9 / box.h);
-    for (const item of items) {
-      item.x = point.x + (item.x - box.x - box.w / 2) * scale;
-      item.y = point.y + (item.y - box.y - box.h / 2) * scale;
-      item.w *= scale;
-      item.h *= scale;
-      if (item.fontSize) item.fontSize = clamp(item.fontSize * scale, 6, 500);
-      if (item.strokeWidth) item.strokeWidth *= scale;
-    }
-    mutate(() => {
-      const layer = free ? ensureCanvas() : frame;
-      layer.items.push(...items);
-      selectedFrameId = layer.id;
-      selectedConnectionId = selectedStoryId = insertionPoint = undefined;
-      chooseItems(items);
-    });
-    if (!free) focusFrame(frame, 1);
-    else if (box.w * camera.scale > viewport.clientWidth || box.h * camera.scale > viewport.clientHeight) {
-      focusFrame(boundsForFrames(items), 1);
-    }
-  },
+  insertItems: insertGroupedItems,
 });
 if (collection) byId('collection').onclick = () => {
   openMenu(false);

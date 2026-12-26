@@ -1,13 +1,26 @@
-import { cloudImage, customRouterImage, CLOUD_IMAGE_MODEL } from './ai-cloud.js';
+import { cloudImage, customRouterImage, CLOUD_IMAGE_MODEL, CLOUD_IMAGE_MODELS, CLOUD_PROVIDER, routerBase } from './ai-cloud.js';
 
-export const imageProvider = 'OpenRouter · Gemini 2.5 Flash Image';
+export const imageProvider = CLOUD_PROVIDER;
+export function imageEstimate(model,count=1) {
+  const cost = CLOUD_IMAGE_MODELS.find(item=>item.id===model).estimate * count;
+  return '~$' + cost.toFixed(3).replace(/0$/,'');
+}
+export function imageModelSelect(id) {
+  const options = CLOUD_IMAGE_MODELS.map(({id,name}) =>
+    '<option value="' + id + '">' + name + ' · ' + imageEstimate(id) + '</option>');
+  return '<label>Image model<select id="' + id + '">' + options.join('') + '</select></label>';
+}
+
 export const imagePanel = '<div id="ai-image-review" hidden><img alt="Generated image preview">' +
   '<label>Image description<input id="ai-alt" type="text" maxlength="160" autocomplete="off" spellcheck="false" dir="auto"></label>' +
-  '<p>Describe the picture for readers using assistive technology. You can resize, crop or replace the picture after inserting it.</p></div>';
+  '<p>Describe the picture for readers using assistive technology. You can resize, crop or replace the picture after inserting it.</p>' +
+  '<label>Insert into<select id="ai-image-destination"><option value="current">Current frame or canvas</option>' +
+  '<option value="new">New frame in this story</option></select></label></div>';
 
 export const draftImagePanel = '<details id="ai-illustrate">' +
   '<summary>Generate image</summary><p id="ai-image-info"></p>' +
-  '<div id="ai-illustration-form"><label>Image prompt<textarea id="ai-image-prompt" maxlength="1200" autocomplete="off" spellcheck="false" rows="2" dir="auto" placeholder="An ink drawing of a sapling in a terracotta pot"></textarea></label>' +
+  '<div id="ai-illustration-form">' + imageModelSelect('ai-illustration-model') +
+  '<label>Image prompt<textarea id="ai-image-prompt" maxlength="1200" autocomplete="off" spellcheck="false" rows="2" dir="auto" placeholder="An ink drawing of a sapling in a terracotta pot"></textarea></label>' +
   '<div class="ai-line"><button id="ai-image-topic" class="ai-link">Use slide title</button>' +
   '<button id="ai-image-generate" class="secondary-button">Generate image</button></div>' +
   '<div id="ai-image-edit" hidden><label>Image description<input id="ai-image-alt" type="text" dir="auto" maxlength="160" autocomplete="off" spellcheck="false"></label>' +
@@ -15,12 +28,12 @@ export const draftImagePanel = '<details id="ai-illustrate">' +
 
 export function imageReady(mode, manual, connection) {
   return (mode === 'cloud' && !manual) ||
-    (mode === 'custom' && connection?.baseURL === 'https://openrouter.ai/api/v1' && !!connection.key);
+    (mode === 'custom' && connection?.baseURL === routerBase && !!connection.key);
 }
 
-export async function makeImage(prompt, connection, {signal,onStatus}) {
+export async function makeImage(prompt, connection, {signal,onStatus,model = CLOUD_IMAGE_MODEL}) {
   if (!prompt.trim() || prompt.length > 2000) throw Error('Describe the picture in up to 2,000 characters.');
-  const controls = {signal,onStatus,model:CLOUD_IMAGE_MODEL};
+  const controls = {signal,onStatus,model};
   const description = 'Create one original square illustration for a presentation. Center the subject. No captions, lettering or watermarks.\n' + prompt.trim();
   const url = connection ? await customRouterImage(description,{...controls,baseURL:connection.baseURL,key:connection.key}) :
     await cloudImage(description,controls);

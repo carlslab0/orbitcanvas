@@ -87,6 +87,23 @@ def interrupt(page, mock, batches, model):
     expect(next_button).to_have_text('Resume')
     check_requests(mock, expected[:2], model)
 
+    # Switching or disconnecting must not re-approve unchecked fields, retry
+    # generation or discard completed batches. Exercise the hosted popup too.
+    page.click('#ai-switch-account')
+    expect(page.locator('#ai-switch-panel')).to_be_visible()
+    page.click('#ai-back')
+    expect(next_button).to_have_text('Connect OpenRouter')
+    page.click('#ai-switch-account')
+    with page.expect_popup() as popup:
+        page.click('#ai-reconnect')
+    popup.value.wait_for_url('https://openrouter.ai/auth?**')
+    popup.value.click('button')
+    expect(next_button).to_have_text('Resume')
+    expect(page.locator('#ai-request-count')).to_have_text('116 of 120 fields · 4 requests')
+    assert len(mock.auth) == 2 and mock.auth[0]['code_challenge'] != mock.auth[1]['code_challenge']
+    check_requests(mock, expected[:2], model)
+    print('PASS Switching accounts after a 402 preserves approvals and waits for Resume.')
+
     # Let the retry of batch two finish. Make batch three's reply arrive
     # just as Stop aborts it. Only the resumed result should reach review.
     page.evaluate("""() => {

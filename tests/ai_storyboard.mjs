@@ -69,6 +69,22 @@ test('moved and inserted slides keep their own visual settings and cues', () => 
   assert.throws(()=>designInput('Too many\n'.repeat(13),plan),/12 slides/);
 });
 
+test('cut and paste within one review keeps a generated picture only on an exact match', () => {
+  const plan = storyboard(json,{...request,table});
+  const first = plan.specs[0];
+  first.image = {src:'generated',text:'Approved image'};
+  first.notes = 'Discuss the class plan.';
+  const cut = alignSpecs('Growth\n  Count the plants.',plan);
+  assert.ok(cut.specs.every(spec=>!spec.image));
+  const replaced = alignSpecs(cut.outline+'\nMake a plan\n  Unrelated detail.',cut);
+  assert.equal(replaced.specs[1].image,undefined);
+  assert.equal(replaced.specs[1].notes,undefined);
+  const pasted = alignSpecs(cut.outline+'\nMake a plan\n  Ask the class.',cut);
+  assert.equal(pasted.specs[1],first);
+  assert.equal(pasted.specs[1].image.src,'generated');
+  assert.equal(pasted.specs[1].notes,'Discuss the class plan.');
+});
+
 test('plain responses, signed values and invalid chart requests have safe defaults', () => {
   assert.equal(sourceTable(' '),null);
   assert.throws(()=>sourceTable('Month,A,B\nApr,1,2\nMay,3,4'));

@@ -15,7 +15,7 @@ function sensitive(value) {
 }
 
 function prompt(entry) {
-  if (!entry || !['draft','rewrite','route','ask','revise','image','animate'].includes(entry.task)) return;
+  if (!entry || !['draft','rewrite','route','ask','revise','image','animate','visual'].includes(entry.task)) return;
   const { task } = entry;
   if (typeof entry.text !== 'string' || entry.text.length > 2000) return;
   const text = entry.text.trim();
@@ -34,6 +34,7 @@ function prompt(entry) {
     !/\/\/|:\d{2,5}(?:\/|$)/.test(entry.model) && !sensitive(entry.model) ? entry.model : '';
   const design = task === 'draft' && ['zoom','slides'].includes(entry.presentationStyle) ?
     {presentationStyle:entry.presentationStyle} : {};
+  if (task === 'visual' && ['process','diagram','chart'].includes(entry.visualKind)) design.visualKind = entry.visualKind;
   return { task, text, language, count, style, minutes, action, target, provider, model, ...design };
 }
 
@@ -101,7 +102,7 @@ export function createHistory({ storage = local(), now = Date.now } = {}) {
     const data = prompt(entry);
     if (!data) return false;
     // A rerun updates its timestamp and model, while retaining the pin.
-    const match = rows.find(row => ['task','text','language','count','style','minutes','action','target','presentationStyle']
+    const match = rows.find(row => ['task','text','language','count','style','minutes','action','target','presentationStyle','visualKind']
       .every(key => row[key] === data[key]));
     const at = now();
     let suffix = 0;

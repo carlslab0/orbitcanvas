@@ -1,13 +1,14 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.36.0';
+const version = prefix + '0.38.0';
 const assets = [
+  './ai-visual.js', './ai-visual.css',
   './ai-presentation-style.js', './ai-animation.js', './ai-animate.js', './ai-image.js', './ai-create.css',
   './ai-history.js', './ai-history-ui.js', './ai-history.css', './ai-fields.js', './ai-revision-plan.js',
   './ai-revise.js', './ai-local-revision.js', './ai-revision-options.js', './ai-revision-options.css',
   './ai-revision-ui.js', './ai-revision.css',
-  './ai-custom.js', './ai-providers.js', './ai-storyboard.js', './ai-review.js',
+  './ai-custom.js', './ai-providers.js', './ai-storyboard.js', './ai-review.js', './ai-pictures.js',
   './ai-features.js', './ai-design.js', './ai-design-art.js',
   './ai.js', './ai-structured.js', './ai.css', './ai-drafts.js', './ai-device.js', './ai-webgpu.js',
   './ai-cloud.js', './ai-cloud.html', './ai-route.js',

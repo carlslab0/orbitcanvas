@@ -1,6 +1,6 @@
 # Orbit
 
-**Orbit 0.36.0 · Browser Studio** is the current stable release. See the [release notes](RELEASE.md) for changes and compatibility, or follow the [Browser Studio guide](BROWSER-STUDIO.md) for a walkthrough of AI slides, images, animation, revisions and exports.
+**Orbit 0.38.0 · Browser Studio** brings [animation and optional image generation into Create slides](#create-slides). Review the timing of each reveal and choose which pictures to generate. See the [release notes](RELEASE.md) for compatibility or follow the [Browser Studio guide](BROWSER-STUDIO.md) for a walkthrough.
 
 Orbit is an MIT-licensed web editor for zooming presentations. Arrange frames on a shared canvas, put them in story order, and present by moving the camera from frame to frame. The included **Beyond the Horizon** deck demonstrates the workflow.
 
@@ -16,19 +16,33 @@ Try [Bloom](http://localhost:3000/?demo=bloom) for a six-stop tour with coordina
 
 ## Orbit AI
 
-Choose **AI** in the top bar or **File → Orbit AI**. On a phone, tap the arrow beside the deck name to open **File**. Choose where to generate and review the inputs. Six tasks can run locally. **Image** requires OpenRouter. Orbit never switches to a cloud model automatically. Open [History](#prompt-history) to pause local prompt saving before entering private text.
+Choose **AI** in the top bar or **File → Orbit AI**. On a phone, tap the arrow beside the deck name to open **File**. Each fresh page starts with **OpenRouter**. Open **Change provider** to choose **On this device** or **Custom provider**. Orbit remembers the provider when you reopen AI on the same page. Reloading resets it to OpenRouter. Opening the dialog or switching providers sends no prompt.
+
+Seven tasks can run locally. **Image** and slide illustration requests require OpenRouter. To use ChatGPT manually, open **Change provider** with **OpenRouter** selected and check **Use ChatGPT by copy and paste instead**. Choose **Prepare prompt**, review what to copy into ChatGPT, paste the reply and choose **Review response**. This works without an API connection. On a shared computer, check [History](#prompt-history) before entering private text.
 
 On-device prompts stay in the browser. During remote generation, OpenRouter and its selected provider, or your confirmed custom server, receive task instructions and the relevant inputs described below. Stopping a request may still incur charges. On a shared working deck, only owners and editors can use Orbit AI. Changes you approve sync like other edits.
 
 - **On this device** runs a model in the browser. When both engines are available, choose one under **Local model**. On an Apple Silicon Mac use current Chrome on HTTPS or localhost. Qwen2.5 0.5B uses [WebLLM](https://webllm.mlc.ai/) in a worker. The explicit first download verifies about 297 MB of pinned files from jsDelivr, GitHub and Hugging Face, then caches them separately from the editor. It needs WebGPU with shader-f16, sufficient storage and GPU memory. [Chrome's Prompt API](https://developer.chrome.com/docs/ai/prompt-api) offers Gemini Nano on eligible devices. Hardware, language and browser policy determine availability. The editor’s **Ready offline** status does not guarantee that a model is cached. Test generation offline before relying on it.
-- **OpenRouter** lets you search the public catalog, compare token prices or enter a model ID. GPT-4.1 mini is the default. Choose a text Chat Completions model with a provider that allows private routing. Connect through [OpenRouter OAuth with PKCE](https://openrouter.ai/docs/guides/overview/auth/oauth). In a standalone file, paste the single-use authorization code back into Orbit when prompted. Generation uses your OpenRouter credits. A [linked provider](https://openrouter.ai/docs/guides/overview/auth/byok) may charge separately. A one-hour key with a nonrenewing limit of at most $1 stays in tab memory until disconnect, expiration or page exit. Disconnect removes the local session. Revoke issued keys at [OpenRouter settings](https://openrouter.ai/settings/keys). No Orbit API key is required. Under **OpenRouter**, ChatGPT users can also prepare a prompt, copy it into ChatGPT and paste the response for review. This manual flow does not connect a ChatGPT subscription to Orbit.
-- **Custom provider** sends requests directly to a trusted OpenAI-compatible Chat Completions endpoint. Choose OpenAI, Ollama, LM Studio or Other compatible API. Enter the base URL including the API version (e.g. `https://example.com/v1`), its model ID and any required key. Orbit appends `/chat/completions`. Choose **Use for this tab** to confirm the destination. Only generation sends the request. The server must allow the editor origin through CORS and accept non-streaming JSON responses. For local servers use a loopback address, allow the specific Orbit origin and grant browser local network access if requested. Remote servers require HTTPS. Model features and context limits vary.
-- **Credentials** stay in page memory. This browser can remember the provider mode and save prompt history including model names. Use a short-lived, restricted personal credential only on a trusted installation. Anyone controlling scripts on the page could access it. Use a controlled gateway for shared or production credentials. Clear the custom session with **Forget connection** or reload. OpenRouter spending limits apply only to its built-in connection.
+- **OpenRouter** lets you search the public catalog, compare token prices or enter a model ID. GPT-4.1 mini is the default. Choose a text Chat Completions model with a provider that allows private routing. Connect through [OpenRouter OAuth with PKCE](https://openrouter.ai/docs/guides/overview/auth/oauth). In a standalone file, paste the single-use authorization code back into Orbit when prompted. Generation uses your OpenRouter credits. A [linked provider](https://openrouter.ai/docs/guides/overview/auth/byok) may charge separately. A one-hour key with a nonrenewing limit of at most $1 stays in tab memory until disconnect, expiration or page exit. Disconnect removes the local session. Revoke issued keys at [OpenRouter settings](https://openrouter.ai/settings/keys). No Orbit API key is required.
+- **Custom provider** sends requests directly to a trusted OpenAI-compatible Chat Completions endpoint. Choose OpenAI, OpenRouter, Ollama, LM Studio or Other compatible API. Check the base URL including the API version (e.g. `https://example.com/v1`), its model ID and any required key. For text tasks Orbit appends `/chat/completions`. Choose **Use for this tab** to confirm the destination. Only generation sends the request. The server must allow the editor origin through CORS and accept non-streaming JSON responses. For local servers use a loopback address, allow the specific Orbit origin and grant browser local network access if requested. Remote servers require HTTPS. Model features and context limits vary.
+- **Credentials** stay in page memory. Local prompt history can include provider and model names. Use a short-lived, restricted personal credential only on a trusted installation. Anyone controlling scripts on the page could access it. Use a controlled gateway for shared or production credentials. Clear the custom session with **Forget connection** or reload. Orbit’s temporary key limit applies only to its built-in OpenRouter connection.
 - **Hosting** requires the full static bundle, including `ai-cloud.html` at the same path level as the editor. Allow its OAuth callback query parameters. Exclude these query strings from access logs and analytics. Serve the editor without third-party scripts. A restrictive CSP must allow the model file hosts, blob workers and WebAssembly for Qwen, and connections to openrouter.ai for cloud generation. Allow specific trusted custom providers in connect-src as needed. Neither model files nor cloud credentials are bundled into an Orbit export. Applied content follows ordinary deck sharing rules.
+
+### OpenRouter sign-in
+
+The standalone HTML file can edit offline. **OpenRouter requires internet access.** In **AI → OpenRouter**, choose a model, click **Connect OpenRouter**, follow the link and approve a one-hour key with a positive, nonrenewing limit of at most $1. Paste the fresh authorization code into the same tab where you started. Signing in sends no presentation content.
+
+**Wrong account?** Choose **Switch account** at the bottom of the Orbit AI dialog. This clears the temporary key from this tab. Open the dashboard link, then use the [OpenRouter account menu](https://learn.openrouter.ai/courses/what-is-openrouter/create-an-account) to choose the funded account or organization. For a different login, sign out on OpenRouter and sign back in there. Return to Orbit, choose **Reconnect OpenRouter** and authorize a fresh key. Check your prompt and model before generating. Reconnecting never resends a request.
+
+**Disconnect** clears Orbit’s temporary key and leaves the OpenRouter website signed in. To invalidate a key on the server, revoke it in [OpenRouter settings](https://openrouter.ai/settings/keys). For a personal API key entered through **Custom provider**, use **Forget connection**.
+
+If you see **402** while connecting, read the failed step. **Code exchange** means Orbit could not obtain a key. **Key verification** means Orbit could not verify the issued key. Check that the selected OpenRouter account and workspace are the ones you funded. The key allowance shown in Orbit is a snapshot from the last check, separate from your [OpenRouter account balance](https://openrouter.ai/docs/api_reference/limits). Remove unused keys in [OpenRouter settings](https://openrouter.ai/settings/keys). Start again with a fresh code.
+
+To skip the code exchange, choose **Use existing API key** or **Change provider → Custom provider → OpenRouter**. This preset keeps private routing and uses `https://openrouter.ai/api/v1`. Enter a restricted key in **API key**, check the model, then choose **Use for this tab**. Orbit sends nothing until you generate. The key’s own spending and expiry settings apply. Orbit’s temporary $1 limit does not cover this option. Use **Forget connection** to clear the key.
 
 ### Create slides
 
-Give **AI → Create slides** a topic, audience and takeaway. Choose 3, 5 or 8 slides. For a chart or metric, paste 2–10 label and number pairs under **Add chart data**. Separate columns with commas or tabs. Orbit uses your values.
+Give **AI → Create slides** a topic, audience and takeaway. Choose 3, 5 or 8 slides. For a chart or metric, paste 2–10 label and number pairs under **Add chart data**. Separate columns with commas or tabs. For remote drafts, the model receives those values. To keep chart cells local during generation, use [Visual](#visual).
 
 | Presentation style | What the draft looks like |
 |---|---|
@@ -36,21 +50,43 @@ Give **AI → Create slides** a topic, audience and takeaway. Choose 3, 5 or 8 s
 | **Zoom map** | A Prezi-style overview links to chapters. The camera moves smoothly within topics and pulls back between them. |
 | **Classic slides** | A sequence like PowerPoint or Keynote starts on the first slide. Frames sit in one row with cuts by default and no added overview. |
 
-Local models draft an outline. Qwen can also suggest built-in artwork. Compatible remote models can propose layouts, themes, key points, speaker cues and motion. Click a title to preview its slide. Edit the outline or switch styles to update the draft without another request. **Animation** controls entrances on each slide. **Preview animation** plays them. Set **Motion → None** to remove entrances and use cuts throughout. Check the destination, then choose **Preview slides** to inspect chapters. Apply or go **Back to design**.
+Local models draft an outline. Qwen can also suggest built-in artwork. Compatible remote models can propose layouts, themes, key points, speaker cues and motion in the same request. Orbit fills in missing timing based on the layout and chapter.
+
+With OpenRouter, choose **Slide images** before drafting. Orbit favors the opening and changes of topic for illustrations.
+
+- **Review suggestions** is the default. Drafting makes no image requests. Open **Choose slides & edit prompts** to check the selected slides, edit prompts and compare [image model prices](#image). Choose **Generate** to send the checked prompts, or skip generation.
+- **Generate automatically** authorizes paid requests before you see the suggested prompts. Check the estimate on the draft button. For this draft only, Orbit can request up to 1 picture for 3 slides, 2 for 5 slides or 3 for 8 slides. Adding chart data disables this option.
+- **Built-in artwork only** skips picture suggestions and uses editable Orbit graphics.
+
+Click a title to preview a slide. Edit the outline or switch styles without another request. Under **Animation**, open the timing summary to adjust **Reveal**, entrance duration and camera travel. Try **On each click** for a process or chart. **Preview animation** shows the first group, then **Next build** advances one step or data row at a time, keeping labels with their graphics. Set **Motion → None** to remove entrances and use cuts throughout.
+
+Choose **Play draft** to see camera moves and reveals across the whole draft. **Stop preview** returns to editing. Check the destination, then choose **Preview slides** to inspect chapters. Apply or go **Back to design**.
+
+### Visual
+
+Choose **AI → Visual** to create editable artwork from a brief of up to 2,000 characters. For a sequence, choose **Flowchart**. For a central idea with branches, choose **Concept map**. Describe 2–6 steps or related topics. **Auto** chooses between those two layouts.
+
+For a **Bar chart**, **Line chart** or **Table**, select **Chart or table**. Paste 2–10 rows under **Chart data**, each with one label and 1–3 numbers separated by commas or tabs. Describe the comparison or trend in the brief. Only the brief, visual type and language go to the model with the task instructions. Orbit fills in the chart cells locally. Keep private values out of the brief.
+
+Choose **Create visual**. In the preview, adjust **Layout**, **Accent color**, the title and the labels or data without generating again. **Insert visual** adds a **New frame in this story** by default. Choose **Current frame or canvas** to use an unlocked frame or the free canvas. Use **Ungroup** to edit individual diagram parts. Keep charts and tables grouped and use **Edit chart** or **Edit table**. One Undo removes the insertion.
 
 ### Image
 
-Select an unlocked frame or use the canvas in Map. Choose **AI → Image**, describe the picture and choose **Generate image**. Review it, enter an **Image description** and choose **Insert image**. Orbit embeds a JPEG you can move, crop or replace. Undo removes the insertion.
+Choose **AI → Image**, pick an **Image model**, describe the picture and choose **Generate image**. Review it and enter an **Image description**. Under **Insert into**, Orbit selects **Current frame or canvas** when available. Choose **New frame in this story** for a separate slide. Orbit defaults to that option if you select a locked frame or a story stop such as a wide shot. Choose **Insert image** to embed a JPEG you can move, crop or replace. Undo removes the insertion.
 
-During an OpenRouter draft, **Generate image** is also available on Hero, Section, Editorial and Closing layouts. Enter a separate image prompt or choose **Use slide title** to fill it in. Check that text before generating. You can **Restore built-in artwork** during review.
+During an OpenRouter draft, Hero, Section, Editorial and Closing layouts accept generated pictures. To work on one slide, open **Generate image**, edit the prompt or choose **Use slide title**, then generate. Check each **Image description** against the picture or choose **Restore built-in artwork**.
 
-Each generation or retry requests one square picture from **Gemini 2.5 Flash Image** via OpenRouter and can use additional credits. Only the image prompt and fixed drawing instructions go to the image model. Drafting slides never starts image generation. Use the built-in OpenRouter connection or choose **Custom provider → Other compatible API**. For the latter, enter exactly `https://openrouter.ai/api/v1`, a text model ID and an OpenRouter key. The image model stays fixed. The built-in one-hour credit cap does not cover custom keys. Manual ChatGPT mode cannot generate pictures in Orbit.
+Choose **MAI Image 2.7 Flash** (default, about $0.01 per picture) or **Gemini 3.1 Flash Lite Image** (about $0.034). Estimates assume short prompts. Actual charges can vary. Each square picture uses one request to OpenRouter’s `/images` endpoint. The model receives the image prompt, which can include a slide title, and fixed drawing instructions. Orbit sends requests one at a time. If you stop or a request fails, completed pictures stay in the draft. You can retry the remaining selections or keep the built-in artwork.
+
+Use the built-in OpenRouter connection or choose **Change provider → Custom provider → OpenRouter** and enter a text model ID and an OpenRouter key. The image picker works independently of the text model. The built-in one-hour credit cap does not cover custom keys. Manual ChatGPT mode cannot generate pictures in Orbit.
 
 ### Animate
 
-Choose **AI → Animate** and check 1–12 unlocked full-frame stops on the active route. Describe the movement and choose **Plan animation**. The model receives your direction, the checked frame titles and object counts. Adjust each entrance and camera. **Preview** plays the entrances. Uncheck stops you want to keep unchanged.
-
-**Apply animation** replaces effects, starting visibility and camera moves on checked stops. Orbit groups the new entrances into one click. The effects remain editable. Use **Present** to see camera travel and the Inspector to adjust individual effects. One Undo restores the previous settings.
+1. In **AI → Animate**, check 1–12 stops on the active story path. Choose frames, close-ups, regions, wide shots or canvas views. Describe the movement and choose **Plan animation**. The model receives your direction, the selected stops’ positions and types, frame titles for full-frame stops, object counts and a description of relative camera travel.
+2. Use **Preview** for one stop or **Play selected** for all checked stops. Each camera move starts at the preceding stop in the story, even if it is unchecked. The first move starts at the overview. **Replay** lets you check the camera and entrances together.
+3. Adjust travel time, bend and easing. **Smooth** also lets you set the zoom-out percentage. For object motion, change the entrance duration, order and timing. **Trace path** lets you choose the entry direction and distance. A wipe takes its place when space is too tight.
+4. Choose **Keep** separately for the camera or entrance to preserve that setting. Under **Edit objects**, uncheck groups to keep their existing effects and starting visibility. **Remove** clears both for the included groups. Uncheck a whole stop to leave it untouched.
+5. Choose **Apply animation**. Orbit applies the reviewed camera moves. Unless you choose **Keep** for the entrance, it replaces the included groups’ effects and starting visibility. Edit the result in the Inspector or use Undo once to restore the previous settings.
 
 ### Revise deck
 
@@ -64,7 +100,7 @@ Choose **AI → Animate** and check 1–12 unlocked full-frame stops on the acti
 
 Open **AI → History** to search by text or model, filter by task and pin up to 10 favorites. **Reuse** opens the prompt for editing without sending it or switching providers. Check the current model and selection. Reusing a draft restores its presentation style. Add chart data again. Reusing a revision resets the scope to the whole deck and unchecks speaker notes.
 
-Orbit saves prompts by default. Anyone using this browser profile on this site can see up to 40 prompts across decks, along with settings such as the provider and model name. Orbit can save text you type or paste before a request succeeds. A revision with no typed instructions saves its action, target language and model settings. Standalone image prompts and animation directions can be saved. Image prompts entered inside a slide draft stay out of history. Orbit excludes selected deck text, chart cells, model responses and connection credentials from history. Keep secrets out of prompts.
+Orbit saves prompts by default. Anyone using this browser profile on this site can see up to 40 prompts across decks, along with settings such as the provider and model name. Orbit can save text you type or paste before a request succeeds. A revision with no typed instructions saves its action, target language and model settings. Standalone image prompts, Visual briefs and animation directions can be saved. Image prompts entered inside a slide draft stay out of history. Orbit excludes selected deck text, chart cells, model responses and connection credentials from history. Keep secrets out of prompts.
 
 Choose **Pause saving** before entering sensitive material. Delete an entry or choose **Clear all** to remove all entries, including pins. This affects local history only. Deck files and shared projects omit prompt history. If browser storage is unavailable, changes may last only until reload.
 
@@ -214,13 +250,17 @@ With the server running, use the Chromium smoke suite. The suite requires Python
 ```sh
 node --test tests/ai_*.mjs
 python3 tests/ai_cloud.py
-for scenario in ai_editor ai_editor_cloud ai_providers ai_ask ai_rich ai_create ai_animate ai_history ai_revise ai_revision_stress project_files
+for scenario in ai_editor ai_editor_cloud ai_providers ai_ask ai_rich ai_create ai_smart_draft ai_visual ai_animate ai_history ai_revise ai_revision_stress project_files
 do
   python3 "tests/$scenario.py" http://localhost:3000/ || exit 1
 done
+python3 portable.py Orbit.html
+python3 tests/ai_portable_smart.py Orbit.html
 ```
 
-For a live local check, generate a sample, wait for the offline indicator, disconnect from the network and reload. Try the six local tasks, including animation planning and a revision on selected frames. The image test uses a simulated OpenRouter reply. Check prompt reuse and paused history. Verify approval, export, reopening and undo. To opt in to a single paid synthetic request, set `OPENROUTER_API_KEY_ORBITTESTING` in the environment and run `node tests/ai_cloud_smoke.mjs --live` with an authorized account.
+For a live local check, generate a sample, wait for the offline indicator, disconnect from the network and reload. Choose **Change provider → On this device** and try the seven local tasks, including Visual, animation planning and a revision on selected frames. The image test uses a simulated OpenRouter reply. Check prompt reuse and paused history. Verify approval, export, reopening and undo. To opt in to a single paid synthetic request, set `OPENROUTER_API_KEY_ORBITTESTING` in the environment and run `node tests/ai_cloud_smoke.mjs --live` with an authorized account.
+
+**Optional paid OpenRouter test.** Build a fresh standalone editor with `python3 portable.py Orbit.html`. Set `OPENROUTER_API_KEY` to a restricted key in your environment and run `python3 tests/ai_studio_live.py Orbit.html --live`. The default run requests a flowchart, an animation plan and an image using a sample deck. Each request can cost credits, including a separate charge for the image. Add `--cases process` to request only the flowchart or `--cases illustrated` to test a three-slide draft and its cover picture in two requests.
 
 The broader editor and sharing checks follow.
 

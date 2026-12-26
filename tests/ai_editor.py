@@ -50,6 +50,9 @@ def open_ai(page, task):
     else:
         page.click('#file-toggle')
         page.click('#menu-ai')
+    if not page.locator('input[name=ai-mode][value=device]').is_checked():
+        page.click('#ai-providers > summary')
+        page.click('label:has(input[name=ai-mode][value=device])')
     choice = page.locator(f'input[name=ai-task][value={task}]')
     if not choice.is_checked():
         page.locator(f'label:has(input[name=ai-task][value={task}])').click()
@@ -58,6 +61,9 @@ def open_ai(page, task):
 
 
 def load(page, data):
+    # A programmatic file upload bypasses inert while the library starts.
+    # Wait until startup has finished opening the current deck.
+    expect(page.locator('#deck-name')).to_be_enabled()
     page.set_input_files('#import-file', dict(name='source.orbit.json', mimeType='application/json',
                                               buffer=json.dumps(data).encode()))
     expect(page.locator('#deck-name')).to_have_value(data['title'])

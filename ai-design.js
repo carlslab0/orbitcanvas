@@ -1,7 +1,7 @@
 import { newFrame, newItem, newStop } from './model.js';
 import { chartItems } from './charts.js';
 import { illustration } from './ai-design-art.js';
-import { animateStop } from './ai-animation.js';
+import { animateDraft, animateStop } from './ai-animation.js';
 
 const palettes = {
   Studio: {
@@ -164,6 +164,9 @@ function compose(slide, index, count, theme, chapter) {
         text:single(image.text) || title});
       if (photo.src) {
         frame.items.push(photo);
+        // Keep Focus on the picture even when a wide crop puts its top
+        // below the body copy. Explicit reverse/across orders still apply.
+        builds.push([photo],...reveal.map(item=>[item]));
         return;
       }
     }
@@ -186,8 +189,9 @@ function compose(slide, index, count, theme, chapter) {
     heading(6,116,88,style);
     const number = String(value);
     if (combined) body(combined,646,298,472,245,32,muted);
-    text(number,72,255,515,204,154,accent,780);
-    text(single(label),76,473,508,94,34,ink,620);
+    const amount = text(number,72,255,515,204,154,accent,780);
+    const unit = text(single(label),76,473,508,94,34,ink,620);
+    builds.push([amount,unit],...reveal.map(item=>[item]));
     add('line',601,290,2,248,accent,{opacity:50});
   } else if (stages.includes(layout)) {
     const style = titleSize(88,118,60);
@@ -228,7 +232,8 @@ function compose(slide, index, count, theme, chapter) {
     heading(6,113,88,style);
     const top = 172+style.height;
     body(combined,205,top,885,395-style.height,62,ink,400,'left','Georgia');
-    text('“',62,top-32,135,222,162,pop,400,'left','Georgia');
+    const mark = text('“',62,top-32,135,222,162,pop,400,'left','Georgia');
+    builds.push([mark,...reveal]);
   } else if (layout === 'closing' && combined.length <= 175 && title.length <= 75) {
     const style = titleSize(84,150,76);
     heading(8,301,84,style,'center');
@@ -260,7 +265,7 @@ function compose(slide, index, count, theme, chapter) {
   return {frame,reveal,builds,content};
 }
 
-export function designSlides(slides, {theme='Studio',motion,reducedMotion} = {}) {
+export function designSlides(slides, {theme='Studio',motion,reducedMotion,presentationStyle} = {}) {
   if (!Array.isArray(slides) || !slides.length || slides.length > 100)
     throw Error('Use 1 to 100 slides for a presentation.');
   let chapter = '';
@@ -268,11 +273,16 @@ export function designSlides(slides, {theme='Studio',motion,reducedMotion} = {})
     const slide = prepare(source,index,slides.length);
     const label = single(slide.chapter);
     if (label) chapter = label;
-    const {frame,reveal,builds,content} = compose(slide,index,slides.length,theme,chapter);
-    const transition = slide.transition || (motion === 'Cinematic' && ['section','closing'].includes(slide.layout) ? 'wide' : 'smooth');
+    const composition = compose(slide,index,slides.length,theme,chapter);
+    const {frame} = composition;
     const notes = typeof slide.notes === 'string' ? slide.notes : [slide.detail,...slide.points].filter(Boolean).join('\n');
     const visit = newStop({type:'frame',frameId:frame.id},{automatic:true,notes});
-    const stop = animateStop(frame,visit,slide.animation,{motion,reducedMotion,transition,index},{reveal,builds,content});
+    if (presentationStyle || slide.motionPlan) {
+      const options = {index,motion,presentationStyle,reducedMotion};
+      return {frame,chapter:label || undefined,...animateDraft(visit,slide,composition,options)};
+    }
+    const transition = slide.transition || (motion === 'Cinematic' && ['section','closing'].includes(slide.layout) ? 'wide' : 'smooth');
+    const stop = animateStop(frame,visit,slide.animation,{motion,reducedMotion,transition,index},composition);
     return {frame,stop,chapter:label || undefined};
   });
 }

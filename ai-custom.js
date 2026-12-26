@@ -1,5 +1,7 @@
 // One explicit request to the API base approved in the editor. Credentials
 // never enter URLs, status messages, persistent storage or provider errors.
+import { customRouterChat, routerBase } from './ai-cloud.js';
+
 const badAddress = 'Enter an HTTPS API base URL or a loopback HTTP address, such as http://localhost:11434/v1.';
 const badKey = 'Check the API key. Enter only the token, without a Bearer prefix.';
 const networkError = 'Could not reach the model server. Check the URL, browser permissions and CORS for this editor’s origin.';
@@ -30,6 +32,7 @@ export function validateCustom({ baseURL, model, key = '' } = {}) {
   if (typeof key !== 'string' || /[\p{Cc}\p{Cf}]/u.test(key) || !/^[!-~]{0,4096}$/.test(key.trim())) throw Error(badKey);
   const token = key.trim();
   if (host === 'api.openai.com' && !token) throw Error('OpenAI requires an API key.');
+  if (normalized === routerBase && !token) throw Error('OpenRouter requires an API key.');
   if (token.length >= 8 && (raw.includes(token) || model.includes(token))) throw Error('Enter the API key only in the key field.');
   return { baseURL: normalized, model: model.trim(), key: token };
 }
@@ -65,6 +68,7 @@ export async function customGenerate(prompt, { signal, onStatus, ...options } = 
   if (globalThis.isSecureContext === false) throw Error('Open Orbit over HTTPS or localhost to use a model server.');
   if (typeof prompt !== 'string' || !prompt.trim()) throw Error('Enter a prompt first.');
   const { baseURL, model, key } = validateCustom(options);
+  if (options.routerPreset) return customRouterChat(prompt, { signal, onStatus, baseURL, model, key });
   const openai = new URL(baseURL).hostname === 'api.openai.com';
   const headers = { 'Content-Type': 'application/json' };
   if (key) headers.Authorization = 'Bearer ' + key;

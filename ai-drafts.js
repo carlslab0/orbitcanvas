@@ -167,17 +167,33 @@ function outline(rows) {
   return clean(lines.join('\n'));
 }
 
-export function readDraft(response, { task, text }) {
+function decodeReply(response) {
   if (typeof response !== 'string' || !response.trim()) throw Error('The model returned no text. Try again.');
   if (response.length > 12000) throw Error('The response is too long. Try a shorter request.');
-  const reply = clean(response.replace(/^\s*<think>[\s\S]*?<\/think>/i, ''))
-    .replace(/^```\w*\s*\n([\s\S]*?)\n?\s*```$/, '$1').trim();
-  const structured = /^\{|^\[\s*[{\]"]/.test(reply);
-  let data;
-  if (structured) {
-    try { data = JSON.parse(reply); } catch { throw Error(invalid); }
+  // Strip invisible padding around a reply, but preserve characters inside
+  // JSON strings for field-specific checks such as the image prompt filter.
+  const trim = value => value.replace(/^[\s\p{Cc}\p{Cf}]+|[\s\p{Cc}\p{Cf}]+$/gu,'');
+  const body = trim(response.replace(/^\s*<think>[\s\S]*?<\/think>/i, ''))
+    .replace(/^```\w*\s*[\r\n\u2028\u2029]([\s\S]*?)\s*```$/, '$1');
+  const reply = clean(body);
+  if (/^\{|^\[\s*[{\]"]/.test(reply)) {
+    try { return {data:JSON.parse(trim(body))}; } catch { throw Error(invalid); }
   }
-  if (task === 'rewrite') return rewrite(structured ? clean(data?.text ?? data?.rewrite) : reply, text);
-  if (task === 'draft') return outline(structured ? parseSlides(data) : parseLines(reply));
+  return {reply};
+}
+
+// Keep the outline and optional storyboard metadata tied to the same parse.
+// The storyboard still validates each proposed field before using it.
+export function readSlideDraft(response) {
+  const {reply,data} = decodeReply(response);
+  return {outline:outline(data ? parseSlides(data) : parseLines(reply)), data};
+}
+
+export function readDraft(response, { task, text }) {
+  if (task === 'draft') return readSlideDraft(response).outline;
+  if (task === 'rewrite') {
+    const {reply,data} = decodeReply(response);
+    return rewrite(data ? clean(data.text ?? data.rewrite) : reply, text);
+  }
   throw Error('Choose a draft or rewrite.');
 }

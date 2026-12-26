@@ -18,6 +18,11 @@ Check moisture | Water when the surface dries."""
 
 
 def select(page, field, option):
+    if field == 'mode':
+        if page.locator(f'input[name=ai-mode][value={option}]').is_checked():
+            return
+        if page.locator('#ai-providers:not([open])').count():
+            page.click('#ai-providers > summary')
     page.click(f'#orbit-ai label:has(input[name=ai-{field}][value={option}])')
 
 
@@ -47,7 +52,9 @@ def exercise(browser, url):
     expect(page.locator('#toast')).to_have_text('Presentation imported')
     original = save(page)
     page.click('#open-ai')
-    expect(page.locator('#ai-cloud')).to_be_hidden()
+    expect(page.locator('#ai-cloud')).to_be_visible()
+    expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter')
+    expect(page.locator('#ai-providers .ai-options')).to_be_hidden()
     select(page, 'mode', 'cloud')
     select(page, 'task', 'draft')
     expect(page.locator('#ai-billing')).to_contain_text('$1')
@@ -132,6 +139,8 @@ def exercise(browser, url):
     page.click('#file-toggle')
     page.click('#menu-ai')
     expect(page.locator('#ai-text')).to_have_value('Reveal 0')
+    if page.locator('#ai-providers:not([open])').count():
+        page.click('#ai-providers > summary')
     page.check('#ai-manual')
     expect(page.locator('#ai-next')).to_have_text('Prepare prompt')
     page.click('#ai-next')

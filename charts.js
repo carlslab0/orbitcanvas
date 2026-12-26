@@ -104,7 +104,7 @@ export function parseChartTable(source, options = {}) {
   const [label, ...head] = table[0];
   const count = head.length;
   if (count < 1 || count > 3) throw new Error('Use one label column and up to 3 value columns.');
-  const known = /^(label|name|category|day|month|year|period|week|quarter|date|product|region)?$/i.test(label);
+  const known = /^(label|name|category|day|month|year|period|week|quarter|date|time|hour|minute|time of day|product|region)?$/i.test(label);
   const named = head.every(value => /^[\p{L}_]/u.test(value));
   const heading = options.header ?? ((named && (count > 1 || known || /^(value|number|amount|total|count|quantity|sales|visitors)$/i.test(head[0]))) ||
     (count > 1 && known && head.every(value => /^\d{4}$/.test(value))));

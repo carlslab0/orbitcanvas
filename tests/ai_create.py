@@ -14,6 +14,8 @@ from publish import SECRET, fixture
 
 IMAGE_REQUEST = 'A terracotta pot with a sprig of basil'
 DRAFT_REQUEST = 'A small herb garden on a windowsill'
+DEFAULT_IMAGE = 'microsoft/mai-image-2.7-flash'
+OTHER_IMAGE = 'google/gemini-3.1-flash-lite-image'
 ALT = 'A green leaf on a cream background'
 PLAN = dict(theme='Botanical', arrangement='timeline', slides=[
     dict(chapter='Plant', title='Find sunlight', detail='Choose a sunny window.', layout='hero',
@@ -25,31 +27,26 @@ PLAN = dict(theme='Botanical', arrangement='timeline', slides=[
 
 def mock_images(context, mock):
     mock.images = []
-    mock.image_url = 'https://invalid.test/rejected.png'
+    mock.image = dict(url='https://invalid.test/rejected.png')
 
     def intercept(route):
         req = route.request
-        if req.method != 'POST' or 'image' not in req.post_data_json.get('modalities', []):
-            return route.fallback()  # The shared mock handles text completions and CORS.
+        if req.method != 'POST':
+            return route.fallback()  # The shared mock handles CORS.
         if ('referer' in req.headers or 'cookie' in req.headers or req.headers.get('authorization') != 'Bearer ' + KEY):
             mock.errors.append('Unexpected image request metadata')
             return route.abort()
-        mock.requests.append('/api/v1/chat/completions')
+        mock.requests.append('/api/v1/images')
         mock.images.append(req.post_data_json)
-        image = dict(type='image_url', image_url=dict(url=mock.image_url))
-        route.fulfill(headers={'Access-Control-Allow-Origin': '*'},
-                      json={'choices': [dict(finish_reason='stop', message=dict(content=None, images=[image]))]})
+        route.fulfill(headers={'Access-Control-Allow-Origin': '*'}, json={'data': [mock.image]})
 
-    context.route('https://openrouter.ai/api/v1/chat/completions', intercept)
+    context.route('https://openrouter.ai/api/v1/images', intercept)
 
 
-def verify_image_request(body, expected):
-    assert body['model'] == 'google/gemini-2.5-flash-image'
-    assert body['provider'] == dict(data_collection='deny', allow_fallbacks=False)
-    assert body['plugins'] == [dict(id='web', enabled=False)]
-    assert body['image_config']['aspect_ratio'] == '1:1'
-    message, = body['messages']
-    assert message['role'] == 'user' and message['content'].endswith(expected)
+def verify_image_request(body, expected, model):
+    assert body == dict(model=model, prompt=body['prompt'], n=1, aspect_ratio='1:1', response_format='b64_json',
+                        provider=dict(data_collection='deny', allow_fallbacks=False))
+    assert body['prompt'].endswith(expected)
     for private in (SECRET, 'Discover', 'Reveal 0', TOPIC, 'Find sunlight', 'faces south', KEY):
         assert private not in json.dumps(body)
 
@@ -57,16 +54,21 @@ def verify_image_request(body, expected):
 def insert_image(page, mock, original):
     page.locator('#world .frame-title').first.click()
     page.click('#open-ai')
+    select(page, 'mode', 'device')
     select(page, 'task', 'image')
     page.fill('#ai-text', IMAGE_REQUEST)
     expect(page.locator('#ai-next')).to_have_text('Use OpenRouter')
     page.click('#ai-next')
     expect(page.locator('input[name=ai-mode][value=cloud]')).to_be_checked()
+    if page.locator('#ai-providers:not([open])').count():
+        page.click('#ai-providers > summary')
     page.check('#ai-manual')
     expect(page.locator('#ai-next')).to_have_text('Use OpenRouter')
     page.click('#ai-next')
     expect(page.locator('#ai-manual')).not_to_be_checked()
     expect(page.locator('#ai-next')).to_have_text('Connect OpenRouter')
+    expect(page.locator('#ai-image-model')).to_have_value(DEFAULT_IMAGE)
+    expect(page.locator('#ai-image-model option')).to_have_count(2)
     assert not mock.requests and not mock.auth
     connect(page)
     assert not mock.images and not mock.prompts
@@ -75,16 +77,19 @@ def insert_image(page, mock, original):
     expect(page.locator('#ai-image-review')).to_be_hidden()
     expect(page.locator('#ai-text')).to_have_value(IMAGE_REQUEST)
     assert len(mock.images) == 1
+    verify_image_request(mock.images[0], IMAGE_REQUEST, DEFAULT_IMAGE)
 
     # Generate a valid raster fixture entirely in the browser. The app must decode it locally.
-    mock.image_url = page.evaluate("""() => {
+    mock.image = page.evaluate("""() => {
         const c = document.createElement('canvas');
         c.width = c.height = 96;
         const g = c.getContext('2d');
         g.fillStyle = '#fff8dd'; g.fillRect(0,0,96,96);
         g.fillStyle = '#137750'; g.beginPath(); g.ellipse(48,48,18,34,.6,0,2*Math.PI); g.fill();
-        return c.toDataURL('image/png');
+        return {media_type:'image/png', b64_json:c.toDataURL('image/png').split(',')[1]};
     }""")
+    page.select_option('#ai-image-model', OTHER_IMAGE)
+    assert len(mock.images) == 1
     page.click('#ai-next')
     preview = page.locator('#ai-image-review img')
     expect(preview).to_be_visible()
@@ -92,6 +97,7 @@ def insert_image(page, mock, original):
     assert source.startswith('data:image/jpeg;base64,')
     assert preview.evaluate('async img => { await img.decode(); return img.naturalWidth; }') == 96
     expect(page.locator('#world .item-image')).to_have_count(0)
+    expect(page.locator('#ai-image-destination')).to_have_value('current')
     page.fill('#ai-alt', ALT)
     page.click('#ai-next')
     expect(page.locator('#orbit-ai')).to_have_count(0)
@@ -102,15 +108,65 @@ def insert_image(page, mock, original):
     page.click('#undo')
     assert save(page) == original
     assert len(mock.images) == 2
-    for body in mock.images:
-        verify_image_request(body, IMAGE_REQUEST)
+    verify_image_request(mock.images[-1], IMAGE_REQUEST, OTHER_IMAGE)
     print('PASS Remote URL rejected, inline image reviewed, described, embedded on the selected frame and undone')
+
+
+def image_frame(page, mock):
+    data = fixture()
+    data['title'] = 'Image destination'
+    data['story'].insert(1, dict(type='stop', id='close-up',
+                                 target=dict(type='object', frameId='frame-0', itemId='box-0')))
+    load(page, data)
+    original = save(page)
+    for camera in (False, True):
+        page.locator('#world .frame-title').first.click()
+        if camera:
+            page.click('#view-slides')
+            page.click('#slide-next')
+            expect(page.locator('#slide-preview')).to_contain_text('Camera preview · Object')
+        page.click('#open-ai')
+        select(page, 'task', 'image')
+        page.fill('#ai-text', IMAGE_REQUEST)
+        before = len(mock.images)
+        page.click('#ai-next')
+        preview = page.locator('#ai-image-review img')
+        expect(preview).to_be_visible()
+        source = preview.get_attribute('src')
+        verify_image_request(mock.images[-1], IMAGE_REQUEST, DEFAULT_IMAGE)
+        destination = page.locator('#ai-image-destination')
+        if camera:
+            expect(destination.locator('option[value=current]')).to_be_disabled()
+            expect(destination).to_have_value('new')
+        else:
+            expect(destination).to_have_value('current')
+            destination.select_option('new')
+        page.fill('#ai-alt', ALT)
+        expect(page.locator('#world .item-image')).to_have_count(0)
+        expect(page.locator('#ai-next')).to_be_enabled()
+        page.click('#ai-next')
+        expect(page.locator('#orbit-ai')).to_have_count(0)
+        assert len(mock.images) == before + 1
+        approved = save(page)
+        frame = approved['frames'].pop()
+        stop = approved['story'].pop()
+        assert approved == original
+        assert stop['target'] == dict(type='frame', frameId=frame['id'])
+        image, = [item for item in frame['items'] if item['type'] == 'image']
+        assert image['src'] == source and image['text'] == ALT
+        assert 0 < image['w'] == image['h']
+        assert 0 <= image['x'] <= frame['w'] - image['w'] and 0 <= image['y'] <= frame['h'] - image['h']
+        page.click('#undo')
+        assert save(page) == original
+    print('PASS New image frame by choice or from a camera preview, approved source and description, one Undo')
 
 
 def illustrate(page, mock):
     page.click('#ai-illustrate summary')
     expect(page.locator('#ai-image-info')).to_contain_text('credits')
-    expect(page.locator('#ai-image-generate')).to_be_disabled()
+    assert 'Find sunlight' in page.input_value('#ai-image-prompt')
+    expect(page.locator('#ai-image-generate')).to_be_enabled()
+    page.select_option('#ai-illustration-model', OTHER_IMAGE)
     page.click('#ai-image-topic')
     expect(page.locator('#ai-image-prompt')).to_have_value('Find sunlight')
     page.fill('#ai-image-prompt', DRAFT_REQUEST)
@@ -118,12 +174,13 @@ def illustrate(page, mock):
     page.click('#ai-image-generate')
     preview = page.locator('#ai-preview .item-image img')
     expect(preview).to_be_visible()
-    verify_image_request(mock.images[-1], DRAFT_REQUEST)
+    verify_image_request(mock.images[-1], DRAFT_REQUEST, OTHER_IMAGE)
     page.fill('#ai-image-alt', ALT)
     source = preview.get_attribute('src')
     page.click('#ai-forward')
     expect(preview).to_have_count(0)
-    expect(page.locator('#ai-image-prompt')).to_have_value('')
+    assert 'Prepare soil' in page.input_value('#ai-image-prompt')
+    assert DRAFT_REQUEST not in page.input_value('#ai-image-prompt')
     page.click('#ai-prev')
     expect(preview).to_have_attribute('src', source)
     expect(page.locator('#ai-image-alt')).to_have_value(ALT)
@@ -212,11 +269,14 @@ def exercise(browser, url):
         insert_image(page, mock, save(page))
         create_deck(page, mock, 'slides')
         create_deck(page, mock, 'zoom')
-        assert len(mock.auth) == 1 and len(mock.images) == 3 and len(mock.prompts) == 2
-        assert mock.requests == ['/api/v1/auth/keys', '/api/v1/key'] + 5 * [
-            '/api/v1/key', '/api/v1/chat/completions']
+        image_frame(page, mock)
+        assert len(mock.auth) == 1 and len(mock.images) == 5 and len(mock.prompts) == 2
+        expected = ['/api/v1/auth/keys', '/api/v1/key']
+        for path in ('images', 'images', 'chat/completions', 'images', 'chat/completions', 'images', 'images'):
+            expected += ['/api/v1/key', '/api/v1/' + path]
+        assert mock.requests == expected
     assert not mock.errors, mock.errors
-    print('PASS Only the expected simulated sign-in, credit checks and five explicit requests')
+    print('PASS Only the expected simulated sign-in, credit checks and seven explicit requests')
 
 
 if __name__ == '__main__':

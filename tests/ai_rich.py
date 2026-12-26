@@ -69,8 +69,18 @@ def verify(approved, original):
     assert first['children'][0]['notes'] == RESULT['slides'][0]['notes']
     step = first['children'][1]
     assert step['notes'] == NOTE and step['transition']['travel'] == 'wide'
-    assert len(step['effects']) == 3 and all(effect.get('motion') == 'rise' for effect in step['effects'])
-    assert {e['itemId'] for e in step['effects']} == {i['id'] for i in process['items'] if i['text'] in POINTS}
+    effects = {e['itemId']: e for e in step['effects']}
+    parts = {item['text']: effects[item['id']] for item in process['items'] if item['id'] in effects}
+    delays = [parts[name]['delay'] for name in POINTS]
+    assert 0 == delays[0] < delays[1] < delays[2]
+    labels = [item for item in process['items'] if item['type'] == 'text' and item['text'].isdigit()]
+    assert [item['text'] for item in labels] == ['01', '02', '03']
+    assert [effects.get(item['id'], {}).get('delay') for item in labels] == delays, list(parts)
+    assert all(parts[name]['motion'] == 'rise' for name in POINTS)
+    arrows = [effects[item['id']] for item in process['items'] if item['type'] == 'arrow']
+    assert [arrow['delay'] for arrow in arrows] == delays[1:]
+    assert all(arrow['motion'] == 'wipe' for arrow in arrows)
+    assert all(item['id'] not in effects for item in process['items'][-4:])
 
 
 def exercise(browser, url):
@@ -90,12 +100,18 @@ def exercise(browser, url):
     context.route('**/*', local_only)
     page = context.new_page()
     page.goto(url)
+    # File uploads bypass the inert page while the library is loading. Wait
+    # for startup to finish so its four-frame sample cannot replace our deck.
+    expect(page.locator('#deck-name')).to_be_enabled()
     page.set_input_files('#import-file', dict(name='private.orbit.json', mimeType='application/json',
                                               buffer=json.dumps(fixture()).encode()))
     expect(page.locator('#toast')).to_have_text('Presentation imported')
+    expect(page.locator('#deck-name')).to_have_value('Export options')
     original = save(page)
     page.click('#open-ai')
-    page.click('#orbit-ai label:has(input[name=ai-mode][value=cloud])')
+    expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter')
+    if page.locator('#ai-providers:not([open])').count():
+        page.click('#ai-providers > summary')
     page.check('#ai-manual')
     page.fill('#ai-text', 'Plan a spring garden visit for a class.')
     page.select_option('#ai-count', '5')
@@ -161,7 +177,9 @@ def exercise(browser, url):
     page.click('#ai-next')
     page.get_by_label('Chapter 1 name').fill('Growing together')
     expect(page.locator('#world .frame')).to_have_count(3)
-    page.click('#chapters-apply')
+    # WebKit can take longer to finish this click while the editor draws
+    # the linked overview and all five new slides in a busy test run.
+    page.click('#chapters-apply', timeout=15000)
     expect(page.locator('#orbit-ai')).to_have_count(0)
     expect(page.locator('#world .frame')).to_have_count(9)
     approved = save(page)

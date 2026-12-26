@@ -1,4 +1,4 @@
-import { cloudModels, CLOUD_MODEL_ID } from './ai-cloud.js';
+import { cloudModels, CLOUD_MODEL_ID, CLOUD_LIMIT, routerBase } from './ai-cloud.js';
 import { validateCustom } from './ai-custom.js';
 
 // The key is bound to the exact endpoint and model confirmed by the author.
@@ -7,6 +7,7 @@ let connection, selected = CLOUD_MODEL_ID, catalogue;
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { connection = null; });
 const presets = {
   openai: ['https://api.openai.com/v1', 'gpt-4.1-mini'],
+  openrouter: [routerBase, CLOUD_MODEL_ID],
   ollama: ['http://localhost:11434/v1', 'llama3.2'],
   lmstudio: ['http://localhost:1234/v1', ''],
   other: ['', ''],
@@ -29,13 +30,14 @@ export const customPanel = `
     <div id="ai-custom-form">
       <div class="ai-provider-row">
         <label>Service<select id="ai-service">
-          <option value="openai">OpenAI</option><option value="ollama">Ollama</option>
+          <option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option>
+          <option value="ollama">Ollama</option>
           <option value="lmstudio">LM Studio</option><option value="other">Other compatible API</option>
         </select></label>
         <label>Model ID<input type="text" id="ai-custom-model" placeholder="Installed model ID" maxlength="160" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
       </div>
       <label class="ai-address">API base URL<input type="url" id="ai-url" placeholder="https://example.com/v1" maxlength="512" spellcheck="false" autocomplete="off"></label>
-      <label>API key <span id="ai-key-hint"></span><input id="ai-key" type="password" maxlength="4096" autocomplete="new-password" spellcheck="false" data-1p-ignore data-lpignore="true"></label>
+      <label>API key <span id="ai-key-hint"></span><input id="ai-key" type="password" maxlength="4096" autocomplete="new-password" spellcheck="false" aria-describedby="ai-trust" data-1p-ignore data-lpignore="true"></label>
       <p id="ai-trust"></p>
     </div>
     <div id="ai-configured" hidden><div class="ai-line"><strong id="ai-host"></strong>
@@ -107,10 +109,18 @@ export function setupProviders(el, dialog, refresh, error) {
   showPrice();
   const url = el('url'), key = el('key'), service = el('service'), model = el('custom-model');
   function trust() {
-    let host;
-    try { host = new URL(url.value).origin; } catch { /* Not yet a valid URL. */ }
+    let endpoint;
+    try { endpoint = new URL(url.value); } catch { /* Not yet a valid URL. */ }
+    const router = endpoint?.href.replace(/\/$/, '') === routerBase;
+    key.required = router || endpoint?.hostname === 'api.openai.com';
+    el('key-hint').textContent = key.required ? '(required)' : '(optional)';
+    if (router) {
+      el('trust').textContent = 'Use a restricted key. Orbit keeps it in this tab only. When you generate, OpenRouter receives your key and routes your prompt to the model provider. ' +
+        'Your key’s limits apply. Orbit’s $' + CLOUD_LIMIT + ' cap and one-hour expiry do not apply.';
+      return;
+    }
     el('trust').textContent = 'Use a temporary, restricted key on a trusted copy of Orbit. ' +
-      (host ? 'Only ' + host + ' will receive your key and prompt when you generate.' : 'Enter a trusted endpoint. Use HTTPS or a local server.');
+      (endpoint ? 'Only ' + endpoint.origin + ' will receive your key and prompt when you generate.' : 'Enter a trusted endpoint. Use HTTPS or a local server.');
   }
   function reset() {
     const preset = presets[service.value];
@@ -118,22 +128,24 @@ export function setupProviders(el, dialog, refresh, error) {
     url.readOnly = service.value !== 'other';
     model.value = preset[1];
     key.value = '';
-    el('key-hint').textContent = service.value === 'openai' ? '' : '(optional)';
     trust();
   }
   function update() {
     el('configured').hidden = !connection;
     el('custom-form').hidden = !!connection;
     el('host').textContent = connection?.baseURL || '';
-    el('remote-model').textContent = connection ? connection.model + ' · This tab only' : '';
+    el('remote-model').textContent = connection ? connection.model + ' · This tab only' +
+      (connection.baseURL === routerBase ? ' · Your key’s limits apply' : '') : '';
   }
   reset();
   update();
   service.onchange = reset;
   url.oninput = () => { key.value = ''; trust(); };
   function confirm() {
+    if (connection) return;
     try {
       connection = validateCustom({baseURL:url.value.trim(),model:model.value.trim(),key:key.value.trim()});
+      if (service.value === 'openrouter') connection.routerPreset = true;
       key.value = '';
       update();
       error('');
@@ -154,6 +166,13 @@ export function setupProviders(el, dialog, refresh, error) {
     clearForm() { key.value = ''; hideList(); },
     connection: () => connection,
     confirm,
+    useRouterKey() {
+      if (connection) return;
+      service.value = 'openrouter';
+      reset();
+      model.value = field.value.trim() || CLOUD_MODEL_ID;
+      key.focus();
+    },
     model() {
       const model = field.value.trim();
       if (!model || /\s/.test(model)) throw Error('Enter an OpenRouter model ID or choose one from the list.');

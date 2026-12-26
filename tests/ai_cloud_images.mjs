@@ -7,15 +7,16 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../ai-cloud.js', import.meta.url), 'utf8');
 const fixture = '\nexport function connect(key) { session = {key, expires:Date.now() + 60000}; }';
 const cloud = await import('data:text/javascript;base64,' + Buffer.from(source + fixture).toString('base64'));
-const { cloudImage, customRouterImage, CLOUD_IMAGE_MODEL } = cloud;
-const baseURL = 'https://openrouter.ai/api/v1', chat = baseURL + '/chat/completions';
+const { cloudImage, customRouterImage, CLOUD_IMAGE_MODEL, CLOUD_IMAGE_MODELS } = cloud;
+const baseURL = 'https://openrouter.ai/api/v1', images = baseURL + '/images';
 const oauth = 'synthetic-temporary', custom = { baseURL, key:'synthetic-custom' };
 const prompt = 'Draw a square illustration of a mint leaf.';
 const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
-const image = url => ({type:'image_url', image_url:{url}});
-const reply = (url = png, extra = {}, reason = 'stop') => Response.json({
-  choices:[{finish_reason:reason, message:{content:null, images:[image(url)], ...extra}}],
-});
+const image = url => {
+  const inline = /^data:([^;]+);base64,(.*)$/.exec(url);
+  return inline ? {media_type:inline[1], b64_json:inline[2]} : {url};
+};
+const reply = (url = png, extra = {}) => Response.json({data:[image(url)], ...extra});
 const credit = fields => Response.json({data:{
   limit:1, limit_remaining:0.99, limit_reset:null, expires_at:new Date(Date.now() + 60000).toISOString(), ...fields,
 }});
@@ -47,26 +48,80 @@ test('OAuth checks the credit limit before every image and only sends the approv
   for (let i=0; i<2; i++) {
     assert.equal(await cloudImage(prompt, {onStatus:m=>statuses.push(m), notes:'private'}), png);
   }
-  assert.deepEqual(calls.map(c=>c.url), [baseURL+'/key',chat,baseURL+'/key',chat]);
+  assert.deepEqual(calls.map(c=>c.url), [baseURL+'/key',images,baseURL+'/key',images]);
   for (const {url,opts} of calls) {
     assert.equal(opts.headers.Authorization, 'Bearer ' + oauth);
     assert.equal(opts.credentials, 'omit');
     assert.equal(opts.cache, 'no-store');
     assert.equal(opts.referrerPolicy, 'no-referrer');
     assert.equal(opts.redirect, 'error');
-    if (url !== chat) {
+    if (url !== images) {
       assert.equal(opts.body, undefined);
       continue;
     }
     assert.equal(opts.method, 'POST');
     assert.deepEqual(JSON.parse(opts.body), {
-      model:CLOUD_IMAGE_MODEL, messages:[{role:'user', content:prompt}],
-      modalities:['image','text'], image_config:{aspect_ratio:'1:1'},
-      provider:{data_collection:'deny', allow_fallbacks:false}, plugins:[{id:'web', enabled:false}],
-      stream:false, max_tokens:4096,
+      model:CLOUD_IMAGE_MODEL, prompt, n:1, aspect_ratio:'1:1', response_format:'b64_json',
+      provider:{data_collection:'deny', allow_fallbacks:false},
     });
   }
   assert.ok(!statuses.join(' ').includes(oauth) && !statuses.join(' ').includes(prompt));
+});
+
+test('only curated image models are sent and selecting another model never falls back', async () => {
+  cloud.connect(oauth);
+  assert.equal(CLOUD_IMAGE_MODEL, 'microsoft/mai-image-2.7-flash');
+  assert.deepEqual(CLOUD_IMAGE_MODELS.map(m=>m.id), [CLOUD_IMAGE_MODEL, 'google/gemini-3.1-flash-lite-image']);
+  for (const {id, name} of CLOUD_IMAGE_MODELS) {
+    await assert.rejects(cloud.cloudGenerate(prompt, {model:id}), /text chat model/);
+    await assert.rejects(cloudImage(prompt, {model:id + ':online'}), /image model/);
+    const statuses = [];
+    assert.equal(await customRouterImage(prompt, {...custom, model:id, onStatus:m=>statuses.push(m)}), png);
+    assert.ok(statuses.some(s=>s.includes(name)));
+    const {url,opts} = calls.at(-1);
+    assert.equal(url, images);
+    assert.deepEqual(JSON.parse(opts.body), {
+      model:id, prompt, n:1, aspect_ratio:'1:1', response_format:'b64_json',
+      provider:{data_collection:'deny', allow_fallbacks:false},
+    });
+  }
+  assert.equal(calls.length, CLOUD_IMAGE_MODELS.length);
+  for (const status of [404, 503]) {
+    const before = calls.length;
+    respond = () => Response.json({error:{code:status, message:custom.key}}, {status});
+    await assert.rejects(customRouterImage(prompt, custom), error =>
+      /privacy and account settings/.test(error.message) && !error.message.includes(custom.key));
+    assert.equal(calls.length, before + 1);
+  }
+});
+
+test('key snapshot includes only the last checked budget and never extends a tab session', async () => {
+  cloud.connect(oauth);
+  const { expires } = cloud.cloudKeyBudget();
+  respond = url => url === images ? reply() : credit({limit:0.5, limit_remaining:0.25,
+    expires_at:new Date(Date.now() + 3600000).toISOString()});
+  await cloudImage(prompt);
+  assert.deepEqual(cloud.cloudKeyBudget(), {limit:0.5, remaining:0.25, expires});
+  cloud.cloudDisconnect();
+  assert.equal(cloud.cloudKeyBudget(), null);
+});
+
+test('spending errors report known sources without relaying private content or retrying', async () => {
+  for (const [source, status, message] of [
+    ['openrouter_credits', 402, /available credits/],
+    ['openrouter_in_flight_budget', 402, /settle/],
+    ['openrouter_key_limit', 402, /key’s spending limit/],
+    ['openrouter_workspace_budget', 403, /workspace budget/],
+    ['openrouter_guardrail_budget', 403, /guardrail budget/],
+    ['private source', 402, /OpenRouter credits/],
+  ]) {
+    const before = calls.length;
+    respond = () => Response.json({error:{code:status,message:'private text',
+      metadata:{limit_source:source,remedy_hint:'private hint'}}}, {status});
+    await assert.rejects(customRouterImage(prompt, custom), error =>
+      message.test(error.message) && !error.message.includes('private'));
+    assert.equal(calls.length, before + 1);
+  }
 });
 
 test('invalid, revoked or spent OAuth keys never reach generation', async () => {
@@ -96,7 +151,7 @@ test('custom credentials are restricted to the exact confirmed OpenRouter API, i
   respond = () => new Response('',{status:401});
   await assert.rejects(customRouterImage(prompt, custom), /revoked/);
   assert.equal(cloud.cloudConnected(), true);
-  assert.deepEqual(calls.map(c=>c.url), [chat,chat]);
+  assert.deepEqual(calls.map(c=>c.url), [images,images]);
   for (const {opts} of calls) assert.equal(opts.headers.Authorization, 'Bearer ' + custom.key);
 });
 
@@ -107,6 +162,8 @@ test('only inline PNG, JPEG or WebP data with the corresponding signature reache
   for (const url of [png,jpeg,webp]) {
     respond = () => reply(url);
     assert.equal(await customRouterImage(prompt,custom), url);
+    respond = () => Response.json({data:[{b64_json:image(url).b64_json}]});
+    assert.equal(await customRouterImage(prompt,custom), url);
   }
   for (const url of [null, 'https://example.test/artwork.png', '//example.test/a', 'blob:test', 'data:image/svg+xml;base64,QQ==',
     'data:image/png;base64,' + btoa('<svg onload="alert(1)"/>'), jpeg.replace('jpeg','png'), webp.replace('webp','jpeg'),
@@ -114,19 +171,29 @@ test('only inline PNG, JPEG or WebP data with the corresponding signature reache
     respond = () => reply(url);
     await assert.rejects(customRouterImage(prompt, custom), /no usable image/);
   }
-  assert.ok(calls.every(c=>c.url === chat));
+  assert.ok(calls.every(c=>c.url === images));
 });
 
-test('refusals, tools, ambiguous images, redirects and errors never surface raw server data', async () => {
+test('refusals, unexpected formats, ambiguous images, redirects and errors never surface raw server data', async () => {
   const secret = custom.key + prompt;
-  for (const bad of [reply(png,{refusal:secret}), reply(png,{tool_calls:[{}]}), reply(png,{function_call:{}}),
-    reply(png,{},'length'), reply(png,{images:[]}), reply(png,{images:[image(png),image(png)]}),
+  for (const bad of [reply(png,{refusal:secret}), reply(png,{data:[{...image(png), error:secret}]}),
+    reply(png,{data:[{...image(png), url:'https://example.test/'}]}),
+    reply(png,{data:[{b64_json:png}]}), reply(png,{data:[{b64_json:secret}]}),
+    reply(png,{data:[]}), reply(png,{data:[image(png),image(png)]}),
+    Response.json({choices:[{message:{images:[{type:'image_url', image_url:{url:png}}]}}]}),
     Response.redirect('https://example.test/'), Object.defineProperty(reply(), 'redirected', {value:true}),
     new Response(secret), new Response(secret,{status:402}), Response.json({error:{code:429,message:secret}}), null]) {
     respond = () => { if (!bad) throw Error(secret); return bad; };
     await assert.rejects(customRouterImage(prompt, custom), e => !e.message.includes(custom.key) && !e.message.includes(prompt));
   }
-  assert.ok(calls.every(c=>c.url === chat));
+  assert.ok(calls.every(c=>c.url === images));
+});
+
+test('multi-megabyte image responses have a separate limit from text replies', async () => {
+  const url = png.slice(0, -4) + 'AAAA'.repeat(600000);
+  respond = () => reply(url);
+  assert.equal(await customRouterImage(prompt, custom), url);
+  assert.equal(calls.length, 1);
 });
 
 test('oversized streams are cancelled even when Content-Length understates the body', async () => {

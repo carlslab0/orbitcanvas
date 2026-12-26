@@ -2,7 +2,7 @@ import { createHistory } from './ai-history.js';
 
 // Keep the in-memory fallback alive when the dialog is closed and reopened.
 const history = createHistory();
-const tasks = { draft:'Create slides', rewrite:'Rewrite', route:'Shorter talk', ask:'Ask Orbit', revise:'Revise deck',image:'Generate image',animate:'Animate' };
+const tasks = { draft:'Create slides', rewrite:'Rewrite', route:'Shorter talk', ask:'Ask Orbit', revise:'Revise deck',image:'Generate image',animate:'Animate',visual:'Visual' };
 const providers = { device:'On device', manual:'Copy and paste', cloud:'OpenRouter', custom:'Custom provider' };
 const dateFormat = new Intl.DateTimeFormat(undefined, {dateStyle:'medium', timeStyle:'short'});
 const icon = path => `<svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${path}"/></svg>`;

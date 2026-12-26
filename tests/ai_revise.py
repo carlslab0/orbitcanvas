@@ -15,6 +15,8 @@ from library_e2e import card, open_library
 def manual_revision(page):
     page.click('#open-ai')
     select(page, 'mode', 'cloud')
+    if page.locator('#ai-providers:not([open])').count():
+        page.click('#ai-providers > summary')
     page.check('#ai-manual')
     select(page, 'task', 'revise')
     expect(page.locator('#ai-include-notes')).not_to_be_checked()

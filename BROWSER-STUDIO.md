@@ -4,28 +4,55 @@ Orbit keeps a presentation in the browser. A **frame** holds artwork. A **stop**
 
 ## Create slides with Orbit AI
 
-Choose **AI** in the top bar or **File → Orbit AI**. Pick **On this device** for local generation, **OpenRouter** to browse models or **Custom provider** for a compatible server you trust. When both local engines are available, choose Qwen or Gemini Nano under **Local model**. On a shared computer, check [prompt history](#reuse-a-prompt) before you start.
+Choose **AI** in the top bar or **File → Orbit AI**. A fresh page starts with **OpenRouter**. Open **Change provider** to choose **On this device** or **Custom provider**. Orbit remembers your choice while this page stays open. After a reload, check the provider again. Opening the menu or changing providers sends no prompt.
 
-1. In **Create slides**, describe your audience, topic and takeaway. Choose the length and language, and paste two columns under **Add chart data** if you have figures. Only your supplied values can populate a chart.
+For local generation, choose Qwen or Gemini Nano under **Local model** if both are available. For manual use, open **Change provider** with **OpenRouter** selected and check **Use ChatGPT by copy and paste instead**. Choose **Prepare prompt**, review the text, copy it into ChatGPT, paste the reply and choose **Review response**. On a shared computer, check [prompt history](#reuse-a-prompt) before you start.
+
+The standalone editor can open offline. For cloud generation, get online and follow [OpenRouter sign-in](README.md#openrouter-sign-in). Orbit shows the spending allowance of the temporary key. If you have a restricted API key, **Use existing API key** keeps your chosen model and uses the limits you set on that key.
+
+1. In **Create slides**, describe your audience, topic and takeaway. Choose the length and language, and paste two columns under **Add chart data** if you have figures. A remote model receives these values. To keep chart cells local during generation, [create a visual](#create-an-editable-visual).
 2. Choose **Zoom map** for a linked overview with wide moves between chapters, **Classic slides** for an ordered row with cuts and no added overview, or **Auto** for a suggested layout.
-3. Click a title to see the slide. Edit the outline or switch styles to update the preview without another request. Try **Animation → Cascade** to bring points in sequence, then **Preview animation**. Adjust notes and the camera move under **Speaker notes & camera**.
-4. Choose **Preview slides**. Check the chapter names and order. With Auto, compare Map, Row and Timeline. Use **Back to design** to change style, or confirm to create or add the slides.
+3. With OpenRouter, leave **Slide images** on **Review suggestions** for the first draft. Choose **Draft slides**. Orbit plans motion and suggests illustrations without sending any image requests. Choose **Built-in artwork only** before drafting to skip suggestions.
+4. Open **Choose slides & edit prompts**. For a gardening lesson, for example, keep a picture of a seedling on the cover and uncheck the closing slide. Edit the prompt, choose an **Image model**, check the estimate and choose **Generate** to send the checked prompts. You can also skip this step. If you stop or a request fails, completed pictures stay in the draft.
+5. Click a title to see the slide. On a process slide try **Animation → Cascade**. Open the timing summary and set **Reveal → On each click**. Choose **Preview animation**, then **Next build**. Each step appears with its label and connector. Adjust **Entrance (ms)** or choose **Stagger** and change **Step (ms)** to space the steps within one click. Under **Speaker notes & camera**, choose the camera move.
+6. Choose **Play draft** to watch the camera moves and reveals together. Choose **Stop preview** to edit the outline or switch styles without another request. Then choose **Preview slides** to check chapter names and order. With Auto, compare Map, Row and Timeline. Use **Back to design** to change style, or confirm to create or add the slides.
+
+**Want pictures in the first draft?** Choose **Slide images → Generate automatically** and an image model. Review the extra cost estimate on the draft button. Starting the draft authorizes Orbit to send suggested prompts before you review them. The limit is 1 picture for 3 slides, 2 for 5 slides or 3 for 8 slides. This permission applies once. Adding chart data disables automatic generation.
 
 Use **Rewrite** for a selected heading or text box and **Shorter talk** to propose a route from chosen frame titles. **Ask Orbit** suggests matching Help topics offline as you type. You can open a suggestion without generating a response. Qwen uses the English Help text. Other models can explain the steps in the selected language. Check [provider setup and requirements](README.md#orbit-ai) before connecting.
 
+## Create an editable visual
+
+1. Open **AI → Visual**. For a **Flowchart**, try “Show the steps from sowing a seed to harvesting basil.” For a **Concept map**, try “Show what basil needs to grow, including light, water and soil.” Use 2–6 steps or branches. **Auto** chooses between the two layouts.
+2. To plot numbers, choose **Chart or table**. Try “Compare the weight of each month’s harvest” in the brief, then paste the sample below into **Chart data**. Use 2–10 rows with a label and 1–3 numbers per row, separated by commas or tabs. Orbit keeps these cells local during generation. The model gets the brief, visual type and language with the task instructions.
+
+   ```csv
+   Month,Grams
+   May,35
+   June,80
+   July,120
+   ```
+
+3. Choose **Create visual** and check the title and labels or values. Change **Layout** and **Accent color** to compare versions without using another request. Try **Bar chart** for a comparison, **Line chart** for a trend or **Table** for exact values.
+4. Under **Insert into**, leave **New frame in this story** selected or choose **Current frame or canvas**. Choose **Insert visual**. To adjust one diagram label, use **Ungroup**. For a chart or table keep the group intact and use **Edit chart** or **Edit table**. Undo removes the insertion.
+
 ## Add a generated image
 
-Select an unlocked frame or use Map. Choose **AI → Image** with OpenRouter, describe the picture and choose **Generate image**. Review the picture, fill in **Image description** and choose **Insert image**. You can crop or replace the embedded JPEG later.
+1. Choose **AI → Image** with OpenRouter. Pick an **Image model**, describe the picture and choose **Generate image**.
+2. Review the picture and fill in **Image description**. Under **Insert into**, keep **Current frame or canvas** to add it where you’re working, or choose **New frame in this story** to give it a slide of its own. Orbit selects the new frame option automatically if the current destination is unavailable, for example when you select a locked frame or a wide shot.
+3. Choose **Insert image**. You can crop or replace the embedded JPEG later. Undo removes the insertion.
 
-In an OpenRouter draft, try **Generate image** on a Hero, Section, Editorial or Closing slide. Type a separate prompt or choose **Use slide title**. Review the text before generating. You can **Restore built-in artwork**. Drafting alone sends no image request.
+In an OpenRouter draft, try **Generate image** on a Hero, Section, Editorial or Closing slide. Edit the suggested prompt or choose **Use slide title**. Review the text before generating. Check the **Image description** for accuracy or choose **Restore built-in artwork**.
 
-Each request for a square image uses Gemini 2.5 Flash Image through OpenRouter and may cost extra. A custom connection works only with `https://openrouter.ai/api/v1` and an OpenRouter key. The built-in credit cap does not cover custom keys. See [image settings](README.md#image).
+Choose **MAI Image 2.7 Flash** (default) or **Gemini 3.1 Flash Lite Image**. Each picture uses a separate request and can cost credits. Orbit never retries an image request automatically. A custom connection works only with `https://openrouter.ai/api/v1` and an OpenRouter key. The built-in credit cap does not cover custom keys. See [image settings](README.md#image).
 
 ## Animate existing slides
 
-1. Choose **AI → Animate**. Check 1–12 full-frame stops on the active route, describe what should move and choose **Plan animation**.
-2. Adjust each entrance and camera. Try **Focus** for emphasis, **Trace** for a short path or **None** to clear entrances. Choose **Preview** to check how objects appear. To preserve an existing sequence, uncheck its stop.
-3. **Apply animation** replaces effects, starting visibility and camera moves on checked stops. Inspect camera travel in **Present**. Return to the Inspector to edit individual effects or use Undo once to restore all previous settings.
+1. Choose **AI → Animate**. Check 1–12 stops on the active story path. Try a frame, a close-up and a wide shot. Regions and canvas views also work. Describe the sequence, for example “Move directly to the seedling, then pull back slowly and reveal the steps from left to right.” Choose **Plan animation**.
+2. Choose **Preview** beside a stop. The camera starts at the preceding story stop, even if it is unchecked, or at the overview for the first stop. Try **Smooth**, adjust **Travel (ms)**, **Bend**, **Easing** and **Zoom out (%)**, then choose **Replay**.
+3. For an entrance, try **Trace path**. Set **Enter from** and **Distance (%)**. A wipe replaces the path at a tight edge. With multiple groups, try **Order → Left to right** and **Timing → On each click**. Use **Play selected** to check camera travel and entrances together.
+4. Choose **Keep** for the camera or entrance to preserve it. Under **Edit objects**, uncheck any group whose effects and starting visibility should stay unchanged. **Remove** clears both for the included groups. Uncheck an entire stop to skip it.
+5. Choose **Apply animation** to update the checked stops. You can edit the camera and effects later in the Inspector. One Undo restores the previous settings.
 
 ## Translate or revise a deck
 
@@ -40,7 +67,7 @@ Each request for a square image uses Gemini 2.5 Flash Image through OpenRouter a
 
 Open **AI → History**, search for a word or model, filter by task and choose **Reuse**. This opens the prompt for editing without sending it. Check the current provider and model. For revisions, scope resets to the whole deck and Orbit unchecks private notes. For a slide draft, Orbit restores the presentation style. Add chart data again. For animation, recheck the stops in the current deck.
 
-Orbit saves prompts by default. Anyone using this browser profile can see up to 40 saved prompts and settings across decks on this site, including up to 10 pinned favorites. Typed or pasted prompts can be saved even if generation fails. Image prompts from **AI → Image** and animation directions can be saved. Image prompts inside a slide draft, checked revision fields, selected rewrite text, chart cells, model replies and connection keys stay out of history. History stays separate from decks and exports.
+Orbit saves prompts by default. Anyone using this browser profile can see up to 40 saved prompts and settings across decks on this site, including up to 10 pinned favorites. Typed or pasted prompts can be saved even if generation fails. Prompts from **AI → Image**, Visual briefs and animation directions can be saved. Image prompts inside a slide draft, checked revision fields, selected rewrite text, chart cells, model replies and connection keys stay out of history. History stays separate from decks and exports.
 
 Choose **Pause saving** before entering sensitive text. Pause keeps previous entries. Delete one prompt or confirm **Clear all** to remove all entries, including pins. Clearing local history has no effect on information already sent to a provider.
 
@@ -60,8 +87,10 @@ Choose **Pause saving** before entering sensitive text. Pause keeps previous ent
 | Destination | What recipients receive |
 |---|---|
 | On this device | The first use may download model files. Prompts stay in your browser. Edits you apply to a shared deck sync normally. |
-| OpenRouter | **Browse models** requests the public catalog. During generation, OpenRouter and its selected provider receive your input and task instructions, including any supplied chart data, selected talk titles, Help reference or checked revision fields for that task. This includes any private notes you select. Animation planning sends your direction, checked frame titles and object counts. |
-| Image generation | OpenRouter and its provider receive the image prompt and fixed drawing instructions. A slide title is included if you put it in the prompt. |
+| OpenRouter | **Browse models** requests the public catalog. During generation, OpenRouter and its selected provider receive task instructions and the relevant inputs. These can include **Create slides** chart data, checked talk titles, the Help reference or checked revision fields, including any private notes you select. |
+| Visual | The model receives your brief, visual type and language. Chart cells stay in the editor during generation. Values you type into the brief are part of the prompt. Inserted visuals follow normal deck sharing rules. |
+| Animate existing slides | The model receives your directions, selected stop positions and types, frame titles for full-frame stops, object counts and a description of relative camera travel. |
+| Image generation | OpenRouter and its provider receive each image prompt and fixed drawing instructions. Suggested prompts can include a slide title or details from your brief. Use **Review suggestions** to check them before sending. |
 | Custom provider | The confirmed server receives the same task inputs and any required key. Use a trusted endpoint. Forget the connection or reload to clear the key from this tab. |
 | Manual ChatGPT | Orbit prepares a prompt for your review. You decide what to copy into ChatGPT and what to paste back. A revision can require several prompts. Handle each in order. |
 | Editable `.orbit` file | Editable presentation with every route, notes, original assets and source chart data. Treat as private. |

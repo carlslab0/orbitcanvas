@@ -64,6 +64,8 @@ def revisions(page):
 
     # Reuse a manual prompt while connected. Prior consent for notes and the
     # old frame choice must not carry over, even in the same dialog.
+    if page.locator('#ai-providers:not([open])').count():
+        page.click('#ai-providers > summary')
     page.uncheck('#ai-manual')
     for action, target, text, title in cases:
         reuse(page, title)
@@ -125,6 +127,8 @@ def exercise(browser, url):
     page.click('#open-ai')
     expect(page.locator('#ai-text')).to_have_value('Reveal 0')
     expect(page.locator('#ai-history-hint')).to_contain_text('Selected text')
+    if page.locator('#ai-providers:not([open])').count():
+        page.click('#ai-providers > summary')
     page.check('#ai-manual')
     page.click('#ai-next')
     expect(page.locator('#ai-handoff')).to_be_visible()
@@ -176,6 +180,8 @@ def exercise(browser, url):
     expect(page.locator('#ai-tone')).to_have_value('Persuasive')
     expect(page.locator('#ai-next')).to_have_text('Connect OpenRouter')
     before = history(page)
+    if page.locator('#ai-providers:not([open])').count():
+        page.click('#ai-providers > summary')
     page.check('#ai-manual')
     prepare_manually(page, 'Do not store this topic')
     assert history(page) == before
