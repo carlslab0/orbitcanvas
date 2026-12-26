@@ -85,6 +85,36 @@ test('cut and paste within one review keeps a generated picture only on an exact
   assert.equal(pasted.specs[1].notes,'Discuss the class plan.');
 });
 
+test('typing in a title-only slide preserves its photo, notes and look identity', () => {
+  const first = {notes:'Launch cue',image:{src:'local',text:'Crew',framing:'circle'},variation:7};
+  const last = {notes:'Wrap up'};
+  let plan = {outline:'Launch\nClosing',specs:[first,last]};
+  for (const title of ['Launch!','Launch day!','Our Launch day!','Our launch day!','Launch day!','Launch']) {
+    plan = alignSpecs(title+'\nClosing',plan);
+    assert.equal(plan.specs[0],first);
+    assert.equal(plan.specs[1],last);
+    assert.equal(plan.removed.length,0);
+  }
+});
+
+test('replacements and moves never inherit a similar title’s photo by position', () => {
+  const coffee = {notes:'Grind beans',image:{src:'local'}};
+  const plan = {outline:'Coffee\nClosing',specs:[coffee,{}]};
+  for (const outline of ['Rockets\nClosing','Coffee!\nIntroduction','Coffee!\nCoffee\nClosing','Closing\nCoffee!']) {
+    const changed = alignSpecs(outline,plan);
+    assert.deepEqual(changed.specs,outline.split('\n').map(title=>title === 'Coffee' ? coffee : {}));
+  }
+  assert.deepEqual(alignSpecs('C\nClosing',plan).specs[0],{});
+});
+
+test('empty intermediate edits cannot evict a removed photo before Undo', () => {
+  const coffee = {notes:'Grind beans',image:{src:'local'}};
+  let plan = {outline:'Coffee\nClosing',specs:[coffee,{}]};
+  for (let i=0; i<15; i++) plan = alignSpecs((i%2 ? 'Rockets' : 'Trains')+i+'\nClosing',plan);
+  assert.equal(plan.removed.length,1);
+  assert.equal(alignSpecs('Coffee\nClosing',plan).specs[0],coffee);
+});
+
 test('plain responses, signed values and invalid chart requests have safe defaults', () => {
   assert.equal(sourceTable(' '),null);
   assert.throws(()=>sourceTable('Month,A,B\nApr,1,2\nMay,3,4'));

@@ -335,8 +335,28 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
   };
   return {
     start(reply,request) {
+      const next = request.localOutline ? outlinePlan(reply,request) : storyboard(reply,request);
+      // Back to the offline source is still the same editing session.
+      // Keep photo and undo associations on the matched slide objects.
+      if (request.localOutline && request.resumeOutline && plan) {
+        const aligned = alignSpecs(next.outline,plan);
+        const selected = plan.specs[index];
+        const known = new Set([...plan.specs,...(plan.removed || []).map(entry=>entry.spec)]);
+        if (aligned.specs.some(spec=>known.has(spec))) {
+          aligned.specs.forEach((spec,i)=>{
+            if (!known.has(spec)) aligned.specs[i] = next.specs[i];
+          });
+          index = Math.max(0,aligned.specs.indexOf(selected));
+          plan = {...aligned,direction:next.direction,theme:next.theme};
+          el('look').value = plan.direction;
+          el('theme').value = plan.theme;
+          el('result').value = plan.outline;
+          render(true);
+          return;
+        }
+      }
       index = 0;
-      plan = request.localOutline ? outlinePlan(reply,request) : storyboard(reply,request);
+      plan = next;
       if (request.localOutline) request = {...request,count:plan.specs.length,planImages:false,autoImages:0};
       const mismatch = pictures.start(request,plan);
       const warning = el('count-warning');

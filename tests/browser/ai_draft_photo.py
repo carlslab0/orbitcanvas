@@ -110,6 +110,28 @@ def exercise(browser, url):
         sample(page)
         cancel_import(page)
         src = edit_photo(page)
+        page.click('#ai-notes-panel summary')
+        page.fill('#ai-notes', 'Wait until the door opens.')
+        page.click('#ai-back')
+        page.click('#ai-next')
+        expect(page.locator('#ai-preview .item-image img')).to_have_attribute('src', src)
+        expect(page.locator('#ai-undo-look')).to_be_enabled()
+        page.click('#ai-undo-look')
+        page.click('#ai-back')
+        outline = page.input_value('#ai-source')
+        page.fill('#ai-source', outline + '\n# Empty chapter')
+        page.click('#ai-next')
+        expect(page.locator('#ai-error')).to_contain_text('Add a slide')
+        page.fill('#ai-source', outline.replace('The last tram', 'Our last tram'))
+        page.select_option('#ai-offline-theme', 'Plum')
+        page.select_option('#ai-offline-direction', 'editorial')
+        page.click('#ai-next')
+        expect(page.locator('#ai-theme')).to_have_value('Plum')
+        expect(page.locator('#ai-look')).to_have_value('editorial')
+        expect(page.locator('#ai-preview .item-image img')).to_have_attribute('src', src)
+        expect(page.locator('#ai-image-alt')).to_have_value(ALT)
+        expect(page.locator('#ai-photo-frame')).to_have_value('circle')
+        expect(page.locator('#ai-notes')).to_have_value('Wait until the door opens.')
         assert not history(page)
         page.select_option('#ai-delivery', 'slides')
         page.select_option('#ai-destination', 'current')
@@ -118,6 +140,7 @@ def exercise(browser, url):
         approved = save(page)
         slides = approved['frames'][-5:]
         image, = [item for slide in slides for item in slide['items'] if item['type'] == 'image']
+        assert slides[0]['title'] == 'Our last tram'
         assert image in slides[0]['items'] and image['src'] == src and image['text'] == ALT
         assert image['mask'] == 'oval' and image['w'] == image['h'] > 0
         assert PRIVATE not in json.dumps(approved)

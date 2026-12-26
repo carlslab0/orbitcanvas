@@ -953,7 +953,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     }
     if (stage === 'compose') return dialog.close();
     if (offlineReview()) {
-      if (request.localOutline) return outline.open(el('result').value);
+      if (request.localOutline) return outline.open(el('result').value,request);
       show('compose');
       el('motion-preview').focus();
       return;

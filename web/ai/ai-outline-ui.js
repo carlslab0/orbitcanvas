@@ -23,7 +23,7 @@ export const outlinePanel = `
 // This path only prepares a design request. It cannot grant image consent.
 export function setupOutline(el,show,refresh,creative,dialog) {
   const source = el('source');
-  let syncLook = false;
+  let syncLook = false, previous;
   dialog.addEventListener('look-selected',()=>{ syncLook = true; });
   source.placeholder = sampleOutline(language);
   function update() {
@@ -45,7 +45,8 @@ export function setupOutline(el,show,refresh,creative,dialog) {
     source.setSelectionRange(0,0);
     source.scrollTop = 0;
   };
-  function open(edited) {
+  function open(edited,prior) {
+    previous = prior;
     if (edited !== undefined) {
       source.value = edited;
       el('offline-direction').value = el('look').value;
@@ -64,7 +65,8 @@ export function setupOutline(el,show,refresh,creative,dialog) {
     open,
     request:() => ({
       task:'draft', localOutline:true, planImages:false, presentationStyle:el('formats').value,
-      ...creative.take(), direction:el('offline-direction').value, theme:el('offline-theme').value
+      ...(previous || creative.take()), resumeOutline:!!previous,
+      direction:el('offline-direction').value, theme:el('offline-theme').value
     })
   };
 }

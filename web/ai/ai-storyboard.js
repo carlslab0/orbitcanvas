@@ -374,8 +374,25 @@ export function alignSpecs(outline, plan) {
       specs[i] = plan.specs[j];
     });
   }
+  // A title without details has no other anchor while typing. Allow one
+  // insertion or deletion in place only when every other slide is unchanged.
+  if (rows.length === before.length && matched.size === rows.length-1) {
+    const i = rows.findIndex((_,k)=>!matched.has(k));
+    if (!used.has(i) && !detail(rows[i]) && !detail(before[i]) &&
+        rows.every((row,k)=>row.chapter === before[k].chapter && (k === i || exact(row,before[k])))) {
+      const a = before[i].title.toLowerCase(), b = rows[i].title.toLowerCase();
+      const [short,long] = a.length <= b.length ? [a,b] : [b,a];
+      let prefix = 0;
+      while (prefix < short.length && short[prefix] === long[prefix]) prefix++;
+      // One shared initial alone is weak evidence for a longer rewrite.
+      if ((short.length >= 3 || long.length-short.length <= 1) && long.endsWith(short.slice(prefix))) {
+        specs[i] = plan.specs[i];
+        used.add(i);
+      }
+    }
+  }
   before.forEach((row,i)=>{
-    if (!used.has(i)) removed.unshift({row,spec:plan.specs[i]});
+    if (!used.has(i) && Object.keys(plan.specs[i]).length) removed.unshift({row,spec:plan.specs[i]});
   });
   return {...plan, outline, specs, removed:removed.slice(0,12)};
 }
