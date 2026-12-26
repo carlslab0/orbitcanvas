@@ -62,7 +62,7 @@ def exercise(browser, url, mobile):
     else:
         page.click('#file-toggle')
         page.click('#menu-ai')
-    page.locator('label:has(input[name=ai-task][value=ask])').click()
+    page.select_option('#ai-task-list', 'ask')
     page.fill('#ai-text', 'Chart')
     expect(page.locator('#ai-next')).to_be_disabled()
     row = page.locator('#ai-help-matches details').first

@@ -4,9 +4,6 @@
   display:grid; grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
   gap:20px; align-items:start;
 }
-#orbit-ai.ai-creating #ai-formats { margin:12px 0; }
-#orbit-ai.ai-creating #ai-formats span { padding:9px; }
-#orbit-ai.ai-creating #ai-formats svg { height:21px; }
 #ai-creative {
   border-radius:14px; padding:16px; background:#f6f6fc;
   border:1px solid #e4e3f2; min-width:0;
@@ -58,8 +55,6 @@
   text-align:left; font-weight:400;
 }
 @media(min-width:1000px) {
-  #orbit-ai.ai-creating .ai-tabs { grid-template-columns:repeat(8,minmax(0,1fr)); margin-bottom:12px; }
-  #orbit-ai.ai-creating .ai-tabs span { line-height:1.2; text-align:center; padding:6px 3px; }
   #orbit-ai.ai-creating #ai-picker:not(:has(#ai-catalogue:not([hidden]))) {
     display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 20px; align-items:center;
   }

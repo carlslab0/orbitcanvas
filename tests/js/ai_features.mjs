@@ -105,12 +105,11 @@ test('Help sections, indexed help questions and Finder commands stay covered', (
 test('layout names, templates and AI choices match editor terminology', () => {
   const templates = [...read('ui/templates.js').matchAll(/category: '([^']+)'/g)].map(m => m[1]);
   const studio = read('ai/ai.js');
-  const taskLabels = [...studio.matchAll(/name="ai-task" [^>]+><span>\$\{icon\('([^']+)'\)\}([^<]+)<\/span>/g)];
-  const tasks = taskLabels.map(m => m[2]);
-  assert.equal(tasks.length, studio.match(/name="ai-task"/g).length);
-  for (const [, icon, label] of taskLabels) assert.ok(ui.includes('<symbol id="i-' + icon + '"'), label);
+  const choices = id => [...studio.split('id="ai-' + id + '"')[1].split('</select>')[0]
+    .matchAll(/<option value="[^"]+">([^<]+)<\/option>/g)].map(m=>m[1]);
+  const tasks = choices('task-list');
   const providers = [...studio.matchAll(/name="ai-mode" [^>]+>.*?<b>([^<]+)/g)].map(m => m[1]);
-  const styles = [...studio.matchAll(/name="ai-format" [^>]+><span>[\s\S]*?<b>([^<]+)/g)].map(m => m[1]);
+  const styles = choices('formats');
   assert.deepEqual(tasks.sort(), ['Animate', 'Ask Orbit', 'Create slides', 'Image', 'Revise deck', 'Rewrite', 'Shorter talk', 'Visual']);
   assert.deepEqual(styles, ['Auto', 'Zoom map', 'Classic slides']);
   assert.deepEqual(providers, ['OpenRouter', 'On this device', 'Custom provider']);

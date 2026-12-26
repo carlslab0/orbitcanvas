@@ -18,6 +18,8 @@ Check moisture | Water when the surface dries."""
 
 
 def select(page, field, option):
+    if field in ('task', 'format'):
+        return page.select_option('#ai-task-list' if field == 'task' else '#ai-formats', option)
     if field == 'mode':
         if page.locator(f'input[name=ai-mode][value={option}]').is_checked():
             return

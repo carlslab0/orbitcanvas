@@ -56,8 +56,8 @@ def image_replies(page, mock):
 
 def review_plan(page, mock):
     page.click('#open-ai')
-    expect(page.locator('input[name=ai-task][value=draft]')).to_be_checked()
-    expect(page.locator('input[name=ai-format][value=auto]')).to_be_checked()
+    expect(page.locator('#ai-task-list')).to_have_value('draft')
+    expect(page.locator('#ai-formats')).to_have_value('auto')
     expect(page.locator('#ai-picture-mode')).to_have_value('review')
     expect(page.locator('#ai-count')).to_have_value('5')
     page.fill('#ai-text', TOPIC)

@@ -80,7 +80,7 @@ def reuse_and_remove(page):
     page.click('#ai-use-saved > summary')
     page.click('#ai-create-library [data-use-look]')
     expect(page.locator('#ai-looks input[value=gallery]')).to_be_checked()
-    expect(page.locator('#ai-formats input[value=zoom]')).to_be_checked()
+    expect(page.locator('#ai-formats')).to_have_value('zoom')
     expect(page.locator('#ai-create-theme')).to_have_value('Midnight')
     expect(page.locator('#ai-create-pace')).to_have_value('brisk')
     expect(page.locator('#ai-text')).to_have_value(brief)

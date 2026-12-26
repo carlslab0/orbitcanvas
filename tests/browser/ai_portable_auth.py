@@ -136,7 +136,7 @@ def exercise(browser, path):
 
         page.click('#ai-providers > summary')
         page.click('#orbit-ai label:has(input[name=ai-mode][value=cloud])')
-        page.click('#orbit-ai label:has(input[name=ai-task][value=rewrite])')
+        page.select_option('#ai-task-list', 'rewrite')
         page.fill('#ai-text', 'PRIVATE TOPIC')
         connect('key')
         expect(error).to_contain_text('key verification')

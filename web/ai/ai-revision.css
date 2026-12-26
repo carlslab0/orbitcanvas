@@ -59,15 +59,7 @@
 #orbit-ai #ai-versions { margin-top:12px; justify-content:flex-end; flex-wrap:wrap; }
 #ai-versions label { flex:auto; min-width:0; max-width:100%; }
 #ai-versions button { flex:none; }
-#orbit-ai .ai-tabs label { min-width:0; text-align:center; }
-#orbit-ai .ai-tabs span { height:100%; }
 #orbit-ai #ai-return-review { margin-top:10px; }
-@media (max-width:540px) {
-  #orbit-ai .ai-tabs { display:grid; grid-template-columns:repeat(6,1fr); gap:3px; }
-  #orbit-ai .ai-tabs label { grid-column:span 2; }
-  #orbit-ai .ai-tabs label:nth-of-type(-n+2) { grid-column:span 3; }
-}
-
 
 #ai-revision-preview { margin-top:12px; padding:10px 12px; border:1px solid var(--rule); border-radius:12px; }
 #orbit-ai #ai-revision-preview summary { cursor:pointer; color:var(--accent-dark); }

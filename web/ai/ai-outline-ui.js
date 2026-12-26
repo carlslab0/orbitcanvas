@@ -63,7 +63,7 @@ export function setupOutline(el,show,refresh,creative,dialog) {
   return {
     open,
     request:() => ({
-      task:'draft', localOutline:true, planImages:false, presentationStyle:el('formats').querySelector(':checked').value,
+      task:'draft', localOutline:true, planImages:false, presentationStyle:el('formats').value,
       ...creative.take(), direction:el('offline-direction').value, theme:el('offline-theme').value
     })
   };

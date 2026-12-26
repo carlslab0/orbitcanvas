@@ -105,7 +105,7 @@ export function setupCreative(el,dialog) {
   }
   function restore(entry,motion) {
     if (!motion) {
-      if (previousFormat) previousFormat.checked = true;
+      if (previousFormat) el('formats').value = previousFormat;
       if (savedMotion) advance();
       previousFormat = undefined;
     }
@@ -118,9 +118,9 @@ export function setupCreative(el,dialog) {
     update();
   }
   setupShelf(dialog,el,false,row=>{
-    previousFormat ??= el('formats').querySelector(':checked');
+    previousFormat ??= el('formats').value;
     variation = row.variation;
-    el('formats').querySelector('[value="' + row.presentationStyle + '"]').checked = true;
+    el('formats').value = row.presentationStyle;
     restore({...read(),direction:row.direction,theme:row.theme,pace:row.pace},row.motion);
     dialog.dispatchEvent(new Event('look-selected'));
   });

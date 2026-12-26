@@ -53,10 +53,8 @@ def open_ai(page, task):
     if not page.locator('input[name=ai-mode][value=device]').is_checked():
         page.click('#ai-providers > summary')
         page.click('label:has(input[name=ai-mode][value=device])')
-    choice = page.locator(f'input[name=ai-task][value={task}]')
-    if not choice.is_checked():
-        page.locator(f'label:has(input[name=ai-task][value={task}])').click()
-    expect(choice).to_be_checked()
+    page.select_option('#ai-task-list', task)
+    expect(page.locator('#ai-task-list')).to_have_value(task)
     expect(page.locator('#ai-engine')).to_have_value('native')
 
 

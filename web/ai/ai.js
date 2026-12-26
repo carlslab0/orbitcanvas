@@ -53,26 +53,28 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     <div id="ai-scroll">
       ${historyPanel}
       <section id="ai-compose">
-        <details id="ai-providers">
-          <summary><span id="ai-provider-symbol" aria-hidden="true"></span><strong id="ai-provider-name"></strong>
-            <span>Change provider ${icon('chevron-down')}</span></summary>
-          <fieldset class="ai-options"><legend>Where should AI run?</legend>
-            <label><input type="radio" name="ai-mode" value="cloud"><span>${cloudIcon}<b>OpenRouter</b><small>Cloud · Credits</small></span></label>
-            <label><input type="radio" name="ai-mode" value="device"><span>${deviceIcon}<b>On this device</b><small>Private · No credits</small></span></label>
-            <label><input type="radio" name="ai-mode" value="custom"><span>${icon('sliders')}<b>Custom provider</b><small>API key or server</small></span></label>
-          </fieldset>
-          <label id="ai-manual-choice"><input type="checkbox" id="ai-manual"> Use ChatGPT by copy and paste instead</label>
-        </details>
-        <fieldset id="ai-task-list" class="ai-tabs"><legend>Choose a task</legend>
-          <label><input type="radio" name="ai-task" value="draft"><span>${icon('layout')}Create slides</span></label>
-          <label><input type="radio" name="ai-task" value="image"><span>${icon('image')}Image</span></label>
-          <label><input type="radio" name="ai-task" value="visual"><span>${icon('chart')}Visual</span></label>
-          <label><input type="radio" name="ai-task" value="animate"><span>${icon('play')}Animate</span></label>
-          <label><input type="radio" name="ai-task" value="revise"><span>${icon('sliders')}Revise deck</span></label>
-          <label><input type="radio" name="ai-task" value="rewrite"><span>${icon('text')}Rewrite</span></label>
-          <label><input type="radio" name="ai-task" value="route"><span>${icon('route')}Shorter talk</span></label>
-          <label><input type="radio" name="ai-task" value="ask"><span>${icon('help')}Ask Orbit</span></label>
-        </fieldset>
+        <div id="ai-toolbar">
+          <select id="ai-task-list" name="ai-task" aria-label="Choose a task">
+            <option value="draft">Create slides</option>
+            <option value="image">Image</option>
+            <option value="visual">Visual</option>
+            <option value="animate">Animate</option>
+            <option value="revise">Revise deck</option>
+            <option value="rewrite">Rewrite</option>
+            <option value="route">Shorter talk</option>
+            <option value="ask">Ask Orbit</option>
+          </select>
+          <details id="ai-providers">
+            <summary><span id="ai-provider-symbol" aria-hidden="true"></span><strong id="ai-provider-name"></strong>
+              <span>Change provider ${icon('chevron-down')}</span></summary>
+            <fieldset class="ai-options"><legend>Where should AI run?</legend>
+              <label><input type="radio" name="ai-mode" value="cloud"><span>${cloudIcon}<b>OpenRouter</b><small>Cloud · Credits</small></span></label>
+              <label><input type="radio" name="ai-mode" value="device"><span>${deviceIcon}<b>On this device</b><small>Private · No credits</small></span></label>
+              <label><input type="radio" name="ai-mode" value="custom"><span>${icon('sliders')}<b>Custom provider</b><small>API key or server</small></span></label>
+            </fieldset>
+            <label id="ai-manual-choice"><input type="checkbox" id="ai-manual"> Use ChatGPT by copy and paste instead</label>
+          </details>
+        </div>
         <div id="ai-device">
           <div class="ai-line" id="ai-engine-row" hidden><label for="ai-engine">Local model</label>
             <select id="ai-engine"><option value="gpu">Qwen · WebGPU</option><option value="native">Gemini Nano · Chrome</option></select></div>
@@ -100,21 +102,11 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
         <textarea id="ai-text" rows="4" dir="auto" maxlength="2000" spellcheck="false"></textarea>
         ${pictureOptions}
         ${animateOptions}
-        <fieldset id="ai-formats"><legend>Presentation style</legend>
-          <label><input type="radio" name="ai-format" value="auto" checked><span>
-            <svg viewBox="0 0 42 26" aria-hidden="true"><path d="M5 8h10m-5-5v10m3 10L32 4l4 4-19 18ZM31 17v8m-4-4h8"/></svg>
-            <b>Auto</b><small>Let AI choose</small></span></label>
-          <label><input type="radio" name="ai-format" value="zoom"><span>
-            <svg viewBox="0 0 42 26" aria-hidden="true"><path d="m8 7 11 8 14-8m-14 8 13 6"/><circle cx="7" cy="6" r="4"/><circle cx="19" cy="15" r="7"/><circle cx="34" cy="6" r="4"/><circle cx="34" cy="21" r="3"/></svg>
-            <b>Zoom map</b><small>Explore linked topics</small></span></label>
-          <label><input type="radio" name="ai-format" value="slides"><span>
-            <svg viewBox="0 0 42 26" aria-hidden="true"><rect x="4" y="2" width="31" height="19" rx="3"/><path d="M9 8h15M9 12h9M10 25h26q3 0 3-3V8"/></svg>
-            <b>Classic slides</b><small>Present in order</small></span></label>
-        </fieldset>
         <div id="ai-settings">
           <label>Slides<select id="ai-count">${
             slideCounts.map(count => `<option${count === 5 ? ' selected' : ''}>${count}</option>`).join('')
           }</select></label>
+          <label>Presentation style<select id="ai-formats"><option value="auto">Auto</option><option value="zoom">Zoom map</option><option value="slides">Classic slides</option></select></label>
           <label>Tone<select id="ai-tone"><option>Professional</option><option>Conversational</option><option>Persuasive</option></select></label>
           <label>Action<select id="ai-style"><option value="Polish">Polish text</option><option>Shorten</option><option>Expand</option></select></label>
           <label>Time<select id="ai-time"><option value="3">3 minutes</option><option value="5" selected>5 minutes</option><option value="10">10 minutes</option></select></label>
@@ -195,7 +187,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     </footer>`;
   bindMarkup(dialog);
   const el = key => dialog.querySelector('#ai-' + key);
-  const radio = (name, value) => dialog.querySelector('input[name="ai-' + name + '"][value="' + value + '"]');
+  const provider = value => dialog.querySelector('input[name="ai-mode"][value="' + value + '"]');
   if (Array.from(el('language').options).some(option => option.value === uiLanguage)) el('language').value = uiLanguage;
   const frames = routeSource(deck);
   const input = { draft:'', rewrite:initialText, route:'', ask:'', revise:'', image:'', animate:'', visual:'' };
@@ -221,7 +213,8 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   }
   el('manual').checked = preferredManual;
   let generatedImage, motion, visualRequest;
-  radio('mode', mode).checked = radio('task', task).checked = true;
+  provider(mode).checked = true;
+  el('task-list').value = task;
   el('destination').value = library && !shared ? 'new' : 'current';
   const checks = frames.map(({title}) => {
     const label = document.createElement('label');
@@ -245,7 +238,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     el('visual-options').hidden = el('visual-result').hidden = el('visual-review').hidden = !diagram;
     el('image-options').hidden = !drawing || switchImage;
     el('settings').hidden = revising || drawing || moving;
-    el('starters').hidden = el('creative').hidden = el('formats').hidden = task !== 'draft';
+    el('starters').hidden = el('creative').hidden = task !== 'draft';
     if (task !== 'draft') el('picture-bar').hidden = true;
     const pictureAction = pictures.update(task === 'draft' && canIllustrate());
     el('animate-options').hidden = !moving;
@@ -420,7 +413,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     el('frames').hidden = task !== 'route';
     el('data').hidden = task !== 'draft';
     matches();
-    for (const [id,kind] of Object.entries({tone:'draft',count:'draft',style:'rewrite',time:'route'})) {
+    for (const [id,kind] of Object.entries({tone:'draft',count:'draft',formats:'draft',style:'rewrite',time:'route'})) {
       el(id).parentElement.hidden = task !== kind;
     }
     refresh();
@@ -428,14 +421,14 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   function restore(entry) {
     pictures.reset();
     task = entry.task;
-    radio('task',task).checked = true;
+    el('task-list').value = task;
     input[task] = entry.text;
     el('language').value = entry.language;
     if (task === 'draft') {
       creative.restore(entry);
       el('count').value = String(entry.count);
       el('tone').value = entry.style;
-      radio('format',entry.presentationStyle || 'auto').checked = true;
+      el('formats').value = entry.presentationStyle || 'auto';
       el('table').value = '';
     }
     if (task === 'rewrite') el('style').value = entry.style;
@@ -494,7 +487,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     el('text').focus();
   };
   el('table').oninput = refresh;
-  radio('mode','cloud').onclick = () => {
+  provider('cloud').onclick = () => {
     if (manual()) {
       el('manual').checked = preferredManual = false;
       el('providers').open = false;
@@ -647,7 +640,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     show('compose');
     if (manual()) el('manual').focus();
     else if (mode === 'cloud') el('router-model').focus();
-    else radio('mode',mode).focus();
+    else provider(mode).focus();
   }
   el('another').onclick = changeModel;
   el('return-review').onclick = () => displayRevision(revision.current());
@@ -792,7 +785,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       }
       if (task === 'draft') {
         request.table = sourceTable(el('table').value);
-        request.presentationStyle = el('formats').querySelector(':checked').value;
+        request.presentationStyle = el('formats').value;
         Object.assign(request,creative.take(),pictures.take(canIllustrate()));
       }
       const prompt = task === 'animate' ? motion.prompt : task === 'visual' ? visualRequest.prompt :
@@ -863,7 +856,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   el('copy').onclick = () => copy(el('clipboard'));
   el('use-key').onclick = el('recover').onclick = () => {
     if (controller || providers.connection()) return;
-    radio('mode','custom').click();
+    provider('custom').click();
     providers.useRouterKey();
     refresh();
   };
@@ -900,7 +893,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       if (stage === 'compose' && mode === 'custom' && !providers.connection()) return providers.confirm();
       if (stage === 'compose' && task === 'image' && !canIllustrate()) {
         el('manual').checked = preferredManual = false;
-        radio('mode','cloud').click();
+        provider('cloud').click();
         refresh();
         return;
       }

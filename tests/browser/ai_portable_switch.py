@@ -54,7 +54,7 @@ def exercise(browser, path):
             page.click('#welcome-dismiss')
         page.click('#open-ai')
         expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter')
-        page.click('#orbit-ai label:has(input[name=ai-task][value=rewrite])')
+        page.select_option('#ai-task-list', 'rewrite')
         page.fill('#ai-text', 'PRIVATE TOPIC')
         primary = page.locator('#ai-next')
         switch = page.locator('#orbit-ai footer button#ai-switch-account')
