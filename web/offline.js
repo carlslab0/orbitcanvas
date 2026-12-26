@@ -41,6 +41,7 @@ const assets = [
   './ai/ai-image.js',
   './ai/ai-local-revision.js',
   './ai/ai-looks.js',
+  './ai/ai-metric.js',
   './ai/ai-outline.js',
   './ai/ai-outline-ui.js',
   './ai/ai-palettes.js',

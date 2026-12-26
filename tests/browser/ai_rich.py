@@ -148,7 +148,13 @@ def exercise(browser, url):
     page.select_option('#ai-move', 'wide')
     page.click('#ai-forward')
     expect(page.locator('#ai-layout')).to_have_value('bar')
+    page.select_option('#ai-layout', 'metric')
+    expect(page.locator('#ai-metric option:checked')).to_contain_text('April')
+    expect(preview.get_by_text('27', exact=True)).to_be_visible()
+    page.select_option('#ai-metric', '2')
+    expect(preview.get_by_text('24', exact=True)).to_be_visible()
     page.select_option('#ai-layout', 'line')
+    expect(page.locator('#ai-metric')).to_be_hidden()
     expect(preview.locator('[data-item-id^="plot-segment"]')).to_have_count(2)
     check_mobile(page)
     page.locator('#ai-result').evaluate("""field => {

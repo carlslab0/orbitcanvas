@@ -1,3 +1,4 @@
+import { metricIndex } from './ai-metric.js';
 import { t } from '../i18n/index.js';
 import { parseChartTable } from '../canvas/charts.js';
 import { outlineSource } from '../story/chapters.js';
@@ -363,13 +364,17 @@ export function designInput(outline, plan) {
     const table = plan.table;
     if (chartLayouts.includes(layout) && !table) layout = fallback;
     if (layout === 'donut' && !canShowParts(table)) layout = 'bar';
+    const metric = layout === 'metric' ? metricIndex(table.rows,title,detail,meta.metricIndex) : undefined;
+    // A comparison with multiple matching labels needs the whole chart,
+    // unless the author explicitly chooses a row in review.
+    if (metric === null) layout = 'bar';
     const visual = meta.visual || 'auto';
     return {title, detail, chapter:chapter || undefined, layout, visual, notes:meta.notes, animation:meta.animation || 'auto',
       ...(meta.motionPlan && {motionPlan:meta.motionPlan}),
       ...(validVariation(meta.variation) && {variation:meta.variation}),
       points:meta.points || [], transition:meta.transition || (chapter && i > 0 ? 'wide' : 'smooth'),
       ...(table && chartLayouts.includes(layout) ? {
-        data:layout === 'metric' ? table.rows.slice(0,1) : table.rows,
+        data:layout === 'metric' ? [table.rows[metric]] : table.rows,
         labelHeader:table.labelHeader, valueHeader:table.valueHeader,
       } : {})};
   });

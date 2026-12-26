@@ -34,6 +34,7 @@ export const slidePreview = `
       <label>Slide layout<select id="ai-layout"></select></label>
       <label>Artwork<select id="ai-art">${options(visuals)}</select></label>
     </div>
+    <label id="ai-metric-label" hidden>Highlight a value<select id="ai-metric"></select></label>
     <div class="ai-provider-row ai-builds">
       <label>Animation<select id="ai-animation">${options(animations)}</select></label>
       <button id="ai-play" class="secondary-button">Preview animation</button>
@@ -128,7 +129,17 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       el('forward').disabled = index === rows.length-1;
       const position = t('Slide {0} of {1}',index+1,rows.length);
       if (el('slide-index').textContent !== position) el('slide-index').textContent = position;
-      el('layout').value = slide.layout;
+      const spec = plan.specs[index];
+      const metric = spec.layout === 'metric' && plan.table;
+      el('layout').value = metric ? 'metric' : slide.layout;
+      el('metric-label').hidden = !metric;
+      if (metric) {
+        const auto = slide.layout === 'metric' ? slide.data[0].label : t('Full chart');
+        el('metric').replaceChildren(
+          new Option(spec.metricIndex == null ? t('Auto') + ' · ' + auto : t('Auto'),''),
+          ...metric.rows.map(({label,value},i)=>new Option(label + ' · ' + value,String(i))));
+        el('metric').value = spec.metricIndex ?? '';
+      }
       el('art').value = slide.visual;
       const slot = imageLayouts.includes(slide.layout);
       const enabled = canIllustrate();
@@ -180,7 +191,8 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       if (document.activeElement !== el('points')) el('points').value = points.join('\n');
       if (document.activeElement !== el('notes')) el('notes').value = slides[index].stop.notes;
       el('layout-tip').textContent = bad ? (t('Text layout shown. Add') + ' ') + t(slide.layout === 'comparison' ? 'two' : 'two to four') +
-        (' ' + t('short points for this layout.')) : slide.layout === 'metric' ? t('Highlights the first value in your data.') : '';
+        (' ' + t('short points for this layout.')) : metric && slide.layout !== 'metric' ?
+        t('Several labels match. Showing the full chart until you choose a value.') : '';
       error('');
       return {slides, theme, motion, presentationStyle, tour:visits, palette:designPalette(theme), arrangement:defaults.arrangement};
     } catch (reason) {
@@ -208,6 +220,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
   el('prev').onclick = () => { if (index) index--; render(); };
   el('forward').onclick = () => { index++; render(); };
   el('layout').onchange = event => change('layout',event.target.value);
+  el('metric').onchange = event => change('metricIndex',event.target.value === '' ? undefined : Number(event.target.value));
   el('move').onchange = event => change('cameraOverride',event.target.value);
   el('animation').onchange = event => change('animation',event.target.value);
   el('draft-timing').onchange = event => {
