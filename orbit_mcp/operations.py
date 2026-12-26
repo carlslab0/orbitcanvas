@@ -7,7 +7,7 @@ from math import cos, radians, sin
 from typing import Annotated, Literal
 
 from collab import (ConnectionDash, ConnectionHeads, EffectKind, EffectMotion, Font,
-                    ImageFilter, ImageMask, embedded_photo)
+                    ImageFilter, ImageMask, embedded_photo, identifier)
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 
@@ -663,8 +663,27 @@ def visible_bounds(frame: dict, item: dict) -> tuple[float, float, float, float]
             frame["x"] + min(frame["w"], x + w), frame["y"] + min(frame["h"], y + h))
 
 
+def heading_ids(frame: dict) -> dict:
+    """Mirror the browser's frame-local slots without creating movable items."""
+    if frame.get("free"):
+        return {}
+    overrides = frame.get("headingIds")
+    if not isinstance(overrides, dict):
+        overrides = {}
+    return {field: overrides[field] if identifier(overrides.get(field)) else f'heading-{field}-{frame["id"]}'
+            for field in ("eyebrow", "title", "subtitle")}
+
+
+def heading_targets(frames):
+    return {key: (frame, {"id": key, "type": "heading"})
+            for frame in frames for field, key in heading_ids(frame).items()
+            if isinstance(frame.get(field), str) and frame[field].strip() and identifier(key)}
+
+
 def in_view(frame: dict, item: dict, target: dict) -> bool:
     kind = target["type"]
+    if item.get("type") == "heading" and kind in ("object", "region"):
+        return False
     if kind == "frame":
         return frame["id"] == target["frameId"]
     if kind == "wide":
@@ -1025,7 +1044,8 @@ class _Editor:
         elif isinstance(op, AddEffect):
             self.reserve(op.id)
             stop = self.node(op.stopId, "stop")
-            _lookup(self.items, op.itemId, "object")
+            if op.itemId not in self.items:
+                _lookup(heading_targets(self.frames.values()), op.itemId, "object")
             stop.setdefault("effects", []).append({"id": op.id, **_changes(op, "stopId", "initiallyVisible")})
             if op.initiallyVisible is not None:
                 visibility = stop.setdefault("visibility", [])
@@ -1041,6 +1061,7 @@ class _Editor:
                 left, top, right, bottom = visible_bounds(frame, item)
                 if left >= right or top >= bottom:
                     raise ValueError("An object is entirely outside its frame. Use frame-local coordinates.")
+        headings = heading_targets(self.frames.values())
         for key, node in self.story.items():
             if node["type"] == "section":
                 parent, depth = key, 0
@@ -1051,7 +1072,7 @@ class _Editor:
                     parent = self.parents[parent]
                 continue
             for effect in node.get("effects", []):
-                pair = self.items.get(effect["itemId"])
+                pair = self.items.get(effect["itemId"]) or headings.get(effect["itemId"])
                 if (key in self.edited_stops or effect["itemId"] in self.edited_items or
                         (pair and pair[0]["id"] in self.edited_frames)):
                     if pair is None or not in_view(*pair, node["target"]):

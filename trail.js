@@ -104,7 +104,8 @@ export function editTrail({effect, snapshot, step, icon, apply, notify}) {
     if (!frames.has(frame.dataset.frameId)) frame.remove();
   });
   world.append(template.content);
-  const target = Array.from(world.querySelectorAll('.frame-item')).find(node=>node.dataset.itemId===effect.itemId);
+  const target = Array.from(world.querySelectorAll('.frame-item,[data-heading-id]'))
+    .find(node => (node.dataset.itemId ?? node.dataset.headingId) === effect.itemId);
   if (!target) return notify('This object is unavailable. Choose a different stop or object.');
   if (snapshot.surface) world.insertAdjacentHTML('beforebegin',snapshot.surface);
   document.body.append(dialog);

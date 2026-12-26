@@ -76,8 +76,8 @@ function cameraSampler(world, prev, event, initial) {
 function effectSampler(world, group) {
   const effects = new Map(group.map(e => [e.itemId, e]));
   const targets = [];
-  for (const item of world.querySelectorAll('.frame-item')) {
-    const effect = effects.get(item.dataset.itemId);
+  for (const item of world.querySelectorAll('.frame-item,[data-heading-id]')) {
+    const effect = effects.get(item.dataset.itemId ?? item.dataset.headingId);
     if (effect) {
       const opacity = Number(item.style.getPropertyValue('--item-opacity') || '1');
       const path = effect.motion === 'path' && effect.path

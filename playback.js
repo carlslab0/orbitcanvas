@@ -44,10 +44,10 @@ export function trailKeyframes(path,exit,opacity) {
 export function paintEffects(world, visible, cue, overview = false) {
   const playing = new Map((cue || []).map(effect => [effect.itemId, effect]));
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  for (const item of world.querySelectorAll('.frame-item')) {
+  for (const item of world.querySelectorAll('.frame-item,[data-heading-id]')) {
     item.orbitEffect?.cancel();
     item.orbitEffect = null;
-    const id = item.dataset.itemId;
+    const id = item.dataset.itemId ?? item.dataset.headingId;
     const wasHidden = item.classList.contains('effect-hidden');
     const hidden = visible.get(id) === false;
     item.classList.toggle('effect-hidden', hidden);

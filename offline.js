@@ -1,8 +1,10 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.35.0-browser-studio.1';
+const version = prefix + '0.35.0-browser-studio.2';
 const assets = [
+  './chapters.js', './chapters.css',
+  './views.js', './views.css',
   './', './index.html', './help.html', './orbit_mcp/story_map.html', './audience.html', './app.js', './model.js',
   './story.js', './animation.js', './playback.js', './library.js', './sharing.js',
   './styles.css', './library.css', './sharing.css', './exports.js', './editable.js',

@@ -1,5 +1,24 @@
 import { viewForStop, visualBox } from './story.js';
 
+// A built-in heading is a stable slot on its frame. Keep the v8 strings as
+// the sole source of text and the existing CSS as the sole source of layout.
+// Empty slots retain their identity so refilling one restores its cues.
+const roles = { eyebrow: 'kicker', title: 'title', subtitle: 'subtitle' };
+export function headingId(frame, field) {
+  return frame.headingIds?.[field] ?? 'heading-' + field + '-' + frame.id;
+}
+
+export function headingObjects(frame) {
+  if (!frame || frame.free) return [];
+  return Object.entries(roles).map(([field, role]) => ({
+    id: headingId(frame, field), type: 'heading', field, role, text: frame[field] || '',
+  }));
+}
+
+export function mapHeadingIds(source, copy, ids) {
+  for (const { id, field } of headingObjects(source)) ids.set(id, headingId(copy, field));
+}
+
 export const EFFECT_LABELS = Object.freeze({
   appear: 'Appear',
   'fade-in': 'Fade in',
@@ -12,8 +31,11 @@ export function objectsInStop(deck, stop) {
   const visibleFrames = new Set(view.frameIds);
   const { target } = stop;
   return deck.frames.flatMap((frame) => visibleFrames.has(frame.id)
-    ? frame.items.filter((item) => {
+    ? [...frame.items, ...headingObjects(frame)].filter((item) => {
         if (target.type === 'object') return item.id === target.itemId;
+        // A region may intersect only a corner of the frame. Headings have
+        // CSS-dependent bounds, so offer them on whole-frame views only.
+        if (item.type === 'heading') return target.type !== 'region' && item.text.trim();
         if (target.type !== 'region') return true;
         const { rect } = target;
         const box = visualBox(item);

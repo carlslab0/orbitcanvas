@@ -1,7 +1,8 @@
-import { normalizeHeading, FONT_FAMILIES } from './model.js';
+import { headingObjects, normalizeHeading, FONT_FAMILIES } from './model.js';
 
 const fields = ['eyebrow','title','subtitle'];
 const names = { title:'Title', subtitle:'Subtitle', eyebrow:'Small heading' };
+export { names as headingNames };
 const classes = { title:'frame-title', subtitle:'frame-subtitle', eyebrow:'frame-kicker' };
 const tags = { title:'h2', subtitle:'p', eyebrow:'span' };
 
@@ -22,14 +23,105 @@ function headingStyle(value) {
   return css;
 }
 
-export function headingMarkup(frame, escapeHtml) {
-  return fields.map(field => {
-    if (!frame[field] && field !== 'title') return '';
+export function headingMarkup(frame, escapeHtml, selectedId) {
+  return headingObjects(frame).map(({ field, role, id, text }) => {
+    if (!text && field !== 'title') return '';
     const tag = tags[field];
     const style = headingStyle(frame.headings?.[field]);
-    return '<'+tag+' class="' + classes[field] + '" data-heading="' + field + '" style="' +
-      style + '">' + escapeHtml(frame[field] || '') + '</'+tag+'>';
+    return '<'+tag+' class="' + classes[field] + (selectedId === id ? ' selected' : '') +
+      '" data-heading="' + field + '" data-heading-id="' + escapeHtml(id) +
+      '" data-heading-role="' + role + '" style="' + style + '">' + escapeHtml(text) + '</'+tag+'>';
   }).join('');
+}
+
+// Plain text only. Keep the actual heading as the positioning container,
+// including its bottom anchor, even when the editor needs another line.
+export function editHeadingText(node, heading, preview, finish) {
+  const input = document.createElement('textarea');
+  input.id = 'inline-heading';
+  input.setAttribute('aria-label', 'Edit ' + names[heading.field].toLowerCase());
+  input.maxLength = heading.field === 'subtitle' ? 500 : 160;
+  input.value = heading.text;
+  input.rows = 1;
+  const width = node.offsetWidth;
+  if (width) node.style.width = width + 'px';
+  let cancelled = false;
+  function fit() {
+    input.style.height = 'auto';
+    input.style.height = input.scrollHeight + 'px';
+  }
+  input.onpointerdown = event => event.stopPropagation();
+  input.oninput = () => { fit(); preview(input); };
+  input.onkeydown = event => {
+    event.stopPropagation();
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Escape' || event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      cancelled = event.key === 'Escape';
+      input.blur();
+    }
+  };
+  input.onblur = () => finish(cancelled ? heading.text : input.value);
+  node.replaceChildren(input);
+  fit();
+  input.focus({ preventScroll: true });
+  input.select();
+}
+
+export function headingInspector({ inspector, frame, heading, node, mutate, edit, style }) {
+  const { field } = heading;
+  const current = frame.headings?.[field] || {};
+  const css = node && getComputedStyle(node);
+  inspector.innerHTML = `<div class="field-group">
+    <h3>${names[field]}</h3>
+    <label class="field-label"><span>Text</span><textarea rows="2" id="heading-text"></textarea></label>
+    <button class="secondary-button" id="heading-inline">Edit on canvas</button>
+    <div class="hd-type">
+      <label class="field-label">Font<select id="heading-font"><option value="">Theme font</option></select></label>
+      <label class="field-label">Size<input id="heading-size" type="number" min="6" max="480"></label>
+    </div>
+    <div class="heading-format">
+      <button class="secondary-button" id="heading-bold" aria-label="Bold"><b>B</b></button>
+      <button class="secondary-button" id="heading-italic" aria-label="Italic"><i>I</i></button>
+      <input type="color" id="heading-color" aria-label="Heading color">
+      <select id="heading-align" aria-label="Text alignment">
+        <option value="left">Left</option><option value="center">Center</option><option value="right">Right</option>
+      </select>
+    </div>
+    <button class="secondary-button" id="edit-headings">Move and style headings</button>
+    <button class="secondary-button" id="heading-reset">Reset style</button>
+  </div>`;
+  const el = key => inspector.querySelector('#heading-' + key);
+  const patch = (change, key) => {
+    const value = normalizeHeading(change && { ...current, ...change });
+    mutate(() => {
+      if (Object.keys(value).length) (frame.headings ??= {})[field] = value;
+      else if (frame.headings) {
+        delete frame.headings[field];
+        if (!Object.keys(frame.headings).length) delete frame.headings;
+      }
+    });
+    el(key)?.focus({ preventScroll: true });
+  };
+  el('text').maxLength = field === 'subtitle' ? 500 : 160;
+  el('inline').onclick = edit;
+  inspector.querySelector('#edit-headings').onclick = style;
+  for (const font of FONT_FAMILIES) el('font').add(new Option(font, font));
+  el('font').value = current.fontFamily || '';
+  el('font').onchange = e => patch({ fontFamily: e.target.value }, 'font');
+  el('size').value = current.size ?? (css ? Math.round(parseFloat(css.fontSize)) : '');
+  el('size').onchange = e => patch({ size: e.target.valueAsNumber }, 'size');
+  el('align').value = current.align || 'left';
+  el('align').onchange = e => patch({ align: e.target.value }, 'align');
+  const rgb = css?.color.match(/\d+/g);
+  if (rgb?.length >= 3) el('color').value = '#' + rgb.slice(0,3).map(v => Number(v).toString(16).padStart(2,'0')).join('');
+  el('color').onchange = e => patch({ color: e.target.value }, 'color');
+  for (const key of ['bold', 'italic']) {
+    const active = current[key] ?? (key === 'bold' ? Number(css?.fontWeight) >= 600 : css?.fontStyle === 'italic');
+    el(key).setAttribute('aria-pressed', active);
+    el(key).onclick = () => patch({ [key]: !active }, key);
+  }
+  el('reset').onclick = () => patch(null, 'reset');
 }
 
 function headingDialog(icon) {

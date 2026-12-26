@@ -187,6 +187,11 @@ def project_image_style(source, target):
 
 def project_headings(source, target):
     """Copy only typed, public layout fields for the three built-in frame headings."""
+    if "headingIds" in source and not source.get("free"):
+        ids = pick(source["headingIds"], "title subtitle eyebrow")
+        require(all(identifier(value) for value in ids.values()))
+        if ids:
+            target["headingIds"] = ids
     headings = source.get("headings")
     if headings is None or source.get("free"):
         return

@@ -2,7 +2,8 @@ import { photoEffects } from './photo.js';
 import { normalizeRuns } from './richtext.js';
 import { normalizeDrawing } from './drawing.js';
 import { DEFAULT_MOVE } from './story.js';
-import { EFFECT_LABELS } from './animation.js';
+import { EFFECT_LABELS, headingObjects } from './animation.js';
+export { headingObjects, headingId } from './animation.js';
 
 const DECK_VERSION = 8;
 export const STORAGE_KEY = 'orbit.deck.v8';
@@ -392,6 +393,18 @@ export function parseDeck(text) {
   const story = document.version >= 2
     ? normalizeStory(document.story, ids)
     : migrateStory(frames, document.frames, document.overviews, ids);
+  // Give legacy IDs priority over inferred heading IDs. Only unusually long
+  // or colliding IDs need a stored override. New frames and copies get fresh
+  // identities from the owning frame and never inherit these overrides.
+  frames.forEach((frame, index) => {
+    const stored = document.frames[index].headingIds;
+    for (const { id, field } of headingObjects(frame)) {
+      const desired = isRecord(stored) && validId(stored[field]) ? stored[field] : id;
+      const key = validId(desired) && !ids.has(desired) ? desired : makeId('heading');
+      ids.add(key);
+      if (key !== id) (frame.headingIds ??= {})[field] = key;
+    }
+  });
   const result = { version: DECK_VERSION, title: stringOr(document.title, 'Untitled presentation'), frames, story, connections };
   const backdrop = normalizeBackdrop(document.backdrop);
   if (backdrop) result.backdrop = backdrop;

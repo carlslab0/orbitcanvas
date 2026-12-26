@@ -143,6 +143,8 @@ def exercise_zoom_step(page, url):
     page.locator("#exit-presentation").click()
 
     picture.click()
+    # A click in the center may land on the selectable built-in title.
+    page.locator("#frame-tab").click()
     page.locator("#delete-frame").click()
     expect(canvas.locator(".connection")).to_have_count(0)
     expect(story).to_have_count(3)

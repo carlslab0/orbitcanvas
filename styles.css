@@ -1336,7 +1336,7 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
 .help-link .icon { width: 15px; height: 15px; }
 .presentation-counter { display: grid; justify-items: center; gap: 1px; min-width: 39px; }
 #presentation-effect-progress { color: #ddd1ff; font-size: 9px; white-space: nowrap; }
-.presentation .frame-item.effect-hidden { opacity: 0; pointer-events: none; }
+.presentation :is(.frame-item,[data-heading-id]).effect-hidden { opacity: 0; pointer-events: none; }
 .effect-list { display: grid; gap: 7px; padding: 0; margin: 0; list-style: none; }
 .effect-list li { display: grid; gap: 4px; padding: 7px; border: 1px solid #e6e1f4; border-radius: 7px; background: #faf8fe; }
 .effect-actions { display: flex; justify-content: flex-end; gap: 3px; }

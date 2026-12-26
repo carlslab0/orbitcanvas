@@ -1,6 +1,7 @@
 // Frame geometry is in world coordinates. Objects stay in their frame's local
 // coordinates. The editor wraps each gesture in its existing history transaction.
 import { duplicateItems } from './creative.js';
+import { mapHeadingIds } from './animation.js';
 import { newConnection, newEffect, newFrame, newSection, newStop } from './model.js';
 import { boundsForFrames, canvasBoxes, viewForStop } from './story.js';
 
@@ -105,6 +106,7 @@ export function duplicateFrames(deck, frames, dx, dy = 0) {
     const copy = newFrame(source);
     frameIds.set(source.id, copy.id);
     copy.items = duplicateItems(source.items);
+    mapHeadingIds(source, copy, itemIds);
     source.items.forEach((item, index) => itemIds.set(item.id, copy.items[index].id));
     return copy;
   });

@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="./drawing.css">
   <link rel="stylesheet" href="./media.css">
   <link rel="stylesheet" href="./topics.css">
+  <link rel="stylesheet" href="./chapters.css">
   <link rel="stylesheet" href="./templates.css">
   <link rel="stylesheet" href="./creative.css">
   <link rel="stylesheet" href="./workspace.css">
@@ -24,6 +25,7 @@
   <link rel="stylesheet" href="./checks.css">
   <link rel="stylesheet" href="./trail.css">
   <link rel="stylesheet" href="./storyboard.css">
+  <link rel="stylesheet" href="./views.css">
   <link rel="stylesheet" href="./photo.css">
   <link rel="stylesheet" href="./headings.css">
   <link rel="stylesheet" href="./versions.css">
@@ -104,6 +106,7 @@
             <button id="open-sample"><svg class="icon"><use href="#i-orbit"/></svg>Open sample deck</button>
             <button id="import-deck"><svg class="icon"><use href="#i-upload"/></svg>Import .orbit.json</button>
             <button id="import-pptx"><svg class="icon"><use href="#i-upload"/></svg>Insert PowerPoint slides</button>
+            <button id="paste-outline"><svg class="icon"><use href="#i-text"/></svg>Paste outline</button>
           </section>
           <section aria-label="Workspace"><h2>Workspace</h2>
             <button id="open-library" hidden><svg class="icon"><use href="#i-layers"/></svg>Deck library</button>
@@ -118,6 +121,7 @@
             <button id="canvas-background"><svg class="icon"><use href="#i-image"/></svg>Canvas background</button>
             <button id="deck-styles"><svg class="icon"><use href="#i-palette"/></svg>Deck styles</button>
             <button id="open-storyboard"><svg class="icon"><use href="#i-template"/></svg>Storyboard</button>
+            <button id="organize-chapters"><svg class="icon"><use href="#i-topic"/></svg>Organize chapters</button>
             <button id="open-layers"><svg class="icon"><use href="#i-layers"/></svg>Object layers</button>
             <button id="open-checks"><svg class="icon"><use href="#i-check"/></svg>Check presentation</button>
           </section>
@@ -193,7 +197,37 @@
     </aside>
 
     <section class="editor-area" aria-label="Canvas editor">
-      <div class="workspace-meta"><svg class="icon"><use href="#i-layout"/></svg><span>Workspace</span><svg class="icon workspace-chevron"><use href="#i-chevron-right"/></svg><span class="canvas-label">Canvas</span></div>
+      <div class="editor-views" role="group" aria-label="Editor view">
+        <button id="view-slides" aria-pressed="false" title="Edit one slide"><svg class="icon"><use href="#i-layout"/></svg>Slides</button>
+        <button id="view-map" aria-pressed="true" title="Arrange topics, paths and connections"><svg class="icon"><use href="#i-map"/></svg>Map</button>
+        <button id="view-storyboard" aria-haspopup="dialog" title="Arrange story stops (B)"><svg class="icon"><use href="#i-template"/></svg>Storyboard</button>
+      </div>
+      <div id="slide-tools" role="group" aria-label="Slide tools" hidden>
+        <label id="slide-layout-label"><svg class="icon"><use href="#i-plus"/></svg>Layout<svg class="icon"><use href="#i-chevron-down"/></svg>
+          <select id="slide-layout" aria-label="New slide from layout" title="New slide from layout">
+            <option value="" disabled selected>New slide from layout</option>
+            <option value="blank">Blank</option><option value="compare">Compare</option><option value="process">Process</option>
+          </select>
+        </label>
+        <button id="slide-headings">Headings</button>
+        <button id="slide-text"><svg class="icon"><use href="#i-text"/></svg>Text</button>
+        <div id="slide-type" role="group" aria-label="Format text box" hidden>
+          <button id="slide-smaller" aria-label="Decrease font size" title="Decrease font size">A−</button>
+          <button id="slide-larger" aria-label="Increase font size" title="Increase font size">A+</button>
+          <button id="slide-italic" aria-label="Toggle italic" title="Italic"><i>I</i></button>
+          <button id="slide-underline" aria-label="Toggle underline" title="Underline"><u>U</u></button>
+        </div>
+      </div>
+      <div id="slide-preview" hidden>
+        <div id="slide-preview-label" role="status"></div>
+        <div class="board-screen" aria-hidden="true" inert></div>
+        <button id="slide-edit-map">Edit in Map</button>
+      </div>
+      <div id="slide-stepper" role="group" aria-label="Browse story stops" hidden>
+        <button id="slide-prev" aria-label="Previous stop"><svg class="icon"><use href="#i-arrow-left"/></svg></button>
+        <span id="slide-position" role="status"></span>
+        <button id="slide-next" aria-label="Next stop"><svg class="icon"><use href="#i-arrow-right"/></svg></button>
+      </div>
       <div id="viewport" class="viewport"><div id="world" class="world"></div>
         <div id="blank-guide" hidden><strong>Start anywhere</strong>Double-tap to write, drop an image or choose a shape.<span><br>Draw a view when you’re ready to tell the story.</span></div></div>
       <div class="canvas-authoring" aria-label="Canvas authoring">
@@ -237,7 +271,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.34.0</span>
+    <span class="build-version">v0.35.0-browser-studio.2</span>
     <span id="mobile-save" role="status"></span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>
@@ -304,7 +338,8 @@
     <form>
       <p role="status"></p>
       <label class="field-label">Slides in order<input id="ppt-range" placeholder="1, 3-5" required></label>
-      <p>Choose up to 24 slides. Each becomes a frame with editable text, simple shapes and embedded pictures. Formatting may change. For embedded charts and complex layouts, try importing a PDF.</p>
+      <p>Choose up to 24 slides. Review fonts, editable objects and omissions, or replace individual slides with PNG or JPEG files. Charts and media may be lost.</p>
+      <label><input id="ppt-chapters" type="checkbox">Plan chapters before inserting</label>
       <button class="primary-button" id="ppt-add" type="submit">Insert slides</button>
     </form>
   </dialog>

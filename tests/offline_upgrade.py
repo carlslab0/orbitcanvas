@@ -61,20 +61,49 @@ def upgrade(browser, old, destination):
                 page.fill('#stop-notes',note)
                 page.press('#stop-notes','Tab')
                 expect(page.locator('#save-status')).to_contain_text('Saved locally')
+                page.click('#present')
+                page.keyboard.press('ArrowRight')
+                expect(page.locator('#presentation-progress')).to_have_text('2 / 4')
                 Host.root=destination
                 page.evaluate("""async () => {
                     const sw=await navigator.serviceWorker.ready;
-                    const change=new Promise(resolve=>navigator.serviceWorker.addEventListener(
-                        'controllerchange',()=>resolve(true),{once:true}));
                     await sw.update();
-                    return Promise.race([change,new Promise((_,reject)=>
-                        setTimeout(()=>reject(Error("Timed out during upgrade")),30000))]);
+                    const worker = sw.installing || sw.waiting;
+                    if (!worker) throw Error('New release was not found');
+                    if (worker.state !== 'installed') await new Promise((ok, fail) => {
+                        worker.addEventListener('statechange', () => {
+                            if (worker.state === 'installed') ok();
+                            if (worker.state === 'redundant') fail(Error('Installation failed'));
+                        });
+                        setTimeout(()=>fail(Error('Installation stalled')),30000);
+                    });
+                    if (!sw.waiting) throw Error('Upgrade interrupted active client');
                 }""")
-                page.wait_for_function("""async () => (await caches.keys()).filter(
-                    n=>n.startsWith('orbit-static-')).length===1""")
                 ctx.set_offline(True)
-                page.reload()
+                expect(page.locator('.build-version')).to_have_text(before)
+                page.keyboard.press('ArrowRight')
+                expect(page.locator('#presentation-progress')).to_have_text('3 / 4')
+                assert before in page.evaluate("async () => (await fetch('./index.html')).text()")
+                origin=page.url
+                # The last client closing lets the prepared release activate.
+                new_worker=ctx.service_workers[-1]
+                page.close()
+                new_worker.evaluate("""async () => {
+                    if (!self.registration.waiting && self.registration.active?.state==='activated') return;
+                    await new Promise((ok,fail)=>{
+                        const timer=setInterval(()=>{
+                            if(!self.registration.waiting && self.registration.active?.state==='activated'){
+                                clearInterval(timer); ok();
+                            }
+                        },50);
+                        setTimeout(()=>{clearInterval(timer); fail(Error('Activation stalled'));},20000);
+                    });
+                }""")
+                page=ctx.new_page()
+                page.goto(origin)
                 expect(page.locator('.build-version')).to_have_text(after)
+                names=page.evaluate("async () => (await caches.keys()).filter(n=>n.startsWith('orbit-static-'))")
+                assert len(names)==1, names
                 expect(page.locator('#deck-name')).to_have_value(title)
                 page.click('#stop-tab')
                 expect(page.locator('#stop-notes')).to_have_value(note)
