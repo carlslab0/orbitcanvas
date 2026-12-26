@@ -162,3 +162,99 @@ test('long, multilingual and manually edited outlines retain text without clippi
   assert.throws(() => designSlides([{title:'  '}]),/title/);
   assert.throws(() => designSlides([{...sample,detail:'x'.repeat(601)}]),/Shorten/);
 });
+
+const directions = ['editorial','gallery','blueprint','kinetic'];
+const appearance = frame => JSON.stringify(frame,(key,value) => ['groupId','id'].includes(key) ? undefined : value);
+
+test('direction and local remixes change geometry deterministically and leave adjacent slides alone', () => {
+  const input = Array.from({length:5},()=>({...sample,layout:'editorial',visual:'globe'}));
+  const original = structuredClone(input);
+  const looks = new Set();
+  for (const direction of directions) {
+    const options = {direction,variation:7};
+    const render = rows => designSlides(rows,options).map(({frame})=>appearance(frame));
+    const a = render(input);
+    assert.deepEqual(render(input),a);
+    const change = render(input.map((row,i)=>i===1 ? {...row,variation:8} : row));
+    assert.deepEqual(change.map((frame,i)=>frame===a[i]),[true,false,true,true,true]);
+    const frames = designSlides(input,options).map(({frame})=>frame);
+    const positions = frames.map(({headings:{title},items:[copy]}) =>
+      [title.x,title.y,title.width,title.align,copy.x,copy.y,copy.w].join(','));
+    assert.equal(new Set(positions).size,5);
+    looks.add(positions.join('/'));
+    assert.deepEqual(render(input.map(row=>({...row,variation:65536}))),a);
+  }
+  assert.equal(looks.size,4);
+  assert.deepEqual(input,original);
+});
+
+test('directed layouts round-trip as editable slides with chapters, details and exact chart data', () => {
+  for (const direction of directions) {
+    let previous;
+    for (let variation=0;variation<5;variation++) {
+      const rows = designSlides(slides,{direction,variation,theme:'Botanical'});
+      roundTrip(rows);
+      rows.forEach(({frame,stop},i) => {
+        checkBounds(frame);
+        assert.equal(frame.eyebrow,i<6 ? 'Starting out' : 'A shared harvest');
+        assert.equal(frame.items[0].text,sample.detail);
+        assert.equal(stop.target.frameId,frame.id);
+        for (const point of slides[i].points) assert.ok(frame.items.some(item=>item.text === point));
+        if (previous) assert.notEqual(appearance(frame),appearance(previous[i].frame),direction+' / '+layouts[i]);
+        if (['bar','line','donut','table'].includes(layouts[i])) {
+          const parts = frame.items.filter(item=>item.groupId?.startsWith('chart-'));
+          assert.equal(chartSpec(parts).type,layouts[i]);
+          assert.deepEqual(parts[0].chartData.cells,data.map(({label,value})=>[label,String(value)]));
+        }
+      });
+      previous = rows;
+    }
+  }
+});
+
+test('directed artwork is local, grouped and replaceable across image orientations and remixes', () => {
+  const visuals = ['architecture','network','bloom','signal','landscape','leaf','globe','orbit','target','spark','layers','growth'];
+  const image = {w:1200,h:400,text:'Garden',src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAF/gL+X2NDWQAAAABJRU5ErkJggg=='};
+  for (const direction of directions) for (const variation of [0,1]) {
+    const source = visuals.map((visual,i)=>({...sample,visual,layout:['hero','editorial','section','closing'][i%4]}));
+    const rows = designSlides(source,{direction,variation});
+    roundTrip(rows);
+    for (const {frame} of rows) {
+      checkBounds(frame);
+      const parts = frame.items.filter(item=>item.groupId);
+      assert.equal(new Set(parts.map(item=>item.groupId)).size,1);
+      assert.ok(parts.length >= 5 && parts.every(item=>!item.locked && !item.src && !item.href));
+    }
+    const replaced = designSlides(source.map((row,i)=>({...row,image:{...image,h:i%2 ? 2000 : 400},
+      animation:'focus',motionPlan:{sequence:'click'}})),{direction,variation});
+    roundTrip(replaced);
+    replaced.forEach(({frame,stop},i)=>{
+      checkBounds(frame);
+      const pictures = frame.items.filter(item=>item.src);
+      assert.equal(pictures.length,1);
+      assert.equal(pictures[0].src,image.src);
+      assert.ok(Math.abs(pictures[0].w/pictures[0].h - (i%2 ? .6 : 3)) < 1e-8);
+      assert.equal(stop.effects[0].itemId,pictures[0].id);
+      assert.ok(!frame.items.some(item=>item.groupId));
+    });
+  }
+});
+
+test('dense German text stays editable and repeated process labels retain separate motion targets', () => {
+  const title = 'Energieversorgungskonzept der Stadtentwicklung und Klimawandel im internationalen Feld der Entwicklungszusammenarbeit';
+  const detail = 'Überall in der Stadt entstehen Orte, an denen sich Menschen begegnen und austauschen können. '.repeat(5).trim();
+  const point = 'Neue Rahmenbedingungen für die gemeinsame Planung und Durchführung der nächsten Schritte';
+  for (const direction of directions) {
+    const rows = designSlides(slides.map(slide=>({...slide,title,detail,points:slide.points.map(()=>point),
+      animation:'cascade',motionPlan:{sequence:'click'}})),{direction,variation:65535,theme:'Midnight'});
+    roundTrip(rows);
+    rows.forEach(({frame,stop},i)=>{
+      checkBounds(frame);
+      assert.equal(frame.title,title);
+      assert.equal(frame.items[0].text,detail);
+      const labels = frame.items.filter(item=>item.text===point);
+      assert.equal(labels.length,slides[i].points.length);
+      for (const label of labels) assert.equal(stop.effects.filter(effect=>effect.itemId===label.id).length,1);
+    });
+  }
+});

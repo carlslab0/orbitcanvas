@@ -1,3 +1,4 @@
+import { creativeChoices, savedSettings } from './ai-creative-settings.js';
 import { t, language } from '../i18n/index.js';
 import { createHistory } from './ai-history.js';
 
@@ -47,7 +48,8 @@ export const historyPanel = `
 function details(row) {
   const format = row.task === 'draft' ? t('{0} slides', row.count) + ' · ' + t(row.style) :
     row.task === 'route' ? row.minutes + ' min' : row.action || row.style;
-  return [format, row.presentationStyle, row.target || row.language.toUpperCase(), t(providers[row.provider]), row.model]
+  const choices = Object.entries(savedSettings(row)).map(([key,value]) => t(creativeChoices[key][value]));
+  return [format, row.presentationStyle, ...choices, row.target || row.language.toUpperCase(), t(providers[row.provider]), row.model]
     .filter(Boolean).join(' · ');
 }
 

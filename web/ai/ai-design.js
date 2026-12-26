@@ -1,29 +1,12 @@
 import { newFrame, newItem, newStop } from '../core/model.js';
 import { chartItems } from '../canvas/charts.js';
+import { directions, validVariation, imageLayouts } from './ai-direction.js';
+import { composeDirected } from './ai-compositions.js';
 import { illustration } from './ai-design-art.js';
 import { animateDraft, animateStop } from './ai-animation.js';
 
-const palettes = {
-  Studio: {
-    paper:'#f3f5ff', ink:'#161c40', muted:'#424970', accent:'#5045d6', tint:'#dce1ff',
-    dark:'#131443', deep:'#302988', light:'#a9c5ff', pop:'#e1fc6f', font:'system-ui'
-  },
-  Editorial: {
-    paper:'#fcf6eb', ink:'#311e22', muted:'#634950', accent:'#af382b', tint:'#f6dfd0',
-    dark:'#381622', deep:'#793336', light:'#ffbfa2', pop:'#f8d065', font:'Georgia'
-  },
-  Botanical: {
-    paper:'#f4f6e8', ink:'#103a30', muted:'#3d6155', accent:'#11705a', tint:'#d6e8ce',
-    dark:'#062e28', deep:'#135b45', light:'#8dd3ac', pop:'#ffda66', font:'Georgia'
-  },
-  Midnight: {
-    paper:'#11192c', ink:'#f8faff', muted:'#bdcce3', accent:'#1c647c', tint:'#b1c9f8',
-    dark:'#090e22', deep:'#12344c', light:'#69dfda', pop:'#ffa689', font:'system-ui'
-  }
-};
-export function designPalette(theme) {
-  return {...(Object.hasOwn(palettes, theme) ? palettes[theme] : palettes.Studio)};
-}
+import { designPalette } from './ai-palettes.js';
+export { designPalette };
 
 const numbers = n => String(n).padStart(2, '0');
 const single = value => typeof value === 'string' ? value.trim().replace(/\s+/gu, ' ') : '';
@@ -31,13 +14,25 @@ const charts = ['bar','line','donut','table'];
 const stages = ['comparison','process','diagram'];
 const layouts = ['hero','section','editorial','metric','quote','closing', ...charts, ...stages];
 
-function chooseVisual(slide, index, theme, layout) {
+function chooseVisual(slide, index, theme, layout, direction, variation) {
   const visual = single(slide.visual).toLowerCase();
-  if (['target','leaf','globe','growth','spark','layers','orbit'].includes(visual)) return visual;
+  if (['target','leaf','globe','growth','spark','layers','orbit','landscape','signal','network','architecture','bloom'].includes(visual)) return visual;
   const topic = [visual, slide.title, slide.detail].join(' ').toLowerCase();
-  if (/garden|plant|forest|green|nature|agricult|sustainab|jard[ií]n|pflanz|庭|植物/.test(topic)) return 'leaf';
+  if (direction) {
+    if (/flower|bloom|blüte|blume|florist/.test(topic)) return 'bloom';
+    if (/architect|building|bauwerk|gebäude|housing|wohn|urban|city|stadt/.test(topic)) return 'architecture';
+    if (/forest|mountain|berg|wald|landscap|landschaft|climat|klima|ocean|meer/.test(topic)) return 'landscape';
+    if (/network|connect|netz|verbund|collabor|zusammen|team|community/.test(topic)) return 'network';
+    if (/audio|sound|frequenz|wave|welle|signal|mus(ic|ik)|radio/.test(topic)) return 'signal';
+  }
+  if (/garden|plant|forest|green|nature|agricult|sustainab|jard[ií]n|pflanz|garten|gärten|庭|植物/.test(topic)) return 'leaf';
   if (/planet|earth|global|travel|world|mond[eia]|welt|世界|地球/.test(topic)) return 'globe';
-  if (/growth|revenue|progress|increase|crecimiento|hausse|成長/.test(topic)) return 'growth';
+  if (/growth|revenue|progress|increase|crecimiento|hausse|wachstum|umsatz|成長/.test(topic)) return 'growth';
+  if (direction) {
+    const lead = {editorial:'architecture',gallery:'landscape',blueprint:'network',kinetic:'bloom'};
+    const options = [lead[direction],'layers','signal','orbit','bloom','globe','spark','target'];
+    return options[(index + variation)%options.length];
+  }
   if (layout === 'closing') return 'target';
   if (layout === 'hero') return theme === 'Botanical' ? 'leaf' : 'orbit';
   return ['layers','globe','spark','orbit','target'][index%5];
@@ -46,7 +41,7 @@ function chooseVisual(slide, index, theme, layout) {
 // Greedy line measurement with a safety margin for other devices and CSS
 // text-wrap:pretty. The fallback keeps the designer usable in Node as well.
 let metrics;
-function fit(value, w, h, maximum, { font='system-ui', weight=500, limit=20, leading=1.24 } = {}) {
+function fit(value, w, h, maximum, { font='system-ui', weight=500, limit=20, leading=1.24, balance=false } = {}) {
   const context = metrics ??= globalThis.document?.createElement('canvas').getContext('2d');
   if (context) context.font = weight + ' 100px ' + font;
   const estimate = c => /[ .,il'!:]/.test(c) ? .34 : /[a-z0-9]/.test(c) ? .62 : /[A-Z]/.test(c) ? .79 : 1.05;
@@ -54,8 +49,7 @@ function fit(value, w, h, maximum, { font='system-ui', weight=500, limit=20, lea
     [...s].reduce((sum,c) => sum + estimate(c), 0);
   const paragraphs = value.split('\n').map(line => line.split(/(\s+|[\u3000-\u9fff\uac00-\ud7af])/u)
     .filter(Boolean).map(token => ({width:measure(token), space:!token.trim()})));
-  for (let size = maximum; size >= 10; size--) {
-    const available = w*.925/size;
+  function wrapped(available) {
     let lines = paragraphs.length;
     for (const paragraph of paragraphs) {
       let used = 0;
@@ -66,9 +60,29 @@ function fit(value, w, h, maximum, { font='system-ui', weight=500, limit=20, lea
         while (used > available) { lines++; used -= available; }
       }
     }
-    const height = Math.ceil(size*(lines*leading+.15));
-    if (lines <= limit && height <= h) return {size, height};
+    return lines;
   }
+  const longest = balance ? Math.max(...paragraphs.flat().map(part=>part.width)) : 0;
+  let fallback;
+  for (let size = maximum; size >= 10; size--) {
+    const capacity = w*.925/size;
+    const lines = wrapped(capacity);
+    const height = Math.ceil(size*(lines*leading+.15));
+    if (lines > limit || height > h) continue;
+    if (!balance) return {size,height};
+    // Prefer intact words. A very long compound can still break across lines
+    // if keeping it intact would cost too much of the display size.
+    fallback ??= {size,height};
+    if (size < fallback.size*.77) return fallback;
+    if (longest > capacity) continue;
+    let width = w;
+    // Narrow the native heading column to avoid a lone word on the last line.
+    // Use whole percentages of the 1200px canvas without changing the title.
+    while (lines > 1 && width > 36 && longest <= (width-12)*.925/size &&
+      wrapped((width-12)*.925/size) === lines) width -= 12;
+    return {size,height,width};
+  }
+  if (fallback) return fallback;
   throw Error('This slide has too much text to fit. Shorten it or split it into two slides.');
 }
 
@@ -95,7 +109,7 @@ function prepare(slide, i, count) {
   return {...slide, title, detail, points, data, layout};
 }
 
-function chart(slide, palette, belowTitle) {
+function chart(slide, palette, {x,y,width}) {
   let type = slide.layout;
   const rows = slide.data.map(row => ({label:single(row?.label), value:row?.value}));
   if (type === 'donut' && (rows.some(row => row.value < 0) || !rows.some(row => row.value > 0))) type = 'bar';
@@ -106,16 +120,28 @@ function chart(slide, palette, belowTitle) {
   const title = caption.length <= 48 ? caption : labels[0] + '  …';
   const items = chartItems({type, title, color:palette.accent, rows,
     labelHeader:single(slide.labelHeader) || 'Label', valueHeader:single(slide.valueHeader) || 'Value'});
-  const scale = belowTitle ? .8 : .94;
+  const scale = width/800;
   for (const item of items) {
-    item.x = 1128 - scale*(800-item.x);
-    item.y = (belowTitle ? 228 : 147) + scale*item.y;
+    item.x = x + scale*item.x;
+    item.y = y + scale*item.y;
     item.w *= scale;
     item.h *= scale;
     if (item.fontSize) item.fontSize = Math.max(6,item.fontSize*scale);
     if (item.strokeWidth) item.strokeWidth *= scale;
   }
   return items;
+}
+
+// Local image generation can replace any art slot. Preserve the subject and
+// aspect ratio, and accept no object IDs, links or SVG from the slide spec.
+function picture({image,title},x,y,width,height) {
+  if (typeof image?.src !== 'string' || !/^data:image\/(?:png|jpeg|webp);base64,/i.test(image.src) ||
+      ![image.w,image.h].every(n => Number.isSafeInteger(n) && n > 0)) return;
+  const scale = Math.min(width/image.w,height/image.h);
+  const w = image.w*scale, h = image.h*scale;
+  const photo = newItem('image', {x:x+(width-w)/2,y:y+(height-h)/2,w,h,src:image.src,
+    text:single(image.text) || title});
+  if (photo.src) return photo;
 }
 
 function compose(slide, index, count, theme, chapter) {
@@ -153,22 +179,11 @@ function compose(slide, index, count, theme, chapter) {
   const visual = chooseVisual(slide,index,theme,layout);
   const art = {...palette, ink, light:night ? palette.light : palette.tint};
   function artwork(x,y,size) {
-    // Only the local image pipeline supplies pixels. Never accept remote
-    // URLs, SVG markup, navigation targets or object IDs from the slide.
-    const image = slide.image;
-    if (typeof image?.src === 'string' && /^data:image\/(?:png|jpeg|webp);base64,/i.test(image.src) &&
-        [image.w,image.h].every(n => Number.isSafeInteger(n) && n > 0)) {
-      const scale = size/Math.max(image.w,image.h);
-      const w = image.w*scale, h = image.h*scale;
-      const photo = newItem('image', {x:x+(size-w)/2,y:y+(size-h)/2,w,h,src:image.src,
-        text:single(image.text) || title});
-      if (photo.src) {
-        frame.items.push(photo);
-        // Keep Focus on the picture even when a wide crop puts its top
-        // below the body copy. Explicit reverse/across orders still apply.
-        builds.push([photo],...reveal.map(item=>[item]));
-        return;
-      }
+    const photo = picture(slide,x,y,size,size);
+    if (photo) {
+      frame.items.push(photo);
+      builds.push([photo],...reveal.map(item=>[item]));
+      return;
     }
     frame.items.push(...illustration(visual,x,y,size,art));
   }
@@ -182,7 +197,7 @@ function compose(slide, index, count, theme, chapter) {
       heading(6,151,23,style);
       if (combined) body(combined,72,185+style.height,270,391-style.height,25,muted);
     }
-    frame.items.push(...chart(slide,palette,belowTitle));
+    frame.items.push(...chart(slide,palette,belowTitle ? {x:488,y:228,width:640} : {x:376,y:147,width:752}));
   } else if (layout === 'metric') {
     const {value,label} = data[0];
     const style = titleSize(88,135,62);
@@ -265,20 +280,32 @@ function compose(slide, index, count, theme, chapter) {
   return {frame,reveal,builds,content};
 }
 
-export function designSlides(slides, {theme='Studio',motion,reducedMotion,presentationStyle} = {}) {
+export function designSlides(slides, {theme='Studio',motion,reducedMotion,presentationStyle,direction,variation,pace} = {}) {
   if (!Array.isArray(slides) || !slides.length || slides.length > 100)
     throw Error('Use 1 to 100 slides for a presentation.');
+  const directed = direction !== 'auto' && directions.includes(direction);
+  const occurrences = new Map();
   let chapter = '';
   return slides.map((source,index) => {
     const slide = prepare(source,index,slides.length);
     const label = single(slide.chapter);
     if (label) chapter = label;
-    const composition = compose(slide,index,slides.length,theme,chapter);
+    const seed = validVariation(slide.variation) ? slide.variation : validVariation(variation) ? variation : 0;
+    // Covers, section dividers, editorial pages and closings use the same
+    // spreads. Give adjacent artwork one rotation across those layout names.
+    const family = imageLayouts.includes(slide.layout) ? 'art' : slide.layout;
+    const repeat = occurrences.get(family) || 0;
+    occurrences.set(family, repeat + 1);
+    const composition = directed ? composeDirected({
+      slide, index, chapter, count:slides.length, theme, direction, variant:seed + repeat,
+      palette:designPalette(theme), visual:chooseVisual(slide,index,theme,slide.layout,direction,seed),
+      fit, photo:(...box) => picture(slide,...box), chart:box => chart(slide,designPalette(theme),box)
+    }) : compose(slide,index,slides.length,theme,chapter);
     const {frame} = composition;
     const notes = typeof slide.notes === 'string' ? slide.notes : [slide.detail,...slide.points].filter(Boolean).join('\n');
     const visit = newStop({type:'frame',frameId:frame.id},{automatic:true,notes});
-    if (presentationStyle || slide.motionPlan) {
-      const options = {index,motion,presentationStyle,reducedMotion};
+    if (presentationStyle || slide.motionPlan || directed || pace || validVariation(variation) || validVariation(slide.variation)) {
+      const options = {index,motion,presentationStyle,reducedMotion,direction,variation,pace};
       return {frame,chapter:label || undefined,...animateDraft(visit,slide,composition,options)};
     }
     const transition = slide.transition || (motion === 'Cinematic' && ['section','closing'].includes(slide.layout) ? 'wide' : 'smooth');

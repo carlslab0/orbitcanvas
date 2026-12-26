@@ -84,7 +84,7 @@ def verify(approved, original):
 
 
 def exercise(browser, url):
-    context = browser.new_context(service_workers='block', viewport=DESKTOP, reduced_motion='reduce')
+    context = browser.new_context(locale='en-US', service_workers='block', viewport=DESKTOP, reduced_motion='reduce')
     context.set_default_timeout(6500)
     errors = []
     context.on('weberror', lambda event: errors.append(str(event.error)))
@@ -134,6 +134,9 @@ def exercise(browser, url):
     page.click('#ai-forward')
     expect(page.locator('#ai-layout')).to_have_value('comparison')
     page.select_option('#ai-layout', 'process')
+    # Auto now choreographs different entrances for the same process.
+    # The export assertions below specifically verify Cascade's rise/wipe pairs.
+    page.select_option('#ai-animation', 'cascade')
     page.fill('#ai-points', 'x' * 201)
     expect(page.locator('#ai-error')).to_contain_text('Shorten')
     expect(page.locator('#ai-points')).to_be_editable()

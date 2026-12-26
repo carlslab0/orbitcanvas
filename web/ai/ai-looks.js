@@ -1,0 +1,171 @@
+import { t } from '../i18n/index.js';
+import { designSlides } from './ai-design.js';
+import { creativeChoices, advanceVariation } from './ai-creative-settings.js';
+import { creativeSelect } from './ai-creative-ui.js';
+
+export const lookControls = `
+  <div id="ai-look-tools">
+    <div class="ai-provider-row">
+      ${creativeSelect('direction','Visual style','look',false)}
+      ${creativeSelect('pace','Motion pace','pace')}
+    </div>
+    <div class="ai-look-actions">
+      <button type="button" class="secondary-button" id="ai-compare-looks" aria-expanded="false" aria-controls="ai-alternatives">Compare looks</button>
+      <button type="button" class="secondary-button" id="ai-remix-deck">Remix deck</button>
+      <button type="button" class="ai-link" id="ai-undo-look" disabled>Undo look</button>
+    </div>
+    <div id="ai-alternatives" hidden>
+      <p>Pick a look for the whole deck. Text, notes and pictures stay the same.</p>
+      <div id="ai-alternative-list"></div>
+    </div>
+    <p id="ai-look-status" role="status"></p>
+  </div>`;
+
+export const slideTools = `
+  <div class="ai-line" id="ai-slide-tools">
+    <button type="button" id="ai-all-slides" class="ai-link" aria-expanded="false" aria-controls="ai-filmstrip">All slides</button>
+    <button type="button" id="ai-remix-slide" class="ai-link">Remix slide</button>
+  </div>
+  <div id="ai-filmstrip" hidden></div>`;
+
+// A look is a local arrangement of the same draft. History records only
+// design choices, so undoing a remix never overwrites newer notes or images.
+export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
+  const panel = el('alternatives'), list = el('alternative-list'), film = el('filmstrip');
+  const controls = ['compare-looks','all-slides','remix-deck','remix-slide','look'].map(el);
+  const undo = el('undo-look');
+  const history = [];
+  let current;
+  const observer = new ResizeObserver(changes => {
+    for (const {target,contentRect} of changes) {
+      const frame = target.firstElementChild;
+      if (frame && contentRect.width) frame.style.transform = 'scale(' + contentRect.width/frame.offsetWidth + ')';
+    }
+  });
+  const clear = host => {
+    for (const node of host.querySelectorAll('.ai-miniature')) observer.unobserve(node);
+    host.replaceChildren();
+  };
+  dialog.addEventListener('close',()=>observer.disconnect());
+  function thumbnail(host,frame,name,selected,choose,title) {
+    const button = document.createElement('button');
+    const picture = document.createElement('span');
+    const label = document.createElement('span');
+    button.type = 'button';
+    button.setAttribute('aria-pressed',String(selected));
+    if (title) button.setAttribute('aria-label',title);
+    picture.className = 'ai-miniature';
+    picture.inert = true;
+    picture.setAttribute('aria-hidden','true');
+    picture.innerHTML = renderFrame(frame);
+    label.textContent = name;
+    button.append(picture,label);
+    host.append(button);
+    observer.observe(picture);
+    button.onclick = choose;
+  }
+  function toggle(button,panel,show) {
+    panel.hidden = !show;
+    button.setAttribute('aria-expanded',String(show));
+  }
+  function start(plan) {
+    clear(film);
+    clear(list);
+    toggle(el('compare-looks'),panel,false);
+    toggle(el('all-slides'),film,false);
+    history.length = 0;
+    current = null;
+    undo.disabled = true;
+    el('look').value = plan.direction;
+    el('pace').value = plan.pace || 'auto';
+    el('look-status').textContent = t('Try different looks locally without using AI credits.');
+  }
+  function remember() {
+    const {plan} = current;
+    // Keep associations on the spec, not the index, when the author
+    // reorders or rewrites slides. Do not retain deleted image data.
+    const slides = new WeakMap(plan.specs.map(spec => [spec,spec.variation]));
+    history.push({direction:plan.direction,variation:plan.variation,slides});
+    if (history.length > 20) history.shift();
+  }
+  function change(direction) {
+    if (!current || current.plan.direction === direction) return;
+    remember();
+    current.plan.direction = direction;
+    el('look').value = direction;
+    el('look-status').textContent = t('{0} applied to the deck.',t(creativeChoices.direction[direction]));
+    render();
+  }
+  function update({plan,index,rows,options,slides}) {
+    current = {plan,index,rows,options,slides};
+    controls.forEach(button => { button.disabled = false; });
+    if (!history.length && document.activeElement === undo) el('remix-deck').focus({preventScroll:true});
+    undo.disabled = !history.length;
+    el('pace').disabled = options.motion === 'None';
+    const focused = document.activeElement;
+    const active = [list,film].find(host=>host.contains(focused));
+    const position = active && Array.from(active.children).indexOf(focused);
+    clear(list);
+    clear(film);
+    if (!panel.hidden) {
+      for (const [direction,name] of Object.entries(creativeChoices.direction)) {
+        if (direction === 'auto') continue;
+        const chosen = plan.direction === direction;
+        const preview = chosen ? slides : designSlides(rows,{...options,direction});
+        thumbnail(list,preview[index].frame,t(name),chosen,()=>change(direction));
+      }
+    }
+    if (!film.hidden) slides.forEach(({frame},i) => {
+      thumbnail(film,frame,String(i+1),i===index,()=>goTo(i),t('Slide {0} · {1}',i+1,rows[i].title));
+    });
+    if (active) active.children[position]?.focus({preventScroll:true});
+  }
+  function invalidate() {
+    current = null;
+    clear(film);
+    clear(list);
+    controls.forEach(button => { button.disabled = true; });
+    undo.disabled = true;
+  }
+  el('compare-looks').onclick = () => {
+    toggle(el('compare-looks'),panel,panel.hidden);
+    render();
+  };
+  el('all-slides').onclick = () => {
+    toggle(el('all-slides'),film,film.hidden);
+    render();
+  };
+  el('look').onchange = e => change(e.target.value);
+  el('pace').onchange = () => render();
+  el('remix-deck').onclick = () => {
+    if (!current) return;
+    remember();
+    const {plan} = current;
+    plan.variation = advanceVariation(plan.variation);
+    for (const spec of plan.specs) {
+      if (spec.variation != null) spec.variation = advanceVariation(spec.variation);
+    }
+    el('look-status').textContent = t('New arrangement for the deck.');
+    render();
+  };
+  el('remix-slide').onclick = () => {
+    if (!current) return;
+    remember();
+    const {plan,index} = current;
+    const spec = plan.specs[index];
+    spec.variation = advanceVariation(spec.variation ?? plan.variation);
+    el('look-status').textContent = t('New arrangement for slide {0}.',index+1);
+    render();
+  };
+  undo.onclick = () => {
+    if (!current || !history.length) return;
+    const {plan} = current;
+    const before = history.pop();
+    plan.direction = el('look').value = before.direction;
+    plan.variation = before.variation;
+    for (const spec of plan.specs) if (before.slides.has(spec)) spec.variation = before.slides.get(spec);
+    el('look-status').textContent = t('Previous look restored.');
+    render();
+  };
+  return {start, update, invalidate};
+}

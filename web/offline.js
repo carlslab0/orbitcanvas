@@ -1,7 +1,7 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.40.0';
+const version = prefix + '0.41.0-alpha.1';
 const assets = [
   './',
   // Editor and companion pages
@@ -19,11 +19,16 @@ const assets = [
   './ai/ai-animate.js',
   './ai/ai-animation.js',
   './ai/ai-cloud.js',
+  './ai/ai-compositions.js',
   './ai/ai-create.css',
+  './ai/ai-creative-settings.js',
+  './ai/ai-creative-ui.js',
+  './ai/ai-creative.css',
   './ai/ai-custom.js',
   './ai/ai-design-art.js',
   './ai/ai-design.js',
   './ai/ai-device.js',
+  './ai/ai-direction.js',
   './ai/ai-drafts.js',
   './ai/ai-features.js',
   './ai/ai-fields.js',
@@ -32,6 +37,8 @@ const assets = [
   './ai/ai-history.js',
   './ai/ai-image.js',
   './ai/ai-local-revision.js',
+  './ai/ai-looks.js',
+  './ai/ai-palettes.js',
   './ai/ai-pictures.js',
   './ai/ai-presentation-style.js',
   './ai/ai-providers.js',

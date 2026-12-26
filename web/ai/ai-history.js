@@ -1,3 +1,5 @@
+import { creativeKeys, savedSettings } from './ai-creative-settings.js';
+
 // The caller supplies only text entered by the author. Never serialize a request,
 // a model response, or connection settings. Apply the same rules on reload.
 const historyKey = 'orbit.ai.history', pauseKey = historyKey + '.paused';
@@ -34,6 +36,7 @@ function prompt(entry) {
     !/\/\/|:\d{2,5}(?:\/|$)/.test(entry.model) && !sensitive(entry.model) ? entry.model : '';
   const design = task === 'draft' && ['zoom','slides'].includes(entry.presentationStyle) ?
     {presentationStyle:entry.presentationStyle} : {};
+  if (task === 'draft') Object.assign(design,savedSettings(entry));
   if (task === 'visual' && ['process','diagram','chart'].includes(entry.visualKind)) design.visualKind = entry.visualKind;
   return { task, text, language, count, style, minutes, action, target, provider, model, ...design };
 }
@@ -102,7 +105,7 @@ export function createHistory({ storage = local(), now = Date.now } = {}) {
     const data = prompt(entry);
     if (!data) return false;
     // A rerun updates its timestamp and model, while retaining the pin.
-    const match = rows.find(row => ['task','text','language','count','style','minutes','action','target','presentationStyle','visualKind']
+    const match = rows.find(row => ['task','text','language','count','style','minutes','action','target','presentationStyle','visualKind',...creativeKeys]
       .every(key => row[key] === data[key]));
     const at = now();
     let suffix = 0;
@@ -114,7 +117,7 @@ export function createHistory({ storage = local(), now = Date.now } = {}) {
   function list(query = '') {
     refresh();
     const term = query.trim().toLowerCase();
-    return rows.filter(row => [row.text,row.task,row.action,row.target,row.style,row.language,row.provider,row.model,row.presentationStyle || '']
+    return rows.filter(row => [row.text,row.task,row.action,row.target,row.style,row.language,row.provider,row.model,row.presentationStyle || '',...creativeKeys.map(key=>row[key] || '')]
       .some(value => value.toLowerCase().includes(term))).map(row => ({ ...row }));
   }
   function remove(id) {

@@ -1,14 +1,15 @@
-import { t } from '../i18n/index.js';
+import { lookControls, slideTools, setupLooks } from './ai-looks.js';
+import { t, bindMarkup } from '../i18n/index.js';
 import { designSlides, designPalette } from './ai-design.js';
 import { styleDesign } from './ai-presentation-style.js';
-import { animations, visitLimits } from './ai-animation.js';
+import { animations, visitLimits, pathEntrances } from './ai-animation.js';
 import { setupPictureReview } from './ai-pictures.js';
 import { playBuilds, setupDraftPlayback } from './ai-animate.js';
 import { draftImagePanel,imageProvider } from './ai-image.js';
 import { storyboard, designInput, alignSpecs, layouts, visuals, themes, transitions, chartLayouts, imageLayouts } from './ai-storyboard.js';
 
-const options = choices => choices.map(name => '<option value="' + name + '">' +
-  name.charAt(0).toUpperCase()+name.slice(1) + '</option>').join('');
+const optionName = name => name === 'split' ? 'Split entrance' : name.charAt(0).toUpperCase()+name.slice(1);
+const options = choices => choices.map(name => '<option value="' + name + '">' + optionName(name) + '</option>').join('');
 const timing = (key,label) => {
   const [min,max] = visitLimits[key];
   return '<label>' + label + '<input type="number" id="ai-draft-' + key + '" min="' + min + '" max="' + max + '"></label>';
@@ -26,6 +27,7 @@ export const slidePreview = `
     </div>
     <p id="ai-draft-progress" hidden></p>
     <div id="ai-draft-settings">
+    ${slideTools}
     <div class="ai-provider-row">
       <label>Slide layout<select id="ai-layout"></select></label>
       <label>Artwork<select id="ai-art">${options(visuals)}</select></label>
@@ -41,7 +43,13 @@ export const slidePreview = `
           <option value="click">On each click</option><option value="together">Together</option>
           <option value="after">One by one</option><option value="stagger">Stagger</option>
         </select></label>
+        <label>Build order<select id="ai-draft-order">
+          <option value="reading">Reading order</option><option value="across">Left to right</option><option value="reverse">Reverse</option>
+        </select></label>
         ${timing('revealMs','Entrance (ms)')}${timing('staggerMs','Step (ms)')}
+        <label>Enter from<select id="ai-draft-direction">${options(['auto','left','right','top','bottom'])}</select></label>
+        ${timing('distance','Distance (%)')}
+        <label>Easing<select id="ai-draft-easing"><option value="smooth">Smooth</option><option value="classic">Fast start</option><option value="linear">Linear</option></select></label>
         ${timing('duration','Camera travel (ms)')}${timing('bend','Bend')}${timing('pullback','Zoom out (%)')}
       </div>
     </details>
@@ -54,16 +62,20 @@ export const slidePreview = `
     </details>
     </div>
   </div>`;
-export const deckStyle = `<div id="ai-deck-options" class="ai-provider-row" hidden>
+export const deckStyle = `<div id="ai-deck-options" hidden>
+  <div class="ai-provider-row" id="ai-style-row">
   <label>Presentation style<select id="ai-delivery">
     <option value="auto">Auto</option><option value="zoom">Zoom map</option><option value="slides">Classic slides</option></select></label>
   <label>Theme<select id="ai-theme">${options(themes)}</select></label>
   <label>Motion<select id="ai-motion"><option>Subtle</option><option>Cinematic</option><option>None</option></select></label>
+  </div>
+  ${lookControls}
   </div>`;
 
 export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illustrate}) {
   let index = 0, plan, timer, slidePreview, cursor = 0;
   const pictures = setupPictureReview(el, {render,generate:illustrate,showSlide(i) { index = i; render(); el('prev').parentElement.scrollIntoView({block:'center'}); }});
+  const looks = setupLooks(dialog,el,renderFrame,{render,goTo(i) { index = i; render(); }});
   const preview = el('preview');
   const player = setupDraftPlayback(dialog,el,renderFrame);
   const fit = () => {
@@ -87,10 +99,12 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
         const spec = plan.specs[i];
         if (spec.image) row.image = spec.image;
         if (spec.cameraOverride) row.cameraOverride = spec.cameraOverride;
+        if (spec.timingOverrides) row.timingOverrides = spec.timingOverrides;
       });
       const slide = rows[index];
       const theme = el('theme').value, motion = el('motion').value;
-      const slides = designSlides(rows,{theme,motion,presentationStyle});
+      const options = {theme,motion,presentationStyle,direction:plan.direction,variation:plan.variation,pace:el('pace').value};
+      const slides = designSlides(rows,options);
       if (strict) {
         const missing = rows.findIndex((r,i)=>r.image && !slides[i].frame.items.some(item=>item.src === r.image.src));
         if (missing !== -1) throw Error((t('Slide') + ' ') + (missing+1) + (' ' + t('has a picture outside its layout. Choose an artwork layout or restore built-in artwork.')));
@@ -102,10 +116,12 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       el('play').textContent = t('Preview animation');
       el('play-draft').disabled = false;
       pictures.update(rows,plan,index);
+      looks.update({plan,index,rows,options,slides});
       fit();
       el('prev').disabled = index === 0;
       el('forward').disabled = index === rows.length-1;
-      el('slide-index').textContent = (t('Slide') + ' ') + (index+1) + ' of ' + rows.length;
+      const position = t('Slide {0} of {1}',index+1,rows.length);
+      if (el('slide-index').textContent !== position) el('slide-index').textContent = position;
       el('layout').value = slide.layout;
       el('art').value = slide.visual;
       const slot = imageLayouts.includes(slide.layout);
@@ -131,15 +147,18 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       el('move').disabled = motion === 'None';
       const moving = details.camera !== 'cut';
       const sequence = {click:t('On each click'),together:t('Together'),after:t('One by one'),stagger:t('Stagger')};
-      const entrance = details.animation[0].toUpperCase()+details.animation.slice(1);
+      const entrance = optionName(details.animation);
       el('draft-caption').textContent = [
-        builds ? [slide.animation === 'auto' && entrance,multiple && sequence[details.sequence],
+        builds ? [slide.animation === 'auto' && t(entrance),multiple && sequence[details.sequence],
           details.revealMs + ' ms'].filter(Boolean).join(' · ') : t('Still objects'),
-        moving ? details.camera + ' camera · ' + details.duration + ' ms' : t('camera cut')
+        moving ? t('{0} camera',t(details.camera[0].toUpperCase()+details.camera.slice(1))) + ' · ' + details.duration + ' ms' : t('camera cut')
       ].join('  /  ');
       el('draft-timing').hidden = !moving && !builds;
-      for (const [key,visible] of Object.entries({sequence:multiple,revealMs:builds,staggerMs:multiple && details.sequence==='stagger',
-        duration:moving,bend:moving,pullback:details.camera==='smooth'})) {
+      const path = builds && pathEntrances.includes(details.animation);
+      for (const [key,visible] of Object.entries({sequence:multiple,order:multiple && details.sequence!=='together',
+        revealMs:builds,staggerMs:multiple && details.sequence==='stagger',
+        direction:path && details.animation!=='split',distance:path,
+        duration:moving,easing:moving,bend:moving,pullback:details.camera==='smooth'})) {
         const field = el('draft-'+key);
         field.parentElement.hidden = !visible;
         field.value = details[key];
@@ -150,13 +169,14 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       el('points-label').hidden = !stage && !points.length;
       if (document.activeElement !== el('points')) el('points').value = points.join('\n');
       if (document.activeElement !== el('notes')) el('notes').value = slides[index].stop.notes;
-      el('layout-tip').textContent = bad ? (t('Text layout shown. Add') + ' ') + (slide.layout === 'comparison' ? 'two' : t('two to four')) +
+      el('layout-tip').textContent = bad ? (t('Text layout shown. Add') + ' ') + t(slide.layout === 'comparison' ? 'two' : 'two to four') +
         (' ' + t('short points for this layout.')) : slide.layout === 'metric' ? t('Highlights the first value in your data.') : '';
       error('');
       return {slides, theme, motion, presentationStyle, palette:designPalette(theme), arrangement:defaults.arrangement};
     } catch (reason) {
       preview.replaceChildren();
       pictures.invalidate();
+      looks.invalidate();
       slidePreview = null;
       el('play').disabled = el('play-draft').disabled = el('image-generate').disabled = true;
       // The cause may be an overlong key point. Keep editing possible.
@@ -183,14 +203,14 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
   el('draft-timing').onchange = event => {
     const field = event.target, key = field.id.slice('ai-draft-'.length);
     if (!field.value || !field.checkValidity()) { render(); return; }
-    change('motionPlan',{...plan.specs[index].motionPlan,[key]:key==='sequence' ? field.value : field.valueAsNumber});
+    change('timingOverrides',{...plan.specs[index].timingOverrides,[key]:field.type==='number' ? field.valueAsNumber : field.value});
   };
   el('play').onclick = () => {
     if (!slidePreview) return;
     const step = playBuilds(preview,slidePreview.frame,slidePreview.stop,cursor);
     cursor = step.cursor;
     el('play').textContent = cursor === step.total ? t('Replay animation') :
-      t('Next build (') + (cursor+1) + ' of ' + step.total + ')';
+      t('Next build ({0} of {1})',cursor+1,step.total);
   };
   el('delivery').onchange = () => {
     const defaults = styleDesign(el('delivery').value,plan);
@@ -231,6 +251,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
   el('result').oninput = () => {
     if (el('slide-review').hidden) return;
     pictures.invalidate();
+    looks.invalidate();
     clearTimeout(timer);
     timer = setTimeout(() => render(),220);
   };
@@ -257,10 +278,12 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       index = 0;
       plan = storyboard(reply, request);
       pictures.start(request,plan);
+      looks.start(plan);
       el('draft-timing').open = false;
       el('illustrate').open = false;
       el('delivery').value = request.presentationStyle || 'auto';
       el('layout').innerHTML = options(layouts.filter(name => !chartLayouts.includes(name) || plan.table));
+      bindMarkup(el('layout'));
       el('theme').value = plan.theme;
       el('motion').value = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'None' : styleDesign(request.presentationStyle,plan).motion;
       el('result').value = plan.outline;

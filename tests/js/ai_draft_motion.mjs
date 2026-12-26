@@ -5,7 +5,9 @@ import { draftMotion } from '../../web/ai/ai-animation.js';
 import { playBuilds } from '../../web/ai/ai-animate.js';
 import { createBlankDeck, parseDeck } from '../../web/core/model.js';
 import { timelineForStop } from '../../web/core/animation.js';
-import { visualBox } from '../../web/core/story.js';
+import { cameraFlight, storySteps, viewForStop, visualBox } from '../../web/core/story.js';
+import { prepareChapters, layoutChapters, assembleChapters } from '../../web/story/chapters.js';
+import { stageCamera } from '../../web/present/playback.js';
 
 const sample = {title:'Balcony garden',detail:'Keep herbs close to the kitchen.'};
 const process = {...sample,layout:'process',points:['Fill','Sow','Water']};
@@ -179,4 +181,67 @@ test('preview reveals only the requested click, replays cleanly and honors reduc
     assert.deepEqual(hidden,new Set(cues.slice(cursor).flat().map(e=>e.itemId)));
   }
   assert.deepEqual(playBuilds(panel,frame,{...stop,effects:[]}),{cursor:0,total:0});
+});
+
+test('Auto directs artwork and captions independently without inventing extra clicks or changing timing edits',()=>{
+  const cover = {...sample,layout:'hero',visual:'globe'};
+  for (const direction of ['kinetic','blueprint']) {
+    const options = {direction,variation:0,presentationStyle:'zoom'};
+    const [{frame,stop,motionSettings}] = designSlides([cover],options);
+    const deck = {...createBlankDeck(),frames:[frame],story:[stop]};
+    const {initial,cues} = timelineForStop(deck,stop);
+    const artwork = frame.items.filter(item=>item.groupId?.startsWith('art-'));
+    assert.equal(cues.length,1);
+    assert.equal(motionSettings.groupCount,2);
+    const layers = cues[0].filter(effect=>artwork.some(item=>item.id===effect.itemId));
+    assert.equal(layers.length,artwork.length);
+    assert.ok(layers.length>1 && layers[0].wait===0 && layers.at(-1).wait>0);
+    assert.ok(layers.every(effect=>effect.wait+effect.duration===motionSettings.revealMs));
+    assert.equal(cues[0].at(-1).motion,'fade');
+    assert.ok(frame.items.slice(-4).every(item=>!initial.has(item.id)));
+    assert.deepEqual(parseDeck(JSON.stringify(deck)),deck);
+    const motionPlan = {revealMs:491,sequence:'click'};
+    const [{stop:edited}] = designSlides([{...cover,motionPlan}],options);
+    assert.ok(edited.effects.every(effect=>effect.duration===491 && effect.delay===0));
+  }
+  for (const h of [88,1150]) {
+    const input = {...cover,image:{...photo,h}};
+    const options = {direction:'gallery',variation:0,presentationStyle:'zoom',pace:'slow'};
+    const [{stop,frame},{stop:manual}] = designSlides([input,{...input,animation:'glide'}],options);
+    const [picture,caption] = stop.effects;
+    assert.equal(frame.items.find(i=>i.id===picture.itemId).type,'image');
+    assert.equal(picture.motion,'path');
+    assert.equal(caption.motion,undefined);
+    assert.ok(caption.duration < picture.duration);
+    assert.ok(manual.effects.every(e=>e.motion==='path' && e.duration===manual.effects[0].duration));
+  }
+});
+
+test('directed slides retain native cues through chapter assembly and real zoom flights',()=>{
+  const source = [{...sample,layout:'hero',chapter:'Prepare'},process,
+    {...sample,layout:'line',data,chapter:'Observe',motionPlan:{sequence:'click'}},
+    {...sample,layout:'comparison',points:['A','B']},{...sample,layout:'closing'}];
+  for (const direction of ['editorial','gallery','kinetic','blueprint']) {
+    const options = {direction,variation:23,presentationStyle:'zoom',motion:'Cinematic'};
+    const rows = designSlides(source,options).map(({frame,stop,chapter})=>({frame,stop,chapter,title:frame.title,nodes:[stop]}));
+    const deck = createBlankDeck();
+    prepareChapters(rows,options.presentationStyle);
+    Object.assign(deck,assembleChapters(deck,layoutChapters(deck,rows,'map',options)));
+    const saved = parseDeck(JSON.stringify(deck));
+    const steps = storySteps(saved);
+    assert.equal(steps.length,source.length+1);
+    assert.equal(steps[3].transition.travel,'wide');
+    let previous = viewForStop(saved,steps[0]);
+    for (const [i,stop] of steps.slice(1).entries()) {
+      const current = viewForStop(saved,stop);
+      const {effects,cues} = timelineForStop(saved,stop);
+      assert.deepEqual(effects,rows[i].stop.effects);
+      assert.equal(cues.length,i===2 ? data.length : 1);
+      const a = stageCamera(previous,1280,720), b = stageCamera(current,1280,720);
+      const [keys,flight] = cameraFlight(previous.rect,current.rect,{a:a.scale,e:a.x,f:a.y},b.scale,1280,720,stop.transition,false);
+      assert.equal(flight.duration,rows[i].stop.transition.duration);
+      assert.ok(keys.every(key=>!/NaN|Infinity/.test(key.transform)));
+      previous = current;
+    }
+  }
 });

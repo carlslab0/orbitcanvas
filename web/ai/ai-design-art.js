@@ -2,7 +2,7 @@ import { makeId, newItem } from '../core/model.js';
 
 // A 400-unit drawing surface. Every stroke, disk and symbol remains a native
 // Orbit object. One group makes the entire illustration easy to move or resize.
-export function illustration(visual, x, y, size, colors) {
+export function illustration(visual, x, y, size, colors, variation = 0) {
   const { accent, pop, light, ink, dark } = colors;
   const items = [], groupId = makeId('art'), k = size / 400;
   function add(type, left, top, w, h, color, options = {}) {
@@ -33,7 +33,89 @@ export function illustration(visual, x, y, size, colors) {
   }
   function spark(cx, cy, w, color) { symbol('spark', cx, cy, w, w, color); }
 
+  // A second edition changes the actual drawing even when the subject is
+  // fixed by the author. All coordinates stay inside the same artboard.
+  const second = variation % 2;
   switch (visual) {
+    case 'landscape': {
+      const sun = second ? 131 : 267;
+      disk(sun,119,97,pop);
+      for (let i=0; i<5; i++) {
+        const half = Math.sqrt(97**2-(i*12)**2);
+        stroke([[sun-half,119+i*12],[sun+half,119+i*12]],accent,2+i,65);
+      }
+      const peak = second ? 251 : 149;
+      symbol('triangle',400-peak,215,262,151,light);
+      symbol('triangle',peak,185,246,211,accent);
+      stroke([[peak-27,128],[peak,81],[peak+25,124]],ink,5);
+      stroke([[peak,81],[peak+64,291]],ink,3,68);
+      symbol('triangle',224,244,227,94,dark);
+      stroke([[15,292],[385,292]],ink,4);
+      for (let i=0; i<6; i++) {
+        const cx = sun + (i%2 ? -14 : 9), half = 89-i*12;
+        stroke([[cx-half,307+i*12],[cx+half,307+i*12]],i%2 ? accent : light,6);
+      }
+      break;
+    }
+    case 'architecture': {
+      const left = second ? 197 : 37;
+      disk(400-left-80,97,72,pop);
+      // A sequence of nested arches and a pair of receding doorways.
+      for (const [i,r] of [144,108,72].entries()) {
+        const cx = 200 + (second ? -1 : 1)*i*20;
+        const arc = Array.from({length:49},(_,j) => {
+          const a = j*Math.PI/48;
+          return [cx-r*Math.cos(a),200-r*Math.sin(a)];
+        });
+        stroke([[cx-r,322],...arc,[cx+r,322]],[accent,light,ink][i],26);
+      }
+      for (let i=0; i<4; i++) {
+        stroke([[30+i*19,342+i*11],[370-i*19,342+i*11]],i ? accent : ink,6);
+      }
+      break;
+    }
+    case 'signal':
+      disk(200,200,162,accent,35);
+      for (let j=0; j<14; j++) {
+        const phase = j/13;
+        const points = Array.from({length:85},(_,i) => {
+          const t = i/84;
+          const envelope = Math.sin(t*Math.PI);
+          const wave = Math.sin(Math.PI*((second ? 5 : 3)*t - phase*1.25));
+          return [14+372*t, 200+(phase-.5)*68 + wave*131*envelope];
+        });
+        stroke(points, j===6 ? pop : j<6 ? light : ink, j===6 ? 9 : 3.1,95);
+      }
+      disk(200,200,10,pop);
+      break;
+    case 'network': {
+      const nodes = [[82,110],[223,46],[341,100],[369,250],[266,340],[125,354],[39,242]];
+      const hub = second ? [250,209] : [159,202];
+      for (const [i,node] of nodes.entries()) {
+        stroke([node,nodes[(i+1)%nodes.length]],light,2,70);
+        stroke([node,hub],i%3 ? ink : accent,4);
+      }
+      for (const [i,[x,y]] of nodes.entries()) {
+        disk(x,y,i%3 ? 17 : 28,i%3 ? light : accent);
+        if (!(i%3)) disk(x,y,11,pop);
+      }
+      disk(...hub,57,pop);
+      disk(...hub,34,dark);
+      spark(...hub,44,pop);
+      break;
+    }
+    case 'bloom': {
+      const count = second ? 9 : 14;
+      for (let i=0; i<count; i++) {
+        const a = 2*Math.PI*i/count;
+        add('circle',200+88*Math.cos(a)-98,200+88*Math.sin(a)-33,196,66,
+          i%2 ? light : accent,{rotation:360*i/count+(second ? 32 : 9),opacity:92});
+      }
+      disk(200,200,60,dark);
+      disk(200,200,46,pop);
+      symbol(second ? 'spark' : 'star',200,200,54,54,dark);
+      break;
+    }
     case 'globe':
       disk(200, 200, 151, accent);
       for (const radius of [48, 96, 132, 151]) ellipse(radius, 151, 19, light, 2.4, 85);
@@ -43,6 +125,16 @@ export function illustration(visual, x, y, size, colors) {
       spark(80, 68, 46, ink);
       break;
     case 'growth':
+      if (variation) {
+        disk(second ? 269 : 129,126,104,pop);
+        // Keep factual plots distinct from an illustrative upward movement.
+        for (let i=0; i<4; i++) {
+          const x = 70+i*59, y = 316-i*58;
+          symbol('chevron',x+33,y-30,111,125,[light,accent,ink,dark][i],-45);
+        }
+        stroke([[44,352],[353,352]],ink,5);
+        break;
+      }
       disk(249, 119, 89, pop);
       for (let i = 0; i < 5; i++) {
         const h = 61 + i*42, left = 44 + 61*i;
@@ -67,6 +159,18 @@ export function illustration(visual, x, y, size, colors) {
       spark(69, 75, 58, ink);
       break;
     case 'leaf':
+      if (second) {
+        disk(250,109,91,pop);
+        stroke([[164,373],[173,292],[201,193],[237,86]],ink,7);
+        for (let i=0; i<6; i++) {
+          const right = i%2, x = 166+i*12, y = 330-i*44;
+          const color = [accent,ink,light][i%3];
+          if (i<2) symbol('drop',x+(right ? 57 : -45),y-44,90,142,color,right ? 54 : -51);
+          else add('circle',x+(right ? 17 : -78),y-103,62,132,color,{rotation:right ? 54 : -51});
+          stroke([[x,y],[x+(right ? 81 : -70),y-63]],dark,3,70);
+        }
+        break;
+      }
       disk(285, 96, 72, pop);
       symbol('drop', 128, 170, 144, 257, accent, -39);
       symbol('drop', 275, 228, 129, 217, ink, 47);
@@ -85,6 +189,15 @@ export function illustration(visual, x, y, size, colors) {
       disk(200, 200, 15, pop);
       break;
     default:
+      if (second) {
+        disk(200,200,119,accent);
+        disk(200,200,75,pop);
+        for (let i=0; i<6; i++) ellipse(187,79,30*i,i%2 ? ink : light,3,90);
+        disk(200,13,12,pop);
+        disk(387,200,10,ink);
+        disk(107,362,14,light);
+        break;
+      }
       ellipse(180, 180, 0, ink, 1.5, 35);
       ellipse(146, 146, 0, ink, 1.5, 55);
       ellipse(206, 67, -29, ink, 3, 95);

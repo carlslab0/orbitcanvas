@@ -1,3 +1,5 @@
+import { creativePanel, setupCreative } from './ai-creative-ui.js';
+import { savedSettings } from './ai-creative-settings.js';
 import { t, language as uiLanguage, bindMarkup } from '../i18n/index.js';
 import { localPlan } from './ai-structured.js';
 import { buildPrompt, readDraft } from './ai-drafts.js';
@@ -85,6 +87,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
             <a href="https://openrouter.ai/settings/keys" rel="noopener noreferrer" target="_blank">Manage keys</a></p>
         </div>
         <div id="ai-tasks">
+        <div id="ai-brief">
         ${revisionOptions}
         ${visualOptions}
         <div id="ai-image-options" hidden>${imageModelSelect('ai-image-model')}</div>
@@ -117,6 +120,8 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
         </details>
         <div id="ai-help-matches" hidden></div>
         <details id="ai-frames"><summary></summary><div></div></details>
+        </div>
+        ${creativePanel}
         </div>
         <p id="ai-scope"></p>
         <p id="ai-history-hint"></p>
@@ -196,6 +201,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   const changes = setupRevisionReview(dialog,el,{deck,renderFrame,canCopy:library && !shared,onChange:refresh});
   let saving = false, connecting = false, returnStage;
   const canIllustrate = () => imageReady(mode,manual(),providers.connection());
+  const creative = setupCreative(el);
   const pictures = setupPictureOptions(el);
   const reviewSlides = setupReview(dialog,el,renderFrame,error,{canIllustrate,illustrate});
   const movement = setupAnimate(dialog,el,{deck,selection,renderFrame,renderScene,selectedStopId,refresh});
@@ -230,7 +236,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     el('visual-options').hidden = el('visual-result').hidden = el('visual-review').hidden = !diagram;
     el('image-options').hidden = !drawing || switchImage;
     el('settings').hidden = revising || drawing || moving;
-    el('formats').hidden = task !== 'draft';
+    el('creative').hidden = el('formats').hidden = task !== 'draft';
     if (task !== 'draft') el('picture-bar').hidden = true;
     const pictureAction = pictures.update(task === 'draft' && canIllustrate());
     el('animate-options').hidden = !moving;
@@ -258,6 +264,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     el('device').hidden = !device;
     el('custom').hidden = !custom;
     el('tasks').hidden = configure;
+    dialog.classList.toggle('ai-creating',task === 'draft' && stage === 'compose' && !configure);
     el('picker').hidden = manual() || drawing;
     el('cloud').hidden = !cloud;
     el('engine-row').hidden = !canRun(local.native) || !canRun(local.gpu);
@@ -413,6 +420,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     input[task] = entry.text;
     el('language').value = entry.language;
     if (task === 'draft') {
+      creative.restore(entry);
       el('count').value = String(entry.count);
       el('tone').value = entry.style;
       radio('format',entry.presentationStyle || 'auto').checked = true;
@@ -438,7 +446,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     if ((!job.text && job.task !== 'revise') || (job.task === 'rewrite' && initialText)) return;
     const key = providers.connection()?.key;
     if (key && (job.text.includes(key) || job.target?.includes(key))) return;
-    prompts.save({ task:job.task, text:job.text, count:job.count, style:job.style, language:job.language, visualKind:el('visual-kind').value,
+    prompts.save({ ...(job.task === 'draft' ? savedSettings(job) : {}), task:job.task, text:job.text, count:job.count, style:job.style, language:job.language, visualKind:el('visual-kind').value,
       minutes:job.minutes, action:job.action, target:job.target, presentationStyle:job.presentationStyle, provider:manual() ? 'manual' : mode,
       model:job.task === 'image' ? el('image-model').value : manual() ? 'ChatGPT' : mode === 'device' ? (el('engine').value === 'gpu' ? 'Qwen' : 'Gemini') :
         mode === 'cloud' ? el('router-model').value.trim() : providers.connection()?.model });
@@ -742,7 +750,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       if (task === 'draft') {
         request.table = sourceTable(el('table').value);
         request.presentationStyle = el('formats').querySelector(':checked').value;
-        Object.assign(request,pictures.take(canIllustrate()));
+        Object.assign(request,creative.take(),pictures.take(canIllustrate()));
       }
       const prompt = task === 'animate' ? motion.prompt : task === 'visual' ? visualRequest.prompt :
         task === 'ask' ? askPrompt(request,device) : task === 'route' ? routePrompt(request) :
@@ -912,7 +920,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       el('history').focus();
       return;
     }
-    el('tasks').append(el('help-matches'));
+    el('brief').append(el('help-matches'));
     show(stage === 'review' && manual() ? 'handoff' : 'compose');
   };
   el('close').onclick = () => {
