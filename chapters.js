@@ -80,9 +80,13 @@ function currentSource(deck, selected) {
   return { rows, prefix };
 }
 
-function overview(groups, offset) {
+function overview(groups, offset, palette) {
   const frame = newFrame({ w: 960, h: 540, theme: 'violet', title: 'Chapters',
     headings: { title: { y: 8, size: 52 } } });
+  if (palette) {
+    frame.backdrop = {kind:'gradient',color:palette.dark,color2:palette.deep,angle:135,ink:'light'};
+    frame.headings.title.color = '#ffffff';
+  }
   const columns = Math.min(groups.length, 3);
   const width = (852 - (columns - 1) * 18) / columns;
   const height = groups.length > 3 ? 160 : 290;
@@ -90,7 +94,7 @@ function overview(groups, offset) {
     const x = 54 + i % columns * (width + 18), y = 144 + Math.floor(i / columns) * (height + 18);
     const groupId = makeId('group'), jumpId = rows[0].stop.id;
     const link = { groupId, jumpId };
-    frame.items.push(newItem('shape', { x, y, w: width, h: height, color: colors[i], ...link }),
+    frame.items.push(newItem('shape', { x, y, w: width, h: height, color: palette ? (i % 2 ? palette.light : palette.tint) : colors[i], ...link }),
       newItem('text', { x: x + 20, y: y + 18, w: width - 40, h: 26, text: number(i + offset) + '   ↗',
         fontSize: 17, color: '#363158', ...link }),
       newItem('text', { x: x + 20, y: y + 56, w: width - 40, h: height - 68, text: title,
@@ -102,7 +106,7 @@ function overview(groups, offset) {
 
 // Calculate geometry and links against detached frames. The live deck remains
 // untouched through every preview, including reflows of existing slides.
-function layout(deck, rows, mode) {
+function layout(deck, rows, mode, palette) {
   const groups = [];
   for (const row of rows) {
     if (row.chapter != null) groups.push({ title: row.chapter.trim() || 'Untitled', rows: [] });
@@ -123,7 +127,7 @@ function layout(deck, rows, mode) {
   let index = 0, previous;
   groups.forEach((group, i) => {
     if (i % 6 === 0) {
-      const hub = overview(groups.slice(i, i + 6), i);
+      const hub = overview(groups.slice(i, i + 6), i, palette);
       const slot = mode === 'map' ? i + (Math.min(groups.length - i, 6) - 1) / 2 : index++;
       Object.assign(hub, { x: left + slot * dx, y: bounds.y });
       hubs.push(hub);
@@ -131,6 +135,11 @@ function layout(deck, rows, mode) {
     }
     group.rows.forEach((row, j) => {
       const frame = { ...row.frame };
+      if (palette && frame.eyebrow !== group.title) {
+        frame.eyebrow = group.title;
+        const eyebrow = {...frame.headings.eyebrow, x:10, y:8, width:72, size:14};
+        frame.headings = {...frame.headings, eyebrow};
+      }
       if (!row.pinned) {
         frame.x = left + (mode === 'map' ? i : index) * dx;
         frame.y = bounds.y + dy * (mode === 'map' ? j + 1 : mode === 'row' ? 0 : (index % 2 ? .5 : -.5));
@@ -200,7 +209,7 @@ function sketch(target, { groups, hubs, frames, edges }) {
   target.innerHTML = segments.join('') + tiles.join('');
 }
 
-export function openChapters({ deck, fresh, slides, existing, selected, commit, skipped, icon, initialOutline }) {
+export function openChapters({ deck, fresh, slides, existing, selected, commit, skipped, icon, design }) {
   const dialog = document.createElement('dialog');
   dialog.id = 'chapters';
   dialog.className = 'utility-dialog';
@@ -238,12 +247,16 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
   const list = el('list'), error = el('error'), apply = el('apply');
   let rows, plan, prefix = deck.story, lastText;
   if (existing) ({ rows, prefix } = currentSource(deck, selected));
-  if (slides) rows = slides.map(({ frame, stop }) => ({ title: stop.title, stop, frame, nodes: [stop] }));
+  if (slides) rows = slides.map(({ frame, stop, chapter }) => ({ title: stop.title || frame.title, chapter, stop, frame, nodes: [stop] }));
+  if (design) {
+    const choice = [...dialog.querySelectorAll('input[name=arrangement]')].find(input => input.value === design.arrangement);
+    if (choice) choice.checked = true;
+  }
 
   function preview() {
     error.textContent = '';
     const mode = dialog.querySelector('fieldset input:checked').value;
-    plan = layout(deck, rows, mode);
+    plan = layout(deck, rows, mode, design?.palette);
     sketch(el('sketch'), plan);
     const count = plan.groups.length;
     const caption = count + (count === 1 ? ' chapter' : ' chapters') + ' · ' + rows.length +
@@ -326,6 +339,7 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
     el('scope').textContent = (fresh ? 'Creates a new deck.' : existing ? 'Updates this deck in story order.' : 'Adds slides at the end of this deck.') +
       ' Select a card on the overview during playback to jump to a chapter.' +
       (skipped ? ' PowerPoint skipped ' + skipped + ' unsupported objects.' : '');
+    if (design) el('back').textContent = 'Back to design';
     if (outline) el('back').textContent = 'Edit outline';
     apply.textContent = fresh ? 'Create deck' : 'Apply chapters';
     edit();
@@ -354,23 +368,22 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
     try {
       if (el('editor').hidden) return review();
       const next = assemble(deck, plan, prefix, existing);
-      if (fresh && outline) next.title = plan.groups[0].title;
+      if (fresh && (outline || design)) next.title = plan.groups[0].title;
       apply.disabled = true;
       if (await commit(next, plan) === false) throw Error('Could not create the deck. Check local storage and try again.');
-      dialog.close();
+      dialog.close('applied');
     } catch (reason) {
       error.textContent = reason.message;
       apply.disabled = false;
     }
   };
-  dialog.onclose = () => dialog.remove();
+  dialog.onclose = () => {
+    dialog.remove();
+    design?.onClose?.(dialog.returnValue === 'applied');
+  };
   dialog.addEventListener('keydown', event => event.stopPropagation());
   document.body.append(dialog);
   dialog.showModal();
-  if (initialOutline) {
-    el('text').value = initialOutline;
-    el('text').oninput();
-    apply.click();
-  } else if (outline) el('text').focus();
+  if (outline) el('text').focus();
   else review();
 }

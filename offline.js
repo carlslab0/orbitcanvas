@@ -1,8 +1,10 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.35.0-browser-studio.14';
+const version = prefix + '0.35.0-browser-studio.17';
 const assets = [
+  './ai-custom.js', './ai-providers.js', './ai-storyboard.js', './ai-review.js',
+  './ai-features.js', './ai-design.js', './ai-design-art.js',
   './ai.js', './ai-structured.js', './ai.css', './ai-drafts.js', './ai-device.js', './ai-webgpu.js',
   './ai-cloud.js', './ai-cloud.html', './ai-route.js',
   './live.js', './live.css', './vote.html',

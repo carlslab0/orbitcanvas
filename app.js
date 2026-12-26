@@ -1973,18 +1973,20 @@ function frameForLayout(id) {
   return id ? seedLayout(frame, id, layoutItems) : frame;
 }
 
+function previewFrame(frame) {
+  return `<article class="frame theme-${frame.theme}${frame.illustration && !frame.backdrop ? ' illustrated' : ''}"
+        style="width:${px(frame.w)};height:${px(frame.h)};${backdropStyle(frame.backdrop)}">
+        <div class="frame-content">${artMarkup(!frame.backdrop && frame.illustration)}
+        ${headingMarkup(frame,escapeHtml)}${frame.items.map(item => itemMarkup(item,false)).join('')}</div></article>`;
+}
+
 function layoutGallery(add) {
   const sessionDeck = deck;
   const selected = frameSet.size ? frameSelection() :
     selectedFrame() && !selectedFrame().free ? [selectedFrame()] : [];
   openLayouts({
     frames:regularFrames(), selected, add, make:frameForLayout, icon,
-    render(frame) {
-      return `<article class="frame theme-${frame.theme}${frame.illustration && !frame.backdrop ? ' illustrated' : ''}"
-        style="width:${px(frame.w)};height:${px(frame.h)};${backdropStyle(frame.backdrop)}">
-        <div class="frame-content">${artMarkup(!frame.backdrop && frame.illustration)}
-        ${headingMarkup(frame,escapeHtml)}${frame.items.map(item => itemMarkup(item,false)).join('')}</div></article>`;
-    },
+    render:previewFrame,
     apply(frames, inserting) {
       if (deck !== sessionDeck) return 'Project changed. Reopen the gallery.';
       const updates = new Map(frames.map(f => [f.id,f]));
@@ -3555,7 +3557,7 @@ function eraseInk(ids) {
   });
 }
 
-function planChapters({ fresh = false, existing = false, pages, title, initialOutline } = {}) {
+function planChapters({ fresh = false, existing = false, pages, title, design } = {}) {
   openMenu(false);
   drawing.cancel();
   const project = deck;
@@ -3564,8 +3566,8 @@ function planChapters({ fresh = false, existing = false, pages, title, initialOu
   const frames = pages && pageFrames(pages, []);
   const stops = pages && pageStops(pages, frames);
   try {
-    openChapters({ deck: target, fresh, existing, selected: frameSet, icon, initialOutline,
-      slides: frames?.map((frame, i) => ({ frame, stop: stops[i] })),
+    openChapters({ deck: target, fresh, existing, selected: frameSet, icon, design,
+      slides: design?.slides ?? frames?.map((frame, i) => ({ frame, stop: stops[i] })),
       skipped: pages?.reduce((total, page) => total + page.skipped, 0),
       async commit(next, { hubs, frames }) {
         if (deck !== project) throw Error('The deck changed. Reopen the chapter planner.');
@@ -3588,7 +3590,10 @@ function planChapters({ fresh = false, existing = false, pages, title, initialOu
         notify('Chapters ready. Select an overview card during playback to jump.');
       },
     });
-  } catch (reason) { notify(reason.message); }
+  } catch (reason) {
+    if (design) throw reason;
+    notify(reason.message);
+  }
 }
 byId('open-ai').onclick = byId('menu-ai').onclick = () => {
   openMenu(false);
@@ -3606,9 +3611,10 @@ byId('open-ai').onclick = byId('menu-ai').onclick = () => {
   openAIStudio({
     icon, deck, shared: remotePage, library: !!library, initialText: replaceable ? original : '',
     canInsert: !editorViews.previewing,
-    slides(outline, fresh) {
+    renderFrame:previewFrame,
+    slides(design, fresh) {
       checkProject();
-      planChapters({ initialOutline: outline, fresh: !remotePage && !!library && fresh });
+      planChapters({ design, fresh: !remotePage && !!library && fresh });
     },
     rewrite(value) {
       checkProject();

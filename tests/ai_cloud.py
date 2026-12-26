@@ -33,7 +33,7 @@ document.querySelector('button').onclick = () => {
 def mock_openrouter(context, local_url=None):
     if local_url:
         assert urlsplit(local_url).hostname in ('localhost', '127.0.0.1', '::1')
-    mock = SimpleNamespace(errors=[], requests=[], auth=[], exchanges=[], prompts=[],
+    mock = SimpleNamespace(errors=[], requests=[], auth=[], exchanges=[], prompts=[], models=[],
                            mode='normal', answer=' Draft ')
 
     def intercept(route):
@@ -67,6 +67,20 @@ def mock_openrouter(context, local_url=None):
         if req.method == 'OPTIONS':
             return route.fulfill(status=204, headers=headers)
         mock.requests.append(path)
+        if path == '/api/v1/models' and req.method == 'GET' and 'authorization' not in req.headers:
+            if mock.mode == 'catalog_fail':
+                return route.fulfill(status=401, headers=headers)
+            chat = dict(architecture=dict(input_modalities=['text', 'image'], output_modalities=['text']),
+                        pricing=dict(prompt='0.0000004', completion='0.0000016'))
+            return route.fulfill(headers=headers, json={'data': [
+                dict(chat, id='test/other', name='Zed'),
+                dict(chat, id='openai/gpt-4.1-mini', name='Alpha'),
+                dict(chat, id='test/other', name='Duplicate'),
+                dict(chat, id='test/drawing', architecture=dict(input_modalities=['text'], output_modalities=['image'])),
+                dict(chat, id='test/ears', architecture=dict(input_modalities=['audio'], output_modalities=['text'])),
+                dict(chat, id='test/other:batch'), dict(chat, id='test/other:online'), dict(chat, id='openrouter/auto'),
+                dict(chat, id='test/nontalking', endpoints=['/api/v1/responses']), None,
+            ]})
         if path == '/api/v1/auth/keys' and 'authorization' not in req.headers:
             mock.exchanges.append(req.post_data_json)
             return route.fulfill(json={'key': KEY}, headers=headers)
@@ -79,12 +93,18 @@ def mock_openrouter(context, local_url=None):
             expires = datetime.now(timezone.utc) + timedelta(hours=2 if mock.mode == 'too_long' else 1)
             data = dict(expires_at=expires.isoformat(), limit=2 if mock.mode == 'over' else 1,
                         limit_remaining=1, limit_reset='daily' if mock.mode == 'reset' else None)
+            if mock.mode == 'missing':
+                del data['limit_reset']
             return route.fulfill(json={'data': data}, headers=headers)
         if path == '/api/v1/chat/completions':
             body = req.post_data_json
             mock.prompts.append(body['messages'][0]['content'])
-            if len(body['messages']) != 1 or body['messages'][0]['role'] != 'user' or body['model'] != 'openai/gpt-4.1-mini':
-                mock.errors.append('Unexpected prompt or model')
+            mock.models.append(body['model'])
+            if len(body['messages']) != 1 or body['messages'][0]['role'] != 'user':
+                mock.errors.append('Unexpected prompt')
+            if ('tools' in body or 'models' in body or body['provider']['data_collection'] != 'deny'
+                    or body['provider']['allow_fallbacks'] or body['plugins'] != [{'id': 'web', 'enabled': False}]):
+                mock.errors.append('Unexpected routing or tool setting')
             if mock.mode == 'empty':
                 return route.fulfill(json={}, headers=headers)
             if mock.mode == 'denied':
@@ -123,6 +143,11 @@ def exercise(browser):
     assert not page.evaluate('cloud.cloudConnected()')
     assert 'Connect OpenRouter' in generate()
     assert not mock.auth and not mock.requests
+    catalog = page.evaluate('cloud.cloudModels()')
+    assert [item['id'] for item in catalog] == ['openai/gpt-4.1-mini', 'test/other']
+    assert catalog[0]['price'] == '$0.4 in / $1.6 out per 1M tokens'
+    assert mock.requests == ['/api/v1/models'] and not mock.auth
+    mock.requests.clear()
     popup = connect()
     query = mock.auth[-1]
     assert query['callback_url'] == APP + 'ai-cloud.html'
@@ -141,6 +166,18 @@ def exercise(browser):
     assert mock.requests == ['/api/v1/auth/keys', '/api/v1/key']
     assert generate() == 'Draft'
     assert mock.prompts == ['Selected text']
+    assert mock.models == ['openai/gpt-4.1-mini']
+    mock.mode = 'catalog_fail'
+    assert 'catalog' in page.evaluate("cloud.cloudModels().catch(e => e.message)")
+    assert page.evaluate('cloud.cloudConnected()')
+    mock.mode = 'normal'
+    assert page.evaluate("cloud.cloudGenerate('Another text', {model:'test/other'})") == 'Draft'
+    assert mock.models == ['openai/gpt-4.1-mini', 'test/other']
+    before = len(mock.requests)
+    for model in ('', 'openrouter/auto', 'openai/gpt-4.1-mini:online', 'test/other:batch', 'test/search'):
+        assert 'text chat model' in page.evaluate(
+            "model => cloud.cloudGenerate('No fallback', {model}).catch(e => e.message)", model)
+    assert len(mock.requests) == before
     assert not page.evaluate('localStorage.length + sessionStorage.length')
     assert not context.cookies()
     # Cancel while checking the key and while awaiting the model. Hold the
@@ -179,7 +216,7 @@ def exercise(browser):
     mock.mode = 'over'
     assert 'one-hour key' in generate()
     assert mock.requests[-1] == '/api/v1/key' and not page.evaluate('cloud.cloudConnected()')
-    for mode in ('too_long', 'reset'):
+    for mode in ('too_long', 'reset', 'missing'):
         mock.mode = mode
         connect().click('button')
         assert 'one-hour key' in result() and not page.evaluate('cloud.cloudConnected()')
@@ -212,6 +249,18 @@ def exercise(browser):
     assert result() == 'OK'
     page.evaluate('cloud.cloudDisconnect()')
     assert 'Connect OpenRouter' in generate()
+    # A portable single HTML file on HTTPS has no sibling callback document.
+    # It must use the one-time code flow even when popups are permitted.
+    page.reload()
+    page.evaluate("""async moduleURL => {
+        window.embedded = await import(moduleURL);
+        window.open = () => { window.didOpen = true; return null; };
+        track(window.embedded.cloudConnect());
+    }""", 'data:text/javascript;base64,' + base64.b64encode((ROOT / 'ai-cloud.js').read_bytes()).decode())
+    assert 'callback_url' not in page.locator('dialog a').get_attribute('href')
+    assert not page.evaluate('window.didOpen')
+    page.click('dialog button[type=button]')
+    assert 'not completed' in result()
     assert not mock.errors, mock.errors
     assert page.url == EDITOR
     context.close()
