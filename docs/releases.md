@@ -5,7 +5,9 @@
 - In **AI → Create slides**, choose from six story approaches with three angles each. Preview the sequence before generating. Live generation remains unverified in this alpha.
 - Choose **Paste outline · Offline → Load sample → Preview offline** to try a five-slide story without signing in or sending a prompt.
 - Open **Compare looks** to see one slide in four visual styles or eight color themes. Choose an arrangement for one slide or remix the whole draft locally, then use **Undo look** to step back. **Save look** keeps design settings in this browser.
-- Add your own pictures and choose an editable crop in draft review. Local imports skip image generation and AI requests.
+- Add your own pictures and choose an editable crop in draft review. Local imports skip image generation and AI requests. Returning to an offline outline keeps photos and notes on matching slides.
+- Ask for a recurring illustration, text-only pages or a specific entrance across the deck. Orbit adapts repeated layout suggestions and keeps these choices editable.
+- In **Zoom map**, try a radial layout with chapter pullbacks and close-ups. The camera follows chapter changes while keeping hand-picked moves in place.
 - In **AI → Animate**, try Guided tour, Step by step or Kinetic offline. Start with **Camera only** to keep existing object animations.
 - Find Storyboard beside Map, Templates in the header and Text on the toolbar. Duplicate commands have been removed. The standalone editor reuses the main stylesheet and translations when opening Help.
 

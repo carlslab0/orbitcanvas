@@ -4,13 +4,15 @@
 
 [Quick start](docs/start.md) · [Guides](docs/README.md) · [Orbit AI](docs/ai.md) · [Development](docs/development.md) · [Release notes](docs/releases.md)
 
-[![Bloom in Orbit’s editor. Six stops on the left guide the camera through four illustrated frames about strawberries and pollination.](docs/images/bloom.png)](docs/presenting.md)
+[![Orbit AI compares four looks for a slide about a fox wearing a tram driver’s cap.](docs/images/creative-direction.png)](docs/ai.md#compare-looks)
 
-## Experiment with Orbit AI
+## Try the experimental editor
 
-Open **AI → Create slides** to try four visual styles and six story approaches. Choose **Compare looks** to see your own slide in each style. Choose a different arrangement for one slide or remix the whole deck locally, with no additional model requests. The [stable release](https://github.com/carlslab0/orbitcanvas/releases/tag/v0.40.0) remains available.
+Run the editor below, then choose **AI → Create slides → Paste outline · Offline → Load sample**. Pick **Gallery** and **Midnight**, then **Preview offline**. Follow a fox aboard the last tram, try **Compare looks** on slide four or give the whole deck a new layout. No sign-in or credits needed.
 
-## Try the six-stop tour
+For your own idea, [choose a story approach](docs/ai.md#draft-with-ai) and preview the outline before you generate. **Play draft** shows the camera moves and reveals before you apply them.
+
+## Run locally
 
 With Python 3.11 or newer, run this from the repository root.
 
@@ -18,7 +20,7 @@ With Python 3.11 or newer, run this from the repository root.
 python3 serve.py
 ```
 
-Open [Bloom](http://127.0.0.1:3000/?demo=bloom) and press **→** to follow the bee. To edit the example, open the [editor](http://127.0.0.1:3000/) and choose **Templates → Bloom → Use this template**.
+Open the [editor](http://127.0.0.1:3000/) or try [Bloom’s six-stop tour](http://127.0.0.1:3000/?demo=bloom). Press **→** to follow the bee. To [edit Bloom](docs/images/bloom.png), choose **Templates → Bloom → Use this template** in the editor.
 
 ## Make it yours
 
@@ -31,4 +33,4 @@ For a **single-file editor** you can take offline, run `python3 tools/portable.p
 
 ---
 
-**Orbit 0.41.0-alpha.1 · Experimental** · [MIT license](LICENSE) · [Project map](docs/development.md#project-map) · [Testing](docs/testing.md)
+**Orbit 0.41.0-alpha.1 · Experimental** · [Stable v0.40.0](https://github.com/carlslab0/orbitcanvas/releases/tag/v0.40.0) · [MIT license](LICENSE) · [Project map](docs/development.md#project-map) · [Testing](docs/testing.md)
