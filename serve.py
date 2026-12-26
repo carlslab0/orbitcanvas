@@ -2,17 +2,14 @@
 
 import argparse
 from collab import handle_api
+from browser_assets import browser_assets
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
 
 APP_ROOT = Path(__file__).resolve().parent
-APP_FILES = {"/", "/index.html", "/help.html", "/orbit_mcp/story_map.html", "/app.js", "/model.js", "/story.js", "/animation.js", "/styles.css", "/playback.js", "/audience.html", "/exports.js", "/editable.js",
-             "/library.js", "/library.css", "/sharing.js", "/sharing.css", "/offline.js",
-             "/polish.css", "/drawing.css", "/media.css", "/topics.css", "/templates.css", "/creative.css",
-             "/flightpath.js", "/focus.js", "/frameset.js", "/presenter.js", "/bloom.js", "/finder.js", "/checks.js", "/trail.js", "/storyboard.js", "/photo.js", "/headings.js", "/webm.js", "/film.js", "/revisions.js", "/versions.js", "/backdrop.js", "/navigator.js", "/pace.js", "/layers.js", "/publish.js", "/presenter.css", "/finder.css", "/checks.css", "/trail.css", "/storyboard.css", "/photo.css", "/headings.css", "/versions.css", "/backdrop.css", "/navigator.css", "/pace.css", "/layers.css", "/publish.css", "/stylesets.js", "/stylesets.css", "/collection.js", "/collection.css", "/workspace.js", "/workspace.css", "/charts.js", "/charts.css", "/richtext.js", "/richtext.css",
-             "/powerpoint.js", "/drawing.js", "/media.js", "/topics.js", "/templates.js", "/creative.js"}
+APP_FILES = {"/", "/offline.js", *("/" + asset for asset in browser_assets())}
 
 
 class OrbitHandler(SimpleHTTPRequestHandler):
