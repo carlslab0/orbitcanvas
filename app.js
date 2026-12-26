@@ -1,5 +1,6 @@
 import { clearConversion, rememberConversion } from './conversion.js';
 import { openVersions } from './versions.js';
+import { editVisit, visitTiming } from './visits.js';
 import { editTrail } from './trail.js';
 import { openFinder } from './finder.js';
 import { openChecks, overflows } from './checks.js';
@@ -31,10 +32,10 @@ import {
 } from './creative.js';
 import { setupLibrary } from './library.js';
 import { setupSharing, mediaDisclosure } from './sharing.js';
-import { paintEffects, paintView, stageCamera, stageFlight, setupPlaybackTools, readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
+import { paintPoses, motionReduced, controlMotion, paintEffects, paintView, stageCamera, stageFlight, setupPlaybackTools, readerScript, startReader, embedPictures, offlineFile, staticSlides } from './playback.js';
 import {
   ARROW_DIRECTIONS, FONT_FAMILIES, backdropFill, backdropStyle, backdropInk, normalizeBackdrop, makeId, webLink, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
-  loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
+  copyPoses, loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
 } from './model.js';
 import {
   DEFAULT_MOVE, cameraFlight, boundsForFrames, connectedBounds, connectionRoute, connectionLabelSize, canvasBoxes, frameStop, motionCurve, pointOnCurve,
@@ -1175,7 +1176,7 @@ function bindMotionFields(stop) {
   }
   byId('preview-move').onclick = () => {
     const index = storySteps(deck).filter((entry) => viewForStop(deck, entry)).indexOf(stop);
-    startPresentation(index - 1);
+    startPresentation(index - 1, true);
     requestAnimationFrame(() => { if (presentation.open) movePresentation(index); });
   };
 }
@@ -1245,8 +1246,12 @@ function renderStoryInspector(node) {
       <textarea id="stop-notes" maxlength="10000" rows="4" placeholder="What do you want to say?">${escapeHtml(node.notes)}</textarea>
     </label></div>${motionFields(node)}` : ''}
     ${storyOrderFields(node, 'stop')}
-    <div class="field-group action-grid">
-      ${!section ? actionButton('duplicate-stop', 'copy', 'Duplicate stop') : ''}
+    <div class="field-group">
+      ${!section ? `<h3>Duplicate stop</h3>
+        ${actionButton('duplicate-stop', 'copy', 'Linked visit')}
+        <p class="inspector-hint">Share content. Set object positions for this visit under Animate.</p>
+        ${attachedFrame ? actionButton('independent-visit', 'copy', 'Independent frame') +
+          '<p class="inspector-hint">Copy the frame and its objects to edit them separately.</p>' : ''}` : ''}
       ${actionButton('delete-overview', 'trash', section ? 'Remove section' : 'Delete stop')}
     </div>`;
   bindField(titleField, node, 'title');
@@ -1263,7 +1268,12 @@ function renderStoryInspector(node) {
   byId('retarget-stop').onclick = () => openStopDialog(node);
   byId('preview-overview').onclick = () => startPresentation(
     storySteps(deck).filter((entry) => viewForStop(deck, entry)).indexOf(node));
-  byId('duplicate-stop').onclick = () => insertStop(repeatStop(node));
+  byId('duplicate-stop').onclick = () => {
+    const copy = repeatStop(node);
+    insertStop(copy);
+    openAnimations(copy);
+  };
+  if (attachedFrame) byId('independent-visit').onclick = () => duplicateVisitFrame(attachedFrame, node);
 }
 
 function repeatStop(node) {
@@ -1273,6 +1283,7 @@ function repeatStop(node) {
   });
   copy.effects = node.effects.map(effect => newEffect(effect.itemId, effect.kind, effect));
   copy.visibility = structuredClone(node.visibility);
+  copyPoses(node, copy);
   return copy;
 }
 
@@ -1305,10 +1316,12 @@ function renderAnimationInspector(stop) {
       ${objects.map(({ item }) => `<option value="${item.id}">${escapeHtml(labels.get(item.id))}</option>`).join('')}
     </select></label>
     ${objects.length ? '' : '<p class="inspector-hint">Add a text box, shape, or image in this view to animate it.</p>'}
+    ${actionButton('edit-visit', 'route', 'Move for this visit', !objects.length)}
     <label class="field-label"><span>Effect</span><select id="animation-kind">${effectOptions(animationKind)}</select></label>
     ${actionButton('add-effect', 'plus', 'Add effect', !objects.length)}
     ${picked.length > 1 ? actionButton('add-selection-effects', 'layers', 'Animate ' + picked.length + ' together') : ''}
   </div>
+  ${visitTiming(stop, cues, labels, escapeHtml)}
   ${stop.effects.length ? `<div class="field-group"><h3>Playback order · ${cues.length} ${cues.length === 1 ? "click" : "clicks"}</h3>
     <ol class="effect-list">${stop.effects.map((effect, index) => `<li data-effect-id="${effect.id}">
       <label class="field-label"><span>${escapeHtml(labels.get(effect.itemId) ?? 'Object unavailable at this stop')}</span>
@@ -1343,6 +1356,28 @@ function renderAnimationInspector(stop) {
   const picker = byId('animation-object');
   if (labels.has(animationObject)) picker.value = animationObject;
   picker.onchange = () => { animationObject = picker.value; };
+  byId('edit-visit').onclick = () => {
+    const item = objects.find(o => o.item.id === picker.value)?.item;
+    if (!item || item.locked) return notify('Choose an unlocked object for this visit.');
+    animationObject = item.id;
+    editVisit({ stop, item, label:labels.get(item.id), snapshot:audienceSnapshot(), notify,
+      apply(pose) {
+        if (!storySteps(deck).includes(stop)) return notify('The story changed. Select the visit again.');
+        mutate(() => {
+          const poses = (stop.poses || []).filter(p => p.itemId !== item.id);
+          if (pose) poses.push(pose);
+          if (poses.length) stop.poses = poses;
+          else delete stop.poses;
+        });
+      }
+    });
+  };
+  byId('preview-visit').onclick = () => {
+    const index = storySteps(deck).filter(entry => viewForStop(deck, entry)).indexOf(stop);
+    if (index < 0) return notify('Choose a playable stop.');
+    startPresentation(index - 1, true);
+    requestAnimationFrame(() => { if (presentation.open) movePresentation(index); });
+  };
   byId('animation-kind').onchange = (event) => { animationKind = event.target.value; };
   function appendEffects(ids) {
     if (!ids.length || ids.some(id => !labels.has(id))) return;
@@ -2077,13 +2112,16 @@ function focusTextField() {
 function duplicateFrame() {
   if (frameSet.size) return duplicateFrameSet();
   const frame = selectedFrame();
-  if (!frame) return;
+  if (frame) duplicateVisitFrame(frame, frameStop(deck, frame.id));
+}
+
+function duplicateVisitFrame(frame, visit) {
   setTool('select');
   const clone = newFrame({ ...frame, x: frame.x + frame.w + 64, title: `${frame.title} copy` });
   clone.items = duplicateItems(frame.items);
   mutate(() => {
     deck.frames.splice(deck.frames.indexOf(frame) + 1, 0, clone);
-    const beside = storyEntry(frameStop(deck, frame.id)?.id);
+    const beside = storyEntry(visit?.id);
     const next = newStop({ type: 'frame', frameId: clone.id }, {
       automatic: true, stage: beside ? beside.node.stage ?? null : 'clean',
     });
@@ -2091,6 +2129,7 @@ function duplicateFrame() {
       const ids = new Map(frame.items.map((item, index) => [item.id, clone.items[index].id]));
       mapHeadingIds(frame, clone, ids);
       next.notes = beside.node.notes;
+      copyPoses(beside.node, next, ids);
       next.effects = beside.node.effects.filter(effect => ids.has(effect.itemId))
         .map(effect => newEffect(ids.get(effect.itemId), effect.kind, effect));
       next.visibility = beside.node.visibility.filter(entry => ids.has(entry.itemId))
@@ -2392,7 +2431,9 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
   const reverse = !wasTemporary && !frame && previous === presentationIndex + 1;
   const settings = (reverse ? presentationSteps[previous]?.transition : step?.transition) ?? DEFAULT_MOVE;
   const animate = settings.travel !== 'cut' && currentPresentationView && !immediate && !resize &&
-    (previous !== presentationIndex || wasTemporary || frame) && !reducedMotion.matches;
+    (previous !== presentationIndex || wasTemporary || frame) && !motionReduced(presentationWorld);
+  const previousFrames = currentPresentationView?.frameIds;
+  if (presentationWorld.orbitPaused) controlMotion(presentationWorld, 'finish');
   presentationWorld.style.transition = 'none';
   if (animate) animateCamera(currentPresentationView, view, destination, settings, reverse);
   else {
@@ -2422,6 +2463,8 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
   byId('presentation-overview').setAttribute('aria-pressed', String(!step));
   presentationTimeline = timelineForStop(deck, step);
   effectCursor = atEnd ? presentationTimeline.cues.length : Math.min(cursor, presentationTimeline.cues.length);
+  paintPoses(presentationWorld, presentationTimeline.poses, visibilityAt(presentationTimeline, effectCursor),
+    previousFrames, animate ? cameraAnimation.effect.getTiming() : undefined);
   syncPresentationEffects(undefined, returning);
 }
 
@@ -2447,14 +2490,14 @@ let sequence = 0;
 // Project only rendered content, camera geometry and effects. Notes stay in the editor.
 function publicView(stop) {
   const { rect: { x, y, w, h }, frameIds, wide, maxScale, clean } = viewForStop(deck, stop);
-  const { initial, cues } = timelineForStop(deck, stop);
+  const { initial, cues, poses } = timelineForStop(deck, stop);
   return {
     rect: { x, y, w, h }, frameIds, wide, maxScale, clean, overview: !stop, id: stop?.id,
     bend: stop?.transition?.bend ?? 0, duration: stop?.transition?.duration ?? 620,
     travel: stop?.transition?.travel, easing: stop?.transition?.easing, pullback: stop?.transition?.pullback,
     frameId: stop?.target.type === 'frame' ? stop.target.frameId : undefined,
     target: stop && { type: stop.target.type, frameId: stop.target.frameId, itemId: stop.target.itemId },
-    initial: [...initial], effects: cues,
+    initial: [...initial], effects: cues, ...(poses ? { poses } : {}),
   };
 }
 
@@ -2484,13 +2527,19 @@ function syncAudience(initial = false, animateCue = false, returning = false) {
   if (!audienceWindow || audienceWindow.closed) return;
   const message = {
     session, sequence: ++sequence, index: presentationIndex, cursor: effectCursor, animateCue, returning,
-    explore: explore.state, presenter: presenterTools.state,
+    explore: explore.state, presenter: presenterTools.state, reduced: !!motionReduced(presentationWorld),
     hidePath: presentation.classList.contains('hide-story-path'),
     detail: temporaryFrame && publicView({ target: { type: 'frame', frameId: temporaryFrame.id } }),
     snapshot: initial ? audienceSnapshot() : undefined,
   };
   sendAudience(message);
 }
+
+presentationWorld.addEventListener('orbit-motion', ({detail}) => {
+  if (audienceWindow && !audienceWindow.closed) {
+    sendAudience({session, sequence:++sequence, clock:detail, reduced:detail.reduced});
+  }
+});
 
 function sendAudience(message) {
   if (portable) localPort?.postMessage(message);
@@ -2559,7 +2608,15 @@ async function exportPresentation(format, options = {}) {
   const title = snapshot.title.replace(/[^\p{L}\p{N}-]+/gu, '-').slice(0, 100) || 'Orbit';
   try {
     notify(format === 'pptx-editable' ? 'Preparing editable PowerPoint…' : 'Preparing ' + format.toUpperCase() + '…');
-    if (!await embedPictures(snapshot)) { notify('Export cancelled.'); return false; }
+    if (format === 'sanitized') {
+      const { audienceFile } = await import('./sanitized.js');
+      const html = await audienceFile(snapshot, options);
+      options.signal.throwIfAborted();
+      downloadFile(html, 'Orbit-audience.html', 'text/html');
+      notify('Audience file ready');
+      return true;
+    }
+    if (format !== 'reading' && !await embedPictures(snapshot)) { notify('Export cancelled.'); return false; }
     if (format === 'html') {
       const css = readerStyles();
       downloadFile(offlineFile(snapshot, css), title + '.html', 'text/html');
@@ -2572,8 +2629,8 @@ async function exportPresentation(format, options = {}) {
       const { exportSlides } = await import('./exports.js');
       const { plan, hidePath, scale = 1 } = options;
       const name = format === 'png' ? title + '-' + (plan[0].index + 1) : title;
-      const reports = await exportSlides(format, staticSlides(snapshot, plan, hidePath), name,
-        { scale, fixedSlides: options.fixedSlides });
+      const reports = await exportSlides(format, staticSlides(snapshot, plan, hidePath, format === 'reading'), name,
+        { scale, documentTitle: snapshot.title, fixedSlides: options.fixedSlides });
       if (reports?.length) rememberConversion('export', reports);
     }
     notify(format.startsWith('pptx') ? 'Export ready · File → Last PowerPoint report' : 'Export ready');
@@ -2598,7 +2655,7 @@ byId('open-export').onclick = byId('export-options').onclick = () => exportOptio
 byId('export-html').onclick = () => mediaDisclosure(deck) ? exportOptions('html') : exportPresentation('html');
 for (const format of ['pdf', 'pptx', 'pptx-editable']) byId('export-' + format).onclick = () => exportPresentation(format);
 
-function startPresentation(index = 0) {
+function startPresentation(index = 0, atEnd = false) {
   drawing.cancel();
   presentationSteps = storySteps(deck).filter((stop) => viewForStop(deck, stop));
   if (!presentationSteps.length) return;
@@ -2608,13 +2665,17 @@ function startPresentation(index = 0) {
   presentationIndex = -1;
   temporaryFrame = undefined;
   currentPresentationView = undefined;
-  movePresentation(index, { immediate: true });
+  movePresentation(index, { immediate: true, atEnd });
   presentationViewport.focus({ preventScroll: true });
 }
 
 function navigatePresentation(delta) {
   if (presenterTools.state?.mode === 'blank') return;
   if (temporaryFrame) return journey.back();
+  const withinVisit = delta > 0 ? effectCursor < presentationTimeline.cues.length : effectCursor > 0;
+  if (presentationWorld.orbitPaused || (withinVisit && presentationWorld.orbitFlight)) {
+    controlMotion(presentationWorld, 'finish');
+  }
   if (delta > 0 && effectCursor < presentationTimeline.cues.length) {
     const effect = presentationTimeline.cues[effectCursor++];
     syncPresentationEffects(effect);
@@ -2816,6 +2877,8 @@ document.addEventListener('focusin', event => {
 byId('menu-search').onclick = findTools;
 
 function loadProject(nextDeck, initial = true) {
+  // Imported and reopened decks can reuse IDs. Never pair taps across loads.
+  lastTextTap = lastHeadingTap = undefined;
   if (initial) clearConversion();
   if (initial) { editorViews.reset(); slideVisit = undefined; }
   byId('welcome').hidden = true;

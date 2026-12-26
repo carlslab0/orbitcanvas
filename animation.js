@@ -82,7 +82,8 @@ export function timelineForStop(deck, stop) {
   for (const { itemId, kind } of effects) {
     if (!initial.has(itemId)) initial.set(itemId, starting.get(itemId) ?? (kind === 'fade-out'));
   }
-  return { effects, initial, cues: effectCues(effects) };
+  const poses = stop?.poses?.filter(pose => items.has(pose.itemId));
+  return { effects, initial, cues: effectCues(effects), ...(poses?.length ? {poses} : {}) };
 }
 
 export function visibilityAt({ cues, initial }, cursor) {

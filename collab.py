@@ -285,6 +285,19 @@ def audience_deck(deck):
         if "pullback" in move:
             require(type(move["pullback"]) is int and 0 <= move["pullback"] <= 95)
         result["transition"] = move
+        seen = set()
+        for pose in entries(node, "poses"):
+            item = pose.get("itemId")
+            require(identifier(item) and item not in seen, "Invalid visit object.")
+            seen.add(item)
+            clean = {"itemId": item}
+            for field, low, high in (("dx", -100000, 100000), ("dy", -100000, 100000),
+                                     ("rotation", -360, 360), ("scale", 1, 1000), ("opacity", 0, 100)):
+                if field in pose:
+                    value = pose[field]
+                    require(type(value) is int and low <= value <= high, "Invalid visit position.")
+                    clean[field] = value
+            result.setdefault("poses", []).append(clean)
         result["effects"] = []
         for effect in entries(node, "effects"):
             register(effect)

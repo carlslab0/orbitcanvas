@@ -71,46 +71,6 @@ export async function slidePng(slide, scale = 1) {
   });
 }
 
-// Minimal PDF 1.4 writer for full-page JPEGs. Use byte offsets, including
-// the raw JPEG streams, when building the cross-reference table.
-function slidePdf(images, width, height) {
-  const parts = [];
-  const offsets = [0];
-  let length = 0;
-  function append(bytes) {
-    parts.push(bytes);
-    length += bytes.length;
-  }
-  function object(dictionary, stream) {
-    offsets.push(length);
-    append(`${offsets.length - 1} 0 obj\n<< ${dictionary}`);
-    if (stream) {
-      append(` /Length ${stream.length} >>\nstream\n`);
-      append(stream);
-      append('\nendstream');
-    } else append(' >>');
-    append('\nendobj\n');
-  }
-  const w = width * .75;
-  const h = height * .75;
-  const pages = images.map((_, i) => (4 + 2 * i) + ' 0 R').join(' ');
-  append('%PDF-1.4\n');
-  append(new Uint8Array([37, 225, 226, 227, 228, 10]));
-  object('/Type /Catalog /Pages 2 0 R');
-  object(`/Type /Pages /Count ${images.length} /Kids [${pages}] /MediaBox [0 0 ${w} ${h}]`);
-  object('', `q\n${w} 0 0 ${h} 0 0 cm\n/Slide Do\nQ`);
-  images.forEach((url, i) => {
-    object(`/Type /Page /Parent 2 0 R /Contents 3 0 R /Resources << /XObject << /Slide ${5 + 2 * i} 0 R >> >>`);
-    const bytes = Uint8Array.from(atob(url.split(',')[1]), c => c.charCodeAt(0));
-    object(`/Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode`, bytes);
-  });
-  const start = length;
-  append(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`);
-  for (const offset of offsets.slice(1)) append(String(offset).padStart(10, '0') + ' 00000 n \n');
-  append(`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`);
-  return new Blob(parts, { type: 'application/pdf' });
-}
-
 export async function loadVendor(file) {
   await new Promise((resolve, reject) => {
     const script = document.createElement('script');
@@ -139,7 +99,7 @@ async function powerpoint(images) {
   return deck.write({ outputType: 'blob' });
 }
 
-export async function exportSlides(format, slides, title, { scale = 1, fixedSlides } = {}) {
+export async function exportSlides(format, slides, title, { scale = 1, fixedSlides, documentTitle = title } = {}) {
   const reports = [];
   if (!slides.length) throw new Error('Add a story stop before exporting.');
   let blob, suffix = '.' + format;
@@ -151,18 +111,34 @@ export async function exportSlides(format, slides, title, { scale = 1, fixedSlid
     const css = slideStyles();
     blob = await editableSlides(await powerpointDeck(), slides, slide => snapshot(slide, css), { reports, fixedSlides });
     suffix = '-editable.pptx';
-  } else {
+  } else if (format === 'pptx') {
     const css = slideStyles();
-    const inspect = format === 'pptx' ? (await import('./editable.js')).fixedSlideReport : null;
+    const { fixedSlideReport } = await import('./editable.js');
     const images = [];
+    for (const slide of slides) {
+      reports.push({ number: reports.length + 1, rows: await fixedSlideReport(slide) });
+      images.push(await snapshot(slide, css));
+    }
+    blob = await powerpoint(images);
+  } else {
+    const { readSlide, readingDocument } = await import('./reading.js');
+    const css = format === 'pdf' ? slideStyles() : null;
+    const pages = [];
     let width, height;
     for (const slide of slides) {
       width ??= slide.width;
       height ??= slide.height;
-      if (inspect) reports.push({ number: reports.length + 1, rows: await inspect(slide) });
-      images.push(await snapshot(slide, css));
+      const page = await readSlide(slide);
+      if (format === 'pdf') page.image = await snapshot(slide, css);
+      pages.push(page);
     }
-    blob = format === 'pptx' ? await powerpoint(images) : slidePdf(images, width, height);
+    if (format === 'pdf') {
+      const { taggedPdf } = await import('./tagged-pdf.js');
+      blob = taggedPdf(pages, width, height, documentTitle || 'Orbit');
+    } else {
+      blob = new Blob([readingDocument(documentTitle || 'Orbit', pages)], { type: 'text/html;charset=utf-8' });
+      suffix = '-reading.html';
+    }
   }
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);

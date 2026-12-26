@@ -1471,7 +1471,7 @@ main.presentation .frame-item { transition: none; }
 }
 
 /* These rules also travel with the audience window and exported presentations. */
-.frame-item { opacity: var(--item-opacity, 1); }
+.frame-item, [data-heading-id] { opacity: var(--item-opacity, 1); }
 .presentation .frame-item:is([data-jump-id], [data-link]):not(.effect-hidden),
 .presentation .frame-item:has(audio,video):not(.effect-hidden) { pointer-events: auto; }
 .presentation .frame-item:is([data-jump-id], [data-link]) { cursor: pointer; }
@@ -1542,6 +1542,16 @@ main.presentation > .playback-tools { position:absolute; z-index:2; right:14px; 
 @media (max-width: 365px) {
   .presentation-header .playback-tools :is(button,select) { min-width: 26px; padding: 0 2px; }
   .presentation-header #presenter-toggle { width: auto; padding: 0 6px; }
+}
+
+/* Let the motion controls occupy their own row on compact presenter screens. */
+@media (max-width:455px) {
+  .presentation-header { flex-wrap:wrap; }
+  .presentation-header .playback-tools { order:1; margin:0 auto; }
+  .presentation-header #presenter-toggle { margin-left:auto; }
+  #presenter-panel { top:90px; max-height:calc(100% - 155px); }
+  main.presentation > .playback-tools { right:6px; top:10px; }
+  main.presentation .playback-tools .reduce-motion { max-width:56px; line-height:12px; }
 }
 
 .explore-dock #capture-view { padding: 0 10px; font-size: 12px; }

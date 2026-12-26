@@ -2,7 +2,7 @@
 // coordinates. The editor wraps each gesture in its existing history transaction.
 import { duplicateItems } from './creative.js';
 import { mapHeadingIds } from './animation.js';
-import { newConnection, newEffect, newFrame, newSection, newStop } from './model.js';
+import { copyPoses, newConnection, newEffect, newFrame, newSection, newStop } from './model.js';
 import { boundsForFrames, canvasBoxes, viewForStop } from './story.js';
 
 const LIMIT = 1e7; // model.js positionOr
@@ -146,6 +146,7 @@ export function duplicateFrames(deck, frames, dx, dy = 0) {
       const { title, notes, transition, automatic } = node;
       const copy = newStop(target, { title, notes, transition, automatic, stage: node.stage ?? null });
       stopIds.set(node.id, copy.id);
+      copyPoses(node, copy, itemIds);
       copy.effects = node.effects.filter(effect => itemIds.has(effect.itemId))
         .map(effect => newEffect(itemIds.get(effect.itemId), effect.kind, effect));
       copy.visibility = node.visibility.filter(entry => itemIds.has(entry.itemId))

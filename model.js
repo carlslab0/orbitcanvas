@@ -524,7 +524,38 @@ function normalizeStory(nodes, ids, depth = 0) {
   });
 }
 
+// Position deltas are in frame coordinates. An omitted opacity inherits the
+// source artwork, even when its author changes the base opacity later.
+export const POSE_LIMITS = {
+  dx: [-100000,100000], dy: [-100000,100000], rotation: [-360,360], scale: [1,1000], opacity: [0,100],
+};
+
+export function copyPoses(source, copy, ids) {
+  const poses = (source.poses || []).filter(p => !ids || ids.has(p.itemId))
+    .map(p => ({ ...p, itemId: ids ? ids.get(p.itemId) : p.itemId }));
+  if (poses.length) copy.poses = poses;
+}
+
 function normalizeEffects(node, source, ids) {
+  if (source.poses !== undefined) {
+    if (!Array.isArray(source.poses)) throw new Error('Invalid visit positions.');
+    const seen = new Set();
+    for (const pose of source.poses) {
+      if (!isRecord(pose) || !validId(pose.itemId) || seen.has(pose.itemId)) {
+        throw new Error('Invalid or duplicate object in a visit position.');
+      }
+      seen.add(pose.itemId);
+      const clean = {itemId: pose.itemId};
+      for (const [key, [min,max]] of Object.entries(POSE_LIMITS)) {
+        if (pose[key] === undefined) continue;
+        if (!Number.isInteger(pose[key]) || pose[key] < min || pose[key] > max) {
+          throw new Error('Invalid visit position or opacity.');
+        }
+        clean[key] = pose[key];
+      }
+      (node.poses ??= []).push(clean);
+    }
+  }
   const { effects = [], visibility = [] } = source;
   if (!Array.isArray(effects) || !Array.isArray(visibility)) throw new Error('A story stop has an invalid animation list.');
   node.effects = effects.map((effect) => {

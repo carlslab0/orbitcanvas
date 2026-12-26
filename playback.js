@@ -37,13 +37,125 @@ export function trailKeyframes(path,exit,opacity) {
     ({offset,translate:x + 'px ' + y + 'px',opacity}));
 }
 
+// Serialized with readerScript, including the projector opened from a local file.
+export function motionReduced(world) {
+  return world.orbitReduced || matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+export function runningMotion(world) {
+  return world.getAnimations({subtree:true}).filter(animation => {
+    const node = animation.effect?.target;
+    return (animation === world.orbitFlight || animation === node?.orbitMove || animation === node?.orbitEffect)
+      && ['running','paused'].includes(animation.playState);
+  });
+}
+
+export function controlMotion(world, action, elapsed) {
+  const animations = runningMotion(world);
+  for (const animation of animations) {
+    if (action === 'pause') {
+      // Pin the presentation clock immediately. WAAPI pause alone takes
+      // effect on a future frame, which can differ between displays.
+      const time = elapsed ?? animation.currentTime ?? 0;
+      animation.pause();
+      animation.currentTime = Math.min(time, animation.effect.getComputedTiming().endTime);
+    } else if (action === 'resume') animation.play();
+    else animation.finish();
+  }
+  world.orbitPaused = action === 'pause' && !!animations.length;
+  world.refreshMotion?.();
+  return animations[0]?.currentTime;
+}
+
+export function setupMotionControls(world, panel, stop) {
+  const system = matchMedia('(prefers-reduced-motion: reduce)');
+  const pause = document.createElement('button'), reduce = document.createElement('button');
+  pause.className = 'pause-motion';
+  reduce.className = 'reduce-motion';
+  reduce.textContent = 'Reduce motion';
+  panel.append(pause, reduce);
+  function refresh() {
+    pause.textContent = world.orbitPaused ? '▶' : 'Ⅱ';
+    pause.title = world.orbitPaused ? 'Resume motion' : 'Pause motion';
+    pause.setAttribute('aria-label', pause.title);
+    pause.setAttribute('aria-pressed', String(!!world.orbitPaused));
+    reduce.setAttribute('aria-pressed', String(!!motionReduced(world)));
+    reduce.disabled = system.matches;
+    reduce.title = system.matches ? 'Reduced motion enabled by your device' : 'Reduce motion';
+    reduce.setAttribute('aria-label', reduce.title);
+  }
+  world.refreshMotion = refresh;
+  function change(action) {
+    const elapsed = controlMotion(world, action);
+    world.dispatchEvent(new CustomEvent('orbit-motion', {detail:{action, elapsed, reduced: !!motionReduced(world)}}));
+  }
+  function preference() {
+    change(motionReduced(world) ? 'finish' : 'resume');
+  }
+  reduce.onclick = () => {
+    world.orbitReduced = !world.orbitReduced;
+    preference();
+  };
+  pause.onclick = () => {
+    stop();
+    change(world.orbitPaused ? 'resume' : 'pause');
+  };
+  system.addEventListener('change', preference);
+  refresh();
+}
+
+// Only shared objects move. A newly appearing frame starts at its destination.
+// The source transform is preserved so rotations on the artwork survive resets.
+// A visit's transform stays separate from the translate/scale of reveal effects.
+export function paintPoses(world, poses, visible, previousFrames, timing) {
+  if (!poses?.length && !world.orbitPosed) return;
+  const next = new Map((poses || []).map(p => [p.itemId, p]));
+  const previous = new Set(previousFrames);
+  world.orbitPosed = !!next.size;
+  for (const node of world.querySelectorAll('.frame-item,[data-heading-id]')) {
+    const id = node.dataset.itemId ?? node.dataset.headingId;
+    const pose = next.get(id);
+    if (!pose && !node.orbitBase) continue;
+    const css = node.style;
+    const base = node.orbitBase ??= { transform:css.transform, opacity:css.getPropertyValue('--item-opacity') };
+    const transform = pose
+      ? 'translate(' + (pose.dx || 0) + 'px,' + (pose.dy || 0) + 'px) rotate(' + (pose.rotation || 0)
+          + 'deg) scale(' + ((pose.scale ?? 100) / 100) + ') ' + base.transform
+      : base.transform;
+    const opacity = pose?.opacity == null ? base.opacity : String(pose.opacity / 100);
+    const frame = node.closest('.frame');
+    const animate = timing && previous.has(frame.dataset.frameId) && frame.classList.contains('is-current')
+      && !node.classList.contains('effect-hidden') && visible.get(id) !== false;
+    const interrupted = animate && node.orbitMove?.playState === 'running';
+    const before = interrupted && getComputedStyle(node);
+    // Keep the transform functions in the same order during travel, even
+    // when the original artwork already has its own rotation.
+    const neutral = 'translate(0px, 0px) rotate(0deg) scale(1) ' + base.transform;
+    const start = animate && {
+      transform:interrupted ? before.transform : css.transform === base.transform ? neutral : css.transform,
+      opacity:interrupted ? before.opacity : css.getPropertyValue('--item-opacity') || '1',
+    };
+    node.orbitMove?.cancel();
+    node.orbitMove = null;
+    css.transform = transform;
+    css.setProperty('--item-opacity', opacity);
+    if (animate) {
+      const end = {transform:pose ? css.transform : neutral, opacity:opacity || '1'};
+      if (start.transform !== end.transform || +start.opacity !== +end.opacity) {
+        node.orbitMove = node.animate([start, end], timing);
+        world.orbitPosed = true;
+      }
+    }
+  }
+}
+
 // These functions are also embedded in the offline HTML file. Keep them self-contained.
 // The editor, live audience and offline reader share the same rendering rules.
 // Settle to the previous cue before advancing so a quick double click cannot
 // leave an invisible object interactive or a partial animation running.
 export function paintEffects(world, visible, cue, overview = false) {
   const playing = new Map((cue || []).map(effect => [effect.itemId, effect]));
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = motionReduced(world);
   for (const item of world.querySelectorAll('.frame-item,[data-heading-id]')) {
     item.orbitEffect?.cancel();
     item.orbitEffect = null;
@@ -111,7 +223,7 @@ export function stageFlight(world, motion) {
   motion.finished.then(settle, settle);
 }
 
-export function paintView(stage, view, cursor, width, height, revealAll = false, cue) {
+export function paintView(stage, view, cursor, width, height, revealAll = false, cue, previousFrames, timing) {
   const { wide, frameIds, initial, effects } = view;
   const { x, y, scale } = stageCamera(view, width, height);
   const world = stage.querySelector('.world');
@@ -133,6 +245,7 @@ export function paintView(stage, view, cursor, width, height, revealAll = false,
   for (const group of effects.slice(0, cursor)) {
     for (const effect of group) visible.set(effect.itemId, effect.kind !== 'fade-out');
   }
+  paintPoses(world, view.poses, visible, previousFrames, timing);
   paintEffects(world, revealAll ? new Map() : visible, cue, view.overview);
 }
 
@@ -337,8 +450,7 @@ export function setupPlaybackTools(stage, next, back, ended, restart, report) {
     toggle.setAttribute('aria-pressed', String(active));
     if (!active) return;
     let interval = Number(speed.value) * 1000;
-    for (const animation of canvas.getAnimations({ subtree: true })) {
-      if (animation.playState !== 'running' || animation.effect?.target?.orbitEffect !== animation) continue;
+    for (const animation of runningMotion(canvas.querySelector('.world'))) {
       const remaining = animation.effect.getComputedTiming().endTime - (animation.currentTime || 0);
       interval = Math.max(interval, remaining + 250);
     }
@@ -352,10 +464,16 @@ export function setupPlaybackTools(stage, next, back, ended, restart, report) {
     }, interval);
   }
   function stop() { if (timer) play(false); }
-  const explore = setupExploration(stage, panel, stop, report);
+  const world = canvas.querySelector('.world');
+  setupMotionControls(world, panel, stop);
+  const explore = setupExploration(stage, panel, () => {
+    stop();
+    controlMotion(world, 'finish');
+  }, report);
   toggle.onclick = () => {
     explore.reset();
     if (timer) return stop();
+    if (world.orbitPaused) panel.querySelector('.pause-motion').click();
     if (ended()) restart();
     play(true);
   };
@@ -429,24 +547,26 @@ export function startReader(data, live = false, localSession) {
   function draw(animateCue = false, returning = false) {
     if (!data) return;
     const view = detail || data.steps[index] || data.overview;
+    if (world.orbitPaused || (lastView === view && world.orbitFlight)) controlMotion(world, 'finish');
     const initial = new DOMMatrixReadOnly(getComputedStyle(world).transform);
-    paintView(stage, view, cursor, innerWidth, innerHeight, false,
-      animateCue ? view.effects[cursor - 1] : undefined);
     if (lastView !== view) {
       if (!live && lastView) presenterTools.clearInk();
       motion?.cancel();
       world.querySelectorAll('audio,video').forEach(player => player.pause());
-      if (lastView && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (lastView && !motionReduced(world)) {
         const reverse = lastIndex === index + 1;
         const settings = reverse ? lastView : view;
         if (settings.travel !== 'cut') {
-          const destination = new DOMMatrixReadOnly(world.style.transform);
+          const destination = stageCamera(view, innerWidth, innerHeight);
           motion = world.animate(...cameraFlight(lastView.rect, view.rect, initial,
-            destination.a, innerWidth, innerHeight, settings, reverse));
+            destination.scale, innerWidth, innerHeight, settings, reverse));
           stageFlight(world, motion);
         }
       }
     }
+    paintView(stage, view, cursor, innerWidth, innerHeight, false,
+      animateCue ? view.effects[cursor - 1] : undefined, lastView?.frameIds,
+      lastView !== view && motion?.playState === 'running' ? motion.effect.getTiming() : undefined);
     if (live) paintExploration(world, liveZoom);
     else if (explore?.state) explore.paint();
     syncMedia(world, view, live, returning);
@@ -460,16 +580,24 @@ export function startReader(data, live = false, localSession) {
   }
   window.addEventListener('resize', () => { motion?.cancel(); draw(); });
   if (live) {
+    matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => {
+      if (motionReduced(world)) controlMotion(world, 'finish');
+    });
     const session = localSession || location.hash.slice(1);
     const receive = event => {
       const msg = event.data;
       if (msg?.session !== session ||
           !Number.isInteger(msg.sequence) || msg.sequence <= lastSequence) return;
       lastSequence = msg.sequence;
+      if (msg.reduced != null) world.orbitReduced = msg.reduced;
+      if (msg.clock) return controlMotion(world, msg.clock.action, msg.clock.elapsed);
       if (msg.toolsOnly) return paintPresenterTools(stage, msg.presenter);
       if (!msg.motionOnly) paintPresenterTools(stage, msg.presenter);
       liveZoom = msg.explore;
-      if (msg.motionOnly && data) return paintExploration(world, liveZoom);
+      if (msg.motionOnly && data) {
+        if (liveZoom) controlMotion(world, 'finish');
+        return paintExploration(world, liveZoom);
+      }
       if (msg.snapshot) load(msg.snapshot);
       index = msg.index;
       cursor = msg.cursor;
@@ -603,7 +731,7 @@ export async function embedPictures(snapshot) {
 }
 
 export function readerScript() {
-  return [setupNavigator, motionCurve, pointOnCurve, cameraFlight, trailPoints, trailKeyframes, paintEffects, stageCamera, stageFlight, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, bindClipRange, syncMedia, mapPresenterPoint, presenterInkConfig, paintPresenterTools, setupPresenterTools, startReader].join('\n');
+  return [motionReduced, runningMotion, controlMotion, setupMotionControls, paintPoses, setupNavigator, motionCurve, pointOnCurve, cameraFlight, trailPoints, trailKeyframes, paintEffects, stageCamera, stageFlight, paintView, paintExploration, setupExploration, setupPlaybackTools, setupStageFocus, bindClipRange, syncMedia, mapPresenterPoint, presenterInkConfig, paintPresenterTools, setupPresenterTools, startReader].join('\n');
 }
 
 export function offlineFile(data, css) {
@@ -614,12 +742,20 @@ export function offlineFile(data, css) {
 
 // A plan entry with no cursor shows all the artwork, matching classic PDF
 // and PowerPoint exports. A numeric cursor captures that reveal exactly.
-export function staticSlides(snapshot, plan, hidePath = false) {
+export function staticSlides(snapshot, plan, hidePath = false, textOnly = false) {
   const stage = document.createElement('div');
   stage.className = 'presentation';
-  stage.innerHTML = (snapshot.surface || '') + '<div class="world" style="transition:none">' + snapshot.html + '</div>';
+  const template = document.createElement('template');
+  template.innerHTML = (snapshot.surface || '') + '<div class="world" style="transition:none">' + snapshot.html + '</div>';
+  if (textOnly) {
+    for (const media of template.content.querySelectorAll('[src]')) media.removeAttribute('src');
+    for (const surface of template.content.querySelectorAll('[style*="url("]')) surface.style.backgroundImage = 'none';
+  }
+  stage.append(template.content);
   stage.querySelectorAll('audio,video').forEach(player => {
-    if (player.tagName === 'AUDIO') player.parentElement.remove();
+    const card = player.parentElement;
+    card.dataset.mediaLabel = player.getAttribute('aria-label') || '';
+    if (!textOnly && player.tagName === 'AUDIO') card.remove();
     else player.remove();
   });
   stage.classList.toggle('hide-story-path', hidePath);
@@ -634,7 +770,8 @@ export function staticSlides(snapshot, plan, hidePath = false) {
         paintView(stage, view, cursor ?? 0, 1280, 720, cursor == null);
         const copy = cursor == null ? stage : stage.cloneNode(true);
         if (copy !== stage) copy.querySelectorAll('.effect-hidden').forEach(element => element.remove());
-        yield { html: copy.innerHTML, width: 1280, height: 720, className: stage.className };
+        yield { html: copy.innerHTML, width: 1280, height: 720, className: stage.className,
+          stop: { id: view.id, label: view.label, section: view.section, cursor } };
       }
     },
   };

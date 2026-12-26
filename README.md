@@ -154,7 +154,8 @@ Choose **Export → Video** to render an HD WebM in a browser with VP8 WebCodecs
 Write notes in the Stop tab. Open Present and select Presenter to see the timer, notes, next cue and separate audience window. Only share the audience window. Choose **Export** or **Project menu → Export options** to preview a download. Notes stay in the editable JSON.
 
 - Use **Offline presentation** for motion, interactive links and embedded media.
-- Pick **PDF** or **PowerPoint slides** for pictures of the finished views. Select **Editable PowerPoint** to keep supported text, pictures, shapes and contiguous groups editable. Complex artwork stays in a picture. Check fonts and wrapping in the destination app.
+- Choose **Reading view** for script-free HTML with an outline and native keyboard links. This handout uses visible chart cells and authored descriptions, with no embedded media. Add Alt text to images and labels to clips before export.
+- Pick **PDF** for fixed-layout pages with selectable text, reading order tags, bookmarks and links. Text inside pictures stays in the image. Pick **PowerPoint slides** for pictures of the finished views. Select **Editable PowerPoint** to keep supported text, pictures, shapes and contiguous groups editable. Complex artwork stays in a picture. Check fonts and wrapping in the destination app.
 - In any of these static documents, save all stops, one stop or a list like `4, 1-3`. Turn on **Add a slide for each reveal** to include the starting view and each subsequent change.
 - Use **PNG image** for a single moment in HD, Full HD or 4K. Use the preview arrows to choose a stop and the moment menu to capture a reveal.
 
@@ -214,6 +215,10 @@ Read [the product research brief](RESEARCH.md) for the Prezi workflows and open-
 The editor polish, Pencil and highlight checks also accept a standalone file URL and `--engine webkit` or `--engine firefox`. Run `python3 tests/editor_accessibility.py http://localhost:3000/ /path/to/axe.min.js` with a local copy of axe-core 4.10.3 for optional desktop and mobile accessibility scans. Check stylus behavior on physical hardware and test assistive technologies separately.
 
 ### Extended export checks
+
+With PyMuPDF and Playwright installed, run `python3 tests/reading.py http://localhost:3000/ --axe /path/to/axe.min.js`. This checks keyboard navigation, the browser accessibility tree, text selection and PDF structure with PyMuPDF and PDF.js. Repeat using `--engine firefox` and `--engine webkit`.
+
+Also verify with a screen reader and a PDF reader that supports tags. Open the exported HTML, use the headings list to choose a stop, follow the return link, and navigate a chart by row and column. Compare spoken headers and values with the source. In the PDF, follow bookmarks and internal links, listen through a page with several objects and an image, then copy multilingual text into a plain text editor. Review overlapping or rotated labels and check the pasted text against the original. Automated tests cannot verify speech or clipboard behavior in other applications.
 
 With Playwright installed, run `python3 tests/publish.py file:///absolute/path/to/Orbit.html firefox`. Change the last argument to `chromium` or `webkit` to test another engine. Run `python3 tests/editable_slides.py` for OOXML and reimport checks. If LibreOffice is on your path, `python3 tests/office_compare.py Orbit.html --rounds 4` renders the exported slides and compares them with the picture-based PDF. That optional test also uses PyMuPDF, NumPy and Pillow. Use `python3 tests/endurance.py Orbit.html --seconds 3600 --interval 32` to check repeated local saves, undo, reopening and note-free audience exports with an isolated, disconnected Chromium profile.
 

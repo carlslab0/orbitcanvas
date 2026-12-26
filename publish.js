@@ -1,10 +1,13 @@
 import { filmTimeline } from './film.js';
+import { audienceSlide, audienceOptions } from './sanitized.js';
 import { staticSlides } from './playback.js';
 
 const formats = {
+  sanitized: { label: 'Sanitized audience', ext: 'HTML', help: 'Step through pictures of selected views and reveals offline. Review every view, including wide shots. No links, camera motion or original files.' },
   html: { label: 'Offline presentation', ext: 'HTML', help: 'Play the complete story with zoom, animation and embedded media. Open the file in a browser.' },
+  reading: { label: 'Reading view', ext: 'HTML', help: 'Read offline with a keyboard outline, text, image descriptions and chart tables. No motion or media files.' },
   webm: { label: 'Video', ext: 'WebM', help: 'HD video with camera moves and reveals. Clips appear as stills. Add an optional soundtrack from your device.' },
-  pdf: { label: 'PDF document', ext: 'PDF', help: 'A fixed layout for reading or printing. Each view is a full-page picture.' },
+  pdf: { label: 'PDF document', ext: 'PDF', help: 'Keep the layout with tagged text, bookmarks and links. Text inside pictures stays in the image.' },
   'pptx-editable': { label: 'Editable PowerPoint', ext: 'PPTX', help: 'Edit supported text, pictures and shapes in PowerPoint. Complex artwork stays in a picture. Text may wrap differently.' },
   pptx: { label: 'PowerPoint slides', ext: 'PPTX', help: 'Keep the original layout by using one full-slide picture per view.' },
   png: { label: 'PNG image', ext: 'PNG', help: 'Save the previewed view as a picture. Choose a reveal to capture a specific moment.' },
@@ -80,6 +83,18 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
           <label>Moment<select id="export-moment"></select></label>
         </div>
         <label class="out-check" id="export-path-row"><input id="export-path" type="checkbox" checked> Show story path</label>
+        <div id="export-audience" hidden>
+          <fieldset id="export-clip-options" hidden><legend>Include re-encoded clips</legend>
+            <p>Separate controls below the artwork. Video is silent. Review each range before including it.</p>
+            <div id="export-clips"></div>
+          </fieldset>
+          <div id="export-repair" hidden>
+            <p id="export-failure" role="alert"></p>
+            <button type="button" id="export-omit">Omit this asset</button>
+            <label>Replace with a local file<input type="file" id="export-replace"></label>
+          </div>
+          <span id="export-changes"></span>
+        </div>
         <div id="export-notes"></div>
       </div>
     </div>
@@ -92,6 +107,8 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     </div>`;
   const el = key => dialog.querySelector('#export-' + key);
   const steps = snapshot.steps;
+  const sanitized = () => el('format').value === 'sanitized';
+  const audience = audienceOptions(el, snapshot, refresh);
   const all = steps.map((step, i) => i);
   const format = el('format'), inclusion = el('inclusion'), range = el('range');
   const build = el('build'), moment = el('moment'), path = el('path');
@@ -168,7 +185,8 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
       (cursor == null ? '' : cursor ? ' · Reveal ' + cursor : ' · Start') : 'No preview';
     preview.replaceChildren();
     if (chosen) {
-      const [slide] = staticSlides(snapshot, [page], !el('path-row').hidden && !path.checked);
+      const [slide] = sanitized() ? [audienceSlide(snapshot, page, audience.edits)] :
+        staticSlides(snapshot, [page], !el('path-row').hidden && !path.checked);
       const stage = document.createElement('div');
       stage.className = slide.className;
       stage.innerHTML = '<div class="viewport">' + slide.html + '</div>';
@@ -179,9 +197,11 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     message.textContent = format.value === 'deck' ? 'Editable .orbit.json' :
       !total ? 'Enter valid stop numbers from 1 to ' + steps.length + '.' :
       format.value === 'html' ? 'Interactive · ' + total + (total === 1 ? ' stop' : ' stops') :
+      sanitized() ? total + (total === 1 ? ' view' : ' views') + ' · Offline' :
+      format.value === 'reading' ? total + (total === 1 ? ' section' : ' sections') :
       isPng ? 'One image · stop ' + (index + 1) :
       total + (format.value === 'pdf' ? (total === 1 ? ' page' : ' pages') : (total === 1 ? ' slide' : ' slides'));
-    save.disabled = !total && format.value !== 'deck';
+    save.disabled = !total && format.value !== 'deck' || sanitized() && audience.blocked;
     if (videoFile() && total) {
       const {total: ms, frames} = filmTimeline(steps, pages, seconds());
       const caution = frames > 850;
@@ -210,19 +230,21 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     if (videoFile()) checkCodec();
     el('scope').hidden = full || image;
     el('range-group').hidden = inclusion.value !== 'custom';
-    el('path-row').hidden = full;
+    el('path-row').hidden = full || key === 'reading' || sanitized();
     el('notes').textContent = key === 'deck' ? 'Includes private presenter notes.'
+      : sanitized() ? 'Only rendered pixels and checked clips. No speaker notes, comments, source images or old video posters.'
       : key === 'html' ? (hosted ? 'Hosted copy' : 'Local deck') +
         ' · Recipients get the whole canvas and original media. Speaker notes and comments stay private.'
       : 'Presenter notes stay private.';
-    el('dismiss').hidden = key !== 'html';
+    el('dismiss').hidden = key !== 'html' && !sanitized();
     el('originals').hidden = key !== 'html' || !mediaWarning;
     save.setAttribute('aria-describedby', el('originals').hidden ? 'export-notes' : 'export-notes export-originals');
     el('notes').classList.toggle('out-warning', key === 'deck');
     const indices = full || image || inclusion.value === 'all' ? all :
       inclusion.value === 'one' ? [current] : stopRange(range.value, steps.length);
-    build.parentElement.hidden = videoFile() || !indices.some(i => steps[i].effects.length);
-    pages = printPlan(steps, indices, videoFile() || (!full && !image && build.checked));
+    build.parentElement.hidden = sanitized() || videoFile() || !indices.some(i => steps[i].effects.length);
+    pages = printPlan(steps, indices, sanitized() || videoFile() || (!full && !image && build.checked));
+    audience.update(sanitized() ? pages : null);
     position = Math.max(0, pages.findIndex(page => page.index === index));
     range.setAttribute('aria-invalid', String(!indices.length && !full && !image));
     save.querySelector('span').textContent = 'Download ' + formats[key].ext;
@@ -254,7 +276,7 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
   stop.onclick = () => {
     recording?.abort();
     stop.disabled = true;
-    message.textContent = 'Cancelling video…';
+    message.textContent = sanitized() ? 'Cancelling export…' : 'Cancelling video…';
   };
   dialog.oncancel = event => {
     if (busy) {
@@ -276,7 +298,18 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     enabled.forEach(node => { node.disabled = true; });
     message.classList.remove('out-error');
     message.textContent = 'Preparing file…';
-    let videoOptions;
+    let videoOptions, blocked;
+    stop.textContent = sanitized() ? 'Cancel export' : 'Cancel video';
+    if (sanitized()) {
+      recording = new AbortController();
+      stop.hidden = stop.disabled = false;
+      save.hidden = true;
+      stop.focus();
+      videoOptions = {
+        edits: audience.edits, approved: audience.approved, signal: recording.signal,
+        progress(done, total) { message.textContent = 'Preparing view ' + done + ' of ' + total + '…'; },
+      };
+    }
     if (videoFile()) {
       recording = new AbortController();
       stop.hidden = stop.disabled = false;
@@ -306,8 +339,9 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
       if (success) dialog.close();
       else message.textContent = 'Export cancelled.';
     } catch (error) {
-      if (recording?.signal.aborted) message.textContent = 'Video cancelled.';
+      if (recording?.signal.aborted) message.textContent = sanitized() ? 'Export cancelled.' : 'Video cancelled.';
       else {
+        if (error.asset && sanitized()) blocked = error;
         message.classList.add('out-error');
         message.textContent = 'Could not export. ' + error.message;
       }
@@ -323,7 +357,8 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
         show();
         message.classList.toggle('out-error', failed);
         message.textContent = text;
-        save.focus();
+        if (blocked) audience.block(blocked);
+        else save.focus();
       }
     }
   };

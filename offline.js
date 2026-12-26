@@ -1,8 +1,10 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.35.0-browser-studio.3';
+const version = prefix + '0.35.0-browser-studio.4';
 const assets = [
+  './sanitized.js', './sanitized.css', './audience-clips.js',
+  './visits.js', './visits.css',
   './layouts.js', './layouts.css',
   './chapters.js', './chapters.css',
   './views.js', './views.css',
@@ -10,6 +12,7 @@ const assets = [
   './story.js', './animation.js', './playback.js', './library.js', './sharing.js',
   './styles.css', './library.css', './sharing.css', './exports.js', './editable.js',
   './flightpath.js', './focus.js', './frameset.js', './presenter.js', './bloom.js', './finder.js', './checks.js', './trail.js', './storyboard.js', './photo.js', './headings.js', './webm.js', './film.js', './revisions.js', './versions.js', './backdrop.js', './navigator.js', './pace.js', './layers.js', './publish.js', './presenter.css', './finder.css', './checks.css', './trail.css', './storyboard.css', './photo.css', './headings.css', './versions.css', './backdrop.css', './navigator.css', './pace.css', './layers.css', './publish.css', './stylesets.js', './stylesets.css', './collection.js', './collection.css', './workspace.js', './workspace.css', './charts.js', './charts.css', './richtext.js', './richtext.css',
+  './reading.js', './tagged-pdf.js',
   './conversion.js', './conversion.css',
   './powerpoint.js', './topics.js', './topics.css', './creative.js', './creative.css', './polish.css',
   './templates.js', './templates.css', './media.js', './media.css', './drawing.js', './drawing.css',
