@@ -1,3 +1,4 @@
+import { savedLooks, setupShelf } from './ai-look-shelf.js';
 import { t } from '../i18n/index.js';
 import { designSlides } from './ai-design.js';
 import { creativeChoices, advanceVariation } from './ai-creative-settings.js';
@@ -12,12 +13,14 @@ export const lookControls = `
     <div class="ai-look-actions">
       <button type="button" class="secondary-button" id="ai-compare-looks" aria-expanded="false" aria-controls="ai-alternatives">Compare looks</button>
       <button type="button" class="secondary-button" id="ai-remix-deck">Remix deck</button>
+      <button type="button" class="ai-link" id="ai-save-look">Save look</button>
       <button type="button" class="ai-link" id="ai-undo-look" disabled>Undo look</button>
     </div>
     <div id="ai-alternatives" hidden>
       <p>Pick a look for the whole deck. Text, notes and pictures stay the same.</p>
       <div id="ai-alternative-list"></div>
     </div>
+    ${savedLooks(true)}
     <p id="ai-look-status" role="status"></p>
   </div>`;
 
@@ -32,7 +35,7 @@ export const slideTools = `
 // design choices, so undoing a remix never overwrites newer notes or images.
 export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
   const panel = el('alternatives'), list = el('alternative-list'), film = el('filmstrip');
-  const controls = ['compare-looks','all-slides','remix-deck','remix-slide','look'].map(el);
+  const controls = ['save-look','compare-looks','all-slides','remix-deck','remix-slide','look'].map(el);
   const undo = el('undo-look');
   const history = [];
   const compare = el('compare-looks'), actions = compare.parentElement;
@@ -98,6 +101,30 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     history.push({direction:plan.direction,variation:plan.variation,slides});
     if (history.length > 20) history.shift();
   }
+  const lookFields = {theme:'theme',pace:'pace',presentationStyle:'delivery',motion:'motion'};
+  function values() {
+    return Object.fromEntries(Object.entries(lookFields).map(([field,id])=>[field,el(id).value]));
+  }
+  function applyFields(look) {
+    for (const [field,id] of Object.entries(lookFields)) el(id).value = look[field];
+  }
+  const shelf = setupShelf(dialog,el,true,look=>{
+    if (!current) return;
+    remember();
+    history.at(-1).settings = values();
+    applyFields(look);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) el('motion').value = 'None';
+    const {plan} = current;
+    plan.direction = el('look').value = look.direction;
+    plan.variation = look.variation;
+    el('look-status').textContent = t('{0} applied to the deck.',t(creativeChoices.direction[look.direction]));
+    render();
+  });
+  el('save-look').onclick = () => {
+    if (!current) return;
+    const {direction,variation} = current.plan;
+    el('look-status').textContent = shelf.save({direction,variation,...values()});
+  };
   function change(direction) {
     if (!current || current.plan.direction === direction) return;
     remember();
@@ -108,6 +135,7 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
   }
   function update({plan,index,rows,options,slides}) {
     current = {plan,index,rows,options,slides};
+    el('saved-looks').inert = false;
     controls.forEach(button => { button.disabled = false; });
     if (!history.length && document.activeElement === undo) el('remix-deck').focus({preventScroll:true});
     undo.disabled = !history.length;
@@ -134,6 +162,7 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     current = null;
     clear(film);
     clear(list);
+    el('saved-looks').inert = true;
     controls.forEach(button => { button.disabled = true; });
     undo.disabled = true;
   }
@@ -174,6 +203,7 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     const before = history.pop();
     plan.direction = el('look').value = before.direction;
     plan.variation = before.variation;
+    if (before.settings) applyFields(before.settings);
     for (const spec of plan.specs) if (before.slides.has(spec)) spec.variation = before.slides.get(spec);
     el('look-status').textContent = t('Previous look restored.');
     render();

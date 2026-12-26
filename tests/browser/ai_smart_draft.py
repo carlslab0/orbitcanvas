@@ -67,6 +67,7 @@ def review_plan(page, mock):
     mock.answer = json.dumps(dict(theme='Botanical', arrangement='map', slides=SLIDES))
     page.click('#ai-next')
     expect(page.locator('#ai-picture-plan')).to_be_visible()
+    expect(page.locator('#ai-count-warning')).to_be_hidden()
     prompt, = mock.prompts
     assert all(word in prompt for word in (TOPIC, 'imagePrompt', 'imageAlt', 'motionPlan', 'revealMs'))
     assert not any(word in prompt for word in (KEY, SECRET, 'Discover', 'Reveal 0', 'frame-0'))
@@ -272,6 +273,48 @@ def other_modes(page, mock, original):
     print('PASS Automatic generation respects its cap and resets to review. Off ignores unsolicited picture plans.')
 
 
+def count_mismatch(page, mock, original):
+    # The same four-slide reply is too long for one request and too short for the other.
+    mock.answer = json.dumps(SLIDES[:4])
+    for requested in (3, 5):
+        before = len(mock.images)
+        page.click('#open-ai')
+        page.fill('#ai-text', TOPIC)
+        page.select_option('#ai-count', str(requested))
+        page.select_option('#ai-picture-mode', 'auto')
+        page.click('#ai-next')
+        warning = page.locator('#ai-count-warning')
+        expect(warning).to_be_visible()
+        expect(warning).to_contain_text(f'Requested {requested} slides, received 4')
+        expect(warning).to_contain_text('Automatic images skipped')
+        expect(page.locator('#ai-result-title')).to_contain_text('4 slides')
+        generate = page.locator('#ai-picture-generate')
+        expect(generate).to_be_enabled()
+        assert len(mock.images) == before
+
+        # Matching the requested length by hand must not reactivate automatic generation.
+        outline = page.locator('#ai-result')
+        text = outline.input_value()
+        outline.fill(text.partition(SLIDES[3]['title'])[0].rstrip() if requested == 3
+                     else text + '\n' + SLIDES[4]['title'])
+        expect(page.locator('#ai-result-title')).to_contain_text(f'{requested} slides')
+        page.click('#ai-picture-plan > summary')
+        first = page.get_by_label('Generate image for slide 1', exact=True)
+        expect(first).to_be_checked()
+        expect(page.get_by_label('Image prompt for slide 1', exact=True)).to_have_value(SLIDES[0]['imagePrompt'])
+        page.get_by_label('Generate image for slide 3', exact=True).uncheck()
+        expect(generate).to_contain_text('1 image')
+        assert len(mock.images) == before
+        generate.click()
+        expect(first).to_be_disabled()
+        expect(page.locator('#ai-preview .item-image img')).to_be_visible()
+        assert len(mock.images) == before + 1
+        verify_image_request(mock.images[-1], SLIDES[0]['imagePrompt'], DEFAULT_IMAGE)
+        page.click('#ai-close')
+        assert save(page) == original
+    print('PASS Short and long replies keep image suggestions and require manual approval even after edits.')
+
+
 def hold_image_request(page, number):
     page.evaluate("""number => {
         const fetch = window.fetch;
@@ -362,6 +405,8 @@ def exercise(browser, url):
         assert len(mock.prompts) == 6 and len(mock.images) == 5
         close_automatic_draft(page, mock, original)
         assert len(mock.prompts) == 7 and len(mock.images) == 5
+        count_mismatch(page, mock, original)
+        assert len(mock.prompts) == 9 and len(mock.images) == 7
     assert not mock.errors, mock.errors
 
 

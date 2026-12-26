@@ -121,7 +121,7 @@
 #ai-starters { display:flex; gap:4px 12px; align-items:center; }
 #orbit-ai #ai-starters button { font-size:12px; padding:3px 0; }
 #orbit-ai #ai-outline > label { display:block; margin-top:14px; }
-#orbit-ai #ai-outline textarea { line-height:1.55; }
+#orbit-ai #ai-outline textarea { line-height:1.55; margin-bottom:8px; }
 #ai-source-count { font-size:12px; color:#545978; }
 
 #orbit-ai #ai-arrangements { margin:10px 0; gap:5px; }
@@ -152,4 +152,18 @@
   counter-increment:beat; content:counter(beat); display:grid; place-items:center;
   flex:0 0 22px; height:22px; color:#4833b9; background:#e9e6ff; border-radius:50%;
   font-variant-numeric:tabular-nums; font-size:11px; font-weight:680;
+}
+
+#orbit-ai .ai-look-shelf { padding:7px 0 0; margin-top:4px; font-size:12px; }
+#orbit-ai .ai-look-shelf summary { color:var(--accent-dark); }
+.ai-look-shelf > div { max-height:218px; overflow:auto; margin:4px 0; }
+.ai-look-shelf > div > div { display:flex; gap:5px; align-items:center; border-bottom:1px solid var(--rule); }
+#orbit-ai [data-use-look] {
+  display:flex; flex:1; gap:9px; align-items:center; text-align:left; color:var(--ink);
+  font-size:12px; line-height:1.55; padding:7px 5px; border-radius:6px; background:none; border:none;
+}
+#orbit-ai [data-use-look]:hover { background:#ebe9fc; }
+#orbit-ai .ai-palette {
+  display:inline-block; flex:none; width:45px; height:26px;
+  border-radius:6px; border:1px solid #0001;
 }

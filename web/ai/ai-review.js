@@ -302,7 +302,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
     start(reply,request) {
       index = 0;
       plan = request.localOutline ? outlinePlan(reply,request) : storyboard(reply,request);
-      if (request.localOutline) request = {count:plan.specs.length,planImages:false,presentationStyle:request.presentationStyle};
+      if (request.localOutline) request = {...request,count:plan.specs.length,planImages:false,autoImages:0};
       const mismatch = pictures.start(request,plan);
       const warning = el('count-warning');
       warning.hidden = !mismatch;
@@ -316,7 +316,8 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       el('layout').innerHTML = options(layouts.filter(name => !chartLayouts.includes(name) || plan.table));
       bindMarkup(el('layout'));
       el('theme').value = plan.theme;
-      el('motion').value = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'None' : styleDesign(request.presentationStyle,plan).motion;
+      el('motion').value = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'None' :
+        request.savedMotion || styleDesign(request.presentationStyle,plan).motion;
       el('result').value = plan.outline;
       render(true);
     },

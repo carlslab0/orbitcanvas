@@ -21,8 +21,10 @@ export const outlinePanel = `
 
 // A separate editor keeps local content out of the brief even after Back.
 // This path only prepares a design request. It cannot grant image consent.
-export function setupOutline(el,show,refresh,creative) {
+export function setupOutline(el,show,refresh,creative,dialog) {
   const source = el('source');
+  let syncLook = false;
+  dialog.addEventListener('look-selected',()=>{ syncLook = true; });
   source.placeholder = sampleOutline(language);
   function update() {
     let n = 0, underSlide = false;
@@ -40,17 +42,19 @@ export function setupOutline(el,show,refresh,creative) {
     source.value = sampleOutline(language);
     update();
     source.focus();
+    source.setSelectionRange(0,0);
+    source.scrollTop = 0;
   };
   function open(edited) {
     if (edited !== undefined) {
       source.value = edited;
       el('offline-direction').value = el('look').value;
       el('offline-theme').value = el('theme').value;
-    }
-    else if (!source.value.trim()) {
+    } else if (!source.value.trim() || syncLook) {
       el('offline-direction').value = el('looks').querySelector(':checked').value;
       el('offline-theme').value = el('create-theme').value;
     }
+    syncLook = false;
     show('outline');
     update();
     source.focus({preventScroll:true});

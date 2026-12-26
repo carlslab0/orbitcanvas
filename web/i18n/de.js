@@ -1,5 +1,8 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  'Look saved in this browser.': 'Stil in diesem Browser gespeichert.',
+  'Saved looks are unavailable. Check storage permissions and free space.': 'Gespeicherte Stile sind nicht verfügbar. Prüfen Sie die Speicherberechtigungen und den freien Speicherplatz.',
+  'Keep up to 12 designs in this browser. Text, pictures and individual slide edits aren’t saved.': 'Speichern Sie bis zu 12 Stile in diesem Browser. Texte, Bilder und Änderungen an einzelnen Folien bleiben außen vor.',
   '{0} chapters': '{0} Kapitel',
   '{0} chapter': '{0} Kapitel',
   'Radial': 'Radial',

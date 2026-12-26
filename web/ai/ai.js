@@ -207,7 +207,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   const offlineReview = () => stage === 'review' && request?.localOutline;
   const canIllustrate = () => stage !== 'outline' && !offlineReview() && imageReady(mode,manual(),providers.connection());
   const creative = setupCreative(el,dialog);
-  const outline = setupOutline(el,show,refresh,creative);
+  const outline = setupOutline(el,show,refresh,creative,dialog);
   const pictures = setupPictureOptions(el);
   const reviewSlides = setupReview(dialog,el,renderFrame,error,{canIllustrate,illustrate});
   const movement = setupAnimate(dialog,el,{deck,selection,renderFrame,renderScene,selectedStopId,refresh});

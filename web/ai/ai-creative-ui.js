@@ -1,3 +1,4 @@
+import { savedLooks, setupShelf } from './ai-look-shelf.js';
 import { creativeDirection, storyBeats } from './ai-direction.js';
 import { t } from '../i18n/index.js';
 import { creativeChoices, creativeKeys, defaults, nextVariation, savedSettings } from './ai-creative-settings.js';
@@ -30,6 +31,7 @@ export const creativePanel = `
   <section id="ai-creative" aria-labelledby="ai-creative-title">
     <div class="ai-line"><h3 id="ai-creative-title">Creative direction</h3>
       <button type="button" class="ai-link" id="ai-mix">Surprise me</button></div>
+    ${savedLooks(false)}
     <fieldset id="ai-looks"><legend>Visual style</legend>
       ${Object.entries(creativeChoices.direction).map(([key,name]) => `<label>
         <input type="radio" name="ai-direction" value="${key}" ${key === 'auto' ? 'checked' : ''}>
@@ -81,7 +83,14 @@ export function setupCreative(el,dialog) {
     return Object.fromEntries(creativeKeys.map(key => [key,
       key === 'direction' ? looks.querySelector(':checked').value : el('create-'+key).value]));
   }
-  let variation = nextVariation();
+  let variation = nextVariation(), savedMotion, previousFormat;
+  function advance() {
+    // A recalled look can have any seed, including the next global value.
+    // Avoid showing the same angle twice, even on a wrap or after recall.
+    let next = nextVariation();
+    if (next % 3 === variation % 3) next = nextVariation();
+    variation = next;
+  }
   const outline = el('story-outline');
   function suggest() {
     if (!outline.open) return;
@@ -97,7 +106,7 @@ export function setupCreative(el,dialog) {
     }));
   }
   outline.ontoggle = suggest;
-  el('change-angle').onclick = () => { variation = nextVariation(); suggest(); };
+  el('change-angle').onclick = () => { advance(); suggest(); };
   for (const id of ['text','table','count','tone']) el(id).addEventListener('input',suggest);
   function update() {
     suggest();
@@ -105,10 +114,18 @@ export function setupCreative(el,dialog) {
     const hint = t(arcs[settings.narrative]);
     if (el('arc-hint').textContent !== hint) el('arc-hint').textContent = hint;
     const changes = Object.entries(savedSettings(settings));
-    el('creative-actions').hidden = !changes.length;
-    el('creative-summary').textContent = changes.map(([key,value]) => t(creativeChoices[key][value])).join(' · ');
+    el('creative-actions').hidden = !changes.length && !savedMotion && !previousFormat;
+    const summary = changes.map(([key,value]) => t(creativeChoices[key][value]));
+    if (savedMotion) summary.push(t(savedMotion));
+    el('creative-summary').textContent = summary.join(' · ');
   }
-  function restore(entry) {
+  function restore(entry,motion) {
+    if (!motion) {
+      if (previousFormat) previousFormat.checked = true;
+      if (savedMotion) advance();
+      previousFormat = undefined;
+    }
+    savedMotion = motion;
     const settings = {...defaults,...savedSettings(entry)};
     for (const [key,value] of Object.entries(settings)) {
       if (key === 'direction') looks.querySelector('[value="' + value + '"]').checked = true;
@@ -116,6 +133,14 @@ export function setupCreative(el,dialog) {
     }
     update();
   }
+  setupShelf(dialog,el,false,row=>{
+    previousFormat ??= el('formats').querySelector(':checked');
+    variation = row.variation;
+    el('formats').querySelector('[value="' + row.presentationStyle + '"]').checked = true;
+    restore({...read(),direction:row.direction,theme:row.theme,pace:row.pace},row.motion);
+    dialog.dispatchEvent(new Event('look-selected'));
+  });
+  el('formats').addEventListener('change',()=>{ previousFormat = savedMotion = undefined; update(); });
   el('creative').onchange = update;
   el('creative-reset').onclick = () => { restore({}); looks.querySelector(':checked').focus(); };
   el('mix').onclick = () => {
@@ -126,12 +151,13 @@ export function setupCreative(el,dialog) {
     };
     // A surprise can change the creative choices, never the audience, factual
     // requirements, language, image budget or connection.
-    restore({...current, direction:pick('direction'), narrative:pick('narrative'), theme:pick('theme')});
+    restore({...current, direction:pick('direction'), narrative:pick('narrative'), theme:pick('theme')},savedMotion);
   };
   update();
   return {restore, suggest, take() {
-    const draft = {...read(),variation};
-    variation = nextVariation();
+    const draft = {...read(),variation,savedMotion};
+    advance();
+    suggest();
     return draft;
   }};
 }

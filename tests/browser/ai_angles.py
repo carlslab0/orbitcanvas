@@ -1,0 +1,129 @@
+"""Check the suggested story against the manual prompt without contacting a model."""
+import argparse
+
+from playwright.sync_api import expect, sync_playwright
+
+from ai_cloud import mock_openrouter
+from ai_editor import load
+from ai_history import history
+from publish import fixture
+
+
+def handoff(page, narrative, count):
+    beats = page.locator('#ai-beats li')
+    expect(beats).to_have_count(count)
+    sequence = beats.all_inner_texts()
+    assert len(set(sequence)) == count and all(sequence)
+    angle = page.locator('#ai-story-angle').inner_text()
+    assert angle.startswith('Focus on ')
+    brief = page.input_value('#ai-text')
+    page.click('#ai-next')
+    expect(page.locator('#ai-handoff')).to_be_visible()
+    prompt = page.input_value('#ai-clipboard')
+    assert brief in prompt and f'Build exactly {count} slides' in prompt
+    assert f'Story ({narrative}), one idea per slide in order: ' + ' → '.join(sequence) + '.' in prompt
+    assert 'Where supported, ' + angle.lower() + '.' in prompt
+    page.click('#ai-back')
+    # The next attempt has a fresh angle, even when the approach stays fixed.
+    expect(page.locator('#ai-story-angle')).to_be_visible()
+    expect(page.locator('#ai-story-angle')).not_to_have_text(angle)
+    expect(beats).to_have_text(sequence)
+
+
+def english(page):
+    page.fill('#ai-text', 'Pitch a community garden.')
+    page.click('#ai-story-outline > summary')
+    beats = page.locator('#ai-beats li')
+    expect(beats).to_have_count(5)
+    expect(beats.first).to_have_text('name the opportunity')
+    page.select_option('#ai-count', '3')
+    expect(beats).to_have_text(['name the opportunity', 'propose a change', 'ask for a decision'])
+    assert not history(page)
+    handoff(page, 'pitch', 3)
+
+    page.fill('#ai-text', 'Run a workshop on planting seeds.')
+    expect(beats.first).to_have_text('set a hands-on goal')
+    page.select_option('#ai-count', '5')
+    expect(beats.last).to_have_text('let learners check their work')
+    handoff(page, 'workshop', 5)
+
+    page.select_option('#ai-create-narrative', 'journey')
+    page.select_option('#ai-count', '8')
+    expect(beats).to_have_count(8)
+    expect(beats.first).to_have_text('start in a specific place or moment')
+    previous = beats.all_inner_texts()
+    angle = page.locator('#ai-story-angle')
+    before = angle.inner_text()
+    page.click('#ai-change-angle')
+    expect(angle).not_to_have_text(before)
+    expect(beats).to_have_text(previous)
+    expect(page.locator('#ai-create-narrative')).to_have_value('journey')
+    handoff(page, 'journey', 8)
+
+    page.click('#ai-mix')
+    narrative = page.input_value('#ai-create-narrative')
+    assert narrative not in ('auto', 'journey')
+    expect(beats.first).not_to_have_text(previous[0])
+    handoff(page, narrative, 8)
+
+
+def german(page):
+    page.fill('#ai-text', 'Erkläre die Entstehung der Jahreszeiten.')
+    page.select_option('#ai-count', '3')
+    summary = page.locator('#ai-story-outline > summary')
+    expect(summary).to_have_text('Erzählverlauf')
+    summary.click()
+    expect(page.locator('#ai-change-angle')).to_have_text('Andere Perspektive ausprobieren')
+    expect(page.locator('#ai-beats li')).to_have_text([
+        'Ein konkretes Rätsel stellen', 'Die Funktionsweise zeigen', 'Das Rätsel lösen'])
+    angles = {
+        'Fokus auf eine überraschende Eigenschaft': 'one surprising property',
+        'Fokus auf ein häufiges Missverständnis': 'a common misunderstanding',
+        'Fokus auf eine praktische Anwendung': 'a practical application',
+    }
+    angle = page.locator('#ai-story-angle')
+    before = angle.inner_text()
+    assert before in angles
+    page.set_viewport_size(dict(width=375, height=730))
+    expect(page.locator('#ai-brief #ai-creative')).to_be_visible()
+    page.click('#ai-change-angle')
+    expect(angle).not_to_have_text(before)
+    focus = angles[angle.inner_text()]
+    for selector in ('#orbit-ai', '#ai-scroll', '#ai-story-outline', '#ai-beats'):
+        assert page.locator(selector).evaluate('n => n.scrollWidth <= n.clientWidth + 1'), selector
+    assert not history(page)
+    page.click('#ai-next')
+    expect(page.locator('#ai-handoff')).to_be_visible()
+    prompt = page.input_value('#ai-clipboard')
+    assert 'pose a concrete puzzle → show the mechanism → answer the puzzle' in prompt
+    assert f'Where supported, focus on {focus}.' in prompt
+
+
+def exercise(browser, url):
+    for locale, check in [('en-US', english), ('de-DE', german)]:
+        with browser.new_context(locale=locale, service_workers='block', reduced_motion='reduce',
+                                 viewport=dict(width=1366, height=820)) as context:
+            context.set_default_timeout(6500)
+            mock = mock_openrouter(context, url)
+            page = context.new_page()
+            page.on('pageerror', lambda error: mock.errors.append(str(error)))
+            page.goto(url)
+            load(page, fixture())
+            context.set_offline(True)
+            page.click('#open-ai')
+            page.click('#ai-providers > summary')
+            page.check('#ai-manual')
+            check(page)
+            assert not mock.requests and not mock.auth and not mock.exchanges
+            assert not mock.errors, mock.errors
+            print('PASS', locale, 'story outline, angle changes and manual prompt')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('url', nargs='?', default='http://127.0.0.1:3000/')
+    args = parser.parse_args()
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        exercise(browser, args.url)
+        browser.close()
