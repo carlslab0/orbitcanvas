@@ -1,3 +1,5 @@
+import { storyBeats } from './ai-story-arcs.js';
+export { storyBeats } from './ai-story-arcs.js';
 import { creativeChoices, creativeKeys, defaults } from './ai-creative-settings.js';
 
 // These controls belong to the author. A model can propose a palette and
@@ -47,14 +49,6 @@ const subjects = [
     'editorial','Editorial',['layers','architecture','bloom','spark','landscape']]
 ];
 const subjectOf = text => subjects.find(([pattern])=>pattern.test(text));
-const arcs = {
-  pitch:['name the opportunity','show who feels it','pinpoint the obstacle','consider an alternative','propose a change','weigh the cost','test the assumption','ask for a decision'],
-  explain:['pose a concrete puzzle','invite a prediction','isolate the moving parts','trace one connection','show the mechanism','check a misconception','apply it elsewhere','answer the puzzle'],
-  journey:['start in a specific place or moment','set a constraint','follow a change','show what it disrupts','reach a turning point','trace its consequences','revisit the starting point','show what changed'],
-  investigate:['ask a testable question','offer a hypothesis','examine a clue','consider a rival explanation','weigh the evidence','test the limits','identify an unknown','give a qualified answer'],
-  workshop:['set a hands-on goal','gather what is needed','demonstrate a first move','ask for a prediction','give a short exercise','check for a common error','offer a variation','let learners check their work'],
-  debate:['frame a genuine choice','agree on a criterion','make the first case','challenge its premise','compare both options fairly','test the strongest objection','weigh a trade-off','state when each option fits']
-};
 function suggestedArc({text,table,style,audience},variation) {
   // An explicit instruction outweighs a topic word, e.g. "explain rocket launches".
   if (/^\s*(?:please |bitte )?(?:explain|erklär(?:e|en)?)\b(?!\s+how to\b)/i.test(text)) return 'explain';
@@ -117,19 +111,10 @@ export function creativeDirection(request, proposal = {}) {
   const proposalPath = ['row','map','timeline','radial'].includes(proposal?.arrangement) && !repeated && proposal.arrangement;
   const arrangement = explicit || proposalPath || suggested;
   return {direction,variation,theme,arrangement,narrative,creativity,
+    angleIndex:validVariation(request.angleIndex) ? request.angleIndex%3 : variation%3,
     audience:pick('audience','auto'),density:pick('density','auto'),pace:pick('pace','auto')};
 }
 
-// Change the question within the same arc independently of its treatment.
-// A rerun can explore a different angle even with a fixed look and story.
-const focus = {
-  pitch:['a recurring friction','the cost of waiting','the smallest useful test'],
-  explain:['one surprising property','a common misunderstanding','a practical application'],
-  journey:['one place over time','a choice and its consequences','the path of one object'],
-  investigate:['a gap in the evidence','an apparent contradiction','the strongest available clue'],
-  workshop:['a common mistake','one repeatable technique','a self-check'],
-  debate:['a shared goal','a hard constraint','the strongest objection on each side']
-};
 const readership = {
   auto:'Follow the audience in the brief.',general:'Define unfamiliar terms through everyday examples.',
   executives:'Put the consequence for the decision first. Identify a risk.',
@@ -147,13 +132,6 @@ const approaches = {
   bold:['Use one fresh analogy and make its limits explicit.','Connect an unexpected consequence to its cause.',
     'Follow one object from the brief through a change in scale.','Invite a prediction, then test it against the facts.']
 };
-
-// Preview exactly the same outline that is sent with the brief.
-export function storyBeats({narrative,variation},count) {
-  const arc = arcs[narrative];
-  const beats = Array.from({length:count},(_,i)=>arc[Math.round(i*(arc.length-1)/Math.max(count-1,1))]);
-  return {beats,angle:focus[narrative][variation % focus[narrative].length]};
-}
 
 export function directionPrompt(plan,count,compact=false) {
   const {direction,narrative,variation,creativity,audience,density,theme,arrangement} = plan;

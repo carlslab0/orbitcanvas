@@ -3,16 +3,6 @@ import { creativeDirection, storyBeats } from './ai-direction.js';
 import { t } from '../i18n/index.js';
 import { creativeChoices, creativeKeys, defaults, nextVariation, savedSettings } from './ai-creative-settings.js';
 
-const arcs = {
-  auto:'Orbit chooses a story to suit your topic.',
-  pitch:'Start with the problem, make the case and ask for a decision.',
-  explain:'Build understanding through examples and show how to apply it.',
-  journey:'Follow a turning point and show what changed.',
-  investigate:'Open with a question and follow the evidence.',
-  workshop:'Guide the audience through an activity and a debrief.',
-  debate:'Examine competing views and the trade-offs between them.',
-};
-
 const icons = {
   auto:'<rect width="100" height="58" fill="#ece8ff"/><path fill="#6449e8" d="M47 9Q48 28 67 30Q48 32 47 50Q45 32 27 30Q45 28 47 9Z"/><path fill="#9881ff" d="M68 6Q69 16 79 17Q69 18 68 28Q67 18 57 17Q67 16 68 6Z"/>',
   editorial:'<rect width="100" height="58" fill="#ffeacb"/><circle cx="75" cy="27" r="20" fill="#e35032"/><path stroke="#50202a" stroke-width="1.5" d="M7 8h85M7 50h85M7 35h31M7 39h24"/><path stroke="#50202a" stroke-width="5" d="M7 18h42M7 25h28"/>',
@@ -41,7 +31,6 @@ export const creativePanel = `
       ${creativeSelect('narrative','Story approach')}
       ${creativeSelect('creativity','Creativity')}
     </div>
-    <p id="ai-arc-hint" aria-live="polite"></p>
     <details id="ai-story-outline">
       <summary>Story outline</summary>
       <div class="ai-line"><strong id="ai-story-angle" aria-live="polite"></strong>
@@ -83,18 +72,15 @@ export function setupCreative(el,dialog) {
     return Object.fromEntries(creativeKeys.map(key => [key,
       key === 'direction' ? looks.querySelector(':checked').value : el('create-'+key).value]));
   }
-  let variation = nextVariation(), savedMotion, previousFormat;
+  let variation = nextVariation(), angleIndex = variation%3, savedMotion, previousFormat;
   function advance() {
-    // A recalled look can have any seed, including the next global value.
-    // Avoid showing the same angle twice, even on a wrap or after recall.
-    let next = nextVariation();
-    if (next % 3 === variation % 3) next = nextVariation();
-    variation = next;
+    angleIndex = (angleIndex+1)%3;
+    variation = nextVariation();
   }
   const outline = el('story-outline');
   function suggest() {
     if (!outline.open) return;
-    const plan = creativeDirection({...read(),variation,text:el('text').value.trim(),
+    const plan = creativeDirection({...read(),variation,angleIndex,text:el('text').value.trim(),
       table:!!el('table').value.trim(),style:el('tone').value});
     const {beats,angle} = storyBeats(plan,Number(el('count').value));
     const label = t('Focus on {0}',t(angle));
@@ -106,13 +92,11 @@ export function setupCreative(el,dialog) {
     }));
   }
   outline.ontoggle = suggest;
-  el('change-angle').onclick = () => { advance(); suggest(); };
+  el('change-angle').onclick = () => { angleIndex = (angleIndex+1)%3; suggest(); };
   for (const id of ['text','table','count','tone']) el(id).addEventListener('input',suggest);
   function update() {
     suggest();
     const settings = read();
-    const hint = t(arcs[settings.narrative]);
-    if (el('arc-hint').textContent !== hint) el('arc-hint').textContent = hint;
     const changes = Object.entries(savedSettings(settings));
     el('creative-actions').hidden = !changes.length && !savedMotion && !previousFormat;
     const summary = changes.map(([key,value]) => t(creativeChoices[key][value]));
@@ -155,7 +139,7 @@ export function setupCreative(el,dialog) {
   };
   update();
   return {restore, suggest, take() {
-    const draft = {...read(),variation,savedMotion};
+    const draft = {...read(),variation,angleIndex,savedMotion};
     advance();
     suggest();
     return draft;

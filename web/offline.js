@@ -60,6 +60,7 @@ const assets = [
   './ai/ai-revision-ui.js',
   './ai/ai-revision.css',
   './ai/ai-route.js',
+  './ai/ai-story-arcs.js',
   './ai/ai-storyboard.js',
   './ai/ai-structured.js',
   './ai/ai-tour.js',

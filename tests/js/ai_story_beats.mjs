@@ -13,7 +13,7 @@ const variations = [0,1,2,3];
 
 test('the preview gives the exact story and focus used by cloud and local prompts', () => {
   for (const narrative of narratives) {
-    const angles = new Set();
+    const angles = new Set(), openings = new Set(), endings = new Set();
     for (const variation of variations) {
       const request = {...brief,narrative,variation};
       const plan = creativeDirection(request);
@@ -36,8 +36,10 @@ test('the preview gives the exact story and focus used by cloud and local prompt
         }
       }
       angles.add(full.angle);
+      openings.add(full.beats[0]);
+      endings.add(full.beats.at(-1));
     }
-    assert.ok(angles.size > 1,narrative);
+    for (const choices of [angles,openings,endings]) assert.equal(choices.size,3,narrative);
   }
 });
 
