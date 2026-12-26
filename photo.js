@@ -10,12 +10,13 @@ const looks = {
   cool: 'sepia(.18) hue-rotate(155deg) saturate(1.35)',
   warm: 'sepia(.38) saturate(1.45) hue-rotate(-12deg)',
 };
-const keys = ['zoom','cropX','cropY','flipX','flipY','mask','filter','brightness','contrast'];
+const keys = ['stretch','zoom','cropX','cropY','flipX','flipY','mask','filter','brightness','contrast'];
 const clamp = (n,low=0,high=100) => Math.max(low,Math.min(n,high));
 const cropped = item => item.zoom != null || item.cropX != null || item.cropY != null;
 
 export function photoEffects(item) {
   const effects = {};
+  if (item.stretch === true && !cropped(item)) effects.stretch = true;
   if (typeof item.mask === 'string' && Object.hasOwn(masks,item.mask)) effects.mask = item.mask;
   if (typeof item.filter === 'string' && Object.hasOwn(looks,item.filter)) effects.filter = item.filter;
   for (const key of ['brightness','contrast']) {
@@ -34,7 +35,7 @@ function styles(item) {
   const flip = item.flipX || item.flipY ? 'scale:' + (item.flipX ? -1 : 1) + ' ' + (item.flipY ? -1 : 1) + ';' : '';
   const focus = (item.cropX ?? 50) + '% ' + (item.cropY ?? 50) + '%';
   const crop = cropped(item) ? 'object-fit:cover;object-position:' + focus + ';transform-origin:' + focus +
-      ';transform:scale(' + ((item.zoom ?? 100) / 100) + ');' : '';
+      ';transform:scale(' + ((item.zoom ?? 100) / 100) + ');' : effects.stretch ? 'object-fit:fill;' : '';
   const filter = [looks[effects.filter],
     effects.brightness != null && 'brightness(' + effects.brightness + '%)',
     effects.contrast != null && 'contrast(' + effects.contrast + '%)'].filter(Boolean).join(' ');
@@ -100,7 +101,7 @@ function controls(icon) {
         <div id="ph-error" role="alert"></div>
       </div>
       <section class="ph-controls" aria-label="Image settings">
-        <div class="ph-pair"><button id="ph-fit">Fit whole image</button><button id="ph-fill">Fill &amp; crop</button></div>
+        <div class="ph-choices"><button id="ph-fit">Fit whole image</button><button id="ph-fill">Fill &amp; crop</button><button id="ph-stretch">Stretch</button></div>
         ${range('zoom','Zoom',100,600)}
         <div class="ph-pair"><button id="ph-flipX">Flip across</button><button id="ph-flipY">Flip vertically</button></div>
         <h3>Shape</h3>
@@ -127,7 +128,7 @@ export function editPhoto(item,icon,apply) {
   const keysRange = ['zoom','brightness','contrast'];
   const pressed = (node,on) => node.setAttribute('aria-pressed',String(!!on));
   let drag;
-  const fit = () => { delete draft.zoom; delete draft.cropX; delete draft.cropY; };
+  const fit = () => { delete draft.stretch; delete draft.zoom; delete draft.cropX; delete draft.cropY; };
   function draw() {
     const css = styles(draft);
     windowBox.style.cssText = css.window;
@@ -145,9 +146,12 @@ export function editPhoto(item,icon,apply) {
     }
     const fill = cropped(draft);
     pressed(el('fill'),fill);
-    pressed(el('fit'),!fill);
+    if (fill) delete draft.stretch;
+    pressed(el('stretch'),draft.stretch);
+    pressed(el('fit'),!fill && !draft.stretch);
     el('tip').textContent = fill
       ? 'Drag or use arrow keys to position. Zoom in for more room.'
+      : draft.stretch ? 'Stretch fits the box exactly. Proportions can change.'
       : 'Use Fill & crop or zoom in to reposition.';
     preview.classList.toggle('can-move',fill);
   }
@@ -196,6 +200,7 @@ export function editPhoto(item,icon,apply) {
     draft[key] = Number(e.target.value);
     draw();
   };
+  el('stretch').onclick = () => { fit(); draft.stretch = true; draw(); };
   el('fit').onclick = () => { fit(); draw(); };
   el('fill').onclick = () => { draft.zoom ??= 100; draw(); };
   for (const key of ['flipX','flipY']) el(key).onclick = () => {

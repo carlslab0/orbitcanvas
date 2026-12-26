@@ -21,6 +21,8 @@ Conversion.py also checks the 24-slide limit, a 24-slide review with 499 text ob
 
 ## Local result and outstanding compatibility check
 
-Chromium retained 101 of 101 supported objects and reported all four unsupported objects. The LibreOffice comparison measured 0.13–0.65% whole-page mean channel differences. MuPDF reported unsupported screen annotations in the media case. That comparison covers visible slide pixels only. These sparse fixtures do not establish fidelity for third-party templates, complex animation, missing system fonts or real customer decks.
+The pictures fixture checks both PNG and JPEG edges after import, editable export and reimport. Uncropped, full stretch pictures should fill their PowerPoint boxes without added transparent padding. Check crop offsets, masks and custom fills manually.
+
+Chromium retained 101 of 101 supported objects and reported all four unsupported objects. The initial LibreOffice comparison measured 0.13–0.65% whole-page mean channel differences before the picture sizing fix. MuPDF reported unsupported screen annotations in the media case. That comparison covers visible slide pixels only. These sparse fixtures do not establish fidelity for third-party templates, complex animation, missing system fonts or real customer decks.
 
 PowerPoint for the web remains unverified. For an authorized release check, open each generated original and returned copy in that product, compare the rendered layouts, change native text and save and reopen the result. Inspect the two groups, edited chart captions and image-only fallback visually. Record product, build, observed differences and edit failures separately. The automated test never uploads files.

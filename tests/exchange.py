@@ -153,6 +153,11 @@ def check(page, name, kinds, root):
     original = source(page, name, kinds, root)
     load(page, original, review=True)
     imported = report(page)
+    if name == 'pictures':
+        images = page.locator('#viewport .item-image img')
+        expect(images).to_have_count(2)
+        for img in images.all():
+            expect(img).to_have_css('object-fit', 'fill')
     if name == 'font-substitution':
         assert sum('Unlisted Sample → Orbit default' in row['detail'] for row in imported) == 2, imported
     result = download(page, 'pptx-editable', root / ('returned-' + name + '.pptx'))
@@ -175,6 +180,21 @@ def check(page, name, kinds, root):
     frame = document['frames'][0]
     objects = [o for o in frame['items'] if not o.get('locked')]
     assert 'Unlisted Sample' not in json.dumps(document)
+    if name == 'pictures':
+        # The source pixels are 1.8:1, stretched to 2.1:1 on the slide.
+        # Check both edges of the actual exported PNG after reimport. A
+        # padded image still counts as a picture but visibly changes layout.
+        for item in [o for o in objects if o['type'] == 'image']:
+            assert item.get('stretch') is True
+            edges = page.evaluate('''async src => {
+                const img = new Image();
+                img.src = src;
+                await img.decode();
+                const ctx = document.createElement('canvas').getContext('2d');
+                ctx.drawImage(img, 0, 0, 200, 100);
+                return [3,196].map(x => ctx.getImageData(x, 15, 1, 1).data[3]);
+            }''', item['src'])
+            assert edges == [255, 255], edges
     if name == 'mixed-emphasis':
         assert all(any(run.get('bold') for run in o['runs']) and any(run.get('italic') for run in o['runs'])
                    for o in objects if o['text'].startswith('Label '))

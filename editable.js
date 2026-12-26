@@ -78,7 +78,8 @@ function picture(img, box, transparency) {
   const zoom = new DOMMatrixReadOnly(css.transform === 'none' ? undefined : css.transform).a;
   const fit = css.objectFit === 'cover' ? Math.max : Math.min;
   const scale = fit(w / img.naturalWidth, h / img.naturalHeight) * zoom;
-  const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+  const dw = css.objectFit === 'fill' ? w : img.naturalWidth * scale;
+  const dh = css.objectFit === 'fill' ? h : img.naturalHeight * scale;
   const mask = img.parentElement.dataset.photoMask;
   const [sx, sy = sx] = getComputedStyle(img.parentElement).scale.split(' ').map(Number);
   const density = Math.min(1.5, Math.sqrt(1000000 / (w * h)));

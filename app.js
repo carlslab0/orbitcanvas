@@ -508,7 +508,7 @@ function addStyleControls(frame, item) {
   } else {
     byId('edit-photo').onclick = () => changePhoto(item);
     byId('reset-crop').onclick = () => mutate(() => {
-      for (const key of ['zoom', 'cropX', 'cropY', 'flipX', 'flipY']) delete item[key];
+      for (const key of ['stretch', 'zoom', 'cropX', 'cropY', 'flipX', 'flipY']) delete item[key];
     });
   }
 }

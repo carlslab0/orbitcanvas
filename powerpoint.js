@@ -272,11 +272,16 @@ async function openFile(file, active) {
       }
       imageSize += src.length;
       if (imageSize > 23 * MiB) throw new Error('Too many pictures. Try a smaller presentation.');
-      add('image', { ...box, src, text: attr(first(node, 'cNvPr'), 'descr') || '' });
+      // Native PowerPoint pictures can deliberately use unequal X/Y scale.
+      // Preserve an explicit full stretch, including across editable export.
+      const offsets = rect => ['l', 't', 'r', 'b'].some(edge => Number(attr(rect, edge) || 0) !== 0);
+      const partial = offsets(first(node, 'srcRect')) || offsets(first(node, 'fillRect'));
+      const stretch = !!first(node, 'stretch') && !partial;
+      add('image', { ...box, src, stretch, text: attr(first(node, 'cNvPr'), 'descr') || '' });
       const full = !box.x && !box.y && box.w === w && box.h === h;
       report(node, label, media || background || full ? 'fixed' : 'editable',
         media ? 'Poster only. Playback omitted.' : background ? 'Locked background.' : full ? 'Full-slide picture.' :
-        first(node, 'srcRect') ? 'Check crop. Original pixels retained.' : box.locked ? 'Unlock to edit.' : 'Movable picture.');
+        partial ? 'Check crop. Original pixels retained.' : box.locked ? 'Unlock to edit.' : 'Movable picture.');
     }
 
     // PowerPoint renders one background, then inherited decorations and finally
