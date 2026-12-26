@@ -167,3 +167,14 @@
   display:inline-block; flex:none; width:45px; height:26px;
   border-radius:6px; border:1px solid #0001;
 }
+
+#orbit-ai #ai-compare-mode { margin:12px 0 0; padding:3px; border-radius:8px; background:#eeeff6; }
+#ai-compare-mode span {
+  display:flex; text-align:center; justify-content:center; padding:6px 3px; height:100%; align-items:center;
+  color:#414860; font-weight:650; border-radius:6px; font-size:12px;
+}
+#ai-compare-mode input:checked + span { background:white; color:var(--accent-dark); box-shadow:0 1px 5px #1c175326; }
+#ai-alternative-list:has(button:nth-child(5)) { max-height:330px; overflow:auto; padding-inline:3px; }
+@media (forced-colors:active) {
+  #ai-compare-mode input:checked + span { outline:3px double Highlight; outline-offset:-4px; }
+}

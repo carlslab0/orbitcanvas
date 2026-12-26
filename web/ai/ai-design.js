@@ -280,7 +280,39 @@ function compose(slide, index, count, theme, chapter) {
   return {frame,reveal,builds,content};
 }
 
-export function designSlides(slides, {theme='Studio',motion,reducedMotion,presentationStyle,direction,variation,pace} = {}) {
+function layoutFamily(layout) {
+  // Adjacent covers, dividers and editorial pages share the same spreads.
+  return imageLayouts.includes(layout) ? 'art' : layout;
+}
+
+function composePage(slide,index,count,chapter,repeat,{theme='Studio',direction,variation}) {
+  const directed = direction !== 'auto' && directions.includes(direction);
+  const seed = validVariation(slide.variation) ? slide.variation : validVariation(variation) ? variation : 0;
+  if (!directed && slide.layout !== 'statement') return compose(slide,index,count,theme,chapter);
+  const palette = designPalette(theme);
+  return composeDirected({
+    slide, index, chapter, count, theme, direction, variant:seed + repeat, palette,
+    visual:chooseVisual(slide,index,theme,slide.layout,direction,seed),
+    fit, photo:(...box) => picture(slide,...box), chart:box => chart(slide,palette,box)
+  });
+}
+
+// Render just the requested miniature. Preserve chapter labels, page numbers
+// and layout rotation without allocating the rest of the deck or its timing.
+export function previewFrame(slides,index,options) {
+  const slide = prepare(slides[index],index,slides.length);
+  const family = layoutFamily(slide.layout);
+  let chapter = '', repeat = 0;
+  for (let i=0; i<index; i++) {
+    const earlier = prepare(slides[i],i,slides.length);
+    chapter = single(earlier.chapter) || chapter;
+    if (layoutFamily(earlier.layout) === family) repeat++;
+  }
+  return composePage(slide,index,slides.length,single(slide.chapter) || chapter,repeat,options).frame;
+}
+
+export function designSlides(slides, preferences = {}) {
+  const {motion,reducedMotion,presentationStyle,direction,variation,pace} = preferences;
   if (!Array.isArray(slides) || !slides.length || slides.length > 100)
     throw Error('Use 1 to 100 slides for a presentation.');
   const directed = direction !== 'auto' && directions.includes(direction);
@@ -290,17 +322,10 @@ export function designSlides(slides, {theme='Studio',motion,reducedMotion,presen
     const slide = prepare(source,index,slides.length);
     const label = single(slide.chapter);
     if (label) chapter = label;
-    const seed = validVariation(slide.variation) ? slide.variation : validVariation(variation) ? variation : 0;
-    // Covers, section dividers, editorial pages and closings use the same
-    // spreads. Give adjacent artwork one rotation across those layout names.
-    const family = imageLayouts.includes(slide.layout) ? 'art' : slide.layout;
+    const family = layoutFamily(slide.layout);
     const repeat = occurrences.get(family) || 0;
     occurrences.set(family, repeat + 1);
-    const composition = directed || slide.layout === 'statement' ? composeDirected({
-      slide, index, chapter, count:slides.length, theme, direction, variant:seed + repeat,
-      palette:designPalette(theme), visual:chooseVisual(slide,index,theme,slide.layout,direction,seed),
-      fit, photo:(...box) => picture(slide,...box), chart:box => chart(slide,designPalette(theme),box)
-    }) : compose(slide,index,slides.length,theme,chapter);
+    const composition = composePage(slide,index,slides.length,chapter,repeat,preferences);
     const {frame} = composition;
     const notes = typeof slide.notes === 'string' ? slide.notes : [slide.detail,...slide.points].filter(Boolean).join('\n');
     const visit = newStop({type:'frame',frameId:frame.id},{automatic:true,notes});

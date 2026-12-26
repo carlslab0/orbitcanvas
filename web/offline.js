@@ -16,6 +16,7 @@ const assets = [
   './i18n/index.js',
   './i18n/de.js',
   // ai
+  './ai/ai-alternatives.js',
   './ai/ai-animate.js',
   './ai/ai-animation.js',
   './ai/ai-city-art.js',

@@ -1,6 +1,6 @@
 import { savedLooks, setupShelf } from './ai-look-shelf.js';
 import { t } from '../i18n/index.js';
-import { designSlides } from './ai-design.js';
+import { comparisonPanel, previewAlternatives } from './ai-alternatives.js';
 import { creativeChoices, advanceVariation } from './ai-creative-settings.js';
 import { arrange, creativeSelect } from './ai-creative-ui.js';
 
@@ -16,10 +16,7 @@ export const lookControls = `
       <button type="button" class="ai-link" id="ai-save-look">Save look</button>
       <button type="button" class="ai-link" id="ai-undo-look" disabled>Undo look</button>
     </div>
-    <div id="ai-alternatives" hidden>
-      <p>Pick a look for the whole deck. Text, notes and pictures stay the same.</p>
-      <div id="ai-alternative-list"></div>
-    </div>
+    ${comparisonPanel}
     ${savedLooks(true)}
     <p id="ai-look-status" role="status"></p>
   </div>`;
@@ -36,7 +33,7 @@ export const slideTools = `
 export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
   const panel = el('alternatives'), list = el('alternative-list'), film = el('filmstrip');
   const controls = ['save-look','compare-looks','all-slides','remix-deck','remix-slide','look'].map(el);
-  const undo = el('undo-look');
+  const undo = el('undo-look'), modes = el('compare-mode');
   const history = [];
   const compare = el('compare-looks'), actions = compare.parentElement;
   arrange(dialog,'(max-width:740px)',narrow => {
@@ -86,6 +83,7 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     clear(list);
     toggle(el('compare-looks'),panel,false);
     toggle(el('all-slides'),film,false);
+    modes.querySelector('[value=direction]').checked = true;
     history.length = 0;
     current = null;
     undo.disabled = true;
@@ -106,7 +104,7 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     return Object.fromEntries(Object.entries(lookFields).map(([field,id])=>[field,el(id).value]));
   }
   function applyFields(look) {
-    for (const [field,id] of Object.entries(lookFields)) el(id).value = look[field];
+    for (const [field,id] of Object.entries(lookFields)) if (look[field] !== undefined) el(id).value = look[field];
   }
   const shelf = setupShelf(dialog,el,true,look=>{
     if (!current) return;
@@ -133,6 +131,21 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     el('look-status').textContent = t('{0} applied to the deck.',t(creativeChoices.direction[direction]));
     render();
   }
+  function choose(mode,value) {
+    if (!current) return;
+    if (mode === 'direction') return change(value);
+    remember();
+    if (mode === 'theme') {
+      history.at(-1).settings = {theme:el('theme').value};
+      el('theme').value = value;
+      el('look-status').textContent = t('{0} applied to the deck.',t(value));
+    } else {
+      current.plan.specs[current.index].variation = value;
+      el('look-status').textContent = t('New arrangement for slide {0}.',current.index+1);
+    }
+    render();
+  }
+  modes.onchange = () => render();
   function update({plan,index,rows,options,slides}) {
     current = {plan,index,rows,options,slides};
     el('saved-looks').inert = false;
@@ -146,11 +159,11 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     clear(list);
     clear(film);
     if (!panel.hidden) {
-      for (const [direction,name] of Object.entries(creativeChoices.direction)) {
-        if (direction === 'auto') continue;
-        const chosen = plan.direction === direction;
-        const preview = chosen ? slides : designSlides(rows,{...options,direction});
-        thumbnail(list,preview[index].frame,t(name),chosen,()=>change(direction));
+      const mode = modes.querySelector(':checked').value;
+      el('compare-hint').textContent = mode === 'slide' ? t('Choose an arrangement for slide {0} only.',index+1)
+        : t('Pick a look for the whole deck. Text, notes and pictures stay the same.');
+      for (const {frame,name,value,chosen} of previewAlternatives(mode,current)) {
+        thumbnail(list,frame,name,chosen,()=>{ if (!chosen) choose(mode,value); });
       }
     }
     if (!film.hidden) slides.forEach(({frame},i) => {
