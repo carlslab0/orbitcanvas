@@ -92,14 +92,27 @@ function arrivalAnchor(frame,groups,timeline) {
 
 export function offlineVisit(item,groups,timeline,style,scope) {
   const skip = new Set();
-  // Close-ups and overviews often share objects with other stops. Leave
-  // their cues alone. Step by step also respects authored reveal sequences.
+  // Keep shared views, authored sequences and exits intact. A replacement
+  // entrance would erase their click boundaries or reverse their meaning.
   const frame = item.stop.target.type === 'frame';
-  let keep = !frame || !groups.length || style === 'explain' && timeline.cues.length > 1;
+  let keep = !frame || !groups.length || timeline.cues.length > 1 ||
+    timeline.effects.some(effect=>effect.kind !== 'fade-in');
   if (scope !== 'camera' && !keep) {
     const anchor = arrivalAnchor(item.frame,groups,timeline);
     if (anchor >= 0 && groups.length > 1) skip.add(anchor);
     else if (anchor !== -1) keep = true;
+    // On a composed slide, the existing build identifies the content. Leave
+    // static labels, page numbers and other context unchecked in review.
+    // If a target is protected or only part of a group, replacing the rest
+    // would split one cue into two, so keep the original build together.
+    if (item.stop.automatic && timeline.effects.length) {
+      let matched = 0;
+      groups.forEach(({parts},i)=>{
+        if (parts.every(part=>timeline.initial.get(part.id) === false)) matched += parts.length;
+        else skip.add(i);
+      });
+      if (matched !== timeline.effects.length) keep = true;
+    }
   }
   const [settings] = localMotion([{...item,objects:groups.length-skip.size}],style,scope);
   if (keep) settings.animation = 'keep';
