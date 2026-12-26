@@ -54,7 +54,7 @@ export function setupPictureOptions(el) {
       mode.value === 'off' ? t('Use editable Orbit artwork. No image requests.') :
       data ? t('Review image prompts before generating. Automatic images are off for drafts with chart data.') :
       t('Orbit plans motion and suggests pictures. Review the prompts and cost before generating images.');
-    return enabled && auto ? (t('Draft + up to') + ' ') + countText(n) + ' · ' + imageEstimate(model.value,n) + ' extra' : '';
+    return enabled && auto ? (t('Draft + up to') + ' ') + countText(n) + ' · ' + t('{0} extra',imageEstimate(model.value,n)) : '';
   }
   function take(enabled) {
     if (!enabled || mode.value === 'off' || pictureExclusion(el('text').value)) return {planImages:false};
@@ -90,8 +90,8 @@ export function setupPictureReview(el, {render,generate,showSlide}) {
   function refresh() {
     const done = entries.filter(({spec})=>spec.image).length;
     const picked = pending(), n = picked.length;
-    el('picture-title').textContent = [done ? countText(done) + ' ready' : '',
-      n ? countText(n) + ' selected' : ''].filter(Boolean).join(' · ') || t('Add images');
+    el('picture-title').textContent = [done ? t('{0} ready',countText(done)) : '',
+      n ? t('{0} selected',countText(n)) : ''].filter(Boolean).join(' · ') || t('Add images');
     button.hidden = !n;
     button.disabled = !ready || !n || picked.some(({spec})=>!spec.imagePrompt?.trim());
     button.textContent = n ? (t('Generate') + ' ') + countText(n) + ' · ' + imageEstimate(model.value,n) : '';

@@ -103,13 +103,13 @@ export function setupRevisionReview(dialog, el, {deck,renderFrame,onChange,canCo
       checked++;
       if (!row.valid) invalid++;
     }
-    const status = checked + ' of ' + changed + ' selected' + (invalid ? ' · ' + invalid + (' ' + t('to fix')) : '');
+    const status = t('{0} of {1} selected',checked,changed) + (invalid ? ' · ' + invalid + (' ' + t('to fix')) : '');
     if (count.textContent !== status) count.textContent = status;
     empty.textContent = !rows.length ? t('No changes to review. Try another model or adjust your directions.') :
       !visible ? t('No matching changes. Try a different filter.') : '';
     const flagged = rows.filter(r=>r.flagged).length;
     warnings.hidden = !flagged && !showingWarnings;
-    warnings.textContent = showingWarnings ? t('Show all') : (t('Check') + ' ') + flagged + (flagged === 1 ? ' warning' : ' warnings');
+    warnings.textContent = showingWarnings ? t('Show all') : t(flagged === 1 ? 'Check {0} warning' : 'Check {0} warnings',flagged);
     warnings.setAttribute('aria-pressed',String(showingWarnings));
     const filtered = showingWarnings || filter.value.trim();
     part('all').textContent = filtered ? t('Select visible') : t('Select all');

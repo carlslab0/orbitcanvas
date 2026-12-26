@@ -35,8 +35,8 @@ export function setupRevision(el, {deck, checkProject, refresh}) {
     } catch (reason) { problem = reason.message; batches = []; }
     const count = batches.length;
     const notes = fields.filter(f => f.kind === 'notes').length;
-    el('request-count').textContent = fields.length + ' of ' + inputs.length + ' fields · ' + count +
-      (spec.manual ? (count === 1 ? ' prompt' : ' prompts') : (count === 1 ? ' request' : ' requests'));
+    el('request-count').textContent = t('{0} of {1} fields',fields.length,inputs.length) + ' · ' +
+      (spec.manual ? t(count === 1 ? '{0} prompt' : '{0} prompts',count) : t(count === 1 ? '{0} request' : '{0} requests',count));
     el('toggle-fields').textContent = fields.length ? t('Deselect all') : t('Select all');
     el('confirm-hint').textContent = problem || ((notes ? (t('Includes') + ' ') + t(notes === 1 ? '{0} private speaker note' : '{0} private speaker notes', notes) + '. ' : '') +
       (spec.manual ? (t('You choose when to copy each prompt.') + ' ') : spec.compact ? (t('Processing stays on your device.') + ' ') :
@@ -132,7 +132,7 @@ export function setupRevision(el, {deck, checkProject, refresh}) {
     const task = batches[cursor];
     el('clipboard').value = task.prompt;
     el('paste').value = '';
-    el('handoff').querySelector('h3').textContent = (t('ChatGPT · Prompt') + ' ') + (cursor+1) + ' of ' + batches.length;
+    el('handoff').querySelector('h3').textContent = (t('ChatGPT · Prompt') + ' ') + t('{0} of {1}',cursor+1,batches.length);
   }
   function apply(edits,fresh) {
     checkProject();

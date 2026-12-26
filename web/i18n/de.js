@@ -1,5 +1,18 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  '{0} extra stop': '{0} zusätzliche Station',
+  '{0} extra stops': '{0} zusätzliche Stationen',
+  'Choose 1–12 story stops.': 'Wähle 1 bis 12 Stationen.',
+  '{0} extra': '{0} zusätzlich',
+  '{0} ready': '{0} fertig',
+  '{0} of {1} fields': '{0} von {1} Feldern',
+  '{0} request': '{0} Anfrage',
+  '{0} requests': '{0} Anfragen',
+  '{0} of {1} selected': '{0} von {1} ausgewählt',
+  'Check {0} warning': '{0} Warnung prüfen',
+  'Check {0} warnings': '{0} Warnungen prüfen',
+  '{0} minute': '{0} Minute',
+  '{0} minutes': '{0} Minuten',
   'Your brief turns off image requests.': 'Deine Vorgaben schließen Bildanfragen aus.',
   'Review {0}': '{0} prüfen',
   'Select a title in the outline to preview that slide.': 'Wähle einen Titel in der Gliederung für die Vorschau.',

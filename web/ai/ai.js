@@ -573,7 +573,8 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       reviewSlides.start(answer, request);
     } else if (task === 'route') {
       stops = readRoute(answer, request);
-      el('result-title').textContent = stops.length + (stops.length === 1 ? ' stop · ' : ' stops · ') + request.minutes + ' minutes';
+      el('result-title').textContent = t(stops.length === 1 ? '{0} stop' : '{0} stops',stops.length) +
+        ' · ' + t(request.minutes === 1 ? '{0} minute' : '{0} minutes',request.minutes);
       el('check').textContent = t('The original talk stays intact. Times are speaking cues. This route shares the same frames.');
       el('name').value = request.minutes + '-minute talk';
       el('route').querySelector('ol').replaceChildren(...stops.map((stop,i) => {
@@ -658,7 +659,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     if (!jobs.length) return;
     for (const [i,item] of jobs.entries()) {
       signal.throwIfAborted();
-      const progress = (t('Image') + ' ') + (i+1) + ' of ' + jobs.length + (' ' + t('· Slide') + ' ') + item.number;
+      const progress = (t('Image') + ' ') + t('{0} of {1}',i+1,jobs.length) + (' ' + t('· Slide') + ' ') + item.number;
       report(progress);
       try {
         const image = await drawImage(item.prompt,{model,signal,onStatus:msg=>{
@@ -755,7 +756,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
           return;
         }
         const result = await revision.generate(send,signal,(i,n) => {
-          prefix = (t('Request') + ' ') + i + ' of ' + n + ' · ';
+          prefix = (t('Request') + ' ') + t('{0} of {1}',i,n) + ' · ';
           onStatus(t('Revising…'));
         });
         signal.throwIfAborted();
