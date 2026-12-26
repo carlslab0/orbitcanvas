@@ -1,4 +1,4 @@
-import { parseDeck } from './model.js';
+import { parseDeck, headingObjects } from './model.js';
 import { storySteps } from './story.js';
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -28,11 +28,16 @@ export function mediaDisclosure(deck) {
     '. Recipients can recover hidden areas or trimmed sections. Replace sensitive files first.' : '';
 }
 
-// Match ordered objects by identity, not array index. Persisted edits win a
-// simultaneous change to one property. Deletion wins over editing a removed row.
-export function mergeDecks(base, local, remote) {
-  let conflicts = 0;
-  function merge(before, ours, theirs) {
+// Keep the inputs immutable. Replaying a merge with a choice per stable
+// field path allows unrelated changes to survive either resolution.
+export function mergeDecks(base, local, remote, choices = new Map()) {
+  const fields = [];
+  function choose(path, ours, theirs) {
+    const key = JSON.stringify(path);
+    fields.push({key, path, ours, theirs});
+    return choices.get(key) === 'local' ? ours : theirs;
+  }
+  function merge(before, ours, theirs, path = []) {
     if (same(ours, theirs) || same(ours, before)) return theirs;
     if (same(before, theirs)) return ours;
     const values = [before, ours, theirs];
@@ -44,23 +49,46 @@ export function mergeDecks(base, local, remote) {
         const [initial, mine, saved] = values.map(list => list.map(key).filter(common));
         const reordered = !same(initial, mine);
         const concurrent = !same(initial, saved);
-        if (reordered && concurrent && !same(mine, saved)) conflicts++;
-        const order = [...new Set(reordered && !concurrent
+        const localOrder = reordered && concurrent && !same(mine, saved)
+          ? choose([...path, 'order'], mine, saved) === mine : reordered && !concurrent;
+        const order = [...new Set(localOrder
           ? [...left.keys(), ...right.keys()] : [...right.keys(), ...left.keys()])];
         return order.flatMap(id => {
           if (old.has(id) && (!left.has(id) || !right.has(id))) {
-            if (!same(old.get(id), left.get(id) ?? right.get(id))) conflicts++;
-            return [];
+            if (same(old.get(id), left.get(id) ?? right.get(id))) return [];
+            const kept = choose([...path, id], left.get(id), right.get(id));
+            return kept ? [kept] : [];
           }
-          return [merge(old.get(id), left.get(id), right.get(id))];
+          return [merge(old.get(id), left.get(id), right.get(id), [...path, id])];
         });
       }
     } else if (values.every(value => value && typeof value === 'object' && !Array.isArray(value))) {
       const keys = new Set([...Object.keys(ours), ...Object.keys(theirs)]);
-      return Object.fromEntries([...keys].map(key => [key, merge(before[key], ours[key], theirs[key])]));
+      return Object.fromEntries([...keys].map(key => [key, merge(before[key], ours[key], theirs[key], [...path, key])]));
     }
-    conflicts++;
-    return theirs;
+    return choose(path, ours, theirs);
+  }
+
+  // A route switch swaps the active visits with a stored story and rewrites
+  // internal links. Merge that transaction as a unit, independently of artwork.
+  if ([local, remote].some(d => !same(d.routes, base.routes) || d.activeRouteId !== base.activeRouteId)) {
+    const split = ({ story, routes, activeRouteId, frames, ...rest }) => {
+      const jumps = [];
+      const art = frames.map(frame => ({ ...frame, items: frame.items.map(({jumpId, ...item}) => {
+        if (jumpId) jumps.push([item.id, jumpId]);
+        return item;
+      }) }));
+      jumps.sort(([a], [b]) => a.localeCompare(b));
+      return [{ ...rest, frames: art }, { story, routes, activeRouteId, jumps }];
+    };
+    const [[a, before], [b, ours], [c, theirs]] = [base, local, remote].map(split);
+    const art = merge(a, b, c);
+    const { jumps, ...route } = same(ours, theirs) || same(ours, before) ? theirs :
+      same(theirs, before) ? ours : choose(['Routes, visits and links'], ours, theirs);
+    const targets = new Map(jumps);
+    const frames = art.frames.map(frame => ({ ...frame, items: frame.items.map(item =>
+      targets.has(item.id) && !item.href ? {...item, jumpId: targets.get(item.id)} : item) }));
+    return {deck: normalize({...art, ...route, frames}), conflicts: fields.length, fields};
   }
 
   // Compare stop content independently of where it appears in nested sections.
@@ -84,15 +112,14 @@ export function mergeDecks(base, local, remote) {
     const siblings = byId.get(row.parent)?.children ?? deck.story;
     siblings.push(byId.get(row.id));
   }
-  // Opposite section moves can form a cycle. Keep the saved story in that case.
+  // Opposite section moves can form a cycle. Offer intact stories in that case.
   let count = 0;
   const visit = nodes => nodes.forEach(node => { count++; if (node.children) visit(node.children); });
   visit(deck.story);
   if (count !== rows.length) {
-    conflicts++;
-    deck.story = remote.story;
+    deck.story = choose(['Story structure'], local.story, remote.story);
   }
-  return { deck: normalize(deck), conflicts };
+  return { deck: normalize(deck), conflicts: fields.length, fields };
 }
 
 const node = (tag, text, className) => {
@@ -156,11 +183,14 @@ export function publication(deck) {
   return result;
 }
 
-export function setupSharing({ getDeck, getSource, replaceRemote, notify, getStopId, showViewer, canSync }) {
+export function setupSharing({ getDeck, getObjectId, getSource, replaceRemote, notify, getStopId, showViewer, canSync }) {
   const fragment = location.hash;
   const active = () => fragment.startsWith('#share=');
   const secret = fragment.slice('#share='.length);
-  let session, role, mode, base, revision, pending, recovery, stopped = false;
+  let session, role, mode, base, revision, pending, review, stopped = false;
+  const backups = [];
+  let presence, nextPulse, reviewButton, draft;
+  const reader = () => role === 'viewer' || role === 'reviewer';
   let comments = [], links = [], timer, busy = false, postingId;
   const dialog = node('dialog', '', 'utility-dialog sharing');
   dialog.id = 'sharing-dialog';
@@ -205,8 +235,9 @@ export function setupSharing({ getDeck, getSource, replaceRemote, notify, getSto
     stopped = true;
     clearTimeout(timer);
     remember(secret);
-    pending = base = recovery = undefined;
-    if (role === 'viewer') document.body.replaceChildren(dialog);
+    pending = base = review = draft = undefined;
+    backups.length = 0;
+    if (reader()) document.body.replaceChildren(dialog);
     document.title = 'Orbit · Access ended';
     block('This link is no longer available. Ask the owner for a new invitation.');
   }
@@ -296,7 +327,7 @@ export function setupSharing({ getDeck, getSource, replaceRemote, notify, getSto
         <p>Upload a separate copy to this server. Later local edits stay here.</p>
         <fieldset id="share-mode"><legend>What should people see?</legend>
           <label><input type="radio" name="mode" value="fixed"><span><strong>Fixed publication</strong>Viewers stay on this version. Notes and comments stay off the server.</span></label>
-          <label><input type="radio" name="mode" value="working" checked><span><strong>Shared working deck</strong>Viewers follow hosted edits. Owners and editors can read speaker notes and comments.</span></label>
+          <label><input type="radio" name="mode" value="working" checked><span><strong>Shared working deck</strong>Viewers follow hosted edits. Owners and editors can read speaker notes and comments. Reviewers can comment without seeing notes.</span></label>
         </fieldset>
         <p id="share-roles">Anyone with a viewer link and site access receives the whole canvas and original media, without notes or comments. Remote pictures can change.</p>
         <p id="share-originals" class="share-media" hidden></p>
@@ -400,22 +431,44 @@ export function setupSharing({ getDeck, getSource, replaceRemote, notify, getSto
     }
   }
 
+  function showPresence() {
+    const list = find('share-presence');
+    if (!list || !presence) return;
+    const counts = Object.entries(presence).map(([kind, count]) => count + ' ' + kind + (count === 1 ? '' : 's'));
+    list.textContent = counts.length ? 'Active tabs · ' + counts.join(' · ') : 'No recent activity';
+  }
+
   function showComments() {
     const list = find('share-comments');
     if (!list) return;
     list.replaceChildren();
     const deck = getDeck();
-    const stops = storySteps(deck);
-    function label(id) {
-      const index = stops.findIndex(stop => stop.id === id);
-      if (index < 0) return 'Removed stop';
-      const stop = stops[index];
-      const name = stop.title || deck.frames.find(frame => frame.id === stop.target.frameId)?.title || stop.target.type;
-      return 'Stop ' + (index + 1) + ' · ' + name;
-    }
-    const selected = getStopId();
-    find('share-stop').textContent = selected ? label(selected) : 'Select a story stop first.';
-    find('share-post').hidden = !selected;
+    const labels = new Map(), frames = new Map(deck.frames.map(f => [f.id, f.title]));
+    const short = text => text.replace(/\s+/g, ' ').slice(0, 55);
+    storySteps(deck).forEach((stop, index) => {
+      const name = stop.title || frames.get(stop.target.frameId) || stop.target.type;
+      labels.set('stop:' + stop.id, 'Stop ' + (index + 1) + ' · ' + short(name));
+    });
+    deck.frames.forEach((frame, index) => {
+      const prefix = frame.free ? 'Canvas' : 'Frame ' + (index + 1) + ' · ' + short(frame.title);
+      labels.set('object:' + frame.id, prefix);
+      for (const heading of headingObjects(frame)) {
+        labels.set('object:' + heading.id, prefix + ' · ' + titleCase(heading.field) + ' · ' + short(heading.text));
+      }
+      frame.items.forEach((item, i) => labels.set('object:' + item.id,
+        prefix + ' · ' + titleCase(item.type) + ' ' + (i + 1) + (item.text ? ' · ' + short(item.text) : '')));
+    });
+    const target = find('share-target');
+    const currentStop = reader() ? document.getElementById('presentation-progress')?.dataset.stopId : getStopId();
+    const currentObject = !reader() && getObjectId?.();
+    const selected = draft?.target || target.value ||
+      (currentObject ? 'object:' + currentObject : currentStop ? 'stop:' + currentStop : '');
+    target.replaceChildren(...[...labels].map(([value, name]) => new Option(name, value)));
+    if (selected && !labels.has(selected)) target.add(new Option('Target unavailable · choose another', selected));
+    if (selected) target.value = selected;
+    const check = () => { find('share-post').hidden = !labels.has(target.value); };
+    target.onchange = check;
+    check();
     for (const comment of comments) {
       const card = node('article', '', 'share-card');
       const row = node('div', '', 'share-row');
@@ -427,29 +480,115 @@ export function setupSharing({ getDeck, getSource, replaceRemote, notify, getSto
       resolve.dataset.resolve = comment.id;
       card.classList.toggle('resolved', comment.resolved);
       row.append(node('strong', comment.author), resolve);
-      card.append(row, node('small', label(comment.stopId)), node('p', comment.text));
+      const key = comment.objectId ? 'object:' + comment.objectId : 'stop:' + comment.stopId;
+      const label = labels.get(key) || (comment.objectId ? 'Removed object' : 'Stop outside this route or removed');
+      const anchor = node('small', label);
+      anchor.dataset.anchor = key;
+      card.append(row, anchor, node('p', comment.text));
       list.append(card);
     }
   }
 
+  function conflictBackup(label, deck, name) {
+    return button(label, () => {
+      const link = node('a');
+      link.download = 'orbit-' + name + '.orbit.json';
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(deck)], { type: 'application/json' }));
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    });
+  }
+
+  function beginReview(before, local, remote, result) {
+    review = {before, local, remote, ...result, choices: new Map()};
+    backups.unshift({ local, remote });
+    notify('Conflicting changes. Choose which values to keep in Share.');
+    showConflicts();
+  }
+
+  function applyChoices() {
+    const {before, local, remote, choices, deck: preview} = review;
+    const chosen = mergeDecks(before, local, remote, choices);
+    if (chosen.fields.some(field => !choices.has(field.key))) {
+      review.fields = chosen.fields;
+      showConflicts();
+      return;
+    }
+    // Editing remains available while Share is closed. Rebase the choices
+    // over any newer input and flag collisions instead of overwriting it.
+    const current = normalize(getDeck());
+    const result = mergeDecks(preview, chosen.deck, current);
+    review = undefined;
+    if (result.conflicts) beginReview(preview, chosen.deck, current, result);
+    replaceRemote(structuredClone(result.deck), false);
+    pending = same(result.deck, base) ? undefined : result.deck;
+    showComments();
+    showConflicts();
+    synced();
+    schedule(0);
+  }
+
+  function showConflicts() {
+    const panel = find('share-conflicts');
+    if (!panel) return;
+    panel.replaceChildren();
+    if (review) {
+      panel.append(node('h3', 'Resolve changes'),
+        node('p', 'Choose one value for each field. Sync resumes when you apply your choices.'));
+      const apply = button('Apply choices', applyChoices);
+      apply.id = 'share-apply';
+      apply.className = 'share-primary';
+      const check = () => { apply.disabled = review.fields.some(field => !review.choices.has(field.key)); };
+      for (const {key, path, ours, theirs} of review.fields) {
+        const card = node('fieldset', '', 'share-card');
+        card.append(node('legend', path.join(' › ')));
+        for (const [which, label, value] of [['local', 'Keep mine', ours], ['remote', 'Keep shared', theirs]]) {
+          const option = node('label');
+          const radio = node('input');
+          radio.type = 'radio';
+          radio.name = key;
+          radio.value = which;
+          radio.checked = review.choices.get(key) === which;
+          radio.onchange = () => { review.choices.set(key, which); check(); };
+          const text = value === undefined ? '(deleted)' : value === '' ? '(empty)' :
+            typeof value === 'string' ? value : JSON.stringify(value);
+          option.append(radio, node('strong', label), node('span', text.length > 2000 ? text.slice(0, 2000) + '…' : text));
+          card.append(option);
+        }
+        panel.append(card);
+      }
+      check();
+      panel.append(apply);
+    }
+    if (backups.length) panel.append(node('small', 'Both original copies include private notes. Download before leaving this tab.'));
+    backups.forEach(({local, remote}, index) => {
+      const row = node('div', '', 'share-row');
+      const suffix = index ? ' · earlier ' + index : '';
+      row.append(conflictBackup('Download conflicting edits' + suffix, local, 'conflict'),
+        conflictBackup('Download shared copy' + suffix, remote, 'shared'));
+      panel.append(row);
+    });
+  }
+
   function remoteDialog() {
     const owner = role === 'owner', fixed = mode === 'fixed';
-    shell(fixed ? 'Manage fixed publication' : 'Working deck · Share &amp; comments', `
+    shell(fixed ? 'Manage fixed publication' : reader() ? 'Review &amp; comments' : 'Working deck · Share &amp; comments', `
       <div class="share-row"><span id="share-sync"></span><a href="./">Local decks</a></div>
       ${fixed ? '<h3 id="share-publication"></h3><p>Viewers stay on this revision. To change it, publish a new version from your local deck.</p>' :
-        '<p>Viewers follow synced changes here. Edits to the local original stay separate. When edits collide, the saved value or deletion wins. Keep this tab open until synced.</p>'}
+        '<small id="share-presence" title="Sessions active in the past 20 seconds, including this tab"></small><div id="share-conflicts"></div>'}
+      ${fixed || reader() ? '' : '<p>Viewers follow synced changes here. Keep this tab open until synced. Resolve conflicting changes here.</p>'}
       ${owner ? `<section class="share-card"><h3>Invite people</h3>
-        <p>Anyone with the link and site access can use it. ${fixed ? '' : 'Owners and editors can read speaker notes and comments. '}Viewers receive the whole canvas and original media without notes or comments.</p>
+        <p>Anyone with the link and site access can use it. ${fixed ? '' : 'Owners and editors can read speaker notes and comments. Reviewers receive the same canvas and media as viewers and can read, post and resolve comments without seeing notes. '}Viewers receive the whole canvas and original media without notes or comments.</p>
         <p class="share-media" hidden></p>
-        <div class="share-row"><button id="share-viewer">Viewer link</button>${fixed ? '' : '<button id="share-editor">Editor link</button>'}</div>
+        <div class="share-row"><button id="share-viewer">Viewer link</button>${fixed ? '' : '<button id="share-reviewer">Reviewer link</button><button id="share-editor">Editor link</button>'}</div>
         ${issuedLink}<div id="share-links"></div></section>
         <p>Keep this owner URL private. Open it to recover access in another browser.</p>
         <button id="share-backup">Download private owner link</button>` : `
-        <p>Owners and editors can read your speaker notes and comments. Viewers receive the whole canvas and original media without notes or comments.</p>
+        <p>Owners, editors and reviewers can read and resolve comments. Only owners and editors see speaker notes and can edit. Viewers receive the whole canvas and original media without notes or comments.</p>
         <p class="share-media" hidden></p>`}
-      ${fixed ? '' : `<form id="share-form"><h3>Comments</h3><p id="share-stop"></p>
+      ${fixed ? '' : `<form id="share-form"><h3>Comments</h3><label for="share-target">Comment on a stop, frame or object</label><select id="share-target"></select>
         <input aria-label="Display name" placeholder="Display name" maxlength="80" id="share-author" required>
-        <textarea id="share-text" aria-label="Comment" rows="2" placeholder="Leave a comment on this stop" required maxlength="2000"></textarea>
+        <textarea id="share-text" aria-label="Comment" rows="2" placeholder="Leave a comment" required maxlength="2000"></textarea>
         <button id="share-post" class="share-primary" type="submit">Post comment</button>
       </form><div id="share-comments"></div>`}
       ${owner ? '<button class="share-danger" id="share-delete">Delete hosted copy</button>' : ''}`, fixed);
@@ -458,32 +597,37 @@ export function setupSharing({ getDeck, getSource, replaceRemote, notify, getSto
     if (fixed) find('share-publication').textContent = base.title;
     if (owner) manageLinks(fixed);
     if (fixed) return;
-    if (recovery) {
-      const save = button('Download conflicting edits', () => {
-        const link = node('a');
-        link.download = 'orbit-conflict.orbit.json';
-        link.href = URL.createObjectURL(new Blob([JSON.stringify(recovery)], { type: 'application/json' }));
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 5000);
-      });
-      find('share-sync').parentElement.after(save);
+    showPresence();
+    showConflicts();
+    const form = find('share-form'), authorInput = find('share-author'), textInput = find('share-text');
+    try { authorInput.value = sessionStorage.getItem('orbit.commentName') || ''; } catch {}
+    if (draft) {
+      authorInput.value = draft.author;
+      textInput.value = draft.text;
     }
-    try { find('share-author').value = sessionStorage.getItem('orbit.commentName') || ''; } catch {}
-    find('share-form').oninput = () => { postingId = undefined; };
-    find('share-form').onsubmit = event => {
+    form.oninput = () => {
+      postingId = undefined;
+      draft = {author: authorInput.value, text: textInput.value, target: find('share-target').value};
+    };
+    form.onsubmit = event => {
       event.preventDefault();
       run(find('share-post'), async () => {
-        const author = find('share-author').value.trim();
-        const text = find('share-text').value.trim();
-        const stopId = getStopId();
-        if (!author || !text || !stopId) return message('Choose a stop, enter a name and a comment.');
+        const author = authorInput.value.trim();
+        const text = textInput.value.trim();
+        const [kind, id] = find('share-target').value.split(':');
+        if (!author || !text || !id) return message('Choose a target, enter a name and a comment.');
         if (pending) return message('Wait for your edits to sync, then post again.');
+        const anchor = kind === 'stop' ? {stopId: id} : {objectId: id};
         postingId ??= [...crypto.getRandomValues(new Uint32Array(4))].join('-');
-        const result = await request('comments', 'POST', { author, text, stopId, requestId: postingId });
+        const requestId = postingId;
+        const result = await request('comments', 'POST', { author, text, ...anchor, requestId });
+        if (stopped) return;
         try { sessionStorage.setItem('orbit.commentName', author); } catch {}
         comments = result.comments;
-        postingId = undefined;
-        find('share-text').value = '';
+        if (requestId === postingId) {
+          draft = postingId = undefined;
+          find('share-text').value = '';
+        }
         showComments();
       });
     };
@@ -493,7 +637,7 @@ export function setupSharing({ getDeck, getSource, replaceRemote, notify, getSto
   function manageLinks(fixed) {
     bind('share-backup', () => backup(secret));
     showLinks();
-    for (const kind of (fixed ? ['viewer'] : ['editor', 'viewer'])) bind('share-' + kind, async () => {
+    for (const kind of (fixed ? ['viewer'] : ['editor', 'reviewer', 'viewer'])) bind('share-' + kind, async () => {
       const link = await request('links', 'POST', { role: kind });
       links.push({ id: link.id, role: link.role });
       showLinks();
@@ -520,6 +664,10 @@ export function setupSharing({ getDeck, getSource, replaceRemote, notify, getSto
       if (prev?.revision !== revision || prev?.title !== base.title || prev?.mode !== mode)
         remember(secret, { title: base.title, revision, mode });
     }
+    const share = document.getElementById('share-now');
+    share?.classList.toggle('share-conflict', !!review);
+    if (reviewButton) reviewButton.textContent = 'Comments · ' + comments.filter(c => !c.resolved).length;
+    if (review) return statusText('Conflict · Open Share', true);
     statusText(pending ? 'Syncing…' : titleCase(role) + ' · Synced · ' + label);
   }
 
@@ -532,10 +680,20 @@ export function setupSharing({ getDeck, getSource, replaceRemote, notify, getSto
     busy = true;
     let delay = 1800;
     try {
-      const sent = pending;
-      const state = sent ? await request('deck', 'PUT', { deck: sent, revision })
-        : await request('deck?since=' + revision);
+      // A disputed revision must not be written before the editor decides.
+      // Keep polling for revocation, comments and presence during review.
+      const sent = !review && session !== secret && pending;
+      const pulse = presence && Date.now() >= nextPulse;
+      const since = review?.seen ?? revision;
+      const state = session === secret ? await request('session', 'POST', {}, secret)
+        : sent ? await request('deck', 'PUT', { deck: sent, revision })
+        : pulse ? await request('presence', 'POST', {since})
+        : await request('deck?since=' + since);
       if (stopped) return;
+      if (state.token) session = state.token;
+      if (pulse && !sent) nextPulse = Date.now() + 6000;
+      presence = state.presence;
+      showPresence();
       if (!same(comments, state.comments)) {
         comments = state.comments;
         showComments();
@@ -549,19 +707,18 @@ export function setupSharing({ getDeck, getSource, replaceRemote, notify, getSto
         base = sent;
         revision = state.revision;
         if (pending === sent) pending = undefined;
+      } else if (review) {
+        review.seen = state.revision;
       } else if (state.deck && state.revision !== revision) {
-        if (role !== 'viewer' && !canSync()) {
+        if (!reader() && !canSync()) {
           statusText('Changes waiting');
           return;
         }
         const incoming = normalize(state.deck);
-        const { deck, conflicts } = pending
-          ? mergeDecks(base, pending, incoming) : { deck: incoming, conflicts: 0 };
-        if (conflicts) {
-          recovery = pending;
-          notify('Conflicting changes. Open Share to download your earlier edits.');
-        }
-        if (role === 'viewer') showViewer(structuredClone(deck), false);
+        const result = pending ? mergeDecks(base, pending, incoming) : { deck: incoming };
+        const { deck } = result;
+        if (result.conflicts) beginReview(base, pending, incoming, result);
+        if (reader()) showViewer(structuredClone(deck), false);
         else if (!same(deck, pending)) replaceRemote(structuredClone(deck), false);
         base = incoming;
         if (dialog.open) showMedia(deck);
@@ -569,14 +726,16 @@ export function setupSharing({ getDeck, getSource, replaceRemote, notify, getSto
         pending = same(deck, incoming) ? undefined : deck;
         showComments();
       }
-      if (pending) delay = 120;
+      if (pending && !review) delay = 120;
       synced();
     } catch (error) {
       if (!stopped) {
         delay = error.code === 403 ? 0 : 3000;
         const text = error.code === 413 ? 'Deck too large · export a backup' :
           pending ? 'Unsynced · retrying' : 'Offline · retrying';
-        if (role !== 'viewer' && status.title !== 'Hosted · ' + text && delay) notify(text);
+        if (find('share-presence')) find('share-presence').textContent = 'Activity unavailable';
+        if (reviewButton) reviewButton.textContent = 'Comments · offline';
+        if (!reader() && status.title !== 'Hosted · ' + text && delay) notify(text);
         statusText(text, true);
       }
     } finally {
@@ -597,6 +756,8 @@ export function setupSharing({ getDeck, getSource, replaceRemote, notify, getSto
       revision = state.revision;
       comments = state.comments;
       links = state.links;
+      presence = state.presence;
+      nextPulse = Date.now() + 6000;
       if (role === 'owner' && mode === 'fixed') {
         document.title = base.title + ' · Manage fixed publication';
         synced();
@@ -607,8 +768,13 @@ export function setupSharing({ getDeck, getSource, replaceRemote, notify, getSto
       dialog.close();
       dialog.replaceChildren();
       document.body.classList.remove('share-blocked');
-      if (role === 'viewer') showViewer(structuredClone(base), true);
+      if (reader()) showViewer(structuredClone(base), true);
       else replaceRemote(structuredClone(base), true);
+      if (role === 'reviewer') {
+        reviewButton = button('Comments', remoteDialog);
+        reviewButton.id = 'review-comments';
+        document.body.append(reviewButton, dialog);
+      }
       synced();
       schedule(1500);
     } catch (error) {
@@ -619,7 +785,7 @@ export function setupSharing({ getDeck, getSource, replaceRemote, notify, getSto
     queueMicrotask(connect);
     addEventListener('online', () => schedule(0));
     addEventListener('beforeunload', event => {
-      if (!pending) return;
+      if (!pending && !review && !draft?.text) return;
       event.preventDefault();
       event.returnValue = true;
     });
@@ -634,9 +800,9 @@ export function setupSharing({ getDeck, getSource, replaceRemote, notify, getSto
       else if (!stopped && session && role !== 'viewer') remoteDialog();
     },
     changed(deck) {
-      if (!session || stopped || mode === 'fixed' || role === 'viewer') return;
+      if (!session || stopped || mode === 'fixed' || reader()) return;
       pending = normalize(deck);
-      statusText('Syncing…');
+      synced();
       schedule(150);
     },
   };

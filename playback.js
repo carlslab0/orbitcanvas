@@ -212,12 +212,36 @@ export function stageCamera(view, width, height) {
 
 // Keep the spatial context during a flight, even when landing on a clean
 // slide. An interrupted flight must never end the next flight early.
-export function stageFlight(world, motion) {
+export function stageFlight(world, motion, width, height) {
+  // A Clean landing hides neighbours at rest. During travel only reveal
+  // artwork the camera could cross, including bends, pullbacks and the
+  // actual start of an interrupted flight. Between adjacent translate/scale
+  // keys each inverse viewport edge stays between its endpoint values.
+  const frames = world.querySelectorAll('.frame:not(.free-layer)');
+  if (frames.length >= 24 && width && height) {
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const key of motion.effect.getKeyframes()) {
+      const m = new DOMMatrixReadOnly(key.transform);
+      left = Math.min(left, -m.e / m.a);
+      top = Math.min(top, -m.f / m.d);
+      right = Math.max(right, (width - m.e) / m.a);
+      bottom = Math.max(bottom, (height - m.f) / m.d);
+    }
+    // Include a margin for the frame shadow. Free artwork can extend
+    // beyond its wrapper, so never exclude the free layer by its bounds.
+    for (const frame of frames) {
+      const {style} = frame;
+      const x = parseFloat(style.left), y = parseFloat(style.top);
+      frame.classList.toggle('outside-flight', x > right + 64 || y > bottom + 64 ||
+        x + parseFloat(style.width) < left - 64 || y + parseFloat(style.height) < top - 64);
+    }
+  }
   world.classList.add('stage-flight');
   world.orbitFlight = motion;
   const settle = () => {
     if (world.orbitFlight !== motion) return;
     world.classList.remove('stage-flight');
+    for (const frame of world.querySelectorAll('.outside-flight')) frame.classList.remove('outside-flight');
     world.orbitFlight = null;
   };
   motion.finished.then(settle, settle);
@@ -560,7 +584,7 @@ export function startReader(data, live = false, localSession) {
           const destination = stageCamera(view, innerWidth, innerHeight);
           motion = world.animate(...cameraFlight(lastView.rect, view.rect, initial,
             destination.scale, innerWidth, innerHeight, settings, reverse));
-          stageFlight(world, motion);
+          stageFlight(world, motion, innerWidth, innerHeight);
         }
       }
     }
@@ -575,6 +599,7 @@ export function startReader(data, live = false, localSession) {
     if (!live) {
       previous.disabled = !detail && !cursor && index < 0;
       forward.disabled = !detail && index === data.steps.length - 1 && cursor >= view.effects.length;
+      progress.dataset.stopId = view.id || '';
       progress.textContent = detail ? 'Frame detail' : index < 0 ? 'Overview' : (index + 1) + ' / ' + data.steps.length;
     }
   }

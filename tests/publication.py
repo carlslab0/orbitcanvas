@@ -43,7 +43,9 @@ def exercise(browser, url):
                 const b = document.querySelector(selector).getBoundingClientRect();
                 return [Math.round(b.x), Math.round(b.width), Math.round(b.right)];
             })""")
-            assert rects[0][1] > 0 and rects[2][2] <= width, (width, rects)
+            assert rects[0][1] >= 54 and rects[2][2] <= width, (width, rects)
+            if width <= 390:
+                expect(local.locator('#file-toggle .file-label')).to_be_visible()
         local.set_viewport_size(dict(width=390, height=844))
         local.click('#share-now')
         expect(local.locator('#share-source')).to_contain_text('revision 1')

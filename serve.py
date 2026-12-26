@@ -2,6 +2,7 @@
 
 import argparse
 from collab import handle_api
+from live import Rooms, handle_live
 from browser_assets import browser_assets
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -22,6 +23,8 @@ class OrbitHandler(SimpleHTTPRequestHandler):
         super().do_GET()
 
     def do_POST(self):
+        if self.command == "POST" and urlsplit(self.path).path == "/api/live":
+            return handle_live(self)
         handle_api(self, self.server.db_path)
 
     do_PUT = do_DELETE = do_POST
@@ -56,6 +59,8 @@ def main():
         parser.error("Use a private database path outside the web root.")
     with ThreadingHTTPServer((args.bind, args.port), OrbitHandler) as server:
         server.db_path = args.db
+        server.rooms = Rooms()
+        server.service_actions = server.rooms.expire
         print(f"Orbit is listening on {args.bind}:{args.port}", flush=True)
         try:
             server.serve_forever()

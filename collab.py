@@ -42,16 +42,33 @@ CREATE TABLE IF NOT EXISTS links(
     digest TEXT UNIQUE NOT NULL, role TEXT CHECK(role IN ('owner','editor','viewer'))
 );
 CREATE INDEX IF NOT EXISTS by_deck ON links(deck);
+-- A reviewer gets a viewer link plus a comment grant. Legacy databases
+-- keep their role CHECK constraint and older servers fail closed.
+CREATE TABLE IF NOT EXISTS review_grants(
+    link TEXT PRIMARY KEY REFERENCES links ON DELETE CASCADE
+);
+CREATE VIEW IF NOT EXISTS shared_links AS
+    SELECT id, deck, digest, CASE WHEN link IS NULL THEN role ELSE 'reviewer' END AS role
+    FROM links LEFT JOIN review_grants ON link=id;
 CREATE TABLE IF NOT EXISTS sessions(
     digest TEXT PRIMARY KEY, link TEXT REFERENCES links ON DELETE CASCADE,
     expires INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS by_link ON sessions(link);
 CREATE INDEX IF NOT EXISTS by_expiry ON sessions(expires);
+CREATE TABLE IF NOT EXISTS presence(
+    session TEXT PRIMARY KEY REFERENCES sessions ON DELETE CASCADE,
+    seen INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS by_seen ON presence(seen);
 CREATE TABLE IF NOT EXISTS comments(
     id TEXT PRIMARY KEY, deck INTEGER REFERENCES decks ON DELETE CASCADE,
     stop_id TEXT NOT NULL, author TEXT NOT NULL, message TEXT NOT NULL,
     resolved INTEGER DEFAULT 0, request_id TEXT, UNIQUE(deck, request_id)
+);
+CREATE TABLE IF NOT EXISTS object_comments(
+    comment TEXT PRIMARY KEY REFERENCES comments ON DELETE CASCADE,
+    object_id TEXT NOT NULL
 );
 """
 
@@ -367,7 +384,10 @@ def audience_deck(deck):
 def new_link(db, deck_id, role):
     token = secrets.token_urlsafe(32)
     key = secrets.token_hex(12)
-    db.execute("INSERT INTO links VALUES (?,?,?,?)", (key, deck_id, digest(token), role))
+    db.execute("INSERT INTO links VALUES (?,?,?,?)",
+               (key, deck_id, digest(token), "viewer" if role == "reviewer" else role))
+    if role == "reviewer":
+        db.execute("INSERT INTO review_grants VALUES (?)", (key,))
     return {"token": token, "role": role, "id": key}
 
 
@@ -375,7 +395,7 @@ def authenticate(db, token):
     require(token, "A sharing link is required.", 403)
     hashed = digest(token)
     link = db.execute("""
-        SELECT * FROM links WHERE digest=? OR id=(
+        SELECT * FROM shared_links WHERE digest=? OR id=(
             SELECT link FROM sessions WHERE digest=? AND expires>?
         )""", (hashed, hashed, int(time.time()))).fetchone()
     require(link, "This sharing link is invalid, revoked or expired.", 403)
@@ -384,8 +404,15 @@ def authenticate(db, token):
 
 def comments(db, deck_id):
     return [dict(row, resolved=bool(row["resolved"])) for row in db.execute("""
-        SELECT id, stop_id AS stopId, author, message AS text, resolved
-        FROM comments WHERE deck=? ORDER BY rowid""", (deck_id,))]
+        SELECT id, stop_id AS stopId, author, message AS text, resolved, object_id AS objectId
+        FROM comments LEFT JOIN object_comments ON id=comment
+        WHERE deck=? ORDER BY comments.rowid""", (deck_id,))]
+
+
+def heartbeat(db, session):
+    now = int(time.time())
+    db.execute("DELETE FROM presence WHERE seen<=?", (now - 20,))
+    db.execute("INSERT OR REPLACE INTO presence VALUES (?,?)", (digest(session), now))
 
 
 def snapshot(db, link, since=None):
@@ -394,20 +421,39 @@ def snapshot(db, link, since=None):
     state = {"role": role, "revision": revision, "links": [], "comments": [],
              "mode": "fixed" if is_published(db, deck_id) else "working"}
     if since != str(revision):
-        column = "audience" if role == "viewer" else "document"
+        column = "audience" if role in ("viewer", "reviewer") else "document"
         row = db.execute(f"SELECT {column} FROM decks WHERE id=?", (deck_id,)).fetchone()
         state["deck"] = json.loads(row[0])
     if role == "owner":
         state["links"] = [dict(row) for row in db.execute(
-            "SELECT id, role FROM links WHERE deck=? AND role!='owner' ORDER BY rowid", (deck_id,))]
+            "SELECT id, role FROM shared_links WHERE deck=? AND role!='owner'", (deck_id,))]
     if role != "viewer":
         state["comments"] = comments(db, deck_id)
+        if state["mode"] == "working":
+            now = int(time.time())
+            state["presence"] = dict(db.execute("""
+                SELECT role, COUNT(*) FROM shared_links l JOIN sessions s ON l.id=s.link
+                JOIN presence p ON p.session=s.digest
+                WHERE l.deck=? AND s.expires>? AND p.seen>? GROUP BY role
+            """, (deck_id, now, now - 20)))
     return state
 
 
 def contains_stop(nodes, stop_id):
     return any(contains_stop(node["children"], stop_id) if node["type"] == "section"
                else node["id"] == stop_id for node in nodes)
+
+
+def contains_object(deck, key):
+    for frame in deck["frames"]:
+        if frame["id"] == key or any(item["id"] == key for item in frame["items"]):
+            return True
+        if not frame.get("free"):
+            for field in ("title", "subtitle", "eyebrow"):
+                inferred = f"heading-{field}-{frame['id']}"
+                if key == frame.get("headingIds", {}).get(field, inferred):
+                    return True
+    return False
 
 
 def is_published(db, deck_id):
@@ -441,6 +487,8 @@ def process(db, method, url, token, body):
         now = int(time.time())
         db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
         db.execute("INSERT INTO sessions VALUES (?,?,?)", (digest(session), link["id"], now + 86400))
+        if role != "viewer" and not is_published(db, deck_id):
+            heartbeat(db, session)
         return 200, {**snapshot(db, link), "token": session}
     if method == "GET" and path == "/api/deck":
         since = parse_qs(url.query).get("since", [None])[0]
@@ -451,7 +499,12 @@ def process(db, method, url, token, body):
         require(owner and ((method == "DELETE" and (path == "/api/deck" or path.startswith("/api/links/")))
                            or (method == "POST" and path == "/api/links" and body.get("role") == "viewer")),
                 "A fixed publication only allows viewer links and removal.", 403)
+    if method == "POST" and path == "/api/presence":
+        require(link["digest"] != digest(token), "Open a sharing session first.", 403)
+        heartbeat(db, token)
+        return 200, snapshot(db, link, str(body.get("since")))
     if method == "PUT" and path == "/api/deck":
+        require(role in ("owner", "editor"), "Reviewers can only comment.", 403)
         revision = body.get("revision")
         require(type(revision) is int, "A revision number is required.")
         deck = body.get("deck")
@@ -474,11 +527,20 @@ def process(db, method, url, token, body):
         request_id = body.get("requestId")
         require(request_id is None or identifier(request_id), "Invalid comment request.")
         row = db.execute("SELECT audience FROM decks WHERE id=?", (deck_id,)).fetchone()
-        require(identifier(stop_id) and contains_stop(json.loads(row[0])["story"], stop_id),
-                "Choose a story stop that still exists.")
-        db.execute("""INSERT INTO comments(id,deck,stop_id,author,message,request_id)
-                      VALUES (?,?,?,?,?,?) ON CONFLICT(deck,request_id) DO NOTHING""",
-                   (secrets.token_hex(12), deck_id, stop_id, author.strip(), message.strip(), request_id))
+        deck = json.loads(row[0])
+        object_id = body.get("objectId")
+        if object_id is not None:
+            require(stop_id is None and identifier(object_id) and contains_object(deck, object_id),
+                    "Choose an object that still exists.")
+        else:
+            require(identifier(stop_id) and contains_stop(deck["story"], stop_id),
+                    "Choose a story stop that still exists.")
+        comment_id = secrets.token_hex(12)
+        added = db.execute("""INSERT INTO comments(id,deck,stop_id,author,message,request_id)
+                              VALUES (?,?,?,?,?,?) ON CONFLICT(deck,request_id) DO NOTHING""",
+                           (comment_id, deck_id, stop_id or "", author.strip(), message.strip(), request_id))
+        if object_id and added.rowcount:
+            db.execute("INSERT INTO object_comments VALUES (?,?)", (comment_id, object_id))
         return 200, {"comments": comments(db, deck_id)}
     if path == "/api/comments/" + key and method == "PUT":
         resolved = body.get("resolved")
@@ -491,7 +553,7 @@ def process(db, method, url, token, body):
     require(owner, "Only the owner can manage sharing.", 403)
     if path == "/api/links" and method == "POST":
         grant = body.get("role")
-        require(grant in ("editor", "viewer"), "Choose editor or viewer.")
+        require(grant in ("editor", "reviewer", "viewer"), "Choose editor, reviewer or viewer.")
         return 200, new_link(db, deck_id, grant)
     if path == "/api/links/" + key and method == "DELETE":
         db.execute("DELETE FROM links WHERE deck=? AND id=? AND role!='owner'", (deck_id, key))

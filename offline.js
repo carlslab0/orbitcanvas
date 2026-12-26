@@ -1,8 +1,9 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.35.0-browser-studio.5';
+const version = prefix + '0.35.0-browser-studio.6';
 const assets = [
+  './live.js', './live.css', './vote.html',
   './routes.js', './routes.css',
   './sanitized.js', './sanitized.css', './audience-clips.js',
   './visits.js', './visits.css',

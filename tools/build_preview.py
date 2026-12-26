@@ -38,7 +38,7 @@ def files():
     # Explicit distribution boundary. Never recurse over a development folder.
     return (*browser_assets(), 'offline.js', 'LICENSE', 'assets/EXPORT-LICENSES.txt',
             'assets/media-LICENSE.txt', 'assets/orbit-connect.py',
-            'serve.py', 'collab.py', 'browser_assets.py')
+            'serve.py', 'collab.py', 'live.py', 'browser_assets.py')
 
 
 def pack(output):

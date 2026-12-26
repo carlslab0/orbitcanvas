@@ -22,6 +22,7 @@ import { setupTopics } from './topics.js';
 import { openChapters } from './chapters.js';
 import { setupDrawing, bindDrawingInspector, drawingMarkup } from './drawing.js';
 import { setupNavigator } from './navigator.js';
+import { setupLive } from './live.js';
 import { setupPace } from './pace.js';
 import { setupPresenterTools } from './presenter.js';
 import { setupStageFocus } from './focus.js';
@@ -2443,7 +2444,7 @@ function animateCamera(from, to, destination, settings, reverse) {
   transform(presentationWorld, destination);
   cameraAnimation = presentationWorld.animate(...cameraFlight(
     from.rect, to.rect, rendered, destination.scale, width, height, settings, reverse));
-  stageFlight(presentationWorld, cameraAnimation);
+  stageFlight(presentationWorld, cameraAnimation, width, height);
 }
 
 function movePresentation(index, { frame, immediate = false, resize = false, atEnd = false, cursor = 0, exploration, returning = false } = {}) {
@@ -2499,6 +2500,7 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
   byId('presentation-progress').textContent = frame ? 'Frame detail' :
     step ? `${presentationIndex + 1} / ${presentationSteps.length}` : 'Overview';
   byId('presentation-name').textContent = frame?.title || (step ? storyTitle(step) : deck.title);
+  if (!resize) liveVisit(frame ? null : presentationIndex, !frame && step ? publicStopTitle(step) : '');
   byId('presentation-overview').setAttribute('aria-pressed', String(!step));
   presentationTimeline = timelineForStop(deck, step);
   effectCursor = atEnd ? presentationTimeline.cues.length : Math.min(cursor, presentationTimeline.cues.length);
@@ -4202,6 +4204,18 @@ const journey = setupNavigator(presentation, () => ({
 }), (index, cursor, { detail, exploration, returning }) => {
   movePresentation(index, { cursor, frame: detail, exploration, returning });
 }, paintView, audienceSnapshot);
+// Avoid deriving a public label from an object's potentially unrevealed text.
+function publicStopTitle(stop) {
+  const title = stop.target.type === 'object' && !stop.title ? 'Object' : storyTitle(stop);
+  return title.replace(/\s+/g, ' ').trim() || 'Untitled stop';
+}
+const liveVisit = setupLive({
+  panel: byId('presenter-panel'), stage: presentation, portable,
+  stops: () => presentationSteps.map((step, index) => ({
+    index, label: Array.from(publicStopTitle(step)).slice(0, 160).join(''),
+  })),
+  jump: index => journey.jump(index, 0, { focus: byId('presenter-toggle') }),
+});
 const presenterTools = setupPresenterTools(presentation, state => {
   if (audienceWindow && !audienceWindow.closed) {
     sendAudience({ session, sequence: ++sequence, toolsOnly: true, presenter: state });
@@ -4499,6 +4513,7 @@ sharing = portable || demo ? {} : setupSharing({
   replaceRemote: loadProject,
   notify,
   getStopId: () => activeStop()?.id,
+  getObjectId: () => selectedHeading()?.id || selectedItem()?.id,
   canSync: () => !drag && !drawing.active() && !document.querySelector('dialog[open]:not(#sharing-dialog)') && tool === 'select' &&
     !document.activeElement?.matches('input, textarea, select, [contenteditable]'),
   showViewer(snapshot) {

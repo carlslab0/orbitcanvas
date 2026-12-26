@@ -147,6 +147,55 @@ class CollaborationTest(unittest.TestCase):
         self.call("DELETE", "deck", owner)
         self.call("GET", "deck", new["token"], status=403)
 
+    def test_reviewer_permissions_presence_and_anchors(self):
+        self.deck["frames"][0]["headingIds"] = {"subtitle": "legacy_heading"}
+        self.deck["routes"] = [{"name": "PRIVATE", "story": []}]
+        self.call("PUT", "deck", self.owner, {"deck": self.deck, "revision": 1})
+        invitation = self.call("POST", "links", self.owner, {"role": "reviewer"})
+        review = self.call("POST", "session", invitation["token"])
+        self.assertEqual(review["role"], "reviewer")
+        self.assertEqual(review["links"], [])
+        self.assertEqual(review["presence"], {"reviewer": 1})
+        self.assertNotIn("PRIVATE", json.dumps(review))
+        token = review["token"]
+        for key in [invitation["token"], token]:
+            self.assertNotIn("PRIVATE", json.dumps(self.call("GET", "deck", key)))
+            for method, path in [("PUT", "deck"), ("POST", "links"), ("DELETE", "deck"),
+                                 ("DELETE", "links/" + self.edit["id"])]:
+                self.call(method, path, key, status=403)
+        self.call("POST", "presence", invitation["token"], status=403)
+        self.call("POST", "presence", self.view["token"], status=403)
+        data = {"author": "Alex", "text": "Feedback"}
+        for bad in [{"objectId": "missing"}, {"objectId": "s"}, {"objectId": "img", "stopId": "s"},
+                    {"objectId": "heading-subtitle-f"}]:
+            self.call("POST", "comments", token, data | bad, 400)
+        for i, key in enumerate(("f", "img", "heading-title-f", "legacy_heading"), start=1):
+            for _ in range(2):
+                result = self.call("POST", "comments", token, data | {"objectId": key, "requestId": key})
+                self.assertEqual(len(result["comments"]), i)
+                self.assertEqual(result["comments"][-1]["objectId"], key)
+        comment_id = result["comments"][0]["id"]
+        self.call("PUT", "comments/" + comment_id, token, {"resolved": True})
+        self.assertTrue(self.call("GET", "deck", self.owner)["comments"][0]["resolved"])
+        self.assertNotIn("Feedback", json.dumps(self.call("GET", "deck", self.view["token"])))
+        self.assertNotIn("presence", self.call("GET", "deck", self.view["token"]))
+        db = sqlite3.connect(self.path)
+        with db:
+            db.execute("UPDATE presence SET seen=0")
+        db.close()
+        self.assertEqual(self.call("GET", "deck", self.owner)["presence"], {})
+        pulse = self.call("POST", "presence", token, {"since": 2})
+        self.assertEqual(pulse["presence"], {"reviewer": 1})
+        self.assertNotIn("deck", pulse)
+        self.call("DELETE", "links/" + invitation["id"], self.owner)
+        self.assertEqual(self.call("GET", "deck", self.owner)["presence"], {})
+        for key in [invitation["token"], token]:
+            self.call("GET", "deck", key, status=403)
+            self.call("POST", "comments", key, data | {"objectId": "img"}, 403)
+        fixed = self.call("POST", "decks", body={"deck": self.deck, "mode": "fixed"})
+        self.call("POST", "links", fixed["token"], {"role": "reviewer"}, 403)
+        self.call("POST", "presence", fixed["token"], status=403)
+
     def test_expired_session(self):
         token = self.call("POST", "session", self.owner)["token"]
         db = sqlite3.connect(self.path)

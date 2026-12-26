@@ -1044,6 +1044,8 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
 .frame-jump { position: absolute; z-index: 3; inset: 0; width: 100%; padding: 0; border: 0; border-radius: inherit; background: transparent; }
 .frame-jump:disabled { pointer-events: none; }
 .presentation .world { transition: transform 620ms cubic-bezier(.27, .73, .26, 1); }
+/* Keep compositor preparation limited to the live stage, excluding thumbnails. */
+body > .presentation > .viewport > .world { will-change: transform; }
 #presentation-overview[aria-pressed="true"] { background: #7a68bb5c; }
 
 @media (min-width: 761px) {
@@ -1263,6 +1265,8 @@ kbd { display: inline-block; min-width: 21px; padding: 2px 5px; border: 1px soli
 .presentation .outside-step,
 .presentation.hide-story-path .route-lines,
 .presentation.is-group .frame:not(.is-current) { opacity: 0; }
+.presentation.clean-stage > .viewport > .world.stage-flight .outside-step,
+.presentation.clean-stage > .viewport > .world.stage-flight:not(.stage-explore) > .frame.outside-flight,
 .presentation.clean-stage > .viewport > .world:not(.stage-flight, .stage-explore) > :is(.frame:not(.is-current), .route-lines, .connection-layer) {
   display: none;
 }
