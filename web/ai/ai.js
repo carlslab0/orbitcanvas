@@ -1,3 +1,4 @@
+import { outlinePanel, setupOutline } from './ai-outline-ui.js';
 import { exampleBrief } from './ai-examples.js';
 import { creativePanel, setupCreative } from './ai-creative-ui.js';
 import { savedSettings } from './ai-creative-settings.js';
@@ -93,7 +94,8 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
         ${visualOptions}
         <div id="ai-image-options" hidden>${imageModelSelect('ai-image-model')}</div>
         <p id="ai-image-scope" hidden></p>
-        <div class="ai-line"><label id="ai-label" for="ai-text"></label><button id="ai-example">Try example</button></div>
+        <div class="ai-line"><label id="ai-label" for="ai-text"></label><div id="ai-starters"><button id="ai-example">Try example</button>
+        <button id="ai-from-outline" class="ai-link" type="button">Paste outline · Offline</button></div></div>
         <textarea id="ai-text" rows="4" dir="auto" maxlength="2000" spellcheck="false"></textarea>
         ${pictureOptions}
         ${animateOptions}
@@ -128,6 +130,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
         <p id="ai-history-hint"></p>
         <button id="ai-return-review" class="ai-link" hidden>Return to previous results</button>
       </section>
+      ${outlinePanel}
       ${revisionPreflight}
       <section id="ai-handoff" hidden>
         <h3>Use your ChatGPT account</h3>
@@ -201,8 +204,10 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   const reviseOptions = setupRevisionOptions(el,{deck,selection,refresh});
   const changes = setupRevisionReview(dialog,el,{deck,renderFrame,canCopy:library && !shared,onChange:refresh});
   let saving = false, connecting = false, returnStage;
-  const canIllustrate = () => imageReady(mode,manual(),providers.connection());
+  const offlineReview = () => stage === 'review' && request?.localOutline;
+  const canIllustrate = () => stage !== 'outline' && !offlineReview() && imageReady(mode,manual(),providers.connection());
   const creative = setupCreative(el,dialog);
+  const outline = setupOutline(el,show,refresh,creative);
   const pictures = setupPictureOptions(el);
   const reviewSlides = setupReview(dialog,el,renderFrame,error,{canIllustrate,illustrate});
   const movement = setupAnimate(dialog,el,{deck,selection,renderFrame,renderScene,selectedStopId,refresh});
@@ -237,7 +242,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     el('visual-options').hidden = el('visual-result').hidden = el('visual-review').hidden = !diagram;
     el('image-options').hidden = !drawing || switchImage;
     el('settings').hidden = revising || drawing || moving;
-    el('creative').hidden = el('formats').hidden = task !== 'draft';
+    el('starters').hidden = el('creative').hidden = el('formats').hidden = task !== 'draft';
     if (task !== 'draft') el('picture-bar').hidden = true;
     const pictureAction = pictures.update(task === 'draft' && canIllustrate());
     el('animate-options').hidden = !moving;
@@ -275,7 +280,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
         (action === 'translate' ? t('Translation is experimental. This small model can change facts and dates. Try a stronger model for translation.') :
           t('Check each suggestion for missing or changed facts.'));
     }
-    el('account-bar').hidden = !cloud || manual() || !['compose','confirm','review'].includes(stage);
+    el('account-bar').hidden = offlineReview() || !cloud || manual() || !['compose','confirm','review'].includes(stage);
     el('account').textContent = connected ? t('Connected') : t('Disconnected');
     el('account').classList.toggle('connected',connected);
     el('switch-account').disabled = el('connect').disabled = busy;
@@ -303,7 +308,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       (t('Generation sends') + ' ') + payload + (' ' + t('with instructions and settings to') + ' ') + destination + '.') +
       (shared && task !== 'ask' ? (' ' + t('Applied changes sync to collaborators.')) : '');
     dialog.classList.toggle('ai-designing', stage === 'review' && task === 'draft');
-    for (const name of ['compose','handoff','review','confirm']) {
+    for (const name of ['compose','outline','handoff','review','confirm']) {
       el(name).hidden = stage !== name;
       el(name).inert = busy;
     }
@@ -316,7 +321,10 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     next.disabled = stage === 'compose' && ((device && !canRun(status)) ||
       (!connect && !configure && (task === 'route' ? !selected().length :
         revising ? action === 'custom' && !el('text').value.trim() : !el('text').value.trim())));
-    if (stage === 'compose' && switchImage && !configure) {
+    if (stage === 'outline') {
+      next.textContent = t('Preview offline');
+      next.disabled = !el('source').value.trim();
+    } else if (stage === 'compose' && switchImage && !configure) {
       next.disabled = false;
       next.textContent = t('Use OpenRouter');
     } else if (stage === 'compose' && moving && !configure && !connect) {
@@ -849,6 +857,12 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     if (controller || saving || stage === 'switch') return;
     error('');
     try {
+      if (stage === 'outline') {
+        request = outline.request();
+        review(el('source').value);
+        el('result-title').focus({preventScroll:true});
+        return;
+      }
       if (stage === 'compose' && mode === 'custom' && !providers.connection()) return providers.confirm();
       if (stage === 'compose' && task === 'image' && !canIllustrate()) {
         el('manual').checked = preferredManual = false;
@@ -911,6 +925,12 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       return;
     }
     if (stage === 'compose') return dialog.close();
+    if (offlineReview()) return outline.open(el('result').value);
+    if (stage === 'outline') {
+      show('compose');
+      el('from-outline').focus();
+      return;
+    }
     if (task === 'revise' && stage === 'review') return changeModel();
     if (task === 'revise' && stage === 'handoff') {
       revision.reset();

@@ -116,3 +116,10 @@
 @media(max-width:420px) {
   #orbit-ai #ai-creative .ai-creative-grid { grid-template-columns:minmax(0,1fr); }
 }
+
+#ai-brief .ai-line:has(#ai-starters), #ai-starters { flex-wrap:wrap; }
+#ai-starters { display:flex; gap:4px 12px; align-items:center; }
+#orbit-ai #ai-starters button { font-size:12px; padding:3px 0; }
+#orbit-ai #ai-outline > label { display:block; margin-top:14px; }
+#orbit-ai #ai-outline textarea { line-height:1.55; }
+#ai-source-count { font-size:12px; color:#545978; }

@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.js';
 import { parseChartTable } from '../canvas/charts.js';
 import { outlineSource } from '../story/chapters.js';
 import { readSlideDraft, languageInstruction } from './ai-drafts.js';
@@ -286,7 +287,7 @@ export function storyboard(reply, request) {
 export function alignSpecs(outline, plan) {
   if (outline === plan.outline) return plan;
   const rows = outlineSource(outline), before = outlineSource(plan.outline);
-  if (rows.length > 12) throw Error('Use up to 12 slides in one AI draft.');
+  if (rows.length > 12) throw Error(t('Use up to 12 slides in one AI draft.'));
   const specs = rows.map(() => ({})), used = new Set(), matched = new Set();
   const detail = row => row.frame.items[0]?.text;
   // Cutting an entire slide can leave a valid outline while the user moves
@@ -327,7 +328,7 @@ export function alignSpecs(outline, plan) {
 // approved sources, never from untrusted frame objects supplied by a model.
 export function designInput(outline, plan) {
   const rows = outlineSource(outline);
-  if (rows.length > 12) throw Error('Use up to 12 slides in one AI draft.');
+  if (rows.length > 12) throw Error(t('Use up to 12 slides in one AI draft.'));
   const {specs} = alignSpecs(outline,plan);
   return rows.map(({title,chapter,frame},i) => {
     const detail = frame.items[0]?.text || '';

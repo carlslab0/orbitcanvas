@@ -1,3 +1,4 @@
+import { outlinePlan } from './ai-outline.js';
 import { cameraTour, setupTour } from './ai-tour.js';
 import { lookControls, slideTools, setupLooks } from './ai-looks.js';
 import { t, bindMarkup } from '../i18n/index.js';
@@ -187,7 +188,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       // The cause may be an overlong key point. Keep editing possible.
       el('prev').disabled = el('forward').disabled = true;
       if (strict) throw reason;
-      error(reason.message);
+      error(t(reason.message));
     }
   }
   function change(field,value) {
@@ -281,7 +282,8 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
   return {
     start(reply,request) {
       index = 0;
-      plan = storyboard(reply, request);
+      plan = request.localOutline ? outlinePlan(reply,request) : storyboard(reply,request);
+      if (request.localOutline) request = {count:plan.specs.length,planImages:false,presentationStyle:request.presentationStyle};
       const mismatch = pictures.start(request,plan);
       const warning = el('count-warning');
       warning.hidden = !mismatch;

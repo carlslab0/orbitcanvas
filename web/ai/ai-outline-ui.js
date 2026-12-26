@@ -1,0 +1,66 @@
+import { t, language } from '../i18n/index.js';
+import { sampleOutline } from './ai-examples.js';
+import { creativeSelect } from './ai-creative-ui.js';
+
+export const outlinePanel = `
+  <section id="ai-outline" hidden>
+    <div class="ai-line">
+      <h3>Design an outline</h3>
+      <button type="button" class="ai-link" id="ai-load-sample">Load sample</button>
+    </div>
+    <p id="ai-outline-help">Use one title per line, up to 12 slides. Indent details and start chapters with # and a space.</p>
+    <label for="ai-source">Slide outline</label>
+    <textarea id="ai-source" rows="10" dir="auto" spellcheck="false" autocomplete="off" aria-describedby="ai-outline-help" maxlength="12000"></textarea>
+    <div class="ai-line"><span id="ai-source-count" role="status"></span></div>
+    <div class="ai-creative-grid">
+      ${creativeSelect('direction','Visual style','offline-direction')}
+      ${creativeSelect('theme','Color theme','offline-theme')}
+    </div>
+    <p>Designed on this device. No AI requests, credits or prompt history.</p>
+  </section>`;
+
+// A separate editor keeps local content out of the brief even after Back.
+// This path only prepares a design request. It cannot grant image consent.
+export function setupOutline(el,show,refresh,creative) {
+  const source = el('source');
+  source.placeholder = sampleOutline(language);
+  function update() {
+    let n = 0, underSlide = false;
+    for (const line of source.value.split('\n')) {
+      if (!line.trim()) continue;
+      if (/^#\s/.test(line)) underSlide = false;
+      else if (!underSlide || /^\S/.test(line)) { n++; underSlide = true; }
+    }
+    el('load-sample').hidden = !!source.value.trim();
+    el('source-count').textContent = t(n === 1 ? '{0} slide' : '{0} slides',n);
+    refresh();
+  }
+  source.oninput = update;
+  el('load-sample').onclick = () => {
+    source.value = sampleOutline(language);
+    update();
+    source.focus();
+  };
+  function open(edited) {
+    if (edited !== undefined) {
+      source.value = edited;
+      el('offline-direction').value = el('look').value;
+      el('offline-theme').value = el('theme').value;
+    }
+    else if (!source.value.trim()) {
+      el('offline-direction').value = el('looks').querySelector(':checked').value;
+      el('offline-theme').value = el('create-theme').value;
+    }
+    show('outline');
+    update();
+    source.focus({preventScroll:true});
+  }
+  el('from-outline').onclick = () => open();
+  return {
+    open,
+    request:() => ({
+      task:'draft', localOutline:true, planImages:false, presentationStyle:el('formats').querySelector(':checked').value,
+      ...creative.take(), direction:el('offline-direction').value, theme:el('offline-theme').value
+    })
+  };
+}

@@ -45,7 +45,7 @@ All aboard!
   The fox rings the bell. The badgers pile in.`,
   de: `# Stadtlichter
 Die letzte Tram
-  Ein Fuchs huscht durch die schließenden Türen.
+  Ein Fuchs huscht hinein. Die Türen gehen zu.
 Am Fenster
   Die Stadt zieht in goldenen Streifen vorbei.
 # Die Nachtschicht
