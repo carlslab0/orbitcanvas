@@ -5,7 +5,7 @@ import { cameraFlight, storySteps, viewForStop } from '../core/story.js';
 import { objectsInStop, timelineForStop, visibilityAt } from '../core/animation.js';
 import { controlMotion, motionReduced, paintEffects, paintView, stageCamera, stageFlight } from '../present/playback.js';
 import { createBlankDeck, parseDeck } from '../core/model.js';
-import { prepareChapters, layoutChapters, assembleChapters } from '../story/chapters.js';
+import { draftRows, prepareChapters, layoutChapters, assembleChapters } from '../story/chapters.js';
 import { activeRoute } from '../story/routes.js';
 
 const count = (n, noun) => t('{0} ' + noun + (n === 1 ? '' : 's'), n);
@@ -377,7 +377,7 @@ export function setupDraftPlayback(dialog,el,renderFrame) {
     button.textContent = t('Play draft');
   }
   function start(design) {
-    const rows = design.slides.map(({frame,stop,chapter})=>({frame,stop,chapter,title:frame.title,nodes:[stop]}));
+    const rows = draftRows(design.slides);
     prepareChapters(rows,design.presentationStyle);
     const layout = layoutChapters(deck,rows,design.arrangement,design);
     Object.assign(deck,assembleChapters(deck,layout));

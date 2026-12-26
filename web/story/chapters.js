@@ -122,6 +122,12 @@ function overview(groups, offset, palette, zoom) {
   return frame;
 }
 
+export function draftRows(slides) {
+  return slides.map(({frame,stop,chapter,chapterMoves})=>({
+    title:stop.title || frame.title,chapter,stop,frame,nodes:[stop],chapterMoves
+  }));
+}
+
 // The AI draft player and the chapter dialog start with the same grouping.
 export function prepareChapters(rows,style) {
   if (!rows.some(r => r.chapter != null && r.chapter !== '')) {
@@ -149,7 +155,13 @@ export function layoutChapters(deck, rows, mode, design) {
   const groups = [];
   for (const row of rows) {
     if (row.chapter != null) groups.push({ title: row.chapter.trim() || t('Untitled'), rows: [] });
-    groups.at(-1).rows.push(row);
+    if (row.chapterMoves) {
+      // Only a new draft supplies both alternatives. Leave visits in
+      // existing stories unchanged, including manually edited camera paths.
+      const transition = row.chapter != null ? row.chapterMoves.start : row.chapterMoves.inside;
+      const stop = {...row.stop,transition};
+      groups.at(-1).rows.push({...row,stop,nodes:[stop]});
+    } else groups.at(-1).rows.push(row);
   }
   const moving = new Set(rows.filter(row => !row.pinned).map(row => row.frame.id));
   const obstacles = deck.frames.filter(frame => !moving.has(frame.id));
@@ -301,7 +313,7 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
   const list = el('list'), error = el('error'), apply = el('apply');
   let rows, plan, prefix = deck.story, lastText;
   if (existing) ({ rows, prefix } = currentSource(deck, selected));
-  if (slides) rows = slides.map(({ frame, stop, chapter }) => ({ title: stop.title || frame.title, chapter, stop, frame, nodes: [stop] }));
+  if (slides) rows = draftRows(slides);
   if (design) {
     const choice = [...dialog.querySelectorAll('input[name=arrangement]')].find(input => input.value === design.arrangement);
     if (choice) choice.checked = true;

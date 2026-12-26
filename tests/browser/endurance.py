@@ -43,6 +43,8 @@ def exercise(browser, editor, duration, interval):
         page = ctx.new_page()
         page.set_default_timeout(12000)
         page.goto(editor.as_uri())
+        # Wait for the library to finish opening the first deck.
+        expect(page.locator("#deck-name")).to_be_enabled()
         title = page.input_value("#deck-name")
         original = page.input_value("#frame-title")
         last_sha = None

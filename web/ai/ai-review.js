@@ -1,3 +1,4 @@
+import { prepareChapters } from '../story/chapters.js';
 import { outlinePlan } from './ai-outline.js';
 import { cameraTour, setupTour } from './ai-tour.js';
 import { lookControls, setupLooks } from './ai-looks.js';
@@ -107,6 +108,9 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       index = Math.min(index,rows.length-1);
       const presentationStyle = el('delivery').value;
       const defaults = styleDesign(presentationStyle,plan);
+      // The chapter dialog can infer breaks in a pasted outline. Plan
+      // these before the preview so motion and suggested close-ups agree.
+      prepareChapters(rows,presentationStyle);
       rows.forEach((row,i)=>{
         const spec = plan.specs[i];
         if (spec.image) row.image = spec.image;

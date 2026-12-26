@@ -56,6 +56,8 @@ With OpenRouter, check **Slide images** before drafting. Pictures cost extra.
 
 ### Review slides
 
+Orbit recognizes phrases such as “text only”, “no images” and “keine Bilder” in the brief and turns off automatic image requests. For a guaranteed choice regardless of wording, select **Built-in artwork only** before drafting.
+
 Click an outline title or a thumbnail under the slide counter. Edit the outline, **Slide layout**, artwork, points and speaker notes locally. Check facts before applying.
 
 - Choose **Statement** for a short message in large type without artwork. Use the title for the main point.
@@ -85,6 +87,8 @@ Change **Presentation style** in review without regenerating. Under **Story path
 | **Auto** | Starts with a suggested arrangement. Choose Map, Radial, Row or Timeline. |
 | **Zoom map** | Choose Map or Radial. By default the camera moves smoothly within topics and pulls back between chapters. |
 | **Classic slides** | Starts on the first slide. Frames sit in one row with cuts by default and no added overview. |
+
+In **Zoom map**, moving a chapter break moves the automatic camera pullback. A camera move you set under **Speaker notes & camera** stays on that slide.
 
 With **Auto** or **Zoom map** and motion enabled, choose **Add close-ups** and check details to visit after their slides. **Pull back after each chapter** adds a wide view for chapters with at least two slides. Recheck fixed camera regions after moving frames.
 

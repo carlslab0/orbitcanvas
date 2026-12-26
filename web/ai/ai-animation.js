@@ -390,7 +390,17 @@ export function animateDraft(visit,slide,{frame,builds,content},options) {
   limitDraftCue(settings,groups.length,slide);
   if (motionProfile(options.direction) && autoEntrance(slide)) directArtwork(groups,slide,settings);
   const stop = animateVisit(visit,{rect:frame},groups,settings);
-  return {stop,motionSettings:{...settings,groupCount:groups.length}};
+  const draft = {stop,motionSettings:{...settings,groupCount:groups.length}};
+  // A chapter split or merge changes the camera leg, never its object
+  // builds. Derive the alternate move here while author timing is available.
+  if (index && !slide.cameraOverride && settings.camera !== 'cut' &&
+      (presentationStyle === 'zoom' || !slide.transition)) {
+    const alternate = draftMotion({...slide,chapter:!slide.chapter},index,motion,presentationStyle,reducedMotion,options);
+    draft.chapterMoves = slide.chapter
+      ? {start:stop.transition,inside:cameraMove(alternate)}
+      : {start:cameraMove(alternate),inside:stop.transition};
+  }
+  return draft;
 }
 
 // Opposing panels meet on their dominant axis. Use the actual geometry,
@@ -473,17 +483,20 @@ function retainCues(effects,ids,timeline) {
   });
 }
 
+function cameraMove({camera,duration,bend,pullback,easing}) {
+  if (camera === 'cut') return {travel:'cut',bend:0,duration:100};
+  return {
+    bend,duration,...(easing !== 'classic' && {easing}),
+    ...(camera === 'smooth' ? {travel:'custom',pullback} : camera === 'wide' ? {travel:'wide'} : {})
+  };
+}
+
 // Only the app resolves object IDs and generates offsets. An unchecked group
 // keeps its visibility and effects, including any previous entrance or exit.
 export function animateVisit(stop,view,groups,settings,timeline) {
-  const {animation,camera,duration,bend,pullback,easing,order,sequence,revealMs,staggerMs} = settings;
+  const {animation,camera,order,sequence,revealMs,staggerMs} = settings;
   const next = structuredClone(stop);
-  if (camera !== 'keep') {
-    next.transition = camera === 'cut' ? {travel:'cut',bend:0,duration:100} : {
-      bend,duration,...(easing !== 'classic' && {easing}),
-      ...(camera === 'smooth' ? {travel:'custom',pullback} : camera === 'wide' ? {travel:'wide'} : {})
-    };
-  }
+  if (camera !== 'keep') next.transition = cameraMove(settings);
   if (animation === 'keep') return next;
   const ids = new Set(groups.flatMap(group=>group.parts.map(item=>item.id)));
   next.visibility = next.visibility.filter(v=>!ids.has(v.itemId));

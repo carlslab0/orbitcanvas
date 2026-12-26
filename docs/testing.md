@@ -65,6 +65,7 @@ Follow [Browser setup](#browser-setup) and leave `python3 serve.py` running on p
 |---|---|---|
 | Offline story angles | `python3 tests/browser/ai_angles.py` | Changing the angle changes the steps. The manual prompt follows the preview in either language. |
 | Local sample and outline | `python3 tests/browser/ai_outline.py` | Preview works offline in English and German. The outline stays separate from the prompt. |
+| Camera moves and chapter breaks | `python3 tests/browser/ai_chapter_motion.py` | Preview inferred chapter starts, merge and split chapters, keep a manual cut, save and undo. |
 | Personal photos | `python3 tests/browser/ai_draft_photo.py` | Cancel a local import, reject a disguised file and compare crops. Apply the photo and undo without a provider request. |
 | Design comparisons | `python3 tests/browser/ai_alternatives.py` | Style and theme previews match the deck. A slide arrangement changes only the chosen page. |
 | Existing story | `python3 tests/browser/ai_motion_styles.py` | Local camera and entrance choices preserve unchecked stops and support Undo. |

@@ -205,11 +205,14 @@ export function directSlides(rows,specs,plan,text) {
   const repeatedEntrance = specs.length >= 3 && ['fade','rise'].includes(specs[0].animation) &&
     specs.every(spec=>spec.animation === specs[0].animation && !spec.motionPlan) &&
     !motionCues.some(pattern=>pattern.test(text));
+  const stockTravel = repeated && specs.every(spec=>spec.transition === 'smooth' && !spec.motionPlan) &&
+    !motionCues.some(pattern=>pattern.test(text)) && !/\b(?:camera|kamerafahrt|kamera|smooth|sanft)\b/i.test(text);
   const recent = [];
   let pause = !specs.some(spec=>spec.layout === 'statement') && !uniform.layout && !uniform.art && rows.length >= 5;
   rows.forEach(({title,chapter,frame},i)=>{
     const spec = specs[i], count = spec.points?.length || 0;
     if (repeatedEntrance) spec.animation = 'auto';
+    if (stockTravel) delete spec.transition;
     const detail = frame.items[0]?.text || '';
     const topic = title + ' ' + detail;
     // Leave room for one quiet chapter opening in a sparse draft. Never

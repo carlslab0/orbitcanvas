@@ -403,7 +403,9 @@ export function designInput(outline, plan) {
       ...(meta.motionPlan && {motionPlan:meta.motionPlan}),
       ...(plan.fixedSpread && {fixedSpread:true}),
       ...(validVariation(meta.variation) && {variation:meta.variation}),
-      points:meta.points || [], transition:meta.transition || (chapter && i > 0 ? 'wide' : 'smooth'),
+      points:meta.points || [],
+      // Leave implicit camera moves open until the chapter breaks are known.
+      transition:meta.transition ?? (plan.direction ? undefined : chapter && i > 0 ? 'wide' : 'smooth'),
       ...(table && chartLayouts.includes(layout) ? {
         data:layout === 'metric' ? [table.rows[metric]] : table.rows,
         labelHeader:table.labelHeader, valueHeader:table.valueHeader,
