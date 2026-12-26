@@ -6,7 +6,7 @@ const number = i => String(i + 1).padStart(2, '0');
 const shortName = value => Array.from(value).slice(0, 60).join('');
 
 // Parse locally. Top-level bullets and numbered lists are also valid slide titles.
-function outlineSource(text) {
+export function outlineSource(text) {
   const slides = [];
   let chapter = '', current;
   for (const line of text.split(/\r?\n/)) {
@@ -200,7 +200,7 @@ function sketch(target, { groups, hubs, frames, edges }) {
   target.innerHTML = segments.join('') + tiles.join('');
 }
 
-export function openChapters({ deck, fresh, slides, existing, selected, commit, skipped, icon }) {
+export function openChapters({ deck, fresh, slides, existing, selected, commit, skipped, icon, initialOutline }) {
   const dialog = document.createElement('dialog');
   dialog.id = 'chapters';
   dialog.className = 'utility-dialog';
@@ -367,6 +367,10 @@ export function openChapters({ deck, fresh, slides, existing, selected, commit, 
   dialog.addEventListener('keydown', event => event.stopPropagation());
   document.body.append(dialog);
   dialog.showModal();
-  if (outline) el('text').focus();
+  if (initialOutline) {
+    el('text').value = initialOutline;
+    el('text').oninput();
+    apply.click();
+  } else if (outline) el('text').focus();
   else review();
 }

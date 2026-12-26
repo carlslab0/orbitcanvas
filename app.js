@@ -1,3 +1,4 @@
+import { openAIStudio } from './ai.js';
 import { clearConversion, rememberConversion } from './conversion.js';
 import { openVersions } from './versions.js';
 import { editVisit, visitTiming } from './visits.js';
@@ -732,12 +733,14 @@ function stepHistory(action) {
   if (picking() || tool === 'region') setTool('select');
   deck = snapshot;
   pathPicked = [];
+  const lostSelection = selectedFrameId && !selectedFrame();
   if (!selectedFrame()) selectedFrameId = deck.frames[0]?.id;
   if (!selectedItem() && !selectedHeading()) selectedItemId = undefined;
   if (!selectedStory()) selectedStoryId = undefined;
   if (!selectedConnection()) selectedConnectionId = undefined;
   persist();
   render();
+  if (lostSelection) fitCanvas();
 }
 
 function setSelection(frameId, itemId) {
@@ -3180,6 +3183,10 @@ function changeRoute(action, value) {
       return 'That copy exceeds the 25 MB file limit. Start with no visits instead.';
     }
   } catch (error) { return error.message; }
+  applyRoutePatch(patch, action);
+}
+
+function applyRoutePatch(patch, action) {
   drawing.cancel();
   if (tool !== 'select') setTool('select');
   mutate(() => {
@@ -3548,7 +3555,7 @@ function eraseInk(ids) {
   });
 }
 
-function planChapters({ fresh = false, existing = false, pages, title } = {}) {
+function planChapters({ fresh = false, existing = false, pages, title, initialOutline } = {}) {
   openMenu(false);
   drawing.cancel();
   const project = deck;
@@ -3557,7 +3564,7 @@ function planChapters({ fresh = false, existing = false, pages, title } = {}) {
   const frames = pages && pageFrames(pages, []);
   const stops = pages && pageStops(pages, frames);
   try {
-    openChapters({ deck: target, fresh, existing, selected: frameSet, icon,
+    openChapters({ deck: target, fresh, existing, selected: frameSet, icon, initialOutline,
       slides: frames?.map((frame, i) => ({ frame, stop: stops[i] })),
       skipped: pages?.reduce((total, page) => total + page.skipped, 0),
       async commit(next, { hubs, frames }) {
@@ -3583,6 +3590,40 @@ function planChapters({ fresh = false, existing = false, pages, title } = {}) {
     });
   } catch (reason) { notify(reason.message); }
 }
+byId('open-ai').onclick = byId('menu-ai').onclick = () => {
+  openMenu(false);
+  if (viewerOnly || drag || document.querySelector('dialog[open]')) return;
+  drawing.cancel();
+  const project = deck, frame = selectedFrame(), item = selectedItem(), heading = selectedHeading();
+  const plain = item?.type === 'text' && !item.locked && !item.groupId && !item.runs?.length && selectedIds.size <= 1;
+  const target = plain ? item : heading ? frame : null;
+  const key = plain ? 'text' : heading?.field;
+  const original = target?.[key];
+  const replaceable = !!original?.trim() && original.length <= 2000;
+  const checkProject = () => {
+    if (deck !== project || viewerOnly || drag || presentation.open) throw Error('This project changed. Open Orbit AI again.');
+  };
+  openAIStudio({
+    icon, deck, shared: remotePage, library: !!library, initialText: replaceable ? original : '',
+    canInsert: !editorViews.previewing,
+    slides(outline, fresh) {
+      checkProject();
+      planChapters({ initialOutline: outline, fresh: !remotePage && !!library && fresh });
+    },
+    rewrite(value) {
+      checkProject();
+      if (!replaceable) return addItem('text', { text:value, w:430, h:190, fontSize:20 });
+      if (!deck.frames.includes(frame) || (plain && (!frame.items.includes(item) || item.locked)) ||
+          target[key] !== original) throw Error('The selected text changed. Open Orbit AI again.');
+      mutate(() => { target[key] = value; });
+      notify('Text replaced. Check the fit or undo the change.');
+    },
+    route(patch) {
+      checkProject();
+      applyRoutePatch(patch, 'empty');
+    },
+  });
+};
 byId('paste-outline').onclick = event => planChapters({ fresh: event.detail?.fresh });
 byId('organize-chapters').onclick = () => planChapters({ existing: true });
 

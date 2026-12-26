@@ -42,10 +42,12 @@
   <link rel="stylesheet" href="./sanitized.css">
   <link rel="stylesheet" href="./richtext.css">
   <link rel="stylesheet" href="./charts.css">
+  <link rel="stylesheet" href="./ai.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
   <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M10 3c1.4 7.3 2.7 8.6 9 10-6.3 1.4-7.6 2.7-9 9-1.4-6.3-2.7-7.6-9-9 6.3-1.4 7.6-2.7 9-10Z"/><path d="M19 1v7m-3.5-3.5h7"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="3" width="4" height="18" rx="1"/><rect x="17" y="8" width="4" height="13" rx="1"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 19V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 10h18"/></symbol>
     <symbol id="i-template" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="14" y="3" width="7" height="6" rx="1"/><rect x="3" y="16" width="8" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/></symbol>
@@ -108,6 +110,7 @@
         <div class="project-sections"><div>
           <section aria-label="Create &amp; import"><h2>Create &amp; import</h2>
             <button id="new-deck"><svg class="icon"><use href="#i-plus"/></svg>New presentation</button>
+            <button id="menu-ai" aria-haspopup="dialog"><svg class="icon"><use href="#i-spark"/></svg>Orbit AI</button>
             <button id="new-template"><svg class="icon"><use href="#i-template"/></svg>Start from a template</button>
             <button id="open-sample"><svg class="icon"><use href="#i-orbit"/></svg>Open sample deck</button>
             <button id="import-deck"><svg class="icon"><use href="#i-upload"/></svg>Import .orbit.json</button>
@@ -146,6 +149,7 @@
     </div>
     <div class="header-actions">
       <span class="save-status" id="save-status" role="status"><svg class="icon"><use href="#i-check"/></svg><span>Opening…</span></span>
+      <button id="open-ai" aria-label="Orbit AI" title="Orbit AI · Create slides, rewrite or shorten a talk" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>AI</button>
       <button id="templates" class="templates-button" aria-label="Templates" title="Browse templates"><svg class="icon"><use href="#i-template"/></svg><span>Templates</span></button>
       <a id="open-help" class="help-link" href="./help.html" rel="noopener" aria-label="Help" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
       <button id="share-now" hidden title="Share and manage access" aria-label="Share"><svg class="icon" aria-hidden="true"><use href="#i-topic"/></svg><span>Share</span></button>
@@ -289,7 +293,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.35.0-browser-studio.10</span>
+    <span class="build-version">v0.35.0-browser-studio.14</span>
     <span id="mobile-save" role="status"></span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>

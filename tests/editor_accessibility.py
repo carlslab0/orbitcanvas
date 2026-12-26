@@ -10,7 +10,7 @@ from playwright.sync_api import expect, sync_playwright
 
 COMMON = {
     'Resume': ['present', 'exit-presentation', 'file-toggle'],
-    'Editor': [], 'Project menu': ['file-toggle'], 'Templates': ['templates'],
+    'Orbit AI': ['open-ai'], 'Editor': [], 'Project menu': ['file-toggle'], 'Templates': ['templates'],
     'Library': ['file-toggle', 'open-library'], 'Find': ['find-tools'],
     'Export': ['open-export'], 'Text': ['add-text'], 'Draw': ['draw-tool'],
     'Shapes': ['shapes-tool'], 'Layers': ['layers-tab'], 'Present': ['present'],
