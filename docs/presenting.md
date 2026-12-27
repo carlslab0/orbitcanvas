@@ -27,12 +27,14 @@ A **frame** holds artwork. A **stop** visits a frame, object, region or overview
 ## During the talk
 
 - Choose **Present**. Use the arrow keys to advance and the map button to jump to any frame from the overview. Press **Esc** to return to the editor. Orbit respects the browser’s reduced-motion preference.
+- Open **Presenter → Open audience window**. Move that window to a second display on the same computer. Allow pop-ups if necessary. Keep your notes and next cue on the presenter display.
+- Before leaving the talk, choose **Presenter → Review recap**. Uncheck any stop titles you want to omit, then download the list as plain text. The list clears when you exit Present.
 - Press **G** or tap the counter to preview destinations by title, section or number. Jump to a specific reveal and choose **Return** during the talk to resume at the previous reveal. Type a number and press **Enter** to skip directly there.
 - After leaving Present, choose **File → Resume** or press **Shift + P** to return to the last stop and reveal with audio paused. A local deck can remember each route’s position across reloads in the same tab. **Present** starts fresh.
 - The map button shows all frames at any time. The path button shows or hides the dotted story path. Labeled frame connections are visible in the overview and in zoom-out steps that include both endpoints.
 - In Present or offline HTML, use **P** to draw temporary ink, **L** for a laser pointer, **S** for a spotlight and **B** to blank the screen. **Esc** clears a tool. Open an unlisted frame from a wide view, then return to the same reveal with Next.
 - In **Present**, zoom with the magnifier, wheel or pinch. Select **+ Save view** to remember a camera position. Exit Present to insert the new regions after their original stops. Undo once to remove the set.
-- During a talk, wheel or pinch to zoom. You can also press **E** or use the magnifier, tap to enlarge a detail and drag to pan. **Back to story** or **Esc** restores the same view and animation step. This works in the live audience window and exported HTML too.
+- During a talk, wheel or pinch to zoom. You can also press **E** or use the magnifier, tap to enlarge a detail and drag to pan. **Back to story** or **Esc** restores the same view and animation step. This works in the audience window and exported HTML too.
 - On phones, pinch to zoom and swipe to present. The player and downloaded HTML support timed steps, looping and full screen where available. Autoplay pauses on manual navigation or embedded playback.
 - Choose **Help** in the top bar for a plain-language guide to the editor, story, animations, presentation controls, and file handling.
 

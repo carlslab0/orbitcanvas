@@ -1,5 +1,5 @@
 import { bindMarkup, t, language } from '../i18n/index.js';
-import { listVersions, reclaimAutomatic, versionData, removeVersion, versionStore } from './revisions.js';
+import { listVersions, reclaimAutomatic, versionData, removeProjectVersions, removeVersion, versionStore } from './revisions.js';
 import { createBlankDeck, parseDeck } from '../core/model.js';
 
 function request(operation) {
@@ -133,27 +133,38 @@ function libraryDialog() {
   return dialog;
 }
 
-export async function setupLibrary({ initialDeck, replaceLocal, notify, onError, download, showHosted }) {
+export async function setupLibrary({ initialDeck, replaceLocal, notify, onError, onDelete, download }) {
   const db = await database();
   // A refresh can interrupt the final asynchronous transaction. Only journal
   // in-flight work, in this tab, and never overwrite a newer revision.
   const journal = 'orbit.library.pending';
-  let interrupted;
+  let interrupted, hasJournal = false;
   try {
-    const record = JSON.parse(sessionStorage.getItem(journal));
-    if (record) interrupted = { ...record, deck: parseDeck(record.json) };
+    const stored = sessionStorage.getItem(journal);
+    hasJournal = stored !== null;
+    const record = JSON.parse(stored);
+    if (Number.isSafeInteger(record?.id) && Number.isSafeInteger(record.revision)) {
+      interrupted = { ...record, deck: parseDeck(record.json) };
+    }
   } catch { /* The library also works with session storage disabled. */ }
+  function clearJournal() {
+    if (!hasJournal) return;
+    try {
+      sessionStorage.removeItem(journal);
+      hasJournal = false;
+    } catch { /* Unavailable storage */ }
+  }
+  let unsaved, saveFailure, recoveryTarget;
   let recovered = false, firstProject = false, libraryId;
-  // Keep the pairing outside the deck. A new database can reuse old row IDs.
+  // Scope bookmarks and interrupted edits to the database, outside deck JSON.
+  // A new library can reuse the same numeric row IDs and revision numbers.
   const projectKey = id => libraryId + '/' + id;
   // Read and seed under the same lock so opening two tabs imports the old deck only once.
   let active = await transaction(db, async ({ settings, projects, read, write, activate }) => {
-    if (showHosted) {
-      libraryId = await request(settings.get('libraryId'));
-      if (!libraryId) {
-        libraryId = [...crypto.getRandomValues(new Uint32Array(4))].join('-');
-        await request(settings.put(libraryId, 'libraryId'));
-      }
+    libraryId = await request(settings.get('libraryId'));
+    if (!libraryId) {
+      libraryId = [...crypto.getRandomValues(new Uint32Array(4))].join('-');
+      await request(settings.put(libraryId, 'libraryId'));
     }
     const id = await request(settings.get('active'));
     if (id === undefined) {
@@ -161,25 +172,36 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       return activate(await write(initialDeck));
     }
     const current = await read(id);
-    if (!interrupted || current.json === interrupted.json) return current;
+    if (!interrupted || (interrupted.libraryId && interrupted.libraryId !== libraryId)) return current;
     const row = await request(projects.get(interrupted.id));
     if (!row || row.trashed) return current;
+    const source = row.id === id ? current : await read(row.id);
+    if (source.json === interrupted.json) return current;
     // IndexedDB may commit a write just as a reload interrupts its completion
     // callback. Only continue across that revision when this exact tab's
     // pending transaction wrote it. Never replay over a different tab's save.
     const ownCommit = interrupted.writeId && row.writeId === interrupted.writeId &&
       row.revision === interrupted.revision + 1;
-    if (row.id === id && (row.revision === interrupted.revision || ownCommit)) {
+    // Older, unscoped journals may be rescued as a separate copy only.
+    if (row.id === id && !interrupted.copyOnly && interrupted.libraryId === libraryId &&
+        (row.revision === interrupted.revision || ownCommit)) {
+      recoveryTarget = current;
       return write(interrupted.deck, row);
     }
-    if ((await read(row.id)).json !== interrupted.json) {
-      await write({ ...interrupted.deck, title: interrupted.deck.title + ' (recovered)' }, { folder: row.folder });
-      recovered = true;
-    }
+    recoveryTarget = { ...source, copyOnly: true };
+    await write({ ...interrupted.deck, title: interrupted.deck.title + ' (recovered)' }, { folder: row.folder });
+    recovered = true;
     return current;
+  }).catch(error => {
+    // A full disk can reject the replay (including at transaction commit).
+    // Keep the draft in the editor for the normal autosave retry, download
+    // and Save as copy. Never retry a conflicting draft against a newer row.
+    if (error.name !== 'QuotaExceededError' || !recoveryTarget) throw error;
+    unsaved = JSON.stringify(interrupted.deck);
+    return recoveryTarget;
   });
-  if (interrupted) {
-    try { sessionStorage.removeItem(journal); } catch { /* Unavailable storage */ }
+  if (!unsaved) {
+    clearJournal();
     if (recovered) notify(t('An interrupted edit was restored as a separate deck in the library.'));
   }
   let inFlight, writing;
@@ -188,10 +210,12 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     const { target, json } = inFlight;
     try {
       const writeId = writing?.target === target ? writing.writeId : undefined;
-      sessionStorage.setItem(journal, JSON.stringify({ id: target.id, revision: target.revision, json, writeId }));
+      sessionStorage.setItem(journal, JSON.stringify({ libraryId, id: target.id, revision: target.revision,
+        json, writeId, copyOnly: target.copyOnly }));
+      hasJournal = true;
     } catch { /* Browser storage is limited. The last committed version remains available. */ }
   });
-  const current = () => JSON.parse(active.json);
+  const current = () => JSON.parse(unsaved ?? active.json);
   const dialog = libraryDialog();
   const list = dialog.querySelector('#library-list');
   const message = dialog.querySelector('.library-message');
@@ -215,12 +239,15 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
   const views = dialog.querySelectorAll('[data-view]');
   let view = 'decks';
   let rows = [], folders = [];
-  let unsaved, saveFailure;
   const archive = versionStore(work => transaction(db, work), notify);
   let pending = Promise.resolve();
-  function queue(task) {
+  function queue(task, { panelOnly = false } = {}) {
     pending = pending.then(task).catch(error => {
       message.textContent = describe(error);
+      if (panelOnly) {
+        if (!dialog.open) notify(message.textContent);
+        return false;
+      }
       if (unsaved) saveFailure = message.textContent;
       onError(message.textContent, error.name);
       return false;
@@ -243,7 +270,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       writing = ticket;
       const commit = reclaim => transaction(db, async tx => {
         const row = await request(tx.projects.get(target.id));
-        if (!row || row.trashed || row.revision !== target.revision) {
+        if (target.copyOnly || !row || row.trashed || row.revision !== target.revision) {
           throw new DOMException(t('Another tab changed this deck. Keep your edits as a separate copy.'), 'TabConflictError');
         }
         if (reclaim) await reclaimAutomatic(tx, target.id);
@@ -266,7 +293,10 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       if (!reclaimed) await archive.beforeEdit(previous);
       return true;
     }).then(ok => {
-      if (ok && inFlight === ticket) inFlight = undefined;
+      if (ok && inFlight === ticket) {
+        inFlight = undefined;
+        clearJournal();
+      }
       return ok;
     });
   }
@@ -278,6 +308,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     }
     active = entry;
     inFlight = undefined;
+    clearJournal();
     unsaved = undefined;
     replaceLocal(current());
     dialog.close();
@@ -422,6 +453,67 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     }
   }
 
+  function deleteProject(row) {
+    return queue(async () => {
+      if (row.id === active.id && unsaved) throw new Error(t('Save your changes as a copy first.'));
+      const replacement = await transaction(db, async tx => {
+        // Another tab may have restored, edited and trashed this same project
+        // since the prompt appeared. Recheck under the write lock.
+        const latest = await request(tx.projects.get(row.id));
+        const startup = await request(tx.settings.get('active'));
+        if (!latest?.trashed || latest.revision !== row.revision || startup === row.id) {
+          throw new Error(t('This deck changed. Reopen the library and try again.'));
+        }
+        await removeProjectVersions(tx, row.id);
+        await request(tx.decks.delete(row.id));
+        await request(tx.projects.delete(row.id));
+        if (row.id === active.id) return tx.read(startup);
+      });
+      onDelete?.(projectKey(row.id));
+      if (replacement) switchTo(replacement);
+      notify(t('Deck and versions deleted from this library.'));
+      await refresh();
+      showSpace();
+      if (dialog.open && view === 'trash') dialog.querySelector('#library-trash').focus();
+      return true;
+    }, { panelOnly: true });
+  }
+
+  function confirmDeletion(card, row, trigger) {
+    list.querySelector('[data-action=cancel]')?.click();
+    const controls = card.querySelector('.library-actions');
+    const prompt = document.createElement('div');
+    prompt.className = 'library-delete-confirm';
+    const warning = document.createElement('strong');
+    warning.id = 'library-delete-warning-' + row.id;
+    warning.textContent = t('Delete this deck and all its versions from this library? This cannot be undone.');
+    const cancel = document.createElement('button');
+    cancel.dataset.action = 'cancel';
+    cancel.textContent = t('Cancel');
+    const confirm = document.createElement('button');
+    confirm.dataset.action = 'confirm';
+    confirm.textContent = t('Delete permanently');
+    for (const button of [cancel, confirm]) {
+      button.setAttribute('aria-describedby', card.getAttribute('aria-labelledby') + ' ' + warning.id);
+    }
+    cancel.onclick = () => {
+      prompt.remove();
+      controls.hidden = false;
+      trigger.focus();
+    };
+    confirm.onclick = async () => {
+      cancel.disabled = confirm.disabled = true;
+      if (!await deleteProject(row) && prompt.isConnected) {
+        cancel.disabled = confirm.disabled = false;
+        cancel.click();
+      }
+    };
+    prompt.append(warning, cancel, confirm);
+    controls.hidden = true;
+    card.append(prompt);
+    cancel.focus();
+  }
+
   function projectCard(row) {
     const card = document.createElement('article');
     card.className = 'library-card';
@@ -461,10 +553,9 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       details.append(tag);
     }
     details.append(meta);
-    showHosted?.(details, projectKey(row.id), row.revision);
     const controls = document.createElement('div');
     controls.className = 'library-actions';
-    for (const label of row.trashed ? ['Restore'] : ['Open', 'Move', 'Rename', 'Duplicate', 'Trash']) {
+    for (const label of row.trashed ? ['Restore', 'Delete'] : ['Open', 'Move', 'Rename', 'Duplicate', 'Trash']) {
       const button = document.createElement('button');
       button.dataset.action = label.toLowerCase();
       if (label === 'Trash' || label === 'Duplicate') {
@@ -473,10 +564,11 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
         button.title = label === 'Trash' ? t('Move to Trash') : t('Duplicate deck');
         button.setAttribute('aria-label', t(label));
       } else {
-        button.textContent = t(label);
+        button.textContent = label === 'Delete' ? t('Delete permanently') : t(label);
       }
       button.onclick = () => {
         if (label === 'Rename' || label === 'Move') editCard(card, row, button, label === 'Move');
+        else if (label === 'Delete') confirmDeletion(card, row, button);
         else act(row, label);
       };
       controls.append(button);
@@ -562,7 +654,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       search.focus();
       search.select();
     } else if (event.key === 'Escape') {
-      const cancel = list.querySelector('form [data-action=cancel]');
+      const cancel = list.querySelector('[data-action=cancel]');
       if (cancel) {
         event.preventDefault();
         cancel.click();
@@ -643,11 +735,5 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       switchTo(entry);
     }),
   };
-  function shareSource() {
-    return versionAction(target => {
-      requireSaved();
-      return { project: projectKey(target.id), sourceRevision: target.revision };
-    });
-  }
-  return { open, save, current, newProject, versions, firstProject, shareSource, projectId: () => projectKey(active.id) };
+  return { open, save, current, newProject, versions, firstProject, projectId: () => projectKey(active.id) };
 }

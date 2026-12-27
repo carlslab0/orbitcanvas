@@ -16,7 +16,7 @@ def exercise(browser, url):
         mock = mock_openrouter(context, url)
         page = context.new_page()
         errors = []
-        page.on('pageerror', errors.append)
+        page.on('pageerror', lambda error: errors.append(error))
         page.clock.install()
         page.goto(url)
         load(page, fixture())

@@ -1,8 +1,8 @@
 import { t } from '../i18n/index.js';
 import { storySteps } from '../core/story.js';
 
-// Commands reuse the current editor actions so host, portable and shared
-// projects expose only the tools already available in their own menus.
+// Commands reuse the current editor actions so the static and standalone editors
+// expose only the tools already available in their own menus.
 const commands = [
   ['menu-ai','Orbit AI','spark','generate draft slides presentation rewrite shorten talk Ask Orbit OpenAI ChatGPT OpenRouter custom provider Ollama LM Studio private on device Qwen Gemini'],
   ['menu-design','Design offline','palette','paste outline slides style Gliederung einfügen Entwurf'],

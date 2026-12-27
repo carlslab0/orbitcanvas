@@ -41,7 +41,7 @@
 .library-search-field { position: relative; }
 .library-search-field .icon { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); color: var(--muted); }
 #library-dialog #library-search { padding-left: 37px; }
-.library-bar, .library-actions, .library-card form {
+.library-bar, .library-actions, .library-card form, .library-delete-confirm {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
 }
 .library-bar { margin: 12px var(--lib-gutter) 9px; }
@@ -75,10 +75,15 @@
 #library-dialog .library-star:hover:not(:disabled) { color: #a16102; background: #fff5d5; }
 #library-dialog .library-star[aria-pressed=true] .icon { color: #a66400; fill: #ffcd53; }
 #library-dialog .library-actions button:is([data-action=trash],[data-action=duplicate]) { padding-inline: 9px; }
-#library-dialog .library-actions button[data-action=trash]:hover { color: #a33254; background: #fff0f4; }
-.library-card form { grid-column: 2 / -1; }
+#library-dialog .library-actions button[data-action=delete] { color: #a33254; }
+#library-dialog .library-actions button:is([data-action=trash], [data-action=delete]):hover { color: #a33254; background: #fff0f4; }
+.library-card form, .library-delete-confirm { grid-column: 2 / -1; }
+.library-delete-confirm { justify-content: flex-end; }
+.library-delete-confirm strong { flex: 1 1 290px; font-size: 13px; line-height: 1.4; }
+#library-dialog .library-delete-confirm [data-action=confirm] { background: #a33254; color: white; border-color: transparent; }
+#library-dialog .library-delete-confirm [data-action=confirm]:hover { background: #802041; }
 .library-card form :is(input, select) { flex: 1 0 130px; }
-.library-card:has(form) .library-details { grid-column: 2 / -1; }
+.library-card:has(form, .library-delete-confirm) .library-details { grid-column: 2 / -1; }
 .library-note, .library-message, .library-recovery { margin: 0 var(--lib-gutter) 9px; }
 .library-note, .library-message { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .library-message:empty { display: none; }
@@ -121,13 +126,13 @@
   #library-dialog button:not(.icon-button) { padding-inline: 8px; min-height: 40px; }
   .library-card { grid-template-columns: minmax(0, 1fr) 36px; padding: 11px; gap: 8px; }
   .library-card .library-star { grid-area: 1 / 2; align-self: start; }
-  .library-card .library-details, .library-card:has(form) .library-details { grid-area: 1 / 1; }
-  .library-actions, .library-card form { grid-column: 1 / -1; }
+  .library-card .library-details, .library-card:has(form, .library-delete-confirm) .library-details { grid-area: 1 / 1; }
+  .library-actions, .library-card form, .library-delete-confirm { grid-column: 1 / -1; }
   .library-actions:has([data-action=open]) {
     display: grid; grid-template-columns: 1fr 1fr 1.35fr 38px 38px; gap: 5px;
   }
   #library-dialog .library-actions button:not(.icon-button) { padding-inline: 0; }
-  #library-dialog .library-actions button[data-action=restore] { padding-inline: 12px; }
+  #library-dialog .library-actions button:is([data-action=restore], [data-action=delete]) { padding-inline: 10px; }
   .library-card form { justify-content: flex-end; }
   .library-card form :is(input, select) { flex-basis: 100%; }
   .library-note { padding-block: 10px; }

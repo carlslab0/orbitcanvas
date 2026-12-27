@@ -188,8 +188,8 @@ def linked_image(page):
         'name': 'picture.orbit.json', 'mimeType': 'application/json',
         'buffer': json.dumps(data).encode(),
     })
-    expect(page.locator('#viewport img[src="' + url + '"]')).to_have_count(1)
-    requests.clear()
+    expect(page.locator('#viewport .blocked-picture')).to_have_count(1)
+    assert url not in requests
     page.click('#save-to-collection')
     expect(page.locator('#collection-message')).to_contain_text('linked picture')
     expect(page.locator('#collection-confirm')).not_to_be_visible()

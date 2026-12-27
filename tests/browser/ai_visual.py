@@ -8,6 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 from ai_cloud import KEY, mock_openrouter
 from ai_editor import load
 from ai_editor_cloud import connect, select
+from ai_history import enable_history
 from chapters import save
 from publish import SECRET, fixture
 
@@ -73,6 +74,7 @@ def undo(page, original):
 def flowchart(page, mock, original):
     brief = 'Explain planting, watering and harvesting.'
     compose(page, 'auto', brief)
+    enable_history(page)
     connect(page)
     assert not mock.prompts
     generate(page, mock, FLOW)

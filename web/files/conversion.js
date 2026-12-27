@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
 // Reports stay in editor memory. Keep source labels out of the deck, snapshots,
-// share records and audience exports. Never build markup from imported strings.
+// and audience exports. Never build markup from imported strings.
 const names = { editable: 'Editable', font: 'Font substitution', fixed: 'Fixed image', omitted: 'Omitted' };
 
 function element(tag, text, className) {

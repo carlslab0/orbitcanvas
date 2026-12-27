@@ -41,7 +41,7 @@ const modes = {
 // the author switches between tasks and reopens the dialog in this tab.
 let preferredMode = 'cloud', preferredManual = false;
 
-export function openAIStudio({ icon, shared, library, deck, initialText, startWithOutline, canInsert, canPlace, renderFrame, renderScene, selectedStopId, slides, rewrite, route, selection, revise, checkProject, insertImage, insertVisual, animate }) {
+export function openAIStudio({ icon, library, deck, initialText, startWithOutline, canInsert, canPlace, renderFrame, renderScene, selectedStopId, slides, rewrite, route, selection, revise, checkProject, insertImage, insertVisual, animate }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog';
   dialog.id = 'orbit-ai';
@@ -160,7 +160,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, startWi
         <div id="ai-route"><label for="ai-name">Route name</label><input type="text" id="ai-name" dir="auto" maxlength="80"><ol></ol></div>
         <label id="ai-target" hidden>Destination<select id="ai-destination"><option value="new">New deck</option><option value="current">Add to this deck</option></select></label>
         </div>${slidePreview}</div>
-        <p id="ai-facts">Check facts and wording before applying.${shared ? (' ' + t('Changes will sync to this shared deck.')) : ''}</p>
+        <p id="ai-facts">Check facts and wording before applying.</p>
       </section>
       <section id="ai-switch-panel" aria-labelledby="ai-switch-title" hidden>
         <h3 id="ai-switch-title" tabindex="-1">Switch OpenRouter account</h3>
@@ -199,7 +199,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, startWi
   const prompts = setupHistory(dialog,el,{restore,show,error,refresh});
   const revision = setupRevision(el,{deck,checkProject,refresh});
   const reviseOptions = setupRevisionOptions(el,{deck,selection,refresh});
-  const changes = setupRevisionReview(dialog,el,{deck,renderFrame,canCopy:library && !shared,onChange:refresh});
+  const changes = setupRevisionReview(dialog,el,{deck,renderFrame,canCopy:library,onChange:refresh});
   let saving = false, connecting = false, importingPhoto = false, returnStage;
   const offlineReview = () => stage === 'review' && (request?.localOutline || request?.localMotion);
   const canIllustrate = () => stage !== 'outline' && !offlineReview() && imageReady(mode,manual(),providers.connection());
@@ -217,7 +217,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, startWi
   let generatedImage, motion, visualRequest;
   provider(mode).checked = true;
   el('task-list').value = task;
-  el('destination').value = library && !shared ? 'new' : 'current';
+  el('destination').value = library ? 'new' : 'current';
   const checks = frames.map(({title}) => {
     const label = document.createElement('label');
     const box = document.createElement('input');
@@ -254,7 +254,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, startWi
     if (revising) el('label').textContent = action === 'custom' ? t('What should change?') : t('Direction (optional)');
     el('text').rows = revising ? 2 : moving ? 3 : 4;
     el('history-hint').textContent = task === 'rewrite' && initialText ? t('Selected text stays out of prompt history.') :
-      prompts.enabled() ? t('Prompt history is on for this browser. Pause or clear it in History.') : t('Prompt history is paused.');
+      prompts.enabled() ? t('Prompt history is on for this browser. Pause or clear it in History.') : t('Prompt history is off. Enable saving in History.');
     const status = engine(), device = mode === 'device', custom = mode === 'custom';
     const configure = custom && !providers.connection();
     const providerName = manual() ? t('ChatGPT · Copy and paste') : cloud ? 'OpenRouter' : device ? t('On this device') :
@@ -302,8 +302,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, startWi
     el('scope').textContent = (manual() ? t('Review the prompt before you copy it. No API connection needed.') :
       device ? t('Runs locally. No prompt or deck data is sent to a provider.') :
       configure ? t('Confirm the endpoint first. No request until you generate.') :
-      (t('Generation sends') + ' ') + payload + (' ' + t('with instructions and settings to') + ' ') + destination + '.') +
-      (shared && task !== 'ask' ? (' ' + t('Applied changes sync to collaborators.')) : '');
+      (t('Generation sends') + ' ') + payload + (' ' + t('with instructions and settings to') + ' ') + destination + '.');
     dialog.classList.toggle('ai-designing', stage === 'review' && task === 'draft');
     for (const name of ['compose','outline','handoff','review','confirm']) {
       el(name).hidden = stage !== name;
@@ -540,7 +539,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, startWi
     el('slide-review').hidden = el('deck-options').hidden = el('outline-label').hidden = !draft;
     el('route').hidden = task !== 'route';
     el('result').hidden = task === 'route';
-    el('target').hidden = task !== 'draft' || shared || !library;
+    el('target').hidden = task !== 'draft' || !library;
     if (task === 'animate' || task === 'image' || task === 'visual') {
       el('workbench').hidden = true;
       if (task === 'visual') {
@@ -550,7 +549,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, startWi
         el('check').textContent = t('Edit the labels and layout. Orbit inserts editable objects. One Undo removes the visual.');
       } else if (task === 'animate') {
         checkProject();
-        el('facts').hidden = !shared;
+        el('facts').hidden = true;
         movement.review(motion.decode(answer));
         el('result-title').textContent = t('Review animation');
         el('check').textContent = t('Preview the path and adjust each stop. Only checked stops change. Choose Keep to preserve existing motion. One Undo restores the original.');

@@ -9,6 +9,18 @@ GUIDES = [ROOT / 'README.md', *(ROOT / 'docs').rglob('*.md'), *(ROOT / 'tests').
 
 
 class Documentation(unittest.TestCase):
+    def test_help_navigation_and_topic_links(self):
+        help_page = (ROOT / 'web/help.html').read_text(encoding='utf-8')
+        # Translated templates rebuild the index from their sections at runtime.
+        reference = help_page.split('<template ', 1)[0]
+        nav = reference.split('<nav ', 1)[1].split('</nav>', 1)[0]
+        sections = re.findall(r'<section id="([^"]+)"', reference)
+        self.assertTrue(sections)
+        self.assertEqual(re.findall(r'href="#([^"]+)"', nav), sections)
+        anchors = set(re.findall(r'\bid="([^"]+)"', reference))
+        for target in re.findall(r'href="#([^"]+)"', reference):
+            self.assertIn(target, anchors)
+
     def test_local_links_and_heading_targets(self):
         for page in GUIDES:
             text = page.read_text(encoding='utf-8')

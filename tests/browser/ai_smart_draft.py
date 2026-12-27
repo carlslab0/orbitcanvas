@@ -8,6 +8,7 @@ from ai_cloud import KEY, mock_openrouter
 from ai_create import DEFAULT_IMAGE, OTHER_IMAGE, mock_images, verify_image_request
 from ai_editor import load
 from ai_editor_cloud import TOPIC, connect, select
+from ai_history import enable_history
 from chapters import save
 from publish import SECRET, fixture
 
@@ -56,6 +57,7 @@ def image_replies(page, mock):
 
 def review_plan(page, mock):
     page.click('#open-ai')
+    enable_history(page)
     expect(page.locator('#ai-task-list')).to_have_value('draft')
     expect(page.locator('#ai-formats')).to_have_value('auto')
     expect(page.locator('#ai-picture-mode')).to_have_value('review')

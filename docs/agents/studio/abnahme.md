@@ -2,21 +2,21 @@
 
 Der Vergleich bezieht sich auf `bb4c04c` und die Änderungen auf `experiment/ai-creative-direction`. Schwerpunkt ist die Arbeit mit KI-Entwürfen und lokal eingefügten Gliederungen. Das Dateiformat bleibt bei Version 8.
 
-[Plan und Rollen](plan.md) · [Zehn Kundenumfragen](umfragen.md) · [Testanleitung](../testing.md#studio-regression-suite)
+[Plan und Rollen](plan.md) · [Zehn Kundenumfragen](umfragen.md) · [Testanleitung](../../testing.md#studio-regression-suite)
 
 ## Ergebnis je Meilenstein
 
 | Ziel | Nachweis |
 | --- | --- |
-| M1 · Gleiche Titel | [Identität](../../tests/js/ai_identity.mjs) und [Browser](../../tests/browser/ai_order.py) prüfen den Tausch zweier Kapitel mit „Fazit“. |
-| M2 · Verschieben | [Reihenfolge](../../tests/js/ai_order.mjs) und Browser prüfen Bewegung innerhalb eines Kapitels, Bilder, Notizen, Übernahme und Rückgängig. |
-| M3 · Offline-Einstieg | [Einstieg](../../tests/browser/ai_entry.py) prüft Begrüßung, Dateimenü, Suche und den weiterhin verfügbaren einfachen Import. |
-| M4 · Anbieter | [Anbietertests](../../tests/browser/ai_providers.py) prüfen die aufklappbare Modellauswahl, Kosteninformation und den Anbieterwechsel mit simulierten Antworten. |
-| M5 · Textprüfung | [Logiktests](../../tests/js/ai_draft_checks.mjs) prüfen Kapitelgrenzen, Unicode und die Schwellen von 70 und 300 Zeichen. |
-| M6 · Korrekturen | [Studio-Ablauf](../../tests/browser/ai_studio.py) prüft die Auswahl des zweiten Titels, direktes Überschreiben und Löschen mit anschließender Pause. |
+| M1 · Gleiche Titel | [Identität](../../../tests/js/ai_identity.mjs) und [Browser](../../../tests/browser/ai_order.py) prüfen den Tausch zweier Kapitel mit „Fazit“. |
+| M2 · Verschieben | [Reihenfolge](../../../tests/js/ai_order.mjs) und Browser prüfen Bewegung innerhalb eines Kapitels, Bilder, Notizen, Übernahme und Rückgängig. |
+| M3 · Offline-Einstieg | [Einstieg](../../../tests/browser/ai_entry.py) prüft Begrüßung, Dateimenü, Suche und den weiterhin verfügbaren einfachen Import. |
+| M4 · Anbieter | [Anbietertests](../../../tests/browser/ai_providers.py) prüfen die aufklappbare Modellauswahl, Kosteninformation und den Anbieterwechsel mit simulierten Antworten. |
+| M5 · Textprüfung | [Logiktests](../../../tests/js/ai_draft_checks.mjs) prüfen Kapitelgrenzen, Unicode und die Schwellen von 70 und 300 Zeichen. |
+| M6 · Korrekturen | [Studio-Ablauf](../../../tests/browser/ai_studio.py) prüft die Auswahl des zweiten Titels, direktes Überschreiben und Löschen mit anschließender Pause. |
 | M7 · Redezeit | Derselbe Ablauf prüft den Grenzwert, Zeitüberschreitung, Zeitreserve, ungültige Eingabe und Rücksprung zum Budget. |
 | M8 · Übergabe | Derselbe Ablauf vergleicht den UTF-8-Download mit dem sichtbaren Text, auch während einer ungültigen Zwischenfassung. |
-| M9 · Automatisierung | [Workflow](../../.github/workflows/studio.yml) und [lokale Suite](../../tests/browser/studio_suite.py) prüfen die Kernlogik, das entpackte Webpaket und die isolierte HTML-Datei. |
+| M9 · Automatisierung | [Workflow](../../../.github/workflows/studio.yml) und [lokale Suite](../../../tests/browser/studio_suite.py) prüfen die Kernlogik, das entpackte Webpaket und die isolierte HTML-Datei. |
 | M10 · Durchlauf | In beiden Paketen wurden der deutsche und englische Entwurf als editierbare Inhalte übernommen und mit einem Schritt rückgängig gemacht. Die eingebettete Hilfe liegt in beiden Sprachen vor. |
 
 ## Gremium

@@ -7,13 +7,14 @@ from playwright.sync_api import expect, sync_playwright
 
 from ai_cloud import mock_openrouter
 from ai_editor_cloud import select
-from ai_history import history
+from ai_history import enable_history, history
 from ai_looks import sample
 from chapters import save
 
 
 def create(page):
     page.click('#open-ai')
+    enable_history(page)
     select(page, 'task', 'draft')
     outline = sample(page)
     assert outline.startswith('# Stadtlichter\nDie letzte Tram\n')
@@ -85,7 +86,7 @@ def exercise(browser, url, path):
     with browser.new_context(offline=True, service_workers='block', reduced_motion='reduce') as context:
         page = context.new_page()
         errors = []
-        page.on('pageerror', errors.append)
+        page.on('pageerror', lambda error: errors.append(error))
         page.goto(path.as_uri())
         play(page)
         assert not errors, errors

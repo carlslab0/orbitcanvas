@@ -5,7 +5,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from ai_cloud import mock_openrouter
 from ai_editor import load
-from ai_history import history
+from ai_history import enable_history, history
 from publish import fixture
 
 
@@ -170,6 +170,7 @@ def exercise(browser, url):
             load(page, fixture())
             context.set_offline(True)
             page.click('#open-ai')
+            enable_history(page)
             page.click('#ai-providers > summary')
             page.check('#ai-manual')
             check(page)

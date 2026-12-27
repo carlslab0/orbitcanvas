@@ -443,7 +443,7 @@ export function setupExploration(stage, panel, pause, report) {
   return { get state() { return state; }, reset, paint, restore: begin };
 }
 
-// Shared by Present, the standalone HTML reader and the hosted viewer.
+// Shared by Present and the standalone HTML reader.
 // Keep this function self-contained so readerScript can embed it.
 export function setupPlaybackTools(stage, next, back, ended, restart, report) {
   const panel = document.createElement('div');
@@ -729,46 +729,6 @@ export function startReader(data, live = false, localSession) {
     if (event.key.toLowerCase() === 'o') overview.click();
   };
   draw();
-  return snapshot => {
-    journey.dismiss();
-    detail = undefined;
-    const id = data.steps[index]?.id;
-    const updated = snapshot.steps.findIndex(step => step.id === id);
-    index = index < 0 ? -1 : updated >= 0 ? updated : Math.min(index, snapshot.steps.length - 1);
-    cursor = updated < 0 ? 0 : Math.min(cursor, snapshot.steps[updated].effects.length);
-    explore.reset();
-    presenterTools.clearInk();
-    load(snapshot);
-    journey.refresh();
-    draw();
-  };
-}
-
-export async function embedPictures(snapshot) {
-  const container = document.createElement('template');
-  container.innerHTML = snapshot.html;
-  const failed = [];
-  for (const img of container.content.querySelectorAll('img')) {
-    if (img.src.startsWith('data:')) continue;
-    try {
-      const response = await fetch(img.src, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) });
-      const blob = await response.blob();
-      if (!response.ok || !/^image\/(png|jpeg|webp|gif)$/i.test(blob.type)) throw Error();
-      const reader = new FileReader();
-      img.src = await new Promise((resolve, reject) => {
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-      await img.decode();
-    } catch {
-      failed.push(img);
-    }
-  }
-  if (failed.length && !confirm(failed.length + (' ' + t('remote image(s) could not be embedded. Export with placeholders?')))) return false;
-  for (const img of failed) img.replaceWith(document.createTextNode(img.alt || t('Image unavailable')));
-  snapshot.html = container.innerHTML;
-  return true;
 }
 
 export function readerScript() {

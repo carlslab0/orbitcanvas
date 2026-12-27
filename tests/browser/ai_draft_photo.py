@@ -7,7 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from ai_cloud import mock_openrouter
 from ai_editor import load
-from ai_history import history
+from ai_history import enable_history, history
 from ai_looks import sample
 from chapters import save
 from publish import fixture
@@ -107,6 +107,7 @@ def exercise(browser, url):
         original = save(page)
         context.set_offline(True)
         page.click('#open-ai')
+        enable_history(page)
         sample(page)
         cancel_import(page)
         src = edit_photo(page)

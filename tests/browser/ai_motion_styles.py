@@ -8,7 +8,7 @@ from ai_animate import DESKTOP, DIRECTION, deck
 from ai_cloud import mock_openrouter
 from ai_editor import load
 from ai_editor_cloud import select
-from ai_history import history
+from ai_history import enable_history, history
 from chapters import save
 
 
@@ -60,6 +60,7 @@ def apply_and_undo(page, original, objects=False):
 
 def camera_only(page, original):
     open_styles(page)
+    enable_history(page)
     expect(page.locator('#ai-text')).to_have_value('')
     expect(page.locator('#ai-motion-scope')).to_have_value('camera')
     page.select_option('#ai-motion-style', 'tour')

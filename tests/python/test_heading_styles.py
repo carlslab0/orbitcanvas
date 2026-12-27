@@ -1,9 +1,5 @@
-"""Frame heading styles must round-trip cleanly and stay safe for viewers."""
-from copy import deepcopy
-import json
+"""Only supported heading styles survive a browser import."""
 import unittest
-
-from server.collab import APIError, audience_deck
 
 if __package__:
     from .browser_model import parse_with_browser_model
@@ -26,26 +22,18 @@ def imported_deck():
     return {**BLANK, "frames": [frame], "story": [stop]}
 
 
-class HeadingAudienceTests(unittest.TestCase):
-    def test_only_public_heading_fields_are_shared(self):
+class HeadingStyleTests(unittest.TestCase):
+    def test_only_supported_styles_are_imported(self):
         deck = imported_deck()
-        original = deepcopy(deck)
-        public = audience_deck(deck)
-        self.assertNotIn(SECRET, json.dumps(public))
-        self.assertEqual(public["frames"][0]["headings"], {"title": {**TITLE, "color": "#16219a"}})
-        self.assertEqual(deck, original)
-        deck["frames"][0]["free"] = True
-        self.assertNotIn("headings", audience_deck(deck)["frames"][0])
+        parsed = parse_with_browser_model(deck)
+        self.assertEqual(parsed["frames"][0]["headings"], {"title": {**TITLE, "color": "#16219a"}})
+        self.assertEqual(parsed["story"][0]["notes"], SECRET)
 
-    def test_reject_malformed_or_unsafe_public_style_values(self):
-        for style in [False, SECRET, {"size": True}, {"x": 99}, {"width": 1}, {"y": 2.5},
-                      {"align": SECRET}, {"bold": 1}, {"italic": {"secret": SECRET}},
-                      {"color": "#112233;background:red"}, {"fontFamily": "Georgia;" + SECRET}]:
-            deck = imported_deck()
-            deck["frames"][0]["headings"]["title"] = style
-            with self.subTest(style=style), self.assertRaises(APIError) as failure:
-                audience_deck(deck)
-            self.assertNotIn(SECRET, str(failure.exception))
+    def test_malformed_styles_are_ignored(self):
+        deck = imported_deck()
+        deck["frames"][0]["headings"]["title"] = dict(
+            align="bad", color="#112233;background:red", fontFamily="Georgia;bad", size=True, bold=1)
+        self.assertNotIn("headings", parse_with_browser_model(deck)["frames"][0])
 
     def test_browser_model_round_trip(self):
         deck = imported_deck()

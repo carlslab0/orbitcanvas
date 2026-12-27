@@ -27,7 +27,7 @@ The defining interaction is a presentation on an open, zoomable canvas. Authors 
 | Frames and sequence | Insert a frame at a suggested location, draw one manually, or insert one at a specific point in the timeline. Frames can hold content and move with it. Authors can detach content to edit it independently. | [Prezi product updates](https://support.prezi.com/hc/en-us/articles/360050232633-What-s-new-in-Prezi-Product-updates) |
 | Canvas navigation | Pan the canvas with the hand tool, by holding Space, or by right-dragging. The presenter can jump directly to a topic and zoom into details. | [Prezi product updates](https://support.prezi.com/hc/en-us/articles/360050232633-What-s-new-in-Prezi-Product-updates) · [Prezi features](https://prezi.com/features/) |
 | Presenting | Presenter view includes private notes, a timer, and content cues. | [Prezi Present](https://prezi.com/product/) |
-| Sharing and collaboration | Prezi documents comments on frames, topics, and objects, publishing controls, viewer analytics, and PDF and PowerPoint exports. | [Prezi Present](https://prezi.com/product/) · [Prezi comments](https://support.prezi.com/hc/en-us/articles/360003498773-How-to-use-the-comments-feature-in-Prezi-Present) · [Prezi product updates](https://support.prezi.com/hc/en-us/articles/360050232633-What-s-new-in-Prezi-Product-updates) |
+| Export | Prezi documents PDF and PowerPoint exports. | [Prezi product updates](https://support.prezi.com/hc/en-us/articles/360050232633-What-s-new-in-Prezi-Product-updates) |
 
 ## Open-source precedents
 
@@ -44,7 +44,7 @@ The defining interaction is a presentation on an open, zoomable canvas. Authors 
 - Include an original example deck that shows spatial relationships and changing scale. Use original branding, typography, artwork, layout, and example copy.
 - Make the first release usable without accounts. Save to browser storage and support an importable and exportable project file so a deck can move to another browser or self-hosted instance.
 
-Shared editing, comments, viewer analytics, AI authoring, video integrations, presenter notes and timers, and office-format conversions are follow-on features. The initial workflow centers on authoring a spatial deck and presenting it with an animated camera.
+AI authoring, video integrations, presenter notes and timers, and office-format conversions are follow-on features. The initial workflow centers on authoring a spatial deck and presenting it with an animated camera.
 
 Sources accessed December 9, 2026. Findings are based on public product documentation and repository descriptions.
 
@@ -87,8 +87,6 @@ This update applies the earlier [Prezi Present](https://prezi.com/product/) and 
 | Compare results | Editable grouped bar and line charts with legends, value tables and CSV or TSV import | Up to three series and ten categories. Spreadsheet data is imported as a snapshot. |
 | Organize projects | Search and sort decks, assign folders and star favorites in the browser. | Other devices need the editable file. Folder membership is local. |
 
-[Live polls](https://prezi.com/features/live-polls/), [audience questions](https://prezi.com/features/qa/) and [team branding](https://prezi.com/features/brand-kit/) illustrate areas where services and organizational controls would extend beyond the local editor in Orbit 0.12. That version also left out generative authoring.
-
 ## From zooming story to handout · Orbit 0.13
 
 The earlier [Prezi product update review](https://support.prezi.com/hc/en-us/articles/360050232633-What-s-new-in-Prezi-Product-updates) describes turning a spatial story into slides. Orbit now lets the author control what a reader sees at each reveal, choose stops and their order, and hand off supported objects as editable PowerPoint content. Clipping, fonts and effects remain conversion limits. The browser and LibreOffice checks compare Orbit files and do not test a signed-in Prezi account.
@@ -101,5 +99,5 @@ The [Prezi Present overview](https://prezi.com/product/) and the [product update
 | --- | --- | --- |
 | Find and change content | Search tools, layer names, text and camera stops. Duplicate by dragging, crop and recolor photos, and adjust built-in headings. | Eight bundled templates and a local collection. No hosted stock library or team asset service. |
 | Tell a story | Arrange repeat visits in the storyboard. Use curved arrows, automatic zoom-outs and editable motion paths with coordinated timing. | Objects animate on entrance and exit. Arbitrary persistent timelines and animated 3D scenes are outside the current model. |
-| Present flexibly | Jump to any reveal, follow a question with the camera, annotate with temporary ink, and return to the planned stop. | Local projector controls and rehearsal data. No hosted polling, attendee tracking or live webcam studio. |
+| Present flexibly | Jump to any reveal, follow a question with the camera, annotate with temporary ink, and return to the planned stop. | Projector controls and rehearsal data stay on the presenter’s computer. |
 | Take work elsewhere | Offline HTML, JSON, PDF, PNG, editable or picture-based PowerPoint and WebM. Review common playback and layout problems before presenting. | Browser fonts and codecs vary. Embedded clips appear as stills in video export. Complex Office objects can flatten. |

@@ -1,6 +1,6 @@
 import { creativeChoices, savedSettings } from './ai-creative-settings.js';
 import { t, language } from '../i18n/index.js';
-import { createHistory } from './ai-history.js';
+import { createHistory, enabledKey, historyKey } from './ai-history.js';
 
 // Keep the in-memory fallback alive when the dialog is closed and reopened.
 const history = createHistory();
@@ -20,7 +20,7 @@ export const historyPanel = `
   <section id="ai-history-panel" aria-labelledby="ai-history-title" hidden>
     <div class="ai-line">
       <h3 id="ai-history-title" tabindex="-1">Prompt history</h3>
-      <button type="button" class="ai-link" id="ai-history-pause">Pause saving</button>
+      <button type="button" class="ai-link" id="ai-history-pause">Enable saving</button>
     </div>
     <p id="ai-history-privacy"></p>
     <div class="ai-history-filters">
@@ -138,18 +138,20 @@ export function setupHistory(dialog, el, { restore, show, error, refresh }) {
     const enabled = history.enabled, rows = history.list(search.value).filter(row =>
       (!onlyPinned || row.pinned) && (!task.value || row.task === task.value));
     const filtered = !!search.value.trim() || !!task.value || onlyPinned;
-    pause.textContent = enabled ? t('Pause saving') : t('Resume saving');
-    get('privacy').textContent = (enabled ? '' : (t('Saving is paused.') + ' ')) +
-      (history.persistent ? (t('This browser stores up to 40 prompts and their settings across decks.') + ' ') :
-        (t('Browser storage unavailable. Changes may last only until reload.') + ' ')) +
-      t('Anyone using this browser profile can see saved prompts. Reuse opens a prompt for editing without sending it.');
+    pause.textContent = enabled ? t('Pause saving') : t('Enable saving');
+    get('privacy').textContent = [
+      enabled ? t('This browser stores up to 40 prompts and their settings across decks.') :
+        t('Saving is off. Enable it to keep up to 40 prompts and their settings across decks.'),
+      history.persistent ? '' : t('Browser storage unavailable. Changes may last only until reload.'),
+      t('Anyone using this browser profile can see saved prompts. Reuse opens a prompt for editing without sending it.'),
+    ].filter(Boolean).join(' ');
     pinned.setAttribute('aria-pressed', String(onlyPinned));
     get('reset').hidden = !filtered;
     clear.hidden = !rows.length && !(filtered && history.list().length);
     get('count').textContent = t(rows.length === 1 ? '{0} prompt' : '{0} prompts', rows.length);
     list.replaceChildren(...rows.map(item));
     get('empty').textContent = rows.length ? '' : filtered ? t('No matching prompts. Try a different search or reset the filters.') :
-      enabled ? t('No prompts yet. Your recent prompts will appear here.') : t('No saved prompts. Resume saving to keep new ones.');
+      enabled ? t('No prompts yet. Your recent prompts will appear here.') : t('No saved prompts.');
   }
   get('reset').onclick = () => {
     search.value = task.value = '';
@@ -162,7 +164,7 @@ export function setupHistory(dialog, el, { restore, show, error, refresh }) {
   pause.onclick = () => { history.setEnabled(!history.enabled); render(); };
   toggle.onclick = () => show(panel.hidden ? 'history' : 'compose');
   function storageChanged(event) {
-    if (event.key !== null && !['orbit.ai.history','orbit.ai.history.paused'].includes(event.key)) return;
+    if (event.key !== null && ![historyKey,enabledKey].includes(event.key)) return;
     if (!panel.hidden) render();
     else list.replaceChildren();
     refresh();

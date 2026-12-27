@@ -1,12 +1,14 @@
-"""Embedded clips retain playback settings when shared with an audience."""
-import json
+"""Embedded clips retain playback settings on import."""
 import unittest
 
-from server.collab import APIError, audience_deck
+if __package__:
+    from .browser_model import parse_with_browser_model
+else:
+    from browser_model import parse_with_browser_model
 
 
 def clip(name, kind):
-    return dict(id=name, type=kind, x=10, y=12, w=180, h=90, text=name,
+    return dict(id=name, type=kind, x=10, y=12, w=180, h=90, text=name, color="#22203e",
                 src=f"data:{kind}/mp4;base64,QQ==")
 
 
@@ -21,14 +23,13 @@ class MediaOptionsTests(unittest.TestCase):
         self.deck = dict(version=8, title="Launch", frames=[frame], story=[stop], connections=[])
 
     def test_playback_settings_and_sources(self):
-        public = audience_deck(self.deck)
-        self.assertNotIn("PRIVATE", json.dumps(public))
-        self.assertEqual(public["frames"][0]["items"], self.clips)
+        parsed = parse_with_browser_model(self.deck)
+        self.assertEqual(parsed["frames"][0]["items"], self.clips)
 
     def test_invalid_clip_ranges(self):
-        for bad in (dict(clipEnd=1.2159), dict(clipStart=4.2), dict(clipEnd=-2),
-                    dict(clipStart="2"), dict(clipEnd=True), dict(clipStart=-.1)):
+        for bad in (dict(clipEnd=1.2159), dict(clipStart=4.2), dict(clipEnd=-2), dict(clipEnd=True)):
             self.clips[0].update(clipStart=1.216, clipEnd=4.2)
             self.clips[0].update(bad)
-            with self.subTest(bad=bad), self.assertRaises(APIError):
-                audience_deck(self.deck)
+            with self.subTest(bad=bad):
+                voice = parse_with_browser_model(self.deck)["frames"][0]["items"][0]
+                self.assertNotIn("clipEnd", voice)

@@ -5,7 +5,6 @@ import json
 from playwright.sync_api import sync_playwright, expect
 from media_trim import silence
 from publish import fixture, SECRET
-from sharing_e2e import share
 
 
 def exercise(browser, url):
@@ -13,13 +12,13 @@ def exercise(browser, url):
     errors, downloads, uploads = [], [], []
     page = context.new_page()
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.on('download', downloads.append)
+    page.on('download', lambda download: downloads.append(download))
     page.on('request', lambda request: request.method == 'POST' and uploads.append(request.url))
     page.set_default_timeout(7000)
     page.goto(url)
     expect(page.locator('#deck-name')).to_be_enabled()
     page.click('#file-toggle')
-    expect(page.locator('#export-html')).to_contain_text('no notes or comments')
+    expect(page.locator('#export-html')).to_contain_text('no speaker notes')
     with page.expect_download():
         page.click('#export-html')
     expect(page.locator('#export-dialog')).to_have_count(0)
@@ -45,17 +44,11 @@ def exercise(browser, url):
 
     for width, height in [(320, 640), (640, 320), (1280, 720)]:
         page.set_viewport_size(dict(width=width, height=height))
-        if not url.startswith('file:'):
-            share(page)
-            verify(page.locator('#share-start .share-media'))
-            page.click('#share-cancel')
-            expect(page.locator('#sharing-dialog')).to_be_hidden()
-            assert not uploads
         page.click('#file-toggle')
         page.click('#export-html')
         expect(page.locator('#export-format')).to_have_value('html')
         expect(page.locator('#export-notes')).to_contain_text('Local deck')
-        expect(page.locator('#export-notes')).to_contain_text('Speaker notes and comments stay private')
+        expect(page.locator('#export-notes')).to_contain_text('Speaker notes stay private')
         verify(page.locator('#export-originals'))
         for control in ('#export-save', '#export-dismiss', '#export-originals'):
             expect(page.locator(control)).to_be_in_viewport()

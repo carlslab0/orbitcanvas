@@ -7,7 +7,7 @@ __pycache__/
 /Orbit*.html
 /Orbit*.zip
 
-# Local sharing data and private configuration
+# Private local data and configuration
 *.sqlite
 *.sqlite3
 *.sqlite-*

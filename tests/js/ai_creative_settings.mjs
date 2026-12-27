@@ -10,17 +10,18 @@ const choices = {direction:'gallery',narrative:'investigate',creativity:'bold',a
   theme:'Midnight',pace:'slow',density:'minimal'};
 
 test('creative history restores authored settings only and deduplicates automatic runs', () => {
-  let payload;
+  const values = new Map();
   const storage = {
-    getItem:key=>key==='orbit.ai.history' ? payload : null,
-    setItem:(key,value)=>{ if (key==='orbit.ai.history') payload = value; }
+    getItem:key=>values.get(key) ?? null,
+    setItem:(key,value)=>values.set(key,value),
   };
   // A wall-clock timestamp or ID can itself contain the excluded variation digits.
   const prompts = createHistory({storage,now:()=>1700000000000});
+  prompts.setEnabled(true);
   prompts.save({...brief, ...choices, variation:1111, autoImages:3, planImages:true, imagePrompt:'private'});
   prompts.save({...brief, ...choices, variation:2222, pictureModel:'private', motionPlan:{timing:50}});
   assert.equal(prompts.list().length,1);
-  assert.doesNotMatch(payload,/1111|2222|private|[iI]mages|motionPlan/);
+  assert.doesNotMatch(storage.getItem('orbit.ai.history'),/1111|2222|private|[iI]mages|motionPlan/);
   assert.deepEqual(savedSettings(createHistory({storage}).list()[0]), choices);
   prompts.save({...brief,...defaults});
   assert.equal(prompts.list().length,2);

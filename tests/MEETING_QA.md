@@ -1,6 +1,6 @@
 # Browser meeting acceptance test
 
-Use this comparison before releasing changes to playback, authoring, import or offline storage. The test drives a presenter and an audience window in separate pages in a fresh browser context for each case. All data is generated locally. The import fixture uses the bundled PPTX generator. No user deck, login or hosted sharing service is needed.
+Use this comparison before releasing changes to playback, authoring, import or offline storage. The test drives a presenter and an audience window in separate pages in a fresh browser context for each case. All data is generated locally. The import fixture uses the bundled PPTX generator. No user deck or login is needed.
 
 ## Reproduce
 
@@ -28,7 +28,7 @@ In each route, **O** means Overview and **R** means Return. The original build l
 | powerpoint | Opening → Problem → Context → Priorities → Plan → Risks → Costs → Team → Timing → Decision → O → Context → R to Decision | All ten headings appear in order after import. Compare images 10 and 13. |
 | disconnected | Same as repeat after the editor finishes caching, the connection is disabled and the page is reloaded | Open the second window offline and complete every reveal. Download the HTML and reopen it offline. Check the first reveal in offline-player.png. |
 
-All five cases insert synthetic private speaker notes and confirm that the presenter sees them. The repeat cases add private layer labels. The PPTX also includes synthetic source notes. Audience messages must exclude the marked strings and note, layer name and comment fields. The audience document must exclude the markers, presenter panel, next cue, stop finder and Return control. The disconnected case also checks the HTML source. Review comments and role permissions on an actual shared project require the sharing tests.
+All five cases insert synthetic private speaker notes and confirm that the presenter sees them. The repeat cases add private layer labels. The PPTX also includes synthetic source notes. Audience messages must exclude the marked strings, speaker notes and private layer names. The audience document must exclude the markers, presenter panel, next cue, stop finder and Return control. The disconnected case also checks the HTML source.
 
 ## Measured pilot baseline
 

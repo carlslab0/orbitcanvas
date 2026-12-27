@@ -8,6 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from ai_editor import load
 from ai_editor_cloud import select
+from ai_history import enable_history
 from frame_sets import FRAMES, download, fixture
 from library_e2e import card, open_library
 
@@ -45,6 +46,7 @@ def revise_selection(page, original):
     frames.nth(1).click(modifiers=['Shift'])
     expect(page.locator(FRAMES + '.selected')).to_have_count(2)
     manual_revision(page)
+    enable_history(page)
     page.select_option('#ai-revision-scope', 'selected')
     page.select_option('#ai-action', 'translate')
     page.select_option('#ai-target-language', 'French')

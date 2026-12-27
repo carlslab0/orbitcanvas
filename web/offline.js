@@ -1,7 +1,7 @@
 // One complete release, including normally lazy-loaded export dependencies.
-// Never store API requests, sharing tokens or third-party resources here.
+// Never store user files, provider requests or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.41.0-alpha.3';
+const version = prefix + '0.50.0';
 const assets = [
   './',
   // Editor and companion pages
@@ -11,7 +11,6 @@ const assets = [
   './help.html',
   './index.html',
   './styles.css',
-  './vote.html',
   // Languages
   './i18n/index.js',
   './i18n/de.js',
@@ -93,6 +92,7 @@ const assets = [
   './canvas/layers.js',
   './canvas/layouts.css',
   './canvas/layouts.js',
+  './canvas/linked-pictures.js',
   './canvas/media.css',
   './canvas/media.js',
   './canvas/photo.css',
@@ -109,6 +109,7 @@ const assets = [
   './core/model.js',
   './core/story.js',
   // export
+  './export/disclosure.js',
   './export/editable.js',
   './export/exports.js',
   './export/film.js',
@@ -129,15 +130,13 @@ const assets = [
   './files/offline-status.js',
   './files/powerpoint.js',
   './files/revisions.js',
-  './files/sharing.css',
-  './files/sharing.js',
   './files/versions.css',
   './files/versions.js',
   // present
   './present/audience-clips.js',
   './present/focus.js',
-  './present/live.css',
-  './present/live.js',
+  './present/recap.css',
+  './present/recap.js',
   './present/playback.js',
   './present/presenter.css',
   './present/presenter.js',

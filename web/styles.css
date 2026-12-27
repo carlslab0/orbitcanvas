@@ -1436,7 +1436,6 @@ body > .presentation > .viewport > .world { will-change: transform; }
 #next-cue { font-size: 14px; }
 #audience-status { display: block; margin-top: 8px; color: #d7d1ec; }
 main.presentation .frame-item { transition: none; }
-#local-decks { color: #5944c9; font-size: 13px; padding: 8px; }
 #save-status { max-width: 22vw; }
 #save-status span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 

@@ -15,8 +15,30 @@ const draft = { task:'draft', text:'  A rooftop garden  ', language:'fr', count:
   provider:'cloud', model:'openai/gpt-4.1-mini' };
 const ask = { task:'ask', text:'How do I add an image?' };
 
+test('saving requires explicit opt-in even when earlier versions saved prompts', () => {
+  const storage = local(), history = createHistory({ storage });
+  assert.equal(history.enabled, false);
+  assert.equal(history.save(draft), false);
+  assert.equal(storage.contents(), '');
+  const old = [{ ...ask, id:'1-0', at:1, pinned:true }, { ...draft, id:'2-0', at:2 }];
+  storage.setItem('orbit.ai.history', JSON.stringify(old));
+  for (const paused of ['0', '1']) {
+    storage.setItem('orbit.ai.history.paused', paused);
+    assert.equal(history.enabled, false);
+    assert.equal(history.save(ask), false);
+    assert.equal(storage.getItem('orbit.ai.history'), JSON.stringify(old));
+  }
+  assert.equal(history.list().length, 2);
+  assert.ok(history.remove('2-0'));
+  assert.equal(createHistory({ storage }).list()[0].text, ask.text);
+  history.clear();
+  assert.equal(storage.getItem('orbit.ai.history'), null);
+  assert.equal(history.enabled, false);
+});
+
 test('only author text and allowlisted settings survive reload and search', () => {
   const storage = local(), history = createHistory({ storage, now:() => 100 });
+  history.setEnabled(true);
   assert.equal(history.persistent, true);
   assert.equal(history.enabled, true);
   assert.ok(history.save({ ...draft, id:'private', pinned:true, at:1, key:'private', endpoint:'private',
@@ -31,6 +53,7 @@ test('only author text and allowlisted settings survive reload and search', () =
 
 test('distinct draft lengths survive reload and invalid counts fall back to five', () => {
   const storage = local(), history = createHistory({ storage });
+  history.setEnabled(true);
   const counts = [3, 4, 5, 6, 7, 8];
   for (const count of counts) history.save({ ...draft, count });
   assert.deepEqual(createHistory({ storage }).list().map(row => row.count).sort(), counts);
@@ -43,6 +66,7 @@ test('distinct draft lengths survive reload and invalid counts fall back to five
 test('pinned items lead, repeat runs retain their pin and distinct settings survive', () => {
   let time = 0;
   const history = createHistory({ storage:local(), now:() => ++time });
+  history.setEnabled(true);
   history.save(draft);
   const id = history.list()[0].id;
   history.save(ask);
@@ -63,6 +87,7 @@ test('pinned items lead, repeat runs retain their pin and distinct settings surv
 
 test('40 total including up to ten pins, even for simultaneous timestamps', () => {
   const storage = local(), history = createHistory({ storage, now:() => 1 });
+  history.setEnabled(true);
   for (let i = 0; i < 50; i++) {
     history.save({ task:'ask', text:'Question ' + i });
     if (i <= 10) assert.equal(history.pin(history.list('Question ' + i)[0].id), i < 10);
@@ -77,6 +102,7 @@ test('40 total including up to ten pins, even for simultaneous timestamps', () =
 
 test('other tabs see additions, pin changes, pause, clear including pins and resume', () => {
   const storage = local(), first = createHistory({ storage }), second = createHistory({ storage });
+  first.setEnabled(true);
   first.save(draft);
   second.save(ask);
   first.pin(first.list()[0].id);
@@ -89,12 +115,14 @@ test('other tabs see additions, pin changes, pause, clear including pins and res
   assert.deepEqual(second.list(), []);
   assert.equal(createHistory({ storage }).enabled, false);
   second.setEnabled(true);
-  assert.equal(storage.contents(), '');
+  assert.equal(storage.getItem('orbit.ai.history'), null);
+  assert.equal(createHistory({ storage }).enabled, true);
   assert.ok(first.save(ask));
 });
 
 test('preserves task-specific options and rejects invalid instructions and suspicious text', () => {
   const storage = local(), history = createHistory({ storage });
+  history.setEnabled(true);
   for (const data of [
     { task:'route', minutes:10 }, { task:'rewrite', style:'Expand' },
     { task:'revise', action:'translate', target:'Português (Brasil)' },
@@ -116,6 +144,7 @@ test('preserves task-specific options and rejects invalid instructions and suspi
 
 test('corrupt data is ignored and stored fields are checked again', () => {
   const storage = local(), history = createHistory({ storage });
+  history.setEnabled(true);
   for (const raw of ['{', '{}', 'null', '[null, 1, {}, ""]']) {
     storage.setItem('orbit.ai.history', raw);
     assert.deepEqual(history.list(), []);
@@ -133,6 +162,9 @@ test('storage unavailable or full leaves a usable in-memory history', () => {
   const fail = () => { throw Error('unavailable'); };
   for (const storage of [null, { getItem:fail, setItem:fail, removeItem:fail }, { ...local(), setItem:fail }]) {
     const history = createHistory({ storage });
+    assert.equal(history.enabled, false);
+    assert.equal(history.save(draft), false);
+    history.setEnabled(true);
     assert.ok(history.save(draft));
     assert.equal(history.persistent, false);
     assert.equal(history.list().length, 1);
@@ -145,6 +177,7 @@ test('storage unavailable or full leaves a usable in-memory history', () => {
 
 test('denied reads cannot overwrite another tab’s history or pause setting', () => {
   const storage = local(), first = createHistory({ storage });
+  first.setEnabled(true);
   first.save(draft);
   first.setEnabled(false);
   const before = storage.contents();

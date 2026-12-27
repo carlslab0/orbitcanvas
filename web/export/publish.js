@@ -38,7 +38,7 @@ export function printPlan(steps, indices, build = false) {
     : [{ index }]);
 }
 
-export function openExport({ snapshot, labels, index, exportPresentation, exportDeck, icon, initialFormat = 'pdf', mediaWarning, hosted, routeName }) {
+export function openExport({ snapshot, labels, index, exportPresentation, exportDeck, icon, initialFormat = 'pdf', mediaWarning, routeName }) {
   if (document.getElementById('export-dialog')) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog';
@@ -234,9 +234,9 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     el('range-group').hidden = inclusion.value !== 'custom';
     el('path-row').hidden = full || key === 'reading' || sanitized();
     el('notes').textContent = key === 'deck' ? t('Includes private presenter notes.')
-      : sanitized() ? t('Only rendered pixels and checked clips. No speaker notes, comments, source images or old video posters.')
-      : key === 'html' ? (hosted ? t('Hosted copy') : t('Local deck')) +
-        (' ' + t('· Recipients get the whole canvas and original media. Speaker notes and comments stay private.'))
+      : sanitized() ? t('Only rendered pixels and checked clips. No speaker notes, source images or old video posters.')
+      : key === 'html' ? t('Local deck') +
+        (' ' + t('· Recipients get the whole canvas and original media. Speaker notes stay private.'))
       : t('Presenter notes stay private.');
     el('dismiss').hidden = key !== 'html' && !sanitized();
     el('originals').hidden = key !== 'html' || !mediaWarning;

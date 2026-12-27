@@ -1,5 +1,6 @@
 import { makeId } from '../core/model.js';
 import { storySteps } from '../core/story.js';
+import { t } from '../i18n/index.js';
 
 // The current project uses a numeric deck key. String keys keep its versions
 // separate in the same stores, without an IndexedDB schema upgrade that would
@@ -16,7 +17,7 @@ async function entries(tx, owner) {
 
 function locate(rows, key) {
   const match = rows.find(row => row.id === key);
-  if (!match) throw new Error('This version is no longer available. Reopen version history.');
+  if (!match) throw new Error(t('This version is no longer available. Reopen version history.'));
   return match;
 }
 
@@ -31,10 +32,18 @@ export async function reclaimAutomatic(tx, owner) {
   await tx.request(tx.settings.put(versions.filter(row => !row.automatic), catalogKey(owner)));
 }
 
+// Delete by exact owner prefix in the project's transaction. This also covers
+// orphaned snapshots if a damaged or missing catalog cannot list them.
+export async function removeProjectVersions(tx, owner) {
+  const keys = IDBKeyRange.bound(contentsKey(owner, ''), contentsKey(owner, '\uffff'));
+  await tx.request(tx.decks.delete(keys));
+  await tx.request(tx.settings.delete(catalogKey(owner)));
+}
+
 export async function versionData(tx, owner, key) {
   const row = locate(await entries(tx, owner), key);
   const json = await tx.request(tx.decks.get(contentsKey(owner, key)));
-  if (typeof json !== 'string') throw new Error('This version cannot be read. The current deck is unchanged.');
+  if (typeof json !== 'string') throw new Error(t('This version cannot be read. The current deck is unchanged.'));
   return { row, json };
 }
 
@@ -47,7 +56,7 @@ export async function removeVersion(tx, owner, key) {
 
 export async function listVersions(tx, owner) {
   const row = await tx.request(tx.projects.get(owner));
-  if (!row || row.trashed) throw new Error('Restore this deck from Trash before opening version history.');
+  if (!row || row.trashed) throw new Error(t('Restore this deck from Trash before opening version history.'));
   return { title: row.title, revision: row.revision, versions: await entries(tx, owner) };
 }
 
@@ -55,7 +64,7 @@ async function remember(tx, target, label, automatic) {
   const now = Date.now();
   const { title, revision, versions } = await listVersions(tx, target.id);
   if (!automatic && revision !== target.revision) {
-    throw new Error('Another tab changed the deck. Reopen it from the library before saving a version.');
+    throw new Error(t('Another tab changed the deck. Reopen it from the library before saving a version.'));
   }
   if (automatic) {
     const newest = versions[0];
@@ -105,7 +114,7 @@ export function versionStore(transact, notify) {
         // History is best effort. This transaction runs after the main autosave
         // has committed, so storage limits cannot roll an edit back.
         due.set(previous.id, now + interval);
-        if (!warned) notify('Deck saved. Automatic history is unavailable. Download a local copy.');
+        if (!warned) notify(t('Deck saved. Automatic history is unavailable. Download a local copy.'));
         warned = true;
       }
     },

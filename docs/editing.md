@@ -28,12 +28,24 @@
 
 ## Images, charts and media
 
-- Double-tap an image to drag its crop, mirror it, add a mask, adjust color or replace it in place. The original source stays in the editable project and standard offline presentation. Use pre-redacted photos for sensitive material.
+- Double-tap an image to drag its crop, mirror it, add a mask, adjust color or replace it in place. The original embedded photo stays in the editable project and standard offline presentation. Use pre-redacted photos for sensitive material.
 - Compare up to three bar or line series. Paste a table with a header row or edit the data directly. Play a local audio or video clip on entry, loop it, or start muted.
 - Use the **Chart** tool to insert editable bar, line and donut charts from spreadsheet data. Select the group to edit its data and design.
 - Use **Media** for browser-playable video or audio up to 10 MB per clip and PDFs up to 25 MB. Up to 24 PDF pages become images per import. PDF.js and its worker are bundled under the Apache 2.0 license in assets/media-LICENSE.txt.
 - Use **File → Insert PowerPoint slides** for up to 24 slides at a time from a .pptx file up to 25 MB. Editable text, solid shapes, grouped artwork and embedded pictures are supported. Nested groups are flattened. Charts, gradients, animations, font metrics and complex master layouts may differ or be missing. For visual fidelity, use a PDF.
 - PowerPoint import handles grouped objects, simple master and layout content, theme colors and mixed text styles.
+
+## Linked pictures
+
+A deck can refer to pictures on other websites. Orbit blocks them by default during import, preview, presentation and export. You can keep working with placeholders.
+
+Choose **File → Load linked pictures…** and review the sites before you confirm. Each site can see the requested picture URLs and your IP address. Orbit sends no cookies or referrer and follows no redirects. Approval covers only the current picture URLs in this project.
+
+The site must allow the browser to read the image directly through cross-origin resource sharing (CORS). Orbit accepts PNG, JPEG, GIF and WebP files up to 2 MiB each and 25 MiB in total. Pictures that fail to load stay as placeholders.
+
+- Orbit keeps the loaded images in memory. Presentation mode and the [offline HTML export](export.md) use those copies without contacting the sites again. An editable `.orbit` file keeps the original URLs, which can include private details.
+- Choose **File → Block linked pictures** to clear the loaded images. Switching projects or reloading also clears them. Previously exported copies remain unchanged.
+- To keep a picture available offline, double-click or double-tap it, choose **Replace image**, select a local file and choose **Apply**. This also works for a blocked picture, without contacting its site. Check the crop and alt text.
 
 ## Draw on iPad
 

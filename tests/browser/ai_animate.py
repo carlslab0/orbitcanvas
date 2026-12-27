@@ -8,6 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 from ai_cloud import KEY, mock_openrouter
 from ai_editor import load
 from ai_editor_cloud import connect, select
+from ai_history import enable_history
 from chapters import save
 from publish import SECRET, fixture
 
@@ -36,6 +37,7 @@ def generate(page, mock):
     page.click('#fit')
     page.locator('#world .frame').first.click(position=dict(x=16, y=16))
     page.click('#open-ai')
+    enable_history(page)
     select(page, 'mode', 'cloud')
     select(page, 'task', 'animate')
     stops = page.locator('#ai-animate-stops input')

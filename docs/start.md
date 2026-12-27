@@ -31,4 +31,8 @@ Choose **File → Save a copy (.orbit)** or press **Ctrl/⌘ + S** before switch
 
 Use **File → Import .orbit** to open Orbit projects up to 25 MB. Orbit reads versions 1–8, including older `.orbit.json` and `.json` files. Each import opens as a separate project in the local library. If the library is unavailable, back up your current deck first.
 
+See [Saving and recovery](saving.md) to restore an earlier version, remove a deck or prepare for offline editing.
+
+Imported decks can contain [linked pictures](editing.md#linked-pictures). Orbit blocks those requests by default. To include a picture without contacting its site, replace it with a file from your device.
+
 Next, [design a route](presenting.md), [draft from a prompt](ai.md#create-slides) or [compare export formats](export.md).

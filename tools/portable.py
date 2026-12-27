@@ -61,7 +61,6 @@ def build():
     html = html.replace('href="./help.html"', 'href="#"')
     html = html.replace('</body>', '<template id="portable-help">' + escape(help_page, quote=False) +
                         '</template></body>')
-    html = html.replace('id="share-deck"', 'id="share-deck" hidden')
     for name in ('media-pdf', 'media-pdf-worker'):
         source = base64.b64encode((WEB / ('assets/' + name + '.js')).read_bytes()).decode()
         html = html.replace('</body>', f'<template id="{name}">{source}</template></body>')

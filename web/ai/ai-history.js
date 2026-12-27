@@ -2,7 +2,8 @@ import { creativeKeys, savedSettings, slideCounts } from './ai-creative-settings
 
 // The caller supplies only text entered by the author. Never serialize a request,
 // a model response, or connection settings. Apply the same rules on reload.
-const historyKey = 'orbit.ai.history', pauseKey = historyKey + '.paused';
+// Old versions saved by default. Existing rows never count as consent.
+export const historyKey = 'orbit.ai.history', enabledKey = historyKey + '.enabled';
 const limit = 40, pinLimit = 10;
 const styles = {
   draft: ['Professional', 'Conversational', 'Persuasive'],
@@ -63,24 +64,22 @@ function local() {
 }
 
 export function createHistory({ storage = local(), now = Date.now } = {}) {
-  let rows = [], enabled = true, persistent = !!storage, saved, paused;
+  let rows = [], enabled = false, persistent = !!storage, saved;
 
   // Fetch before each operation so another tab can pause or erase history.
   // Keep the in-memory copy if a quota error leaves the stored value unchanged.
   function refresh() {
     if (!storage) return;
     try {
-      const current = storage.getItem(historyKey), disabled = storage.getItem(pauseKey);
+      const current = storage.getItem(historyKey);
+      enabled = storage.getItem(enabledKey) === '1';
       if (current !== saved) {
         rows = decode(current);
         saved = current;
       }
-      if (disabled !== paused) {
-        enabled = disabled !== '1';
-        paused = disabled;
-      }
     } catch {
-      // Don't overwrite a history or pause preference we couldn't read.
+      // A failed read cannot establish consent or authorize overwriting existing rows.
+      enabled = false;
       storage = null;
       persistent = false;
     }
@@ -91,8 +90,11 @@ export function createHistory({ storage = local(), now = Date.now } = {}) {
       if (value === null) storage.removeItem(key);
       else storage.setItem(key, value);
       if (key === historyKey) saved = value;
-      else paused = value;
-    } catch { persistent = false; }
+    } catch {
+      persistent = false;
+      // A failed preference change applies only to this page.
+      if (key === enabledKey) storage = null;
+    }
   }
   function store() {
     rows = rows.sort(byTime).slice(0, limit);
@@ -141,8 +143,8 @@ export function createHistory({ storage = local(), now = Date.now } = {}) {
   }
   function setEnabled(value) {
     refresh();
-    enabled = !!value;
-    write(pauseKey, enabled ? null : '1');
+    enabled = value === true;
+    write(enabledKey, enabled ? '1' : null);
     return true;
   }
   return {

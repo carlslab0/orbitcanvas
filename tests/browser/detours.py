@@ -117,30 +117,6 @@ def exercise(page, projector=None):
     print('PASS Previous, nested return, cancel, internal links, orphan detail, reveal, media and zoom')
 
 
-def changed_snapshot(browser, url):
-    # Simulate the hosted viewer's server locally. Delete the origin between
-    # the detour and the return. The next surviving stop should be offered.
-    ctx = browser.new_context(service_workers='block', reduced_motion='reduce')
-    viewer = ctx.new_page()
-    viewer.set_default_timeout(6000)
-    state = dict(role='viewer', revision=1, token='local', deck=talk(), comments=[], links=[])
-    viewer.route('**/api/**', lambda route: route.fulfill(json=state))
-    viewer.goto(url + '#share=detour-test')
-    expect(viewer.locator('main.presentation')).to_be_visible()
-    viewer.keyboard.press('3')
-    viewer.keyboard.press('Enter')
-    resume = viewer.locator('#return-story')
-    expect(resume).to_have_text('Return to stop 1')
-    state['deck']['story'].pop(0)
-    state['revision'] += 1
-    expect(resume).to_have_text('View removed · Return to stop 1', timeout=7000)
-    resume.click()
-    expect(viewer.locator('.frame.is-current')).to_have_attribute('data-frame-id', 'scene-2')
-    expect(resume).to_be_hidden()
-    ctx.close()
-    print('PASS Hosted snapshot changes offer the closest surviving visit after removal')
-
-
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('url', nargs='?', default='http://127.0.0.1:3000/')
@@ -171,6 +147,4 @@ if __name__ == '__main__':
         reader.goto(path.as_uri())
         exercise(reader)
         assert not errors, errors
-        if not args.url.startswith('file:'):
-            changed_snapshot(browser, args.url)
         browser.close()

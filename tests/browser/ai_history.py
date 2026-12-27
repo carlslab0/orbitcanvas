@@ -15,6 +15,12 @@ def history(page):
     return page.evaluate("JSON.parse(localStorage.getItem('orbit.ai.history'))") or []
 
 
+def enable_history(page):
+    page.click('#ai-history')
+    page.click('#ai-history-pause')
+    page.click('#ai-back')
+
+
 def reuse(page, title):
     page.click('#ai-history')
     expect(page.locator('#ai-next')).to_be_hidden()
@@ -95,6 +101,26 @@ def exercise(browser, url):
     load(page, fixture())
     original = save(page)
     page.click('#open-ai')
+    expect(page.locator('#ai-history-hint')).to_contain_text('off')
+    page.click('#ai-providers > summary')
+    page.check('#ai-manual')
+    prepare_manually(page, 'Do not store this first prompt')
+    assert page.evaluate("localStorage.getItem('orbit.ai.history')") is None
+    if page.locator('#ai-providers:not([open])').count():
+        page.click('#ai-providers > summary')
+    page.uncheck('#ai-manual')
+    # A previous release may have saved prompts without an opt-in.
+    page.evaluate("rows => localStorage.setItem('orbit.ai.history', JSON.stringify(rows))",
+                  [dict(task='ask', text='Earlier prompt', id='1-0', at=1, pinned=True)])
+    page.click('#ai-history')
+    expect(page.locator('#ai-history-list')).to_contain_text('Earlier prompt')
+    page.click('#ai-history-clear')
+    page.click('#ai-history-confirm')
+    assert page.evaluate("localStorage.getItem('orbit.ai.history')") is None
+    expect(page.locator('#ai-history-pause')).to_have_text('Enable saving')
+    page.click('#ai-history-pause')
+    expect(page.locator('#ai-history-pause')).to_have_text('Pause saving')
+    page.click('#ai-back')
     select(page, 'mode', 'cloud')
     select(page, 'task', 'draft')
     page.fill('#ai-text', TOPIC)
@@ -169,7 +195,7 @@ def exercise(browser, url):
     assert save(page) == original
     page.reload()
     page.click('#open-ai')
-    expect(page.locator('#ai-history-hint')).to_contain_text('paused')
+    expect(page.locator('#ai-history-hint')).to_contain_text('off')
     page.click('#ai-history')
     page.click('#ai-history-pinned')
     expect(rows).to_have_count(1)
@@ -206,7 +232,7 @@ def exercise(browser, url):
     expect(page.locator('input[name=ai-mode][value=device]')).to_be_checked()
     assert len(history(page)) == 8
     assert 'Orbit reference:' not in json.dumps(history(page))
-    print('PASS Search, task filter, pinned order, pause and restore across reload, resume saving.')
+    print('PASS Search, task filter, pinned order, pause and restore across reload, enable saving again.')
 
     page.click('#ai-history')
     expect(rows.locator('.ai-history-text b')).to_have_count(0)
@@ -231,7 +257,7 @@ def exercise(browser, url):
     other.click('#ai-history')
     expect(other.locator('#ai-history-list li')).to_have_count(7)
     other.click('#ai-history-pause')
-    expect(page.locator('#ai-history-pause')).to_have_text('Resume saving')
+    expect(page.locator('#ai-history-pause')).to_have_text('Enable saving')
     other.click('#ai-history-pause')
     expect(page.locator('#ai-history-pause')).to_have_text('Pause saving')
     page.bring_to_front()

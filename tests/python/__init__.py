@@ -1,1 +1,1 @@
-"""Server, packaging and cross-language model checks."""
+"""Static site, packaging and cross-language model checks."""

@@ -8,7 +8,7 @@ from ai_cloud import mock_openrouter
 from ai_create import mock_images
 from ai_editor import load
 from ai_editor_cloud import connect, select
-from ai_history import history, reuse
+from ai_history import enable_history, history, reuse
 from ai_smart_draft import SLIDES, image_replies
 from chapters import save
 from publish import fixture
@@ -113,6 +113,7 @@ def exercise(browser, url):
         load(page, fixture())
         original = save(page)
         page.click('#open-ai')
+        enable_history(page)
         page.fill('#ai-text', BRIEF)
         page.click('#ai-mix')
         expect(page.locator('#ai-looks input[value=auto]')).not_to_be_checked()

@@ -53,6 +53,12 @@ def fixture(page):
     return dict(title='Reading <test>',version=8,frames=frames,story=story)
 
 
+def destination_page(link):
+    # PyMuPDF can report /Fit destinations as one-based strings or zero-based integers.
+    target = link.get('page')
+    return int(target) - 1 if isinstance(target, str) else target
+
+
 def inspect_pdf(path):
     raw = path.read_bytes()
     with pymupdf.open(path) as doc:
@@ -68,7 +74,7 @@ def inspect_pdf(path):
         assert hits and BODY in first.get_textbox(hits[0]), (hits, text)
         assert all(cell in second.get_text() for cell in ['Quarterly fruit', 'Apples','Pears','Q2','10','7']), second.get_text()
         links = first.get_links()
-        assert any(link.get('page') == 1 for link in links), links
+        assert any(destination_page(link) == 1 for link in links), links
         assert any(link.get('uri') == EXTERNAL for link in links), links
         for secret in PRIVATE:
             assert secret not in text + second.get_text() and secret.encode() not in raw

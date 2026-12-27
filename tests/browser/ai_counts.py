@@ -8,7 +8,7 @@ from ai_cloud import mock_openrouter
 from ai_create import mock_images
 from ai_editor import load
 from ai_editor_cloud import connect
-from ai_history import history, reuse
+from ai_history import enable_history, history, reuse
 from chapters import save
 from publish import SECRET, fixture
 
@@ -117,6 +117,7 @@ def exercise(browser, url):
         load(page, fixture())
         original = save(page)
         page.click('#open-ai')
+        enable_history(page)
         expect(page.locator('#ai-count')).to_have_value('5')
         expect(page.locator('#ai-count option')).to_have_text(['3', '4', '5', '6', '7', '8'])
         page.click('#ai-story-outline > summary')

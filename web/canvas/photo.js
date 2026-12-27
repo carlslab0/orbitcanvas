@@ -1,4 +1,6 @@
 import { t } from '../i18n/index.js';
+import { pictureSource } from './linked-pictures.js';
+
 const masks = {
   round: 'inset(0 round 14% / 14%)',
   oval: 'ellipse(50% 50% at 50% 50%)',
@@ -47,9 +49,13 @@ function styles(item) {
 }
 
 export function photoMarkup(item,escapeHtml) {
+  const src = pictureSource(item.src);
+  if (!src) {
+    return '<span class="blocked-picture">' + escapeHtml(t('Linked picture blocked')) + '</span>';
+  }
   const css = styles(item);
   return '<span data-photo-mask="' + (photoEffects(item).mask || '') + '" style="' + css.window +
-    '"><img style="' + css.image + '" src="' + escapeHtml(item.src) + '" alt="' + escapeHtml(item.text) +
+    '"><img style="' + css.image + '" src="' + escapeHtml(src) + '" alt="' + escapeHtml(item.text) +
     '" draggable="false" referrerpolicy="no-referrer"></span>';
 }
 
@@ -150,7 +156,7 @@ export function editPhoto(item,icon,apply) {
     if (fill) delete draft.stretch;
     pressed(el('stretch'),draft.stretch);
     pressed(el('fit'),!fill && !draft.stretch);
-    el('tip').textContent = fill
+    el('tip').textContent = draft.src && !pictureSource(draft.src) ? t('Use File → Load linked pictures or replace this picture with a local file.') : fill
       ? t('Drag or use arrow keys to position. Zoom in for more room.')
       : draft.stretch ? t('Stretch fits the box exactly. Proportions can change.')
       : t('Use Fill & crop or zoom in to reposition.');
@@ -263,7 +269,8 @@ export function editPhoto(item,icon,apply) {
   const observer = new ResizeObserver(size);
   dialog.onclose = () => { observer.disconnect(); dialog.remove(); };
   document.body.append(dialog);
-  if (item.src) img.src = item.src;
+  const source = pictureSource(item.src);
+  if (source) img.src = source;
   draw();
   dialog.showModal();
   observer.observe(preview.parentNode);

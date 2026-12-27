@@ -28,11 +28,11 @@ export function offlineDependencies(deck) {
   return { missing, remote, links };
 }
 
-export function offlineStatus({ status, getDeck, portable, remotePage }) {
+export function offlineStatus({ status, getDeck, portable, demo }) {
   let registration, check = 0;
 
   async function refresh() {
-    if (remotePage || !status) return;
+    if (demo || !status) return;
     if (portable) {
       status.textContent = t('Offline editor · save a copy (.orbit) before moving this file');
     } else {
@@ -49,14 +49,14 @@ export function offlineStatus({ status, getDeck, portable, remotePage }) {
     if (remote || missing) {
       status.classList.remove('ready');
       status.textContent += (' ' + t('· Check presentation before going offline (')) +
-        [remote && remote + ' external', missing && missing + ' missing'].filter(Boolean).join(', ') + ')';
+        [remote && t('{0} external', remote), missing && t('{0} missing', missing)].filter(Boolean).join(', ') + ')';
     }
     if (links) status.textContent += (' ' + t('· Web links need internet'));
   }
 
   async function start() {
     if (!status) return;
-    if (remotePage) {
+    if (demo) {
       status.hidden = true;
       return;
     }

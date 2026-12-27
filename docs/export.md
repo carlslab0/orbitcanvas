@@ -2,7 +2,7 @@
 
 # Export a presentation
 
-For an editable backup, use **File → Save a copy (.orbit)**. It includes your notes. For an audience, open **Export** and choose a delivery format.
+For an editable backup, use **File → Save a copy (.orbit)**. It includes your notes and any linked picture URLs. For an audience, open **Export** and choose a delivery format.
 
 | Goal | Format |
 | --- | --- |
@@ -16,7 +16,7 @@ Choose **Export → Video** to render an HD WebM in a browser with VP8 WebCodecs
 
 Write notes in the Stop tab. Open Present and select Presenter to see the timer, notes, next cue and separate audience window. Only share the audience window. Choose **Export** or **File → Export options** to preview a download. Select the route you want before exporting. Review wide views for artwork from other routes.
 
-- Use **Offline presentation** for motion, interactive links and embedded media. The player follows the active route and includes the full canvas and original media, even outside crops and trims.
+- Use **Offline presentation** for motion, interactive links and embedded media. The File menu labels this **Original media · no speaker notes**. The player follows the active route and includes the full canvas and the original embedded media. It uses placeholders for blocked [linked pictures](editing.md#linked-pictures). Recipients can recover parts hidden by crops, masks and playback ranges. Check any warning about original files and replace sensitive images, background photos or clips before downloading.
 - Choose **Sanitized audience** for an offline handout of selected views and reveals rendered as pictures. Review each picture and opt in to individual trimmed clips as WAV audio or silent WebM video. This format omits camera travel, hyperlinks and selectable text.
 - Choose **Reading view** for script-free HTML with an outline and native keyboard links. This handout uses visible chart cells and authored descriptions, with no embedded media. Add Alt text to images and labels to clips before export.
 - Pick **PDF document** for fixed-layout pages with selectable text, reading order tags, bookmarks and links. Text inside pictures stays in the image. Pick **PowerPoint slides** for pictures of the finished views. Select **Editable PowerPoint** to keep supported text, pictures, shapes and contiguous groups editable. Complex artwork stays in a picture. Check fonts and wrapping in the destination app.

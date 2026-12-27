@@ -1,15 +1,19 @@
-"""Every feature included in the live editor must also work in offline builds."""
+"""Check the files served during development and included in offline builds."""
 from html import unescape
+from http.client import HTTPConnection
 from pathlib import Path
 import posixpath
 import re
 import sys
 from tempfile import TemporaryDirectory
+from threading import Thread
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+import serve
 from tools.browser_assets import WEB, browser_assets
 from tools.portable import build
 
@@ -27,16 +31,37 @@ class BrowserAssets(unittest.TestCase):
                 for name in expected:
                     self.assertEqual(archive.read(name), ((ROOT if name == "LICENSE" else WEB) / name).read_bytes(), name)
 
-    def test_preview_includes_only_browser_assets_and_server(self):
-        from tools.build_preview import files
-        bundle = files()
-        self.assertTrue({f"web/{asset}" for asset in browser_assets()}.issubset(bundle))
-        self.assertEqual({name for name in bundle if name.endswith('.py')},
-                         {'serve.py', 'server/__init__.py', 'server/collab.py', 'server/live.py', 'tools/browser_assets.py'})
-        self.assertIn('web/offline.js', bundle)
-        self.assertEqual(len(bundle), len(set(bundle)))
-        self.assertFalse(any(name.endswith(('.db', '.sqlite', '.json', '.log')) or
-                             name.startswith(('tests/', 'examples/', '.git/')) for name in bundle))
+    def test_local_preview_serves_only_listed_files(self):
+        with TemporaryDirectory() as work, patch.object(serve, "WEB", Path(work).resolve()) as web:
+            (web / "index.html").write_bytes(b"editor")
+            (web / "assets").mkdir()
+            (web / "assets/private.txt").write_bytes(b"private")
+            with serve.OrbitServer(("127.0.0.1", 0), serve.OrbitHandler) as server, \
+                    patch.object(serve.OrbitHandler, "log_message") as log:
+                thread = Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                client = HTTPConnection(*server.server_address, timeout=5)
+                try:
+                    client.request("GET", "/?demo=water-cycle")
+                    response = client.getresponse()
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(response.read(), b"editor")
+                    self.assertEqual(response.getheader('Referrer-Policy'), 'no-referrer')
+                    self.assertNotIn("water-cycle", str(log.call_args_list))
+                    for method, path, status in (
+                        ("HEAD", "/index.html", 200), ("GET", "/assets/", 404),
+                        ("GET", "/assets/private.txt", 404), ("HEAD", "/assets/private.txt", 404),
+                        ("GET", "/assets/../index.html", 404), ("POST", "/index.html", 501),
+                    ):
+                        with self.subTest(method=method, path=path):
+                            client.request(method, path)
+                            response = client.getresponse()
+                            self.assertEqual(response.status, status)
+                            response.read()
+                finally:
+                    client.close()
+                    server.shutdown()
+                    thread.join()
 
     def test_imports_and_styles_are_cached(self):
         assets = set(browser_assets())

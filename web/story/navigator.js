@@ -1,5 +1,5 @@
 import { t } from '../i18n/index.js';
-// Shared by Present, the hosted viewer and the portable audience file.
+// Shared by Present and the portable audience file.
 // Keep dependencies explicit. A connected projector has no navigation UI.
 export function setupNavigator(stage, read, go, paint, snapshot, onExit) {
   const marker = stage.querySelector('.presentation-counter') || stage.querySelector('#presentation-progress');
@@ -275,5 +275,5 @@ export function setupNavigator(stage, read, go, paint, snapshot, onExit) {
       open(event.key.length === 1 && /[1-9]/.test(event.key) ? event.key : '');
     }
   }, true);
-  return { jump, back, refresh: refreshReturn, dismiss, restore };
+  return { jump, back, dismiss, restore };
 }

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f4fb">
   <meta name="description" content="Orbit is an open-source editor for zooming presentations.">
@@ -10,7 +11,6 @@
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./present/presenter.css">
   <link rel="stylesheet" href="./files/library.css">
-  <link rel="stylesheet" href="./files/sharing.css">
   <link rel="stylesheet" href="./ui/polish.css">
   <link rel="stylesheet" href="./canvas/drawing.css">
   <link rel="stylesheet" href="./canvas/media.css">
@@ -35,7 +35,7 @@
   <link rel="stylesheet" href="./canvas/backdrop.css">
   <link rel="stylesheet" href="./story/navigator.css">
   <link rel="stylesheet" href="./story/pace.css">
-  <link rel="stylesheet" href="./present/live.css">
+  <link rel="stylesheet" href="./present/recap.css">
   <link rel="stylesheet" href="./canvas/layers.css">
   <link rel="stylesheet" href="./export/publish.css">
   <link rel="stylesheet" href="./export/sanitized.css">
@@ -131,9 +131,8 @@
           <section aria-label="Workspace"><h2>Workspace</h2>
             <button id="open-library" hidden><svg class="icon"><use href="#i-layers"/></svg>Deck library</button>
             <button id="history-open" hidden><svg class="icon"><use href="#i-undo"/></svg>Version history</button>
+            <button id="linked-pictures" hidden><svg class="icon"><use href="#i-image"/></svg><span>Load linked pictures…</span></button>
             <button id="collection"><svg class="icon"><use href="#i-template"/></svg>My collection</button>
-            <button id="share-deck"><svg class="icon"><use href="#i-route"/></svg>Share &amp; comments</button>
-            <a id="local-decks" href="./" hidden>Back to local decks</a>
           </section>
         </div><div>
           <section aria-label="Design &amp; review"><h2>Design &amp; review</h2>
@@ -146,7 +145,7 @@
           </section>
           <section aria-label="Export"><h2>Export</h2>
             <button id="export-options"><svg class="icon"><use href="#i-download"/></svg>Export options…</button>
-            <button id="export-html"><svg class="icon"><use href="#i-play"/></svg><span>Offline presentation (.html)<small>Original media · no notes or comments</small></span></button>
+            <button id="export-html"><svg class="icon"><use href="#i-play"/></svg><span>Offline presentation (.html)<small>Original media · no speaker notes</small></span></button>
             <button id="export-pdf"><svg class="icon"><use href="#i-download"/></svg>Download PDF</button>
             <button id="export-pptx"><svg class="icon"><use href="#i-download"/></svg>PowerPoint slides (.pptx)</button>
             <button id="export-pptx-editable" title="Keep supported text, shapes and images editable. Other artwork becomes a picture."><svg class="icon"><use href="#i-layers"/></svg>Editable PowerPoint (.pptx)</button>
@@ -160,7 +159,6 @@
       <button id="open-ai" aria-label="Orbit AI" title="Orbit AI · Create slides, rewrite, shorten a talk or ask for help" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>AI</button>
       <button id="templates" class="templates-button" aria-haspopup="dialog" aria-label="Templates" title="Browse templates"><svg class="icon"><use href="#i-template"/></svg><span>Templates</span></button>
       <a id="open-help" class="help-link" href="./help.html" rel="noopener" aria-label="Help" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
-      <button id="share-now" hidden title="Share and manage access" aria-label="Share"><svg class="icon" aria-hidden="true"><use href="#i-topic"/></svg><span>Share</span></button>
       <button id="open-export" aria-label="Export presentation" title="Export presentation"><svg class="icon"><use href="#i-download"/></svg><span>Export</span></button>
       <button id="check-now" title="Check presentation and preview" aria-label="Check and preview"><svg class="icon"><use href="#i-check"/></svg><span>Check</span></button>
       <button id="present" class="primary-button"><svg class="icon"><use href="#i-play"/></svg> Present</button>
@@ -301,7 +299,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.41.0-alpha.3</span>
+    <span class="build-version">v0.50.0</span>
     <span id="mobile-save" role="status"></span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>

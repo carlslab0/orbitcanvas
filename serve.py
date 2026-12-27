@@ -1,16 +1,13 @@
 """Serve Orbit's static files for development or a local preview."""
 
 import argparse
-from server.collab import handle_api
-from server.live import Rooms, handle_live
-from tools.browser_assets import WEB, browser_assets
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+
+from tools.browser_assets import WEB, VENDOR_LICENSES, browser_assets
 
 
-APP_ROOT = WEB
-APP_FILES = {"/", "/offline.js", *("/" + asset for asset in browser_assets())}
+APP_FILES = {"/offline.js", *("/" + name for name in browser_assets() + VENDOR_LICENSES)}
 
 
 class OrbitServer(ThreadingHTTPServer):
@@ -21,31 +18,22 @@ class OrbitServer(ThreadingHTTPServer):
 
 class OrbitHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=APP_ROOT, **kwargs)
+        super().__init__(*args, directory=WEB, **kwargs)
 
-    def do_GET(self):
-        if urlsplit(self.path).path.startswith("/api/"):
-            return handle_api(self, self.server.db_path)
-        super().do_GET()
-
-    def do_POST(self):
-        if self.command == "POST" and urlsplit(self.path).path == "/api/live":
-            return handle_live(self)
-        handle_api(self, self.server.db_path)
-
-    do_PUT = do_DELETE = do_POST
+    def log_request(self, code="-", size="-"):
+        # Query strings can contain one-time provider codes. Only log public asset paths.
+        path = self.path.partition("?")[0] if hasattr(self, "path") else ""
+        self.log_message("%s %s %s", self.command, path if path in APP_FILES else "-", code)
 
     def send_head(self):
-        path = urlsplit(self.path).path
-        if path not in APP_FILES and not path.startswith("/assets/"):
+        # Serve only listed files, including under assets/. Never list directories.
+        path = self.path.partition("?")[0]
+        if path == "/":
+            path = self.path = "/index.html"
+        file = Path(self.translate_path(path))
+        if path not in APP_FILES or not file.is_file() or file.resolve() != file:
             self.send_error(404)
             return None
-        if path.startswith("/assets/"):
-            asset_dir = APP_ROOT / "assets"
-            asset_path = Path(self.translate_path(path)).resolve()
-            if not asset_path.is_relative_to(asset_dir) or not asset_path.is_file():
-                self.send_error(404)
-                return None
         return super().send_head()
 
     def end_headers(self):
@@ -59,15 +47,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=3000)
-    parser.add_argument("--db", type=Path, help="Enable sharing using a private SQLite file outside the web root")
     args = parser.parse_args()
-    if args.db and APP_ROOT in args.db.resolve().parents:
-        parser.error("Use a private database path outside the web root.")
     with OrbitServer((args.bind, args.port), OrbitHandler) as server:
-        server.db_path = args.db
-        server.rooms = Rooms()
-        server.service_actions = server.rooms.expire
-        print(f"Orbit is listening on {args.bind}:{args.port}", flush=True)
+        print(f"Orbit is listening on {args.bind}:{server.server_port}", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

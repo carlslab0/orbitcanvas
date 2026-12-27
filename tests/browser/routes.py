@@ -4,7 +4,7 @@ import sys
 import pymupdf
 from playwright.sync_api import expect, sync_playwright
 from frame_sets import download
-from reading import fixture, TITLE
+from reading import destination_page, fixture, TITLE
 
 
 def import_project(page, data):
@@ -26,7 +26,7 @@ def pdf(page, name, titles):
         assert ['674' in text for text in pages] == [title.startswith('Results') for title in titles], pages
         assert 'SECRET' not in ''.join(pages)
         intro = next(page for page in doc if TITLE in page.get_text())
-        target = next(link['page'] for link in intro.get_links() if 'page' in link)
+        target = next(destination_page(link) for link in intro.get_links() if 'page' in link)
         assert target == titles.index('Results & <more>')
 
 
@@ -118,12 +118,6 @@ def run(browser, url):
     html = save.value.path().read_text()
     for secret in ['SECRET_NOTES','SECRET_WORKSHOP','Workshop discussion',stored['routes'][1]['id'],intro['id']]:
         assert secret not in html, secret
-    public = page.evaluate("""async deck => {
-      const {publication} = await import(location.protocol === 'file:' ? 'orbit/files/sharing' : './files/sharing.js');
-      return publication(deck);
-    }""", stored)
-    assert 'routes' not in public and 'activeRouteId' not in public
-    assert 'Workshop' not in json.dumps(public) and 'SECRET_NOTES' not in json.dumps(public)
     page.click('#manage-routes')
     page.select_option('#route-action','rename')
     page.fill('#route-name','Review')

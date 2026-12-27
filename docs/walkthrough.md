@@ -62,14 +62,14 @@ Choose **MAI Image 2.7 Flash** (default) or **Gemini 3.1 Flash Lite Image**. Eac
 2. Set **Scope** to **Selected frame**. You can also choose a list of frames or the whole deck. Choose whether to include story titles. Leave **Private speaker notes** unchecked unless you want to include notes from the active story.
 3. Choose **Review included text**. Read the checked text, including any media descriptions. Uncheck fields you want to exclude. Locked objects and charts stay unchanged. Check the destination and request count before choosing **Translate** or **Generate revisions**. Each remote request may cost credits.
 4. Open **Preview frames** to check how the selected edits fit. Compare the original with each replacement. Edit the new wording or uncheck a suggestion. The filter only changes which rows you see. Clear it to review all selections. Check names, numbers and units. For a second opinion choose **Try another model**, select it and review the inputs again. Use **Compare drafts** to switch between up to four results in the open dialog.
-5. For a local deck with a library, choose **New copy → Save new copy** to keep both versions. The copy keeps all notes, even those excluded from the request. **Current deck** applies the checked edits in one undo step. This is the only destination for shared decks or browsers without a library. Frame edits affect every route that uses the frame.
+5. For a local deck with a library, choose **New copy → Save new copy** to keep both versions. The copy keeps all notes, even those excluded from the request. **Current deck** applies the checked edits in one undo step. This is the only destination when the local library is unavailable. Frame edits affect every route that uses the frame.
 6. In **Check → Audience preview**, look for clipped text, misplaced emphasis and line breaks. Local Qwen revisions start unchecked. Its experimental translation can change names or dates. Choose a stronger model for important translations. Have someone who reads the language check important translations before sharing.
 
 ## Reuse a prompt
 
 Open **AI → History**, search for a word or model, filter by task and choose **Reuse**. This opens the prompt for editing without sending it. Check the current provider and model. For revisions, scope resets to the whole deck and Orbit unchecks private notes. For a slide draft, Orbit restores the presentation style. Add chart data again. For animation, recheck the stops in the current deck.
 
-Orbit saves prompts by default. Anyone using this browser profile can see up to 40 saved prompts and settings across decks on this site, including up to 10 pinned favorites. Typed or pasted prompts can be saved even if generation fails. Prompts from **AI → Image**, Visual briefs and animation directions can be saved. Image prompts inside a slide draft, checked revision fields, selected rewrite text, chart cells, model replies and connection keys stay out of history. History stays separate from decks and exports.
+Saving is off by default. To keep prompts, choose **Enable saving** in **AI → History**. Anyone using this browser profile can see up to 40 saved prompts and settings across decks on this site, including up to 10 pinned favorites. Typed or pasted prompts can be saved even if generation fails. Prompts from **AI → Image**, Visual briefs and animation directions can be saved. Image prompts inside a slide draft, checked revision fields, selected rewrite text, chart cells, model replies and connection keys stay out of history. History stays separate from decks and exports.
 
 Choose **Pause saving** before entering sensitive text. Pause keeps previous entries. Delete one prompt or confirm **Clear all** to remove all entries, including pins. Clearing local history has no effect on information already sent to a provider.
 
@@ -88,48 +88,43 @@ Choose **Pause saving** before entering sensitive text. Pause keeps previous ent
 
 | Destination | What recipients receive |
 |---|---|
-| On this device | The first use may download model files. Prompts stay in your browser. Edits you apply to a shared deck sync normally. |
+| On this device | The first use may download model files. Prompts stay in your browser. |
 | OpenRouter | **Text model → Browse models** requests the public catalog. During generation, OpenRouter and its selected provider receive task instructions and the relevant inputs. These can include **Create slides** chart data, checked talk titles, the Help reference or checked revision fields, including any private notes you select. |
-| Visual | The model receives your brief, visual type and language. Chart cells stay in the editor during generation. Values you type into the brief are part of the prompt. Inserted visuals follow normal deck sharing rules. |
+| Visual | The model receives your brief, visual type and language. Chart cells stay in the editor during generation. Values you type into the brief are part of the prompt. |
 | Animate existing slides | The model receives your directions, selected stop positions and types, frame titles for full-frame stops, object counts and a description of relative camera travel. |
 | Image generation | OpenRouter and its provider receive each image prompt and fixed drawing instructions. Suggested prompts can include a slide title or details from your brief. Use **Review suggestions** to check them before sending. |
 | Custom provider | The confirmed server receives the same task inputs and any required key. Use a trusted endpoint. Forget the connection or reload to clear the key from this tab. |
 | Manual ChatGPT | Orbit prepares a prompt for your review. You decide what to copy into ChatGPT and what to paste back. A revision can require several prompts. Handle each in order. |
-| Editable `.orbit` file | Editable presentation with every route, notes, original assets and source chart data. Treat as private. |
-| Offline presentation | Interactive canvas with motion and links. Includes off-route artwork and original media. Cropping or trimming leaves source material recoverable. |
+| [Linked pictures](editing.md#linked-pictures) | Blocked by default. If you confirm **File → Load linked pictures…**, the listed sites can receive image requests and your IP address. Permission applies only to those pictures until you block them, switch projects or reload. |
+| Editable `.orbit` file | Editable presentation with every route, notes, embedded originals, linked picture URLs and source chart data. Treat as private. |
+| Offline presentation | Interactive canvas with motion and links. Includes off-route artwork and original embedded media. Cropping or trimming leaves source material recoverable. Blocked pictures become placeholders. |
 | Sanitized audience | Selected views and reveals rendered to 1280 × 720 pictures. Approved clips are re-encoded as WAV or silent WebM. Replace or omit unsupported files. This format sacrifices camera travel, hyperlinks and text selection. Check the visible pixels yourself. |
 | Video | A WebM recording with timed camera moves, linked object transforms and reveals. Embedded videos become stills. The optional soundtrack comes from a local file. |
 | Reading view | Script-free outline, headings, descriptions, links and visible chart cells. No camera movement. |
 | PDF | Rendered views with a tagged, selectable text layer, links and bookmarks. Inspect reading order, descriptions, substitutions and clipping with your actual content. |
 | Editable PowerPoint | Supported native text, pictures and shapes. Review each conversion decision. Complex content can become a picture. A linked table and chart do not remain linked in PowerPoint. |
-| Fixed publication | A hosted version of the active story and shared canvas. Subsequent local edits do not change it. Original media can still be recovered. |
-| Shared working deck | A separate hosted project. The local original stays separate. Owners and editors have access to notes. Preserve the private owner link outside the browser for recovery. |
-| Reviewer link | Public content and discussions on a working deck. Reviewers can comment and resolve discussions. They cannot edit the deck or read speaker notes. Keep private information out of comments. |
-| Audience vote | Only the labels the presenter selects for the poll. Anyone with the code can vote. The in-memory poll expires and the speaker confirms the next stop. |
+| Recap | A plain text list of the stop titles you choose to keep after the talk. |
 
 An item can be visible in an overview even when its stop belongs to a different route. Review every exported view. Use the sanitized option for a limited visual handout. Never put secrets into visible labels, descriptions, slide content or filenames intended for distribution.
 
-## Work together
+## Rehearse on two displays
 
-For review, open the hosted working deck and issue a reviewer link. Comment on a stop, heading or object. The presence indicator counts recently active sessions by role. If two people edit the same field, compare the local and shared values in the conflict dialog. Save both backup downloads before closing the tab. When the routes themselves diverge, review the whole route change together to keep jumps and visits consistent.
+Open **Present → Presenter → Open audience window** and move that window to your second display. Advance through a few reveals and check that your next cue and private notes appear only on the presenter display. Try the same steps offline.
 
-For a live meeting, choose **Present → Presenter → Audience vote & recap**. Pick two to six choices, review the labels and open the poll. Participants use the join page and code. Voting pauses after a lost connection. Continue the talk locally and confirm any jump yourself. The vote is informal and scoped to a tab. Before exiting Present, choose **Review recap** and remove any titles you do not want in the text download.
+Before leaving Present, choose **Presenter → Review recap**. Check the titles of the stops you visited and omit any you want to keep private. Download the list as plain text. Leaving Present clears the list.
 
 ## Packaging
 
 The standalone HTML opens directly in a modern browser. Choose **File → Save a copy (.orbit)** or press **Ctrl/⌘ + S** before moving the editor or changing browser profiles. The static website runs over HTTPS or localhost. Before going offline, check the project menu and run **Check** on the presentation. Rehearse embedded clips, fonts and speaker displays on the actual device. A cached app cannot guarantee external images, links, automatic playback or codec support. An update waits until existing editor tabs close.
 
-For a local team preview, extract the preview ZIP and read **Orbit/START.txt**. The project includes a loopback development server with optional SQLite storage. Use a separate profile per participant for local testing. Sharing requires the corresponding API. Keep owner links and databases private.
-
-From a source checkout, rebuild all three packages with the standard library.
+From a source checkout, run `python3 serve.py` for a local preview. Build either package with the Python standard library.
 
 ```sh
 python3 tools/portable.py ../Orbit-Studio.html
 python3 tools/build_site.py ../Orbit-browser-site.zip
-python3 tools/build_preview.py ../Orbit-team-preview.zip
 ```
 
-Editable `.orbit` files contain version 8 JSON. Choose **File → Import .orbit** to open Orbit projects up to 25 MB, including older `.orbit.json` or `.json` files from versions 1–8. Earlier Orbit builds can discard new fields when saving. Keep the original file and use the same Studio build across collaborators. Test upgrades on a separate database copy before changing a shared service.
+Editable `.orbit` files contain version 8 JSON. Choose **File → Import .orbit** to open Orbit projects up to 25 MB, including older `.orbit.json` or `.json` files from versions 1–8. Earlier Orbit builds can discard new fields when saving. Keep the original file until you have checked the imported project. See [Saving and recovery](saving.md) for backup and version history.
 
 ## Verification
 

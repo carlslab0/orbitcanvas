@@ -6,7 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 from ai_cloud import mock_openrouter
 from ai_editor import load
 from ai_editor_cloud import OUTLINE, TOPIC
-from ai_history import history
+from ai_history import enable_history, history
 from chapters import save
 from publish import fixture
 
@@ -132,6 +132,7 @@ def exercise(browser, url):
             original = save(page)
             context.set_offline(True)
             page.click('#open-ai')
+            enable_history(page)
             sample(page, locale == 'de-DE')
             if locale == 'de-DE':
                 manual_handoff(page)

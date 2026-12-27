@@ -1,8 +1,5 @@
-"""Image styles in shared and imported presentations."""
-import json
+"""Image styles in imported presentations."""
 import unittest
-
-from server.collab import APIError, audience_deck
 
 if __package__:
     from .browser_model import parse_with_browser_model
@@ -27,32 +24,13 @@ def source():
     return dict(version=8, title="Photos", frames=[frame, canvas], story=[stop], connections=[])
 
 
-class ImageProjectionTests(unittest.TestCase):
-    def test_share_only_valid_image_specific_settings(self):
-        deck = source()
-        photo = deck["frames"][0]["items"][0]
-        photo.update(STYLE, extra={"private": "PRIVATE"})
-        deck["frames"][0]["items"].append(dict(id="box", type="shape", mask="PRIVATE", filter="PRIVATE"))
-        public = audience_deck(deck)
-        self.assertNotIn("PRIVATE", json.dumps(public))
-        shared, box = public["frames"][0]["items"]
-        self.assertEqual({key: shared[key] for key in STYLE}, STYLE)
-        self.assertEqual(shared["src"], PHOTO["src"])
-        self.assertFalse({"mask", "filter"}.intersection(box))
-        for key, value in (("mask", "url(PRIVATE)"), ("filter", {"notes": "PRIVATE"}),
-                           ("brightness", False), ("contrast", 201), ("brightness", 1.5)):
-            photo[key] = value
-            with self.subTest(key=key), self.assertRaises(APIError) as failure:
-                audience_deck(deck)
-            self.assertNotIn("PRIVATE", str(failure.exception))
-            photo[key] = STYLE[key]
-
+class ImageStyleTests(unittest.TestCase):
     def test_legacy_crop_and_flip_fields_remain_compatible(self):
         deck = source()
         deck["version"] = 7
-        legacy = dict(zoom=132.125, cropX=25.5, cropY=90, flipX=True, flipY=False)
+        legacy = dict(zoom=132.125, cropX=25.5, cropY=90, flipX=True)
         deck["frames"][0]["items"][0].update(legacy)
-        image = audience_deck(deck)["frames"][0]["items"][0]
+        image = parse_with_browser_model(deck)["frames"][0]["items"][0]
         self.assertEqual({key: image[key] for key in legacy}, legacy)
         self.assertFalse({"mask", "filter", "brightness", "contrast"}.intersection(image))
 

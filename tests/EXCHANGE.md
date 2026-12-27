@@ -1,6 +1,6 @@
 # PowerPoint exchange check
 
-Run against a local Orbit server with Chromium and Playwright installed.
+Start the static preview with `python3 serve.py --port 8790`. Run the following in a second terminal with Chromium and Playwright installed.
 
 ```sh
 python tests/browser/conversion.py http://127.0.0.1:8790/

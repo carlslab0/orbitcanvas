@@ -10,6 +10,7 @@ import { openChecks, overflows } from './ui/checks.js';
 import { openStoryboard } from './story/storyboard.js';
 import { activeRoute, allRouteEntries, allRouteStops, manageRoutes, planRoute, routeChoices } from './story/routes.js';
 import { setupEditorViews } from './story/views.js';
+import { linkedPictureMenu, resetLinkedPictures } from './canvas/linked-pictures.js';
 import { editPhoto, photoMarkup } from './canvas/photo.js';
 import { editHeadings, editHeadingText, headingMarkup, headingInspector, headingNames } from './canvas/headings.js';
 import { openLayouts, planLayout, layoutDefaults, seedLayout, placeInLayout } from './canvas/layouts.js';
@@ -25,7 +26,7 @@ import { openChapters } from './story/chapters.js';
 import { setupDrawing, bindDrawingInspector, drawingMarkup } from './canvas/drawing.js';
 import { playbackBookmarks, bookmark, locateBookmark } from './present/resume.js';
 import { setupNavigator } from './story/navigator.js';
-import { setupLive } from './present/live.js';
+import { setupRecap } from './present/recap.js';
 import { setupPace } from './story/pace.js';
 import { setupPresenterTools } from './present/presenter.js';
 import { setupStageFocus } from './present/focus.js';
@@ -36,8 +37,8 @@ import {
   selectionHandles, snapMove, snapTargets,
 } from './canvas/creative.js';
 import { setupLibrary } from './files/library.js';
-import { setupSharing, mediaDisclosure } from './files/sharing.js';
-import { distantJump, paintPoses, motionReduced, controlMotion, paintEffects, paintView, stageCamera, stageFlight, setupPlaybackTools, readerScript, startReader, embedPictures, offlineFile, staticSlides } from './present/playback.js';
+import { mediaDisclosure } from './export/disclosure.js';
+import { distantJump, paintPoses, motionReduced, controlMotion, paintEffects, paintView, stageCamera, stageFlight, setupPlaybackTools, readerScript, startReader, offlineFile, staticSlides } from './present/playback.js';
 import {
   ARROW_DIRECTIONS, FONT_FAMILIES, backdropFill, backdropStyle, backdropInk, normalizeBackdrop, makeId, webLink, STORAGE_KEY, createBlankDeck, createHistory, createSampleDeck,
   copyPoses, loadDeck, newConnection, newEffect, newFrame, newItem, newSection, newStop, parseDeck, saveDeck,
@@ -79,13 +80,29 @@ function blankPresentation() {
 const portable = !!byId('portable-styles');
 // The public example is a player, isolated from the browser's local projects.
 const demoName = new URLSearchParams(location.search).get('demo');
-const demo = !location.hash && ['first-flight','bloom','water-cycle'].includes(demoName);
-const remotePage = demo || (!portable && location.hash.startsWith('#share='));
-let viewerOnly = false, updateReader;
-let library, sharing, pendingSave, saveNumber = 0;
-let savedDeck = remotePage ? {} : loadDeck();
+const demo = ['first-flight','bloom','water-cycle'].includes(demoName);
+// An unrecognized presentation link must never reveal the last private deck.
+// Discard opaque URL fragments before the author can copy the address.
+const unknownLink = !demo && (demoName !== null || location.hash.includes('='));
+if (location.hash.includes('=')) window.history.replaceState(null, '', location.href.split('#')[0]);
+if (unknownLink) {
+  const notice = document.createElement('dialog');
+  notice.className = 'utility-dialog';
+  notice.setAttribute('aria-labelledby', 'link-notice');
+  notice.innerHTML = `<form method="dialog" class="dialog-heading">
+    <h2 id="link-notice">${t('This link cannot be opened in this version of Orbit.')}</h2>
+    <button class="primary-button">${t('Open local editor')}</button>
+  </form>`;
+  notice.oncancel = event => event.preventDefault();
+  document.body.append(notice);
+  notice.showModal();
+  await new Promise(resolve => notice.onclose = resolve);
+  notice.remove();
+}
+let library, pendingSave, saveNumber = 0;
+let savedDeck = demo ? {} : loadDeck();
 let saveConflict = false;
-let deck = remotePage ? blankPresentation() : savedDeck.deck ?? createSampleDeck();
+let deck = demo ? blankPresentation() : savedDeck.deck ?? createSampleDeck();
 let selectedFrameId = deck.frames[0]?.id;
 let selectedItemId;
 const selectedIds = new Set();
@@ -162,7 +179,7 @@ const editorViews = setupEditorViews({
   }),
   moveCamera(next) { camera = next; showContext = false; updateCamera(); },
   prepare() {
-    if (drag || viewerOnly) return false;
+    if (drag || demo) return false;
     drawing.cancel();
     if (picking() || ['path','region'].includes(tool)) setTool('select');
     syncSlideVisit();
@@ -420,7 +437,7 @@ function addArrangeControls(frame) {
     reuse.onclick = () => charts.open(frame, groupId, true);
     group.prepend(edit, reuse);
   }
-  if (!remotePage) {
+  if (!demo) {
     group.insertAdjacentHTML('beforeend', actionButton('save-to-collection', 'template', t('Save to collection')));
     group.querySelector('#save-to-collection').onclick = () => collection.save();
   }
@@ -603,8 +620,8 @@ let draftInput, draftTimer, draftDeadline, readDraft, checkpointed, savedDraft;
 const saveLabel = byId('save-status').querySelector('span');
 const mobileSave = byId('mobile-save');
 let savedLabel = saveLabel.textContent;
-// Phone headers hide the status except on error. Keep local and shared save
-// states available in the footer even when a text field stays focused.
+// Phone headers hide the status except on error. Keep save status
+// available in the footer even when a text field stays focused.
 new MutationObserver(() => {
   mobileSave.textContent = saveLabel.textContent;
 }).observe(saveLabel, { childList: true });
@@ -647,7 +664,7 @@ function checkpointDraft() {
   persist(snapshot, readDraft);
 }
 function trackDraft(input, read) {
-  if (remotePage) return;
+  if (demo) return;
   if (draftInput !== input) input.addEventListener('blur', finishDraft, { once: true });
   readDraft = read;
   savedDraft = undefined;
@@ -668,7 +685,7 @@ function flushEditorDraft() {
   if (!input || !input.isConnected) return;
   input.blur();
 }
-if (!remotePage) {
+if (!demo) {
   window.addEventListener('pagehide', flushEditorDraft, true);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) flushEditorDraft();
@@ -685,7 +702,7 @@ rescue.onclick = () => {
   if (library) library.open();
   else exportDeck();
 };
-if (!remotePage) byId('save-status').append(rescue);
+if (!demo) byId('save-status').append(rescue);
 
 function saveStatus(message, failed = false) {
   const status = byId('save-status');
@@ -699,7 +716,7 @@ function saveStatus(message, failed = false) {
 
 function persist(snapshot = deck, draft) {
   if (!draft) refreshBookmark();
-  if (remotePage) return sharing?.changed(deck);
+  if (demo) return;
   checkpointed = Boolean(draft);
   if (library) {
     const number = ++saveNumber;
@@ -1771,7 +1788,7 @@ function renderInspector() {
       <button class="secondary-button" id="compare">${t('Compare')}</button>
       <button class="secondary-button" id="process">${t('Process')}</button>
     </div>
-    ${remotePage ? '' : actionButton('save-to-collection', 'template', t('Save to collection'))}</div>
+    ${demo ? '' : actionButton('save-to-collection', 'template', t('Save to collection'))}</div>
     ${storyOrderFields(stop, 'frame')}
     ${stop ? '' : `<div class="field-group">${actionButton('add-frame-stop', 'plus', t('Add frame stop'))}</div>`}
     ${connections.length ? `<div class="field-group"><h3>${t('Connections')}</h3><div class="connection-links">
@@ -1805,7 +1822,7 @@ function renderInspector() {
       });
     };
   });
-  if (!remotePage) byId('save-to-collection').onclick = () => collection.save('frame');
+  if (!demo) byId('save-to-collection').onclick = () => collection.save('frame');
   byId('duplicate-frame').onclick = duplicateFrame;
   byId('delete-frame').onclick = deleteSelection;
   inspector.querySelectorAll('[data-select-connection]').forEach((button) => {
@@ -2057,7 +2074,7 @@ function frameObstacles(frame) {
 }
 
 function quickActions(x, y, target) {
-  if (drawing.active() || viewerOnly || document.querySelector('dialog[open]')) return;
+  if (drawing.active() || demo || document.querySelector('dialog[open]')) return;
   if (target) {
     const layer = deck.frames.find(f => f.id === target.frameId);
     if (layer && target.itemId) {
@@ -2521,7 +2538,7 @@ function movePresentation(index, { frame, immediate = false, resize = false, atE
   byId('presentation-progress').textContent = frame ? t('Frame detail') :
     step ? `${presentationIndex + 1} / ${presentationSteps.length}` : t('Overview');
   byId('presentation-name').textContent = frame?.title || (step ? storyTitle(step) : deck.title);
-  if (!resize) liveVisit(frame ? null : presentationIndex, !frame && step ? publicStopTitle(step) : '');
+  if (!resize) recordVisit(frame ? null : presentationIndex, !frame && step ? publicStopTitle(step) : '');
   byId('presentation-overview').setAttribute('aria-pressed', String(!step));
   presentationTimeline = timelineForStop(deck, step);
   effectCursor = atEnd ? presentationTimeline.cues.length : Math.min(cursor, presentationTimeline.cues.length);
@@ -2679,7 +2696,6 @@ async function exportPresentation(format, options = {}) {
       notify(t('Audience file ready'));
       return true;
     }
-    if (format !== 'reading' && !await embedPictures(snapshot)) { notify(t('Export cancelled.')); return false; }
     if (format === 'html') {
       const css = readerStyles();
       downloadFile(offlineFile(snapshot, css), title + '.html', 'text/html');
@@ -2711,7 +2727,7 @@ async function exportOptions(initialFormat = 'pdf') {
     const stops = storySteps(deck).filter(stop => viewForStop(deck, stop));
     openExport({ snapshot: audienceSnapshot(), labels: stops.map(storyTitle), initialFormat,
       routeName: deck.routes && activeRoute(deck).name,
-      mediaWarning: mediaDisclosure(deck), hosted: remotePage,
+      mediaWarning: mediaDisclosure(deck),
       index: Math.max(0, stops.indexOf(activeStop())), exportPresentation, exportDeck, icon });
   } catch (error) { notify((t('Could not open export options.') + ' ') + error.message); }
 }
@@ -2902,17 +2918,21 @@ byId('save-region').onpointerup = (event) => {
 };
 byId('cancel-region').onclick = () => setTool('select');
 
-const offline = offlineStatus({ status: byId('offline-state'), getDeck: () => deck, portable, remotePage });
+const offline = offlineStatus({ status: byId('offline-state'), getDeck: () => deck, portable, demo });
 const projectMenu = byId('file-menu');
 const fileToggle = byId('file-toggle');
 function openMenu(open) {
   if (open === !projectMenu.hidden) return;
   if (open) drawing.cancel();
   else if (projectMenu.contains(document.activeElement)) fileToggle.focus({ preventScroll: true });
+  if (!open) byId('linked-pictures').onclick = null;
   projectMenu.hidden = !open;
   fileToggle.setAttribute('aria-expanded', open);
   if (open) {
     projectMenu.scrollTop = 0;
+    linkedPictureMenu(byId('linked-pictures'), deck, {
+      close: () => openMenu(false), repaint: render, notify,
+    });
     offline.refresh();
   }
 }
@@ -2973,12 +2993,13 @@ document.addEventListener('focusin', event => {
 });
 byId('menu-search').onclick = findTools;
 
-function loadProject(nextDeck, initial = true) {
+function loadProject(nextDeck) {
   // Imported and reopened decks can reuse IDs. Never pair taps across loads.
   lastTextTap = lastHeadingTap = undefined;
-  if (initial && !library) bookmarks.resetTemporary();
-  if (initial) clearConversion();
-  if (initial) { editorViews.reset(); slideVisit = undefined; }
+  resetLinkedPictures();
+  clearConversion();
+  editorViews.reset();
+  slideVisit = undefined;
   byId('welcome').hidden = true;
   frameSet.clear();
   insertionPoint = lastBlankTap = undefined;
@@ -2988,29 +3009,26 @@ function loadProject(nextDeck, initial = true) {
   refreshBookmark();
   drag = undefined;
   pathPicked = [];
-  if (initial || !selectedFrame()) {
-    collapsedSections.clear();
-    selectedStoryId = selectedConnectionId = selectedItemId = undefined;
-    selectedFrameId = deck.frames[0]?.id;
-    inspectorTab = 'frame';
-    setTool('select');
-  }
-  if (!selectedItem() && !selectedHeading()) selectedItemId = undefined;
-  if (!selectedStory()) selectedStoryId = undefined;
-  if (!selectedConnection()) selectedConnectionId = undefined;
+  collapsedSections.clear();
+  selectedStoryId = selectedConnectionId = selectedItemId = undefined;
+  selectedFrameId = deck.frames[0]?.id;
+  inspectorTab = 'frame';
+  setTool('select');
   render();
-  if (initial) { layers.hide(); fitCanvas(); }
-  if (!remotePage) saveStatus('Saved locally');
+  layers.hide();
+  fitCanvas();
+  saveStatus('Saved locally');
   openMenu(false);
 }
 
 function replaceDeck(nextDeck) {
   clearConversion();
-  if (remotePage) return;
+  if (demo) return;
   if (library) {
     openMenu(false);
     return library.newProject(nextDeck);
   }
+  resetLinkedPictures();
   bookmarks.resetTemporary();
   editorViews.reset();
   slideVisit = undefined;
@@ -3069,7 +3087,7 @@ byId('recover-saved').onclick = () => {
   }
 };
 window.addEventListener('storage', (event) => {
-  if (remotePage || library) return;
+  if (demo || library) return;
   if ((event.key === STORAGE_KEY || event.key === null) && event.newValue !== savedDeck.snapshot) {
     saveConflict = true;
     persist();
@@ -3183,7 +3201,7 @@ byId('check-now').onclick = byId('open-checks').onclick = () => {
 
 function findTools() {
   openMenu(false);
-  if (viewerOnly || drag || document.querySelector('dialog[open]')) return;
+  if (demo || drag || document.querySelector('dialog[open]')) return;
   // A shortcut can open the finder without a focused control. Give the
   // next dialog a visible return target when the finder removes itself.
   if (document.activeElement === document.body) byId('find-tools').focus({preventScroll:true});
@@ -3196,7 +3214,7 @@ function findTools() {
 byId('find-tools').onclick = findTools;
 
 function changeRoute(action, value) {
-  if (viewerOnly || drag || presentation.open) return t('Finish the current operation before changing routes.');
+  if (demo || drag || presentation.open) return t('Finish the current operation before changing routes.');
   let patch;
   try {
     patch = planRoute(deck, action, value);
@@ -3319,7 +3337,7 @@ byId('export-deck').onclick = exportDeck;
 // Save an editable backup, even when an inline editor handles its own keys.
 // Blurring first commits the current draft before taking the snapshot.
 window.addEventListener('keydown', event => {
-  if (viewerOnly || event.isComposing || event.altKey || event.shiftKey ||
+  if (demo || event.isComposing || event.altKey || event.shiftKey ||
       !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's' ||
       document.querySelector('dialog[open]')) return;
   event.preventDefault();
@@ -3367,7 +3385,7 @@ viewport.addEventListener('drop', event => {
   if (file) importImage(file, editorViews.slides ? undefined : worldPoint(event));
 });
 function editingField(event) {
-  return viewerOnly || drag || document.querySelector('dialog[open]') ||
+  return demo || drag || document.querySelector('dialog[open]') ||
     event.target.closest('input,textarea,select,[contenteditable]');
 }
 
@@ -3617,7 +3635,7 @@ byId('open-ai').onclick = byId('menu-ai').onclick = () => openStudio(false);
 byId('welcome-design').onclick = byId('menu-design').onclick = () => openStudio(true);
 function openStudio(startWithOutline) {
   openMenu(false);
-  if (viewerOnly || drag || document.querySelector('dialog[open]')) return;
+  if (demo || drag || document.querySelector('dialog[open]')) return;
   drawing.cancel();
   const project = deck, frame = selectedFrame(), item = selectedItem(), heading = selectedHeading();
   const plain = item?.type === 'text' && !item.locked && !item.groupId && !item.runs?.length && selectedIds.size <= 1;
@@ -3626,7 +3644,7 @@ function openStudio(startWithOutline) {
   const original = target?.[key];
   const replaceable = !!original?.trim() && original.length <= 2000;
   const checkProject = () => {
-    if (deck !== project || viewerOnly || drag || presentation.open) throw Error(t('This project changed. Open Orbit AI again.'));
+    if (deck !== project || demo || drag || presentation.open) throw Error(t('This project changed. Open Orbit AI again.'));
   };
   function canPlace() {
     if (editorViews.previewing || selectedFrame() !== frame || frame?.locked) return false;
@@ -3643,7 +3661,7 @@ function openStudio(startWithOutline) {
     render();
   }
   openAIStudio({
-    icon, deck, startWithOutline, shared: remotePage, library: !!library, initialText: replaceable ? original : '',
+    icon, deck, startWithOutline, library: !!library, initialText: replaceable ? original : '',
     canInsert: !editorViews.previewing, canPlace:canPlace(),
     renderFrame:previewFrame, checkProject, selectedStopId:selectedStoryId ?? (frameSet.size ? undefined : slideVisit),
     renderScene() {
@@ -3698,7 +3716,7 @@ function openStudio(startWithOutline) {
     async revise(next, fresh) {
       checkProject();
       if (fresh) {
-        if (remotePage || !library) throw Error(t('Create a local copy before revising this deck separately.'));
+        if (demo || !library) throw Error(t('Create a local copy before revising this deck separately.'));
         if (await replaceDeck(next) === false) throw Error(t('Could not save your copy. Check local storage.'));
         notify(t('Opened your revised copy. The original is in Deck library.'));
       } else {
@@ -3708,7 +3726,7 @@ function openStudio(startWithOutline) {
     },
     slides(design, fresh) {
       checkProject();
-      planChapters({ design, fresh: !remotePage && !!library && fresh });
+      planChapters({ design, fresh: !demo && !!library && fresh });
     },
     rewrite(value) {
       checkProject();
@@ -3832,7 +3850,7 @@ function insertGroupedItems(items) {
   }
 }
 
-const collection = remotePage ? null : setupCollection({
+const collection = demo ? null : setupCollection({
   getFrame: selectedFrame, selection, notify, itemMarkup, artMarkup,
   insertLayout(frame) {
     if (new Blob([JSON.stringify([deck, frame])]).size > 24 * 1024 ** 2) throw Error(t('This layout would make the project too large to import.'));
@@ -3913,7 +3931,7 @@ async function showTemplates(name) {
     notify((t('Could not open templates.') + ' ') + error.message);
   }
 }
-if (!remotePage) byId('templates').onclick = () => showTemplates();
+if (!demo) byId('templates').onclick = () => showTemplates();
 byId('media-tool').onclick = setupMedia({ addItem, addPages: insertPages, notify, getDeck: () => deck });
 byId('snap-tool').onclick = () => {
   snapping = !snapping;
@@ -4393,13 +4411,7 @@ function publicStopTitle(stop) {
   const title = stop.target.type === 'object' && !stop.title ? t('Object') : storyTitle(stop);
   return title.replace(/\s+/g, ' ').trim() || t('Untitled stop');
 }
-const liveVisit = setupLive({
-  panel: byId('presenter-panel'), stage: presentation, portable,
-  stops: () => presentationSteps.map((step, index) => ({
-    index, label: Array.from(publicStopTitle(step)).slice(0, 160).join(''),
-  })),
-  jump: index => journey.jump(index, 0, { focus: byId('presenter-toggle') }),
-});
+const recordVisit = setupRecap({ panel: byId('presenter-panel'), stage: presentation });
 const presenterTools = setupPresenterTools(presentation, state => {
   if (audienceWindow && !audienceWindow.closed) {
     sendAudience({ session, sequence: ++sequence, toolsOnly: true, presenter: state });
@@ -4416,7 +4428,7 @@ bindMarkup(presentation, { live: true, rendered: true });
 
 // Keep the live route stable until the presenter exits. New stops then become one undoable edit.
 const rehearsedViews = [];
-if (!remotePage) {
+if (!demo) {
   const capture = document.createElement('button');
   capture.id = 'capture-view';
   capture.title = t('Add this view to the story when you leave Present');
@@ -4521,12 +4533,12 @@ presentationViewport.addEventListener('click', (event) => {
 });
 
 document.addEventListener('click', (event) => {
-  if (viewerOnly) return;
+  if (demo) return;
   if (!event.target.closest('.project-menu')) openMenu(false);
 });
 document.addEventListener('keydown', (event) => {
   if (event.isComposing || event.keyCode === 229) return;
-  if (viewerOnly || document.querySelector('dialog[open]:not(#presentation)')) return;
+  if (demo || document.querySelector('dialog[open]:not(#presentation)')) return;
   if (event.target.closest('audio,video,input,select,textarea,[contenteditable]') && presentation.open) return;
   if (presentation.open) {
     if (event.key === 'Enter' && event.target.matches('[role="link"]')) return event.target.click();
@@ -4665,7 +4677,7 @@ document.addEventListener('keydown', (event) => {
   }
 });
 function releaseSpace() {
-  if (viewerOnly || !spaceHeld) return;
+  if (demo || !spaceHeld) return;
   spaceHeld = false;
   viewport.classList.toggle('pan-mode', tool === 'pan');
 }
@@ -4675,7 +4687,7 @@ document.addEventListener('keyup', (event) => {
 window.addEventListener('blur', releaseSpace);
 
 new ResizeObserver(() => {
-  if (viewerOnly || !viewport.clientWidth || !viewport.clientHeight) return;
+  if (demo || !viewport.clientWidth || !viewport.clientHeight) return;
   syncPanelButtons();
   if (showContext) fitCanvas();
   else if (cameraSize) {
@@ -4693,42 +4705,15 @@ new ResizeObserver(() => {
   }
 }).observe(presentationViewport);
 
-// A hosted tab never reads or writes local project data.
-sharing = portable || demo ? {} : setupSharing({
-  getDeck: () => deck,
-  getSource: () => library?.shareSource(),
-  replaceRemote: loadProject,
-  notify,
-  getStopId: () => activeStop()?.id,
-  getObjectId: () => selectedHeading()?.id || selectedItem()?.id,
-  canSync: () => !drag && !drawing.active() && !document.querySelector('dialog[open]:not(#sharing-dialog)') && tool === 'select' &&
-    !document.activeElement?.matches('input, textarea, select, [contenteditable]'),
-  showViewer(snapshot) {
-    viewerOnly = true;
-    deck = snapshot;
-    if (updateReader) updateReader(audienceSnapshot());
-    else updateReader = startReader(audienceSnapshot());
-  },
-});
-byId('share-deck').onclick = () => { openMenu(false); sharing.open(); };
-if (sharing.open) {
-  byId('share-now').hidden = false;
-  byId('share-now').onclick = byId('share-deck').onclick;
-}
 byId('history-open').onclick = () => {
   openMenu(false);
   if (library) openVersions({ api: library.versions, notify, icon });
 };
 byId('open-library').onclick = () => { openMenu(false); library.open(); };
 if (demo) {
-  viewerOnly = true;
   const { starterDeck } = await import('./ui/templates.js');
   deck = starterDeck(demoName);
   startReader(audienceSnapshot());
-} else if (remotePage) {
-  for (const id of ['templates', 'new-deck', 'open-library', 'open-sample', 'import-deck', 'collection', 'deck-styles']) byId(id).hidden = true;
-  byId('local-decks').hidden = false;
-  byId('open-help').onclick = event => { event.currentTarget.target = '_blank'; };
 } else {
   setupStyles({ getDeck: () => deck, apply: operation => mutate(operation), closeMenu: () => openMenu(false), notify });
   if (!savedDeck.error) {
@@ -4736,7 +4721,7 @@ if (demo) {
     try {
       library = await setupLibrary({
         initialDeck: deck, replaceLocal: loadProject, notify, download: downloadFile,
-        showHosted: sharing.showHosted,
+        onDelete: bookmarks.forget,
         onError(message, name) {
           const reason = name === 'QuotaExceededError' ? 'Storage full'
             : name === 'TabConflictError' ? 'Tab conflict' : 'Autosave paused';
@@ -4798,7 +4783,7 @@ if (demo) {
     }
   }
 }
-if (!viewerOnly) {
+if (!demo) {
   byId('deck-name').disabled = false;
   byId('file-toggle').disabled = false;
 }

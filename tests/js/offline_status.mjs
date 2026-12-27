@@ -22,9 +22,9 @@ test('portable status follows project switches without service workers', async (
   assert.match(status.textContent,/Offline editor/);
 });
 
-test('shared pages never inspect local dependencies', async () => {
+test('public demos never inspect local dependencies', async () => {
   const status = {};
-  const offline = offlineStatus({status, remotePage:true, getDeck:()=>assert.fail()});
+  const offline = offlineStatus({status, demo:true, getDeck:()=>assert.fail()});
   await offline.start();
   await offline.refresh();
   assert.equal(status.hidden,true);

@@ -5,7 +5,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from ai_cloud import mock_openrouter
 from ai_editor import load
-from ai_history import history
+from ai_history import enable_history, history
 from ai_looks import sample
 from chapters import save
 from publish import fixture
@@ -23,6 +23,7 @@ def frames(host):
 
 def compare(page):
     page.click('#open-ai')
+    enable_history(page)
     outline = sample(page)
     page.click('#ai-compare-looks')
     page.click('#ai-all-slides')

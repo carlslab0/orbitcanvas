@@ -26,7 +26,7 @@ if (location.pathname.endsWith('/audience.html')) {
     const msg = event.data;
     const data = JSON.stringify(msg);
     if (%s.some(marker => data.includes(marker)) ||
-        /"(notes|layerName|comments|privateNotes)"\\s*:/.test(data)) qa.leaked = true;
+        /"(notes|layerName|privateNotes)"\\s*:/.test(data)) qa.leaked = true;
     if (Number.isInteger(msg.index)) {
       qa.stop = msg.index + 1;
       qa.reveal = msg.cursor;
@@ -160,7 +160,7 @@ def record(browser, folder, url, case, legacy, resolution):
     }''')
     result = dict(fixture=case, build=page.locator('.build-version').text_content(), audience=size,
                   connection='cache after disconnection' if case == 'disconnected' else 'online localhost',
-                  private_fields=['stop notes', 'layer names', 'comments', 'presenter controls', 'next cue', 'finder'],
+                  private_fields=['stop notes', 'layer names', 'presenter controls', 'next cue', 'finder'],
                   route=[], screenshots=[])
 
     def visit(n, label, cue=0, hidden=None):

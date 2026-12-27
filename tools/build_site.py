@@ -1,7 +1,6 @@
 """Pack the static website for hosting without Python.
 
 Upload the contents of the resulting archive at your site's web root.
-Existing API routes and any private data belong outside this archive.
 """
 import argparse
 from pathlib import Path

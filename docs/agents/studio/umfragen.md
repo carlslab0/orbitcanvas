@@ -28,7 +28,7 @@ Die folgenden Bögen erscheinen in der Reihenfolge der abgeschlossenen Prüfunge
 2. Was haben Sie nach dem Umstellen zusätzlich kontrolliert?
 3. Wann würden Sie die Folientitel zur Sicherheit umbenennen?
 
-**Prüfbefund.** Im deutschsprachigen Offline-Entwurf unter Chromium blieben die Notizen nach dem Kapiteltausch bei der richtigen Stadt. Das Team meldete 34 erfolgreiche JavaScript-Prüfungen, darunter [Tests zur Folienzuordnung](../../tests/js/ai_identity.mjs).
+**Prüfbefund.** Im deutschsprachigen Offline-Entwurf unter Chromium blieben die Notizen nach dem Kapiteltausch bei der richtigen Stadt. Das Team meldete 34 erfolgreiche JavaScript-Prüfungen, darunter [Tests zur Folienzuordnung](../../../tests/js/ai_identity.mjs).
 
 **Simulierte Antwort.** „Die Ortsnamen in meinen Notizen stimmen wieder mit dem jeweiligen Kapitel überein. Ich würde trotzdem beide Folien öffnen. Bei zwei gleich lautenden Titeln allein sehe ich nicht, ob die Zuordnung passt.“
 
@@ -44,7 +44,7 @@ Die folgenden Bögen erscheinen in der Reihenfolge der abgeschlossenen Prüfunge
 2. Wie unterscheiden sich die beiden Wege, eine Gliederung zu verwenden?
 3. Wo würden Sie den Befehl beim zweiten Versuch suchen?
 
-**Prüfbefund.** Der [Chromium-Test zum Einstieg](../../tests/browser/ai_entry.py) prüfte die deutsche Ansicht mit 320 und die englische mit 1280 Pixeln Breite. Nach dem Laden funktionierten Vorschau und Rückkehr per Tastatur ohne Netz. Der direkte Einstieg über „Datei“ und der separate Weg für eine einfache Gliederung waren erreichbar.
+**Prüfbefund.** Der [Chromium-Test zum Einstieg](../../../tests/browser/ai_entry.py) prüfte die deutsche Ansicht mit 320 und die englische mit 1280 Pixeln Breite. Nach dem Laden funktionierten Vorschau und Rückkehr per Tastatur ohne Netz. Der direkte Einstieg über „Datei“ und der separate Weg für eine einfache Gliederung waren erreichbar.
 
 **Simulierte Antwort.** „Mit einem fertigen Text würde ich zuerst ‚Gliederung einfügen‘ wählen. Erst beim zweiten Versuch würde ich ‚Offline gestalten‘ ausprobieren. Unter ‚Datei‘ würde ich den Weg wiederfinden, sobald die Begrüßung weg ist.“
 
@@ -60,7 +60,7 @@ Die folgenden Bögen erscheinen in der Reihenfolge der abgeschlossenen Prüfunge
 2. Welche Hinweise würden Sie aufgreifen, welche stehen lassen und warum?
 3. Wie beurteilen Sie den Bericht nach der Korrektur?
 
-**Prüfbefund.** Die [Logiktests](../../tests/js/ai_draft_checks.mjs) prüfen Schreibvarianten, Kapitelgrenzen und die Längenregeln. Erst über 70 Zeichen im Titel oder 300 Zeichen im Detailtext erscheint ein Längenhinweis. Im deutschen Browserlauf führte das Berliner Duplikat zu einem Hinweis. Nach der Korrektur verschwand er. Der gleichlautende Hamburger Titel blieb ohne Hinweis.
+**Prüfbefund.** Die [Logiktests](../../../tests/js/ai_draft_checks.mjs) prüfen Schreibvarianten, Kapitelgrenzen und die Längenregeln. Erst über 70 Zeichen im Titel oder 300 Zeichen im Detailtext erscheint ein Längenhinweis. Im deutschen Browserlauf führte das Berliner Duplikat zu einem Hinweis. Nach der Korrektur verschwand er. Der gleichlautende Hamburger Titel blieb ohne Hinweis.
 
 **Simulierte Antwort.** „Dem zweiten Berliner Fazit würde ich einen präziseren Titel geben. Einen langen Fachbegriff müsste ich eventuell behalten. Auch wenn keine Hinweise mehr erscheinen, würde ich die Zahlen vor der Freigabe selbst prüfen.“
 
@@ -76,7 +76,7 @@ Die folgenden Bögen erscheinen in der Reihenfolge der abgeschlossenen Prüfunge
 2. Wo würden Sie die verschobene Folie und ihre Inhalte jetzt erwarten?
 3. Was würden Sie tun, wenn beide Folien denselben Text hätten?
 
-**Prüfbefund.** Zehn JavaScript-Prüfungen und der [Browserlauf zur Reihenfolge](../../tests/browser/ai_order.py) waren erfolgreich. In der deutschen Ansicht mit 375 Pixeln Breite wechselte der Tastaturfokus am Kapitelende zur möglichen Gegenrichtung. Foto und Notiz blieben beim Verschieben erhalten und waren nach Übernahme im gespeicherten Projekt enthalten. Rückgängig stellte das ursprüngliche Projekt wieder her.
+**Prüfbefund.** Zehn JavaScript-Prüfungen und der [Browserlauf zur Reihenfolge](../../../tests/browser/ai_order.py) waren erfolgreich. In der deutschen Ansicht mit 375 Pixeln Breite wechselte der Tastaturfokus am Kapitelende zur möglichen Gegenrichtung. Foto und Notiz blieben beim Verschieben erhalten und waren nach Übernahme im gespeicherten Projekt enthalten. Rückgängig stellte das ursprüngliche Projekt wieder her.
 
 **Simulierte Antwort.** „Mit ‚Folie nach unten‘ würde ich das Foto samt Notiz verschieben. Dass die Schaltfläche am Kapitelende gesperrt ist, wäre für mich nachvollziehbar. Bei identischen Texten würde ich die Fotos zur Kontrolle vergleichen.“
 
@@ -92,7 +92,7 @@ Die folgenden Bögen erscheinen in der Reihenfolge der abgeschlossenen Prüfunge
 2. Woran merken Sie, dass Sie jetzt den gewünschten Text ändern können?
 3. Was würden Sie nach der Eingabe kontrollieren, bevor Sie weiterarbeiten?
 
-**Prüfbefund.** Beim [Offline-Test des Entwurfs](../../tests/browser/ai_studio.py) mit deutscher Oberfläche auf 375 und englischer auf 1366 Pixeln markierte die Eingabetaste am Hinweis den wiederholten Titel in der Gliederung. Die Vorschau wechselte zur zugehörigen Folie. Nach dem Überschreiben verschwand der Hinweis, und die Notiz war auch nach dem Wechsel auf eine andere Folie und zurück erhalten.
+**Prüfbefund.** Beim [Offline-Test des Entwurfs](../../../tests/browser/ai_studio.py) mit deutscher Oberfläche auf 375 und englischer auf 1366 Pixeln markierte die Eingabetaste am Hinweis den wiederholten Titel in der Gliederung. Die Vorschau wechselte zur zugehörigen Folie. Nach dem Überschreiben verschwand der Hinweis, und die Notiz war auch nach dem Wechsel auf eine andere Folie und zurück erhalten.
 
 **Simulierte Antwort.** „Ich würde am markierten Titel sofort weiterschreiben. Danach würde ich die Vorschau ansehen. Auf dem kleinen Bildschirm wäre mir wichtig, auch ohne Scrollen zu erkennen, ob ich gerade die erste oder die zweite Fundstelle bearbeite.“
 
@@ -124,7 +124,7 @@ Die folgenden Bögen erscheinen in der Reihenfolge der abgeschlossenen Prüfunge
 2. Wie würden Sie die angezeigte Zeitreserve oder Überschreitung für Ihre Vorbereitung nutzen?
 3. Was könnte die tatsächliche Dauer für diesen Termin verändern?
 
-**Prüfbefund.** Die Schätzung rechnet mit 120 Wörtern pro Minute und mindestens fünf Sekunden pro Folie. Vorhandene Sprechernotizen bilden die Grundlage, sonst zählen Titel, Detailtext und Stichpunkte. JavaScript-Tests und der [zweisprachige Offline-Browserlauf](../../tests/browser/ai_studio.py) deckten passende, überschrittene, ungültige und noch freie Budgets sowie Änderungen der Notizen ab. Eine reale Vortragsdauer wurde nicht gemessen.
+**Prüfbefund.** Die Schätzung rechnet mit 120 Wörtern pro Minute und mindestens fünf Sekunden pro Folie. Vorhandene Sprechernotizen bilden die Grundlage, sonst zählen Titel, Detailtext und Stichpunkte. JavaScript-Tests und der [zweisprachige Offline-Browserlauf](../../../tests/browser/ai_studio.py) deckten passende, überschrittene, ungültige und noch freie Budgets sowie Änderungen der Notizen ab. Eine reale Vortragsdauer wurde nicht gemessen.
 
 **Simulierte Antwort.** „Bei drei Minuten würde ich die ausführlichste Erklärung kürzen. Einige Notizen sind nur Erinnerungen an mich. Für Rückfragen und die Vorführung müsste ich zusätzlich Zeit einplanen, selbst wenn die Anzeige noch Spielraum lässt.“
 
@@ -140,7 +140,7 @@ Die folgenden Bögen erscheinen in der Reihenfolge der abgeschlossenen Prüfunge
 2. Welche Inhalte erwarten Sie in der Datei und wie kontrollieren Sie das?
 3. Was bräuchte die Kollegin zusätzlich, wenn sie ein Bild austauschen und das Layout bearbeiten sollte?
 
-**Prüfbefund.** Im [Browserlauf auf Deutsch und Englisch](../../tests/browser/ai_studio.py) ließ sich die aktuelle Gliederung per Tastatur herunterladen. Der UTF-8-Text stimmte einschließlich Emoji genau mit der bearbeiteten Gliederung überein. Separate Sprechernotizen, Bilder und Zugangsdaten waren nicht Teil des Textexports.
+**Prüfbefund.** Im [Browserlauf auf Deutsch und Englisch](../../../tests/browser/ai_studio.py) ließ sich die aktuelle Gliederung per Tastatur herunterladen. Der UTF-8-Text stimmte einschließlich Emoji genau mit der bearbeiteten Gliederung überein. Separate Sprechernotizen, Bilder und Zugangsdaten waren nicht Teil des Textexports.
 
 **Simulierte Antwort.** „Für die Textkorrektur reicht mir die Gliederung. Ich würde sie noch einmal öffnen und nach internen Bemerkungen im eigentlichen Folientext suchen. Für Änderungen an den Bildern würde ich eine bearbeitbare Projektkopie vorab auf private Inhalte prüfen.“
 
@@ -156,7 +156,7 @@ Die folgenden Bögen erscheinen in der Reihenfolge der abgeschlossenen Prüfunge
 2. Wie würden Sie die Funktion auf einem Gerät mit eingeschränktem Internetzugang überprüfen?
 3. Welche Aussage über die Verbindung zum tatsächlich eingesetzten KI-Anbieter ist anhand dieser Ergebnisse möglich?
 
-**Prüfbefund.** Das Team hat die Prüfungen aus dem [Workflow](../../.github/workflows/studio.yml) lokal ausgeführt. 362 JavaScript- und 41 Python-Tests bestanden. Die [Browsersuite](../../tests/browser/studio_suite.py) prüfte sechs Chromium-Szenarien auf einer frisch gebauten statischen Website und wiederholte den Studio-Ablauf mit einer isolierten HTML-Datei über HTTP. Die Anbieter waren simuliert. Ein Lauf auf GitHub stand noch aus.
+**Prüfbefund.** Das Team hat die Prüfungen aus dem [Workflow](../../../.github/workflows/studio.yml) lokal ausgeführt. 362 JavaScript- und 41 Python-Tests bestanden. Die [Browsersuite](../../../tests/browser/studio_suite.py) prüfte sechs Chromium-Szenarien auf einer frisch gebauten statischen Website und wiederholte den Studio-Ablauf mit einer isolierten HTML-Datei über HTTP. Die Anbieter waren simuliert. Ein Lauf auf GitHub stand noch aus.
 
 **Simulierte Antwort.** „Für eine interne Erprobung kann ich die lokalen Ergebnisse verwenden. Vor einem breiten Einsatz möchte ich die Version auf einem verwalteten Gerät testen. Für den gewählten Cloud-Anbieter brauche ich einen eigenen Verbindungsnachweis.“
 
@@ -172,7 +172,7 @@ Die folgenden Bögen erscheinen in der Reihenfolge der abgeschlossenen Prüfunge
 2. Welche Änderungen erwarten Sie nach „Rückgängig“ im Projekt und bei den heruntergeladenen Dateien?
 3. Wo hätten Sie während der Aufgabe Unterstützung gebraucht? Wie würden Sie vor der nächsten Unterrichtsstunde die Verfügbarkeit auf dem Schulgerät prüfen?
 
-**Prüfbefund.** Der [vollständige Studio-Ablauf](../../tests/browser/ai_studio.py) gelang nach dem Laden offline in deutscher Ansicht mit 375 und englischer mit 1366 Pixeln Breite. Nach Korrektur, Zeitplanung und Textdownload wurden bearbeitbare Rahmen mit ihren Notizen übernommen. Rückgängig stellte das ursprüngliche Projekt exakt wieder her. Getestet wurden die Website und die über HTTP geladene Einzeldatei. Das Team baute Version `0.41.0-alpha.2` und prüfte außerdem die deutsche und englische Hilfe der Einzeldatei.
+**Prüfbefund.** Der [vollständige Studio-Ablauf](../../../tests/browser/ai_studio.py) gelang nach dem Laden offline in deutscher Ansicht mit 375 und englischer mit 1366 Pixeln Breite. Nach Korrektur, Zeitplanung und Textdownload wurden bearbeitbare Rahmen mit ihren Notizen übernommen. Rückgängig stellte das ursprüngliche Projekt exakt wieder her. Getestet wurden die Website und die über HTTP geladene Einzeldatei. Das Team baute Version `0.41.0-alpha.2` und prüfte außerdem die deutsche und englische Hilfe der Einzeldatei.
 
 **Simulierte Antwort.** „Ich würde den Entwurf übernehmen, sobald Reihenfolge und Zeit passen. Beim Rückgängigmachen erwarte ich, dass die zuvor gesicherte Gliederung im Downloadordner bleibt. Vor dem Unterricht würde ich prüfen, ob ich Orbit auf dem Schulgerät auch nach einem Neustart öffnen kann.“
 

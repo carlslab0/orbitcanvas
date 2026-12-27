@@ -6,7 +6,8 @@ import { storySteps, viewForStop } from '../core/story.js';
 
 export function playbackBookmarks() {
   const cache = new Map();
-  const key = (project, route) => 'orbit-show:' + JSON.stringify([project, route || '']);
+  const prefix = project => 'orbit-show:[' + JSON.stringify(project ?? null) + ',';
+  const key = (project, route) => prefix(project) + JSON.stringify(route || '') + ']';
   function read(project, route) {
     const name = key(project, route);
     if (!cache.has(name)) {
@@ -30,12 +31,22 @@ export function playbackBookmarks() {
     }
   }
   function resetTemporary() { cache.clear(); }
+  function forget(project) {
+    const start = prefix(project);
+    for (const name of cache.keys()) if (name.startsWith(start)) cache.delete(name);
+    // Include routes that haven't been opened since the last reload.
+    try {
+      for (const name of Object.keys(sessionStorage)) {
+        if (name.startsWith(start)) sessionStorage.removeItem(name);
+      }
+    } catch { /* Storage is optional. */ }
+  }
   // Creating named routes gives the original Briefing its first stable ID.
   function nameFirstRoute(project, route) {
     const record = read(project);
     if (record) write(project, route, record);
   }
-  return { read, write, resetTemporary, nameFirstRoute };
+  return { read, write, resetTemporary, nameFirstRoute, forget };
 }
 
 // Compare the actual reveal groups, not just their count. A removed or

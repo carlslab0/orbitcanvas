@@ -6,7 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 from ai_cloud import mock_openrouter
 from ai_creative import geometry
 from ai_editor import load
-from ai_history import history
+from ai_history import enable_history, history
 from chapters import save
 from publish import fixture
 
@@ -40,6 +40,7 @@ def check_review(page, settings, preview, outline, notes):
 
 def save_and_apply(page):
     page.click('#open-ai')
+    enable_history(page)
     page.fill('#ai-text', 'Private unused brief')
     outline = sample(page)
     choose(page, SAVED)

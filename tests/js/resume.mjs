@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { distantJump } from '../../web/present/playback.js';
 import assert from 'node:assert/strict';
-import { bookmark, locateBookmark } from '../../web/present/resume.js';
+import { bookmark, locateBookmark, playbackBookmarks } from '../../web/present/resume.js';
 
 function setup() {
   const frame = { id: 'one', x: 0, y: 0, w: 960, h: 540, items: [{ id: 'a' }, { id: 'b' }] };
@@ -42,4 +42,16 @@ test('only distant unscripted jumps cut across the map', () => {
   assert.equal(distantJump(view(0), view(3000), 0, 1), false);
   assert.equal(distantJump(view(0), view(850), 0, 4), false);
   assert.equal(distantJump(view(0, true), view(3000), 0, 3), false);
+});
+
+test('forgetting a deck clears every cached route and leaves other projects alone', () => {
+  const bookmarks = playbackBookmarks();
+  const { saved } = setup();
+  bookmarks.write('local/1', '', saved);
+  bookmarks.write('local/1', 'briefing', saved);
+  bookmarks.write('local/10', 'briefing', saved);
+  bookmarks.forget('local/1');
+  assert.equal(bookmarks.read('local/1'), undefined);
+  assert.equal(bookmarks.read('local/1', 'briefing'), undefined);
+  assert.equal(bookmarks.read('local/10', 'briefing'), saved);
 });

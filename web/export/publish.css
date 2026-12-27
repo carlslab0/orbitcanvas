@@ -115,7 +115,7 @@
 #export-dismiss, #export-cancel { padding:9px 14px; border:1px solid #d5d5e0; color:#4c4569; background:#fff; border-radius:8px; }
 
 #export-html small { display: block; font-size: 11px; color: var(--chrome-soft); }
-#export-originals, .sharing .share-media {
+#export-originals {
   background: #fff3da; color: #824608; border-radius: 9px;
   padding: 10px 12px; font-size: 12px; line-height: 1.45;
 }

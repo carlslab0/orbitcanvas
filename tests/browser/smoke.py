@@ -531,7 +531,7 @@ def exercise_help(page, url):
     anchors = page.locator(".help-index a").evaluate_all("links => links.map(link => link.hash.slice(1))")
     assert sections.evaluate_all("topics => topics.map(topic => topic.id)") == anchors
     expect(page.locator("#ai")).to_contain_text("Ask Orbit")
-    expect(page.locator("#sharing")).to_contain_text("Fixed publication")
+    expect(page.locator("#files")).to_contain_text("Save a copy (.orbit)")
     expect(page.locator("#topics")).to_contain_text("Zoom out between subtopics")
     expect(page.locator("#create")).to_contain_text("Insert PowerPoint slides")
     page.set_viewport_size({"width": 390, "height": 844})

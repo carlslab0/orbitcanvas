@@ -35,18 +35,17 @@ test('localized strings keep all placeholders and contain no executable markup',
   }
 });
 
-test('German UI keeps publication field names, story targets, and literal author text intact', async () => {
+test('German UI keeps project field names, story targets, and literal author text intact', async () => {
   assert.equal(language, 'de');
   assert.equal(t('File'), 'Datei');
-  const { publication } = await import('../../web/files/sharing.js');
-  const { createSampleDeck, newItem } = await import('../../web/core/model.js');
+  const { createSampleDeck, newItem, parseDeck } = await import('../../web/core/model.js');
   const deck = createSampleDeck();
   deck.frames[0].title = 'Title';
   deck.frames[0].items.push(newItem('text', {text:'File', layerName:'private'}));
   deck.story[0].notes = 'private notes';
-  const result = publication(deck);
+  const result = parseDeck(JSON.stringify(deck));
   assert.equal(result.frames[0].title, 'Title');
   assert.equal(result.frames[0].items.at(-1).text, 'File');
   assert.deepEqual(result.story[0].target, deck.story[0].target);
-  assert.ok(!JSON.stringify(result).includes('private'));
+  assert.equal(result.story[0].notes, 'private notes');
 });

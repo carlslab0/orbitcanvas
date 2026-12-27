@@ -602,10 +602,7 @@ body:has(> .app-layout) {
   .app-toolbar .toolbar-button { padding-inline: 2px; }
   .status-bar .build-version { display: none; }
 }
-/* On a shared phone layout the project name can collapse to just an
-   ellipsis. Keep both the title and File readable when Share is present. */
 @media (max-width: 445px) {
-  .app-header:has(#share-now:not([hidden])) .brand { display: none; }
   .app-header .file-toggle .file-label { display: inline; }
   .app-header .project-menu #file-toggle {
     flex: none; padding-inline: 4px; font-size: 12px; border-color: var(--rule);
