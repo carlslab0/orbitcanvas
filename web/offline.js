@@ -1,10 +1,9 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store user files, provider requests or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-// The pre-release branch already shipped a cache named 0.50.0. Give the
-// final bundle its own key so existing tabs finish with their original assets.
-const version = prefix + '0.50.0';
-const cacheName = version + '-r2';
+// Keep beta assets apart from the stable cache until all older tabs close.
+const version = prefix + '0.50.1-beta.1';
+const cacheName = version;
 const assets = [
   './',
   // Editor and companion pages
