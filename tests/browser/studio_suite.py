@@ -21,6 +21,9 @@ import ai_angles
 import direction_gallery
 import direction_camera
 import direction_lesson
+import large_backups
+import mobile_layout
+import welcome
 import local_storage
 import local_only
 import privacy
@@ -78,7 +81,10 @@ def run(browser, work, *, file_urls=True):
         site.extractall(work / 'site')
     with serve(work / 'site') as url:
         reopen_offline(browser, url)
-        for scenario in (local_only, privacy, local_storage, recap, disclosures, ai_history,
+        for boundary in (False, True):
+            large_backups.exercise(browser, url, work, boundary)
+        welcome.import_choices(browser, url)
+        for scenario in (local_only, privacy, local_storage, mobile_layout, recap, disclosures, ai_history,
                          ai_entry, ai_order, ai_studio, ai_outline, ai_providers, ai_creative,
                          ai_angles, direction_gallery, direction_camera, direction_lesson):
             print('Static site', scenario.__name__)
@@ -99,6 +105,7 @@ def run(browser, work, *, file_urls=True):
 
     with serve(portable) as url:
         print('Standalone HTML', ai_studio.__name__)
+        welcome.import_choices(browser, url + 'Orbit.html')
         ai_studio.exercise(browser, url + 'Orbit.html')
         direction_lesson.exercise(browser, url + 'Orbit.html')
         recap.exercise(browser, url + 'Orbit.html')
