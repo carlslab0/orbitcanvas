@@ -587,15 +587,27 @@ body:has(> .app-layout) {
     clip-path: inset(50%);
   }
 }
-@media (max-width: 520px) {
-  .app-header { gap: 6px; padding-inline: 8px; }
+@media (max-width: 600px) {
   .app-header .brand strong { display: none; }
-  .app-header .header-actions { gap: 1px; }
+}
+@media (max-width: 520px) {
+  /* Give the title and File menu their own row, including during save errors. */
+  body:has(> .app-layout) { --header-height: 84px; }
+  body:has(> .app-header .save-error) { --header-height: 110px; }
+  .app-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 6px;
+    padding-inline: 8px;
+  }
+  .app-header .header-actions {
+    grid-column: 1 / -1;
+    margin-left: 0;
+    gap: 1px;
+    justify-content: space-between;
+  }
   .app-header .primary-button { font-size: 12px; padding-inline: 8px; gap: 4px; }
-  .app-header .deck-name { max-width: 45vw; }
-  .app-header .project-menu { flex: 1 1 auto; }
-  .app-header .project-menu .deck-name { flex: 1 1 auto; }
-  .app-header .header-actions { flex-shrink: 0; }
+  .app-header .project-menu .deck-name { flex: 1 1 0; max-width: none; }
 }
 @media (max-width: 380px) {
   .app-toolbar { column-gap: 2px; }
@@ -628,12 +640,20 @@ body:has(> .app-layout) {
     font-size: 10px;
     letter-spacing: -.015em;
   }
-  .app-toolbar .toolbar-group .toolbar-button > span {
+  /* Only the short English labels fit. Keep the same touch targets and
+     accessible names in icon-only groups, including the denser insert row. */
+  .app-toolbar:lang(en) [data-touch-label]::after { content: attr(data-touch-label); }
+  .app-toolbar:lang(en) .toolbar-group:not(:has(#free-canvas)) .toolbar-button > span {
+    display: block; position: static; clip-path: none;
+    width: auto; height: auto; max-width: 100%; overflow: hidden;
+  }
+}
+@media (min-width: 420px) and (max-width: 660px) and (min-height: 520px) {
+  .app-toolbar:lang(en) .toolbar-group:has(#free-canvas) .toolbar-button > span {
     display: block; position: static; clip-path: none;
     width: auto; height: auto; max-width: 100%; overflow: hidden;
   }
   .app-toolbar #free-canvas .wide-name { display: none; }
-  .app-toolbar [data-touch-label]::after { content: attr(data-touch-label); }
 }
 @container canvas (min-width: 345px) and (max-width: 525px) {
   .canvas-authoring :is(#draw-view,#group-tool,#connect-tool) > span { display: none; }

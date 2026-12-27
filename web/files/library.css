@@ -129,16 +129,18 @@
   .library-card .library-star { grid-area: 1 / 2; align-self: start; }
   .library-card .library-details, .library-card:has(form, .library-delete-confirm) .library-details { grid-area: 1 / 1; }
   .library-actions, .library-card form, .library-delete-confirm { grid-column: 1 / -1; }
-  .library-actions:has([data-action=open]) {
-    display: grid; grid-template-columns: 1fr 1fr 1.35fr 38px 38px; gap: 5px;
-  }
+  /* Let translated actions wrap at their intrinsic widths. */
+  .library-actions:has([data-action=open]) button { flex: 1 0 auto; min-width: 40px; }
+  .library-actions:has([data-action=open]) button:has(.icon) { flex: 0 0 40px; }
   #library-dialog .library-actions button:not(.icon-button) { padding-inline: 0; }
+  #library-dialog .library-actions button:focus-visible { outline-offset: 1px; }
   #library-dialog .library-actions button:is([data-action=restore], [data-action=delete]) { padding-inline: 10px; }
   .library-card form { justify-content: flex-end; }
   .library-card form :is(input, select) { flex-basis: 100%; }
   .library-note { padding-block: 10px; }
 }
 @media (max-width: 380px) {
+  .library-actions:has([data-action=open]) button:has(.icon) { flex: 1 0 40%; }
   #library-title .icon, .library-card time::before { display: none; }
   #library-count { position: absolute; clip-path: inset(50%); }
   .library-card time { display: block; }
