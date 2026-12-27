@@ -10,6 +10,12 @@ Choose **File → Save a copy (.orbit)** or press **Ctrl/⌘ + S**. The download
 
 Save a file before switching browsers, moving a standalone editor or clearing site data. On the other device choose **File → Import .orbit**. Each import creates an independent project in the library. Version history, folders and favorites stay with the original library.
 
+### Large backups
+
+If an older Orbit release refused a backup over 25 MiB, keep the original file. In this beta, choose **File → Import .orbit**, select the file and confirm the size warning only if you trust its source. Canceling leaves the open project untouched. Use a desktop browser with enough free memory and storage.
+
+Duplicating frames or opening an older project can take a deck over 25 MiB. **Save a copy (.orbit)** still includes all embedded media, notes and routes. Verify the download in a fresh browser profile with this version before clearing the original. If you also need a smaller copy, open the backup as a separate project and replace large images there.
+
 ## Work offline
 
 - For a **standalone editor**, run `python3 tools/portable.py Orbit.html` and open the file in a current Chromium browser. It includes the editor, Help and export tools. Storage for file URLs can depend on the browser and the file path.

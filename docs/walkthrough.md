@@ -124,7 +124,7 @@ python3 tools/portable.py ../Orbit-Studio.html
 python3 tools/build_site.py ../Orbit-browser-site.zip
 ```
 
-Editable `.orbit` files contain version 8 JSON. Choose **File → Import .orbit** to open Orbit projects up to 25 MB, including older `.orbit.json` or `.json` files from versions 1–8. Earlier Orbit builds can discard new fields when saving. Keep the original file until you have checked the imported project. See [Saving and recovery](saving.md) for backup and version history.
+Editable `.orbit` files contain version 8 JSON. Choose **File → Import .orbit** to open Orbit projects, including older `.orbit.json` or `.json` files from versions 1–8. Earlier Orbit builds can discard new fields when saving. Keep the original file until you have checked the imported project. See [Saving and recovery](saving.md) for backup and version history.
 
 ## Verification
 

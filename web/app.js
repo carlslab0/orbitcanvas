@@ -1623,6 +1623,7 @@ function duplicateFrameSet() {
     chooseFrames(copies.map(frame => frame.id));
     focusFrame(frameBounds(copies));
   });
+  checkDuplicateSize();
 }
 
 function renderFrameSelection() {
@@ -2223,6 +2224,7 @@ function duplicateVisitFrame(frame, visit) {
     selectedFrameId = clone.id;
   });
   focusFrame(clone);
+  checkDuplicateSize();
 }
 
 function deleteSelection() {
@@ -3072,9 +3074,26 @@ function downloadFile(text, filename, type = 'application/json') {
   openMenu(false);
 }
 
+// A size warning must never lock an author out of an editable backup.
+// Count UTF-8 bytes after migrating the file and adding model defaults.
+const largeProject = 25 * 1024 ** 2;
+function projectFile(project) {
+  return new Blob([JSON.stringify(project)], { type: 'application/json' });
+}
+
+function checkDuplicateSize() {
+  if (projectFile(deck).size > largeProject) {
+    notify(t('Large project. Use File → Save a copy (.orbit) and check it in another profile.'));
+  }
+}
+
 function exportDeck() {
   const name = deck.title.trim().replace(/[^\p{L}\p{N}-]+/gu, '-').replace(/^-+|-+$/g, '') || 'presentation';
-  downloadFile(JSON.stringify(deck, null, 2), `${name}.orbit`);
+  const file = projectFile(deck);
+  downloadFile(file, `${name}.orbit`);
+  if (file.size > largeProject) {
+    notify(t('Large backup. Use Import .orbit in this version of Orbit and confirm the size warning.'));
+  }
 }
 
 byId('download-saved').onclick = () => {
@@ -3368,9 +3387,15 @@ byId('import-file').onchange = async (event) => {
   event.target.value = '';
   if (!file) return;
   try {
-    if (file.size > 25 * 1024 * 1024) throw new Error(t('Choose an Orbit file under 25 MB.'));
-    if (await replaceDeck(parseDeck(await file.text())) === false) return;
-    notify(t('Presentation imported'));
+    // Ask before allocating memory for large files, including older indented backups.
+    if (file.size > largeProject && !confirm(t(
+      'Open this large project ({0} MiB)? Only open trusted files. You may need more memory and browser storage.',
+      Math.ceil(file.size / 1024 ** 2)))) return;
+    const project = parseDeck(await file.text());
+    const large = projectFile(project).size > largeProject;
+    if (await replaceDeck(project) === false) return;
+    notify(large ? t('Large project imported. Use File → Save a copy (.orbit) and check it in another profile.')
+      : t('Presentation imported'));
   } catch (error) {
     notify(error.message);
   }
