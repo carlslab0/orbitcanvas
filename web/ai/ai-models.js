@@ -95,7 +95,7 @@ export function setupModels(el,{refresh,manage,recheck}) {
   function showChoice() {
     const choice = selected();
     const support = el('support');
-    const prefix = !usable(choice) ? t('Local AI is unavailable in this browser on this device.') :
+    const prefix = !usable(choice) ? (choice && cpuSupported() ? '' : t('Local AI is unavailable in this browser on this device.')) :
       choice.kind !== 'cpu' ? choice.name + ' ·' :
       !usable(choices.gpu) && !usable(choices.native) ? t('CPU mode without WebGPU.') : '';
     const ram = navigator.deviceMemory;

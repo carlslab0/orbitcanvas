@@ -129,13 +129,15 @@ export async function cpuDownload(controls = {}) {
 // Wllama a private WASM blob, never a remote URL or access to a model store.
 function cpuWorker() {
   const offline = () => Promise.reject(new Error('Offline'));
-  const read = self.fetch.bind(self);
   let engine;
   self.onmessage = async ({data}) => {
     try {
       if (data.model) {
-        const wasm = URL.createObjectURL(new Blob([data.wasm],{type:'application/wasm'}));
-        self.fetch = (url,options) => url === wasm ? read(url,options) : offline();
+        // Answer the loader directly in memory. WebKit may deny a fetch of
+        // a blob URL in a worker even though the bytes are already local.
+        const wasm = 'wllama.wasm';
+        self.fetch = url => url === wasm ?
+          Promise.resolve(new Response(data.wasm,{headers:{'Content-Type':'application/wasm'}})) : offline();
         // The inner worker receives an already compiled module. No imports
         // or network access are needed, including on a file: origin.
         const objectURL = URL.createObjectURL.bind(URL);
@@ -173,17 +175,17 @@ function createWorker(script) {
   // Use a classic worker so the portable HTML can start it from an opaque URL.
   const source = new TextDecoder().decode(script).replace(/\nexport \{[^}]*\};\s*$/,'');
   const url = URL.createObjectURL(new Blob(['"use strict";\n',source,'\n;(',cpuWorker.toString(),')();'],{type:'text/javascript'}));
-  try { return new Worker(url); }
-  catch { throw Error(loadError); }
-  finally { URL.revokeObjectURL(url); }
+  try { return {worker:new Worker(url),url}; }
+  catch { URL.revokeObjectURL(url); throw Error(loadError); }
 }
 
 export function cpuRun(file) {
-  let worker, pending, closed = false;
+  let worker, url, pending, closed = false;
   function close() {
     closed = true;
     worker?.terminate();
-    worker = undefined;
+    if (url) URL.revokeObjectURL(url);
+    worker = url = undefined;
     pending?.(new DOMException('Canceled','AbortError'));
   }
   return {
@@ -198,7 +200,7 @@ export function cpuRun(file) {
       const assets = ready ? null : await verifiedRuntime({signal,onProgress:v=>onProgress?.(0.35*v)},false);
       signal?.throwIfAborted();
       if (closed) throw new DOMException('Canceled','AbortError');
-      worker ??= createWorker(assets[0]);
+      if (!worker) ({worker,url} = createWorker(assets[0]));
       let writing = ready;
       const abort = () => { pending?.(signal.reason); close(); };
       try {

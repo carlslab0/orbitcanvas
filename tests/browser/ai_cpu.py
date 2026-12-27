@@ -132,7 +132,7 @@ def exercise(browser, *, download=False, runtime_dir=None, compat=False):
             context.route_web_socket('**/*', reject_socket)
             if browser.browser_type.name != 'webkit':
                 context.set_offline(True)
-            page.evaluate("""async () => {
+            infer = """async () => {
                 const runner = cpu.cpuRun(document.querySelector('input').files[0]);
                 try {
                     const reply = await runner.send('Private input');
@@ -142,7 +142,24 @@ def exercise(browser, *, download=False, runtime_dir=None, compat=False):
                     const json = await runner.send('Another input',{schema});
                     if (JSON.parse(json).word !== 'Orbit') throw Error('Unexpected structured result');
                 } finally { runner.close(); }
-            }""")
+            }"""
+            try:
+                page.evaluate(infer)
+            except Exception:
+                # Replay only the tiny synthetic model with worker diagnostics.
+                # Production deliberately hides library errors and prompt text.
+                debug = module.read_text().replace(
+                    'catch { self.postMessage({failed:true}); }',
+                    'catch (error) { self.postMessage({reason:String(error)}); }'
+                ).replace('if (data.ready && !writing)', 'if (data.reason) reject(Error(data.reason)); else if (data.ready && !writing)').replace(
+                    'worker.onmessageerror = () => reject(Error(writing ? generationError : loadError))',
+                    'worker.onmessageerror = e => reject(Error(e.message || "Worker failed to start"))')
+                page.evaluate("""async code => {
+                    const url = URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+                    try { window.cpu = await import(url); } finally { URL.revokeObjectURL(url); }
+                }""", debug)
+                page.evaluate(infer)
+                raise
             assert requests == list(files), requests
             print('PASS Offline GGUF chat and structured CPU inference', browser.browser_type.name, assets[1][1])
 
