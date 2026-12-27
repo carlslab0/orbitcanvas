@@ -927,6 +927,7 @@ input.deck-name:hover, button.deck-name:hover { border-color: var(--rule); }
 }
 
 .utility-dialog::backdrop { background: #19163868; }
+.utility-dialog:has(#link-notice)::backdrop { background: #f5f4fb; }
 .dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--rule); }
 .dialog-heading h2 { margin: 0; font-size: 15px; font-weight: 730; }
 .utility-dialog .icon-button:hover { background: var(--accent-soft); color: var(--accent-dark); }

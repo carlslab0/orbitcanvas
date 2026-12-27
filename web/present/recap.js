@@ -10,6 +10,13 @@ export function setupRecap({ panel, stage }) {
     <div id="recap-visits"></div>
     <button id="recap-download" disabled>${t('Download recap (.txt)')}</button>`;
   panel.querySelector('#pace-panel').after(tools);
+  // Let Space toggle the summary without advancing the presentation.
+  tools.querySelector('summary').onkeydown = event => {
+    if (event.key === ' ') event.stopPropagation();
+  };
+  tools.ontoggle = () => {
+    if (tools.open) stage.querySelector('.auto-toggle[aria-pressed="true"]')?.click();
+  };
   const visits = tools.querySelector('#recap-visits');
   const download = tools.querySelector('#recap-download');
   const selected = () => [...visits.querySelectorAll('input:checked')];

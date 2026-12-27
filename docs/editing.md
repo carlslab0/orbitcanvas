@@ -41,7 +41,7 @@ A deck can refer to pictures on other websites. Orbit blocks them by default dur
 
 Choose **File → Load linked pictures…** and review the sites before you confirm. Each site can see the requested picture URLs and your IP address. Orbit sends no cookies or referrer and follows no redirects. Approval covers only the current picture URLs in this project.
 
-The site must allow the browser to read the image directly through cross-origin resource sharing (CORS). Orbit accepts PNG, JPEG, GIF and WebP files up to 2 MiB each and 25 MiB in total. Pictures that fail to load stay as placeholders.
+The site must allow the browser to read the image directly through cross-origin resource sharing (CORS). Orbit accepts PNG, JPEG, GIF and WebP files up to 2 MiB each and 25 MiB in total. Pictures that fail to load stay as placeholders. Orbit asks before including placeholders in a standard HTML, PDF, PowerPoint, video or image export. Cancel to replace the pictures first.
 
 - Orbit keeps the loaded images in memory. Presentation mode and the [offline HTML export](export.md) use those copies without contacting the sites again. An editable `.orbit` file keeps the original URLs, which can include private details.
 - Choose **File → Block linked pictures** to clear the loaded images. Switching projects or reloading also clears them. Previously exported copies remain unchanged.

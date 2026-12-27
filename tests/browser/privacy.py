@@ -1,6 +1,7 @@
 """Opening a deck or following a link must not silently disclose private data."""
 import argparse
 import base64
+from html import escape
 import json
 
 from playwright.sync_api import expect, sync_playwright
@@ -29,8 +30,10 @@ def exercise(browser, url):
         context.route('https://pictures.invalid/**', picture)
         context.route(unexpected, picture)
         title = 'Private project'
+        description = 'Sunrise over "Lake <Blue>" & islands'
+        placeholder = description + ' · Linked picture blocked'
         data = dict(title=title, frames=[dict(title='Cover', items=[
-            dict(id='online', type='image', src=source, w=220, h=120),
+            dict(id='online', type='image', text=description, src=source, x=80, y=180, w=220, h=120),
         ])])
         file = dict(name='private.orbit', mimeType='application/json', buffer=json.dumps(data).encode())
         blocked = page.locator('#viewport .blocked-picture')
@@ -54,17 +57,39 @@ def exercise(browser, url):
             assert 'private.png' not in messages[0] and 'reader=one' not in messages[0]
 
         load()
+        expect(blocked).to_have_accessible_name(placeholder)
         page.locator('#viewport [data-item-id="online"]').dblclick()
         expect(page.locator('#ph-tip')).to_contain_text('Load linked pictures')
         page.click('#ph-cancel')
         page.click('#present')
         expect(page.locator('#presentation .blocked-picture')).to_have_count(1)
         page.click('#exit-presentation')
+        page.click('#open-export')
+        page.select_option('#export-format', 'reading')
+        with page.expect_download() as downloaded:
+            page.click('#export-save')
+        handout = downloaded.value.path().read_text()
+        assert escape(placeholder) in handout and 'pictures.invalid' not in handout
+
         permission(False)
+        warnings, downloads = [], []
+        page.on('download', lambda download: downloads.append(download))
+
+        def confirm_export(dialog):
+            warnings.append(dialog.message)
+            dialog.dismiss() if len(warnings) == 1 else dialog.accept()
+
+        warning = 'One linked picture is blocked. Export with a placeholder?'
+        page.once('dialog', confirm_export)
+        page.click('#export-html')
+        assert warnings == [warning] and not downloads and not hits
+        page.click('#file-toggle')
+        page.once('dialog', confirm_export)
         with page.expect_download() as downloaded:
             page.click('#export-html')
         html = downloaded.value.path().read_text()
-        assert 'pictures.invalid' not in html and 'Linked picture blocked' in html
+        assert warnings == [warning, warning] and len(downloads) == 1
+        assert 'pictures.invalid' not in html and 'Linked picture blocked' in html and 'Sunrise over' in html
         page.click('#file-toggle')
         with page.expect_download() as downloaded:
             page.click('#export-deck')
@@ -101,6 +126,10 @@ def exercise(browser, url):
         other = context.new_page()
         other.goto(url + '?demo=water-cycle#intro')
         expect(other.locator('#presentation-progress')).to_have_text('1 / 9')
+        other.evaluate("location.hash = 'invalid=hidden'")
+        other.wait_for_function("!location.hash")
+        expect(other.locator('#link-notice')).to_have_count(0)
+        expect(other.locator('#presentation-progress')).to_have_text('1 / 9')
         other.goto(url + '#unknown=opaque')
         expect(other.locator('#link-notice')).to_be_visible()
         assert 'opaque' not in other.url
@@ -108,6 +137,17 @@ def exercise(browser, url):
         other.get_by_role('button', name='Open local editor').click()
         expect(other.locator('#deck-name')).to_have_value(title)
         expect(other.locator('#viewport .blocked-picture')).to_have_count(1)
+        other.fill('#deck-name', 'Keep this edit')
+        other.evaluate("location.hash = 'unknown=second'")
+        notice = other.locator('dialog:has(#link-notice)')
+        expect(notice).to_be_visible()
+        assert 'second' not in other.url
+        assert notice.evaluate("d => getComputedStyle(d, '::backdrop').backgroundColor") == 'rgb(245, 244, 251)'
+        other.keyboard.press('Escape')
+        expect(notice).to_be_visible()
+        other.get_by_role('button', name='Open local editor').click()
+        expect(other.locator('#deck-name')).to_have_value('Keep this edit')
+        expect(other.locator('#undo')).to_be_enabled()
         assert not errors, errors
         print('PASS Block linked pictures until consent and isolate unsupported links from local projects')
 

@@ -22,6 +22,7 @@ import direction_gallery
 import direction_camera
 import direction_lesson
 import local_storage
+import local_only
 import privacy
 import recap
 import disclosures
@@ -70,14 +71,14 @@ def reopen_offline(browser, url):
         print('PASS Reopened the cached editor and previewed a draft offline')
 
 
-def run(browser, work):
+def run(browser, work, *, file_urls=True):
     archive = work / 'site.zip'
     pack(archive)
     with ZipFile(archive) as site:
         site.extractall(work / 'site')
     with serve(work / 'site') as url:
         reopen_offline(browser, url)
-        for scenario in (privacy, local_storage, recap, disclosures, ai_history,
+        for scenario in (local_only, privacy, local_storage, recap, disclosures, ai_history,
                          ai_entry, ai_order, ai_studio, ai_outline, ai_providers, ai_creative,
                          ai_angles, direction_gallery, direction_camera, direction_lesson):
             print('Static site', scenario.__name__)
@@ -87,18 +88,30 @@ def run(browser, work):
     portable = work / 'portable'
     portable.mkdir()
     (portable / 'Orbit.html').write_text(build(), encoding='utf-8')
+    if file_urls:
+        # A file: origin has different import, storage and navigation rules from HTTP.
+        import languages
+        import ai_portable_smart
+        editor = portable / 'Orbit.html'
+        print('Standalone HTML from disk')
+        languages.exercise(browser, editor.as_uri(), True)
+        ai_portable_smart.exercise(browser, editor)
+
     with serve(portable) as url:
         print('Standalone HTML', ai_studio.__name__)
         ai_studio.exercise(browser, url + 'Orbit.html')
         direction_lesson.exercise(browser, url + 'Orbit.html')
         recap.exercise(browser, url + 'Orbit.html')
         privacy.exercise(browser, url + 'Orbit.html')
+        local_only.exercise(browser, url + 'Orbit.html')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--chromium', help='Use a system Chromium instead of the Playwright browser')
+    parser.add_argument('--skip-file-urls', action='store_true',
+                        help='Skip direct disk navigation on managed browsers that block file: URLs')
     args = parser.parse_args()
     with TemporaryDirectory() as work, sync_playwright() as pw:
         with pw.chromium.launch(executable_path=args.chromium) as browser:
-            run(browser, Path(work))
+            run(browser, Path(work), file_urls=not args.skip_file_urls)

@@ -1,5 +1,7 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  "One linked picture is blocked. Export with a placeholder?": "Ein verknüpftes Bild ist blockiert. Mit Platzhalter exportieren?",
+  "{0} linked pictures are blocked. Export with placeholders?": "{0} verknüpfte Bilder sind blockiert. Mit Platzhaltern exportieren?",
   "{0} external": "{0} extern",
   "{0} missing": "{0} fehlend",
   'Loading linked pictures…': 'Verknüpfte Bilder werden geladen…',

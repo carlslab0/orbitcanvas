@@ -1,7 +1,10 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store user files, provider requests or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
+// The pre-release branch already shipped a cache named 0.50.0. Give the
+// final bundle its own key so existing tabs finish with their original assets.
 const version = prefix + '0.50.0';
+const cacheName = version + '-r2';
 const assets = [
   './',
   // Editor and companion pages
@@ -175,7 +178,7 @@ const assets = [
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
-    const cache = await caches.open(version);
+    const cache = await caches.open(cacheName);
     await cache.addAll(assets.map(url => new Request(url, { cache: 'reload', redirect: 'error' })));
     // A running show must finish on its current bundle, including lazy exports.
     // Let the browser activate this release once the old clients close.
@@ -185,7 +188,7 @@ self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     await self.clients.claim();
     for (const name of await caches.keys()) {
-      if (name.startsWith(prefix) && name !== version) await caches.delete(name);
+      if (name.startsWith(prefix) && name !== cacheName) await caches.delete(name);
     }
   })());
 });
@@ -195,7 +198,7 @@ self.addEventListener('fetch', event => {
   url.search = '';
   url.hash = '';
   if (!assets.includes(url.href)) return;
-  event.respondWith((async () => (await (await caches.open(version)).match(url.href)) || fetch(event.request))());
+  event.respondWith((async () => (await (await caches.open(cacheName)).match(url.href)) || fetch(event.request))());
 });
 
 // Check the cache actually serving this tab, without downloading remote media
@@ -205,7 +208,7 @@ self.addEventListener('message', event => {
   if (event.data !== 'offline-check' || !port) return;
   event.waitUntil((async () => {
     try {
-      const cache = await caches.open(version);
+      const cache = await caches.open(cacheName);
       const urls = new Set((await cache.keys()).map(request => request.url));
       port.postMessage({ ready: assets.every(url => urls.has(url)) });
     } catch {

@@ -83,9 +83,10 @@ const demoName = new URLSearchParams(location.search).get('demo');
 const demo = ['first-flight','bloom','water-cycle'].includes(demoName);
 // An unrecognized presentation link must never reveal the last private deck.
 // Discard opaque URL fragments before the author can copy the address.
-const unknownLink = !demo && (demoName !== null || location.hash.includes('='));
-if (location.hash.includes('=')) window.history.replaceState(null, '', location.href.split('#')[0]);
-if (unknownLink) {
+async function checkLink() {
+  const opaque = location.hash.includes('=');
+  if (opaque) window.history.replaceState(null, '', location.href.split('#')[0]);
+  if (demo || (!opaque && demoName === null) || byId('link-notice')) return;
   const notice = document.createElement('dialog');
   notice.className = 'utility-dialog';
   notice.setAttribute('aria-labelledby', 'link-notice');
@@ -94,11 +95,15 @@ if (unknownLink) {
     <button class="primary-button">${t('Open local editor')}</button>
   </form>`;
   notice.oncancel = event => event.preventDefault();
+  notice.onkeydown = event => event.stopPropagation();
   document.body.append(notice);
   notice.showModal();
   await new Promise(resolve => notice.onclose = resolve);
   notice.remove();
 }
+// Same-document links must preserve pending edits and cover any open project.
+window.addEventListener('hashchange', checkLink);
+await checkLink();
 let library, pendingSave, saveNumber = 0;
 let savedDeck = demo ? {} : loadDeck();
 let saveConflict = false;
@@ -2595,6 +2600,7 @@ export function audienceSnapshot() {
     .map(frame => publicView({ target: { type: 'frame', frameId: frame.id } }));
   return {
     title: deck.title, surface: surfaceMarkup(), html: container.innerHTML, overview: publicView(), steps, details,
+    blockedPictures: container.querySelectorAll('.blocked-picture').length,
   };
 }
 
@@ -2684,6 +2690,14 @@ async function exportPresentation(format, options = {}) {
   openMenu(false);
   const snapshot = options.snapshot ?? audienceSnapshot();
   if (!snapshot.steps.length) return notify(t('Add a playable stop before exporting.'));
+  if (snapshot.blockedPictures && !['reading', 'sanitized'].includes(format)) {
+    const warning = snapshot.blockedPictures === 1 ? t('One linked picture is blocked. Export with a placeholder?') :
+      t('{0} linked pictures are blocked. Export with placeholders?', snapshot.blockedPictures);
+    if (!confirm(warning)) {
+      notify(t('Export cancelled.'));
+      return false;
+    }
+  }
   const slug = text => text.replace(/[^\p{L}\p{N}-]+/gu, '-').slice(0, 100);
   const title = (slug(snapshot.title) || 'Orbit') + (deck.routes ? '-' + slug(activeRoute(deck).name) : '');
   try {

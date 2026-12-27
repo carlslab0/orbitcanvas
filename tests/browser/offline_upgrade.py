@@ -25,7 +25,7 @@ def upgrade(browser, old, destination):
         old = old/'web'
     destination = destination/'web'
     before, after = version(old),version(destination)
-    assert before != after, 'Choose an earlier release as the starting point.'
+    assert (old/'offline.js').read_bytes() != (destination/'offline.js').read_bytes(), 'Choose a different worker build.'
 
     class Host(http.server.SimpleHTTPRequestHandler):
         root=old
@@ -56,6 +56,9 @@ def upgrade(browser, old, destination):
                 page.goto(f'http://127.0.0.1:{server.server_port}/')
                 expect(page.locator('#offline-state')).to_contain_text('Ready offline',timeout=30000)
                 expect(page.locator('.build-version')).to_have_text(before)
+                cache_keys = "async () => (await caches.keys()).filter(n=>n.startsWith('orbit-static-'))"
+                previous = page.evaluate(cache_keys)
+                assert len(previous) == 1, previous
                 title = 'Saved in Orbit ' + before
                 note = 'Opening note from ' + before
                 page.fill('#deck-name',title)
@@ -105,8 +108,9 @@ def upgrade(browser, old, destination):
                 page=ctx.new_page()
                 page.goto(origin)
                 expect(page.locator('.build-version')).to_have_text(after)
-                names=page.evaluate("async () => (await caches.keys()).filter(n=>n.startsWith('orbit-static-'))")
-                assert len(names)==1, names
+                names = page.evaluate(cache_keys)
+                assert len(names) == 1 and names != previous, (previous, names)
+                assert page.evaluate("async () => (await fetch('./app.js')).text()") == (destination/'app.js').read_text(encoding='utf-8')
                 expect(page.locator('#deck-name')).to_have_value(title)
                 page.click('#stop-tab')
                 expect(page.locator('#stop-notes')).to_have_value(note)

@@ -51,7 +51,11 @@ function styles(item) {
 export function photoMarkup(item,escapeHtml) {
   const src = pictureSource(item.src);
   if (!src) {
-    return '<span class="blocked-picture">' + escapeHtml(t('Linked picture blocked')) + '</span>';
+    const blocked = t('Linked picture blocked');
+    const description = item.text?.trim();
+    const label = description ? description + ' · ' + blocked : blocked;
+    return '<span class="blocked-picture" role="img" aria-label="' + escapeHtml(label) + '">' +
+      escapeHtml(blocked) + '</span>';
   }
   const css = styles(item);
   return '<span data-photo-mask="' + (photoEffects(item).mask || '') + '" style="' + css.window +

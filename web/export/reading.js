@@ -60,7 +60,8 @@ function collect(node, clips, covers) {
   if (!clips.every(clip => inside(box, clip))) return;
   if (node.matches('.item-image,.item-audio,.item-video')) {
     const medium = node.matches('.item-image') ? 'Image' : node.matches('.item-video') ? 'Video' : 'Audio';
-    const alt = node.querySelector('img')?.alt || node.dataset.mediaLabel || node.querySelector('span')?.textContent ||
+    const alt = node.querySelector('img')?.alt || node.querySelector('.blocked-picture')?.getAttribute('aria-label') ||
+      node.dataset.mediaLabel || node.querySelector('span')?.textContent ||
       (medium === 'Image' ? node.textContent : '');
     return { kind: 'figure', text: alt?.trim() || medium + ' without a description', medium, box, ...target };
   }
