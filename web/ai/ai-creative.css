@@ -157,6 +157,16 @@
 }
 
 #ai-story-outline .ai-line { flex-wrap:wrap; margin-top:10px; }
+#ai-angles { margin:8px 0; }
+#orbit-ai #ai-angles button {
+  display:block; width:100%; background:white; border:1px solid #d5d4e4; border-radius:8px;
+  margin:6px 0; padding:8px 10px; text-align:start; line-height:1.45; color:#37324f;
+}
+#orbit-ai #ai-angles button[aria-pressed=true] {
+  border-color:var(--accent); background:#efedff; box-shadow:inset 3px 0 var(--accent);
+}
+#ai-angles button[aria-pressed=true] strong { text-decoration:underline; }
+#ai-angles span { display:block; font-size:12px; font-weight:450; }
 #orbit-ai #ai-visual-thread {
   margin:8px 0; padding:8px 10px; border-inline-start:3px solid var(--accent-dark);
   background:#f3f1ff; color:#37324f; line-height:1.45;

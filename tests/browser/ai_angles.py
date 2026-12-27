@@ -109,6 +109,18 @@ def german(page):
     expect(page.locator('#ai-brief #ai-creative')).to_be_visible()
     page.click('#ai-change-angle')
     expect(angle).not_to_have_text(before)
+    page.click('#ai-angles summary')
+    choices = page.locator('#ai-angles button')
+    expect(choices).to_have_count(3)
+    for i, label in enumerate(angles):
+        choice = choices.nth(i)
+        choice.press('Enter')
+        expect(choice).to_be_focused()
+        expect(choice).to_have_attribute('aria-pressed', 'true')
+        expect(angle).to_have_text(label)
+        beats = page.locator('#ai-beats li').all_inner_texts()
+        expect(choice.locator('span')).to_have_text(beats[0] + ' → ' + beats[-1])
+    choices.nth(1).press('Space')
     focus = angles[angle.inner_text()]
     for selector in ('#orbit-ai', '#ai-scroll', '#ai-story-outline', '#ai-beats'):
         assert page.locator(selector).evaluate('n => n.scrollWidth <= n.clientWidth + 1'), selector

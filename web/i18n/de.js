@@ -1,5 +1,6 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  "Compare three story angles": "Drei Perspektiven vergleichen",
   "Artwork changed on slide {0}.": "Grafik auf Folie {0} geändert.",
   "Choose editable artwork for slide {0} only.": "Wähle eine bearbeitbare Grafik nur für Folie {0}.",
   "Compare color themes": "Farbwelten vergleichen",

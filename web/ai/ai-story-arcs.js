@@ -11,7 +11,9 @@ const arcs = {
       'name the decision at hand','give the best reason to wait','show what delay could cost','identify who would pay the price',
       'compare acting now with waiting','propose a way to limit the cost','weigh the risk of moving too soon','ask for a commitment on timing',
     ]},
-    {angle:'the smallest useful test',beats:[
+    {angle:'the smallest useful test',short:{
+      3:[0,4,7],4:[0,4,6,7],5:[0,2,4,6,7]
+    },beats:[
       'name the assumption behind the proposal','explain why it matters','choose one observable sign of success','consider what else could explain it',
       'design the smallest useful test','show how to measure success in a trial','define when to stop or expand','seek approval for a limited trial',
     ]},
@@ -89,7 +91,9 @@ const arcs = {
 };
 
 export function storyBeats({narrative,variation,angleIndex=variation%3},count) {
-  const {angle,beats} = arcs[narrative][angleIndex];
+  const {angle,beats,short} = arcs[narrative][angleIndex];
+  // Preserve the decision threshold before requesting a trial, even in a short pitch.
+  if (short?.[count]) return {angle,beats:short[count].map(i=>beats[i])};
   const sequence = Array.from({length:count},(_,i)=>beats[Math.round(i*(beats.length-1)/Math.max(count-1,1))]);
   return {beats:sequence,angle};
 }

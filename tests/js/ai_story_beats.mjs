@@ -43,6 +43,15 @@ test('the preview gives the exact story and focus used by cloud and local prompt
   }
 });
 
+test('a short pilot proposal keeps its success criterion and a decision before the ask',()=>{
+  const plan = creativeDirection({...brief,narrative:'pitch',angleIndex:2});
+  for (const count of [4,5,6,7,8]) {
+    const {beats} = storyBeats(plan,count);
+    assert.equal(beats.at(-2),'define when to stop or expand');
+    if (count === 5) assert.ok(beats.includes('choose one observable sign of success'));
+  }
+});
+
 const points = ['Prepare the bed','Sow seeds','Water gently'];
 const slides = Array.from({length:brief.count},(_,i)=>({
   title:'Planting bed ' + (i+1),detail:'Start with loose soil.',layout:'process',points

@@ -77,3 +77,7 @@ Die zuvor rein namentliche Auswahl zeigt acht Miniaturen mit den tatsächlichen 
 ## 18 · Motive auf der eigenen Folie ansehen
 
 Die Auswahl über Namen zeigte die Wirkung erst nach dem Wechsel. Unter „Looks vergleichen“ erscheinen nun die editierbaren Grafiken auf der aktuellen Folie. Der Hinweis nennt die betroffene Foliennummer. Eine Auswahl lässt sich zurücknehmen. Tests prüfen Vorschaugleichheit, Fokus, Rücknahme und den Schutz von Fotos und Diagrammen. Eine stärkere Wahlfreiheit ist auch bei den Erzählperspektiven sinnvoll.
+
+## 19 · Drei Perspektiven direkt vergleichen
+
+Ein zyklischer Wechsel machte die übrigen Perspektiven schwer vergleichbar. Die Vorschau zeigt je Ansatz Anfang und Schluss zusammen. Die Wahl bestimmt die vollständige Abfolge und den Prompt. Im Pilotversuch fiel bei fünf Folien das Abbruchkriterium weg. Ab vier Folien bleibt die Entscheidung vor dem Antrag erhalten. Tests vergleichen Vorschau und beide Promptwege. Die Abschlussrunde verbindet Erzählung, Gestaltung und Bewegung in einem vorführbaren Beispiel.

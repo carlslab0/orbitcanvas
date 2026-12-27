@@ -75,6 +75,10 @@ export const creativePanel = `
       <div class="ai-line"><strong id="ai-story-angle" aria-live="polite"></strong>
         <button type="button" class="ai-link" id="ai-change-angle">Try another angle</button>
       </div>
+      <details id="ai-angles">
+        <summary>Compare three story angles</summary>
+        ${[0,1,2].map(()=>'<button type="button" aria-pressed="false"><strong></strong><span></span></button>').join('')}
+      </details>
       <p id="ai-visual-thread"></p>
       <ol id="ai-beats"></ol>
       <p>Suggested sequence for the model. The wording can change.</p>
@@ -120,11 +124,22 @@ export function setupCreative(el,dialog) {
     variation = nextVariation();
   }
   const outline = el('story-outline');
+  const angles = el('angles').querySelectorAll('button');
+  angles.forEach((button,i)=>{
+    button.onclick = () => { angleIndex = i; suggest(); };
+  });
   function suggest() {
     if (!outline.open) return;
     const plan = creativeDirection({...read(),variation,angleIndex,text:el('text').value.trim(),
       table:!!el('table').value.trim(),style:el('tone').value});
-    const {beats,angle} = storyBeats(plan,Number(el('count').value));
+    const count = Number(el('count').value);
+    const {beats,angle} = storyBeats(plan,count);
+    angles.forEach((button,i)=>{
+      const option = storyBeats({...plan,angleIndex:i},count);
+      button.setAttribute('aria-pressed',i === angleIndex);
+      button.querySelector('strong').textContent = t('Focus on {0}',t(option.angle));
+      button.querySelector('span').textContent = t(option.beats[0]) + ' → ' + t(option.beats.at(-1));
+    });
     const thread = el('visual-thread');
     thread.hidden = ['text','art'].includes(pictureExclusion(el('text').value));
     thread.textContent = thread.hidden ? '' : t('Suggested visual') + ' · ' + t(visualThreads[plan.narrative]) +

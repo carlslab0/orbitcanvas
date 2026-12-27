@@ -199,3 +199,14 @@ Eine Umweltredakteurin vergleicht auf der Titelfolie eines Wetterberichts die Mo
 **Simulierte Antwort** „Unter der langen Überschrift erkenne ich die Regentropfen besser als die Pfeile. Beim Zurücknehmen möchte ich genau die vorige Zeichnung sehen. Die Meldung zum vorherigen Look lässt offen, welche Grafik jetzt wieder aktiv ist.“
 
 **Folgerung** Beim Rückgängigmachen der Motivwahl den Namen der wiederhergestellten Grafik und die Foliennummer melden.
+
+## 19 · Drei Perspektiven auf eine Entscheidung
+
+Die Bibliotheksleiterin aus Runde 10 vergleicht per Tastatur drei Erzählverläufe. Sie möchte den Stadtrat für eine befristete Sonntagsöffnung gewinnen.
+
+1. Wie helfen dir Einstieg und Schluss bei der Wahl einer Perspektive?
+2. Was prüfst du vor dem Erstellen im vollständigen Ablauf?
+
+**Simulierte Antwort** „Die Bitte um einen Versuch passt zum Beschluss, den ich brauche. Bei fünf Folien möchte ich aber wissen, wo ich erklären kann, wann wir den Versuch abbrechen.“
+
+**Folgerung** Bei kurzen Vorträgen über einen Versuch im Ablauf Platz für die Entscheidung über Abbruch oder Fortsetzung vorsehen.
