@@ -56,7 +56,11 @@ def exercise(browser, url):
         expect(page.locator('#open-ai')).to_be_enabled()
         context.set_offline(True)
         page.click('#open-ai')
-        outline = sample(page)
+        # A one-line caption can fall below the minimum close-up height on
+        # systems with narrower fonts. Give the text target room to wrap.
+        caption = 'The driver hangs her cap beside the route map and waves to the last passenger.'
+        outline = sample(page).replace('The driver hangs her cap beside the route map.', caption)
+        page.fill('#ai-result', outline)
         page.select_option('#ai-delivery', 'zoom')
         page.click('#ai-tour-panel > summary')
         toggle = page.locator('#ai-preview-closeup')
@@ -125,20 +129,30 @@ def exercise(browser, url):
         expect(toggle).to_be_hidden()
         assert abs(zoom(page) - 1) < .001
 
-        # This object is a text item. Its box should stay centred on resize.
-        page.click('#ai-forward')
-        toggle.click()
+        # Pick the text object explicitly, even when the chapter suggested artwork.
+        choices = page.locator('#ai-tour-choices label').all_text_contents()
+        selected = page.locator('#ai-tour-choices label:has(input:checked)')
+        target = '3. ' + caption
+        assert target in choices, (choices, selected.all_text_contents())
+        for label in selected.all_text_contents():
+            if label not in ('1. The last tram', target):
+                page.get_by_label(label, exact=True).uncheck()
+        page.get_by_label(target, exact=True).check()
+        expect(selected).to_have_text(['1. The last tram', target])
+        page.get_by_role('button', name='Preview close-up on slide 3 · ' + caption).click()
+        expect(page.locator('#ai-slide-index')).to_have_text('Slide 3 of 5')
+        expect(toggle).to_have_attribute('aria-pressed', 'true')
         ratio = zoom(page)
         assert ratio >= 1.05
         page.set_viewport_size(dict(width=375, height=730))
-        page.wait_for_function("""() => {
+        page.wait_for_function("""caption => {
             const panel = document.querySelector('#ai-preview');
             const box = panel.getBoundingClientRect();
             const item = [...panel.querySelectorAll('.item-text')].find(
-                node => node.textContent.includes('The driver hangs')).getBoundingClientRect();
+                node => node.textContent === caption).getBoundingClientRect();
             return Math.abs(item.x + item.width / 2 - box.x - box.width / 2) < 1 &&
                    Math.abs(item.y + item.height / 2 - box.y - box.height / 2) < 1;
-        }""")
+        }""", arg=caption)
         assert abs(zoom(page) - ratio) < .001
         for selector in ('#orbit-ai', '#ai-scroll', '#ai-workbench', '#ai-slide-review', '#ai-preview-closeup',
                          '#ai-tour-panel', '#ai-tour-choices'):

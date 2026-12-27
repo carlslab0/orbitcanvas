@@ -8,7 +8,7 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def exercise(browser, url):
-    with browser.new_context(service_workers='block', reduced_motion='reduce') as context:
+    with browser.new_context(locale='en-US', service_workers='block', reduced_motion='reduce') as context:
         context.set_default_timeout(7000)
         page = context.new_page()
         hits, errors = [], []

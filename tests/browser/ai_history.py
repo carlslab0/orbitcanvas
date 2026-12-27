@@ -92,7 +92,7 @@ def revisions(page):
 
 
 def exercise(browser, url):
-    context = browser.new_context(service_workers='block', reduced_motion='reduce',
+    context = browser.new_context(locale='en-US', service_workers='block', reduced_motion='reduce',
                                   viewport=dict(width=1440, height=920))
     context.set_default_timeout(6000)
     mock = mock_openrouter(context, url)

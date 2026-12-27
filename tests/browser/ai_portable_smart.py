@@ -16,7 +16,7 @@ from publish import fixture
 
 def exercise(browser, path):
     url = path.resolve().as_uri()
-    with browser.new_context(service_workers='block', reduced_motion='no-preference',
+    with browser.new_context(locale='en-US', service_workers='block', reduced_motion='no-preference',
                              viewport=dict(width=1440, height=920)) as context:
         context.set_default_timeout(10000)
         mock = mock_openrouter(context)
@@ -66,7 +66,7 @@ def exercise(browser, path):
         assert save(page) == original
         assert not mock.errors, mock.errors
         print('PASS Standalone OpenRouter draft, two approved images, native playback, export and Undo.')
-    with browser.new_context(service_workers='block', offline=True) as context:
+    with browser.new_context(locale='en-US', service_workers='block', offline=True) as context:
         page = context.new_page()
         page.goto(url)
         load(page, draft)

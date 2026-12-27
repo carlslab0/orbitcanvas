@@ -8,7 +8,7 @@ from publish import fixture, SECRET
 
 
 def exercise(browser, url):
-    context = browser.new_context(viewport=dict(width=1280, height=720))
+    context = browser.new_context(locale='en-US', viewport=dict(width=1280, height=720))
     errors, downloads, uploads = [], [], []
     page = context.new_page()
     page.on('pageerror', lambda error: errors.append(str(error)))
