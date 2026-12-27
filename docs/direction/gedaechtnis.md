@@ -69,3 +69,7 @@ Ein Test für den lokalen Verlauf schlug zufällig an, weil ein Zeitstempel die 
 ## 16 · Ausgewogene Untertitel
 
 In der zentrierten Variante der Wasserlektion stand „trocken.“ allein. Die Breite kurzer Untertitel wird nun beim Gestalten auf zwei bis drei Zeilen abgestimmt. Ähnlich lange Sätze können jeweils eine Zeile bilden. Der Text bleibt in einem Feld und behält manuelle Umbrüche. Geänderte Schriftarten oder längere Sätze können die Aufteilung weiterhin beeinflussen.
+
+## 17 · Farben vor der Gestaltung vergleichen
+
+Die zuvor rein namentliche Auswahl zeigt acht Miniaturen mit den tatsächlichen Farben. In Auftrag und Offline-Dialog synchronisieren sich Galerie und Auswahlfeld. Nach dem Umfragehinweis hat auch die Automatik eine eigene Schaltfläche. Browserprüfungen decken Fokus, Auswahl, Rücksetzen und Übernahme ab. Das konkrete Ergebnis mit eigenem Text lässt sich erst in der Entwurfsprüfung beurteilen.

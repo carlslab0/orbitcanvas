@@ -1,5 +1,6 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  "Compare color themes": "Farbwelten vergleichen",
   '{0} s of camera travel': '{0} s Kamerafahrt',
   '{0} pullback': '{0} Rückfahrt',
   '{0} pullbacks': '{0} Rückfahrten',

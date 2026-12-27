@@ -1,3 +1,4 @@
+import { palettes } from './ai-palettes.js';
 import { savedLooks, setupShelf } from './ai-look-shelf.js';
 import { pictureExclusion } from './ai-brief.js';
 import { creativeDirection, storyBeats, visualThreads } from './ai-direction.js';
@@ -16,6 +17,43 @@ export function creativeSelect(key, label, id = 'create-' + key, allowAuto = tru
   return '<label>' + label + '<select id="ai-' + id + '">' +
     Object.entries(creativeChoices[key]).filter(([value]) => allowAuto || value !== 'auto')
       .map(([value,name]) => '<option value="' + value + '">' + name + '</option>').join('') + '</select></label>';
+}
+
+// Use the very same colors as the editable slides. The select remains the
+// source of truth for automatic colors, saved looks and keyboard navigation.
+export function colorGallery(id) {
+  return `<details class="ai-colors" id="ai-${id}-colors">
+    <summary>Compare color themes</summary>
+    <div><button type="button" aria-pressed="true" data-theme="auto">
+      <svg viewBox="0 8 100 42" aria-hidden="true">${icons.auto}</svg>Auto</button>
+    ${Object.entries(palettes).map(([name,p])=>`
+      <button type="button" aria-pressed="false" data-theme="${name}">
+        <svg viewBox="0 0 96 40" aria-hidden="true">
+          <rect width="96" height="40" fill="${p.paper}"/>
+          <path stroke="${p.ink}" stroke-width="4" d="M7 11h34M7 18h25"/>
+          <path stroke="${p.accent}" stroke-width="2" d="M7 29h32"/>
+          <path fill="${p.dark}" d="M49 0h47v40H49z"/>
+          <circle fill="${p.pop}" cx="77" cy="15" r="10"/>
+          <path fill="${p.light}" d="M49 32L67 14 93 40H49z"/>
+          <path fill="${p.accent}" d="M62 40L84 21 96 33V40z"/>
+        </svg>${name}
+      </button>`).join('')}</div>
+  </details>`;
+}
+
+export function setupColors(el,id) {
+  const panel = el(id+'-colors'), field = el(id+'-theme');
+  const buttons = panel.querySelectorAll('button');
+  const sync = () => {
+    for (const button of buttons) button.setAttribute('aria-pressed',button.dataset.theme === field.value);
+  };
+  panel.ontoggle = sync;
+  field.addEventListener('change',sync);
+  for (const button of buttons) button.onclick = () => {
+    field.value = button.dataset.theme;
+    field.dispatchEvent(new Event('change',{bubbles:true}));
+  };
+  return sync;
 }
 
 export const creativePanel = `
@@ -49,6 +87,7 @@ export const creativePanel = `
         ${creativeSelect('theme','Color theme')}
         ${creativeSelect('pace','Motion pace')}
       </div>
+      ${colorGallery('create')}
     </details>
     <div id="ai-creative-actions" class="ai-line" hidden>
       <span id="ai-creative-summary" role="status"></span>
@@ -69,6 +108,7 @@ export function setupCreative(el,dialog) {
   arrange(dialog,'(max-width:850px)',narrow => {
     el(narrow ? 'text' : 'brief').after(el('creative'));
   });
+  const syncColors = setupColors(el,'create');
   const looks = el('looks');
   function read() {
     return Object.fromEntries(creativeKeys.map(key => [key,
@@ -101,6 +141,7 @@ export function setupCreative(el,dialog) {
   el('change-angle').onclick = () => { angleIndex = (angleIndex+1)%3; suggest(); };
   for (const id of ['text','table','count','tone']) el(id).addEventListener('input',suggest);
   function update() {
+    syncColors();
     suggest();
     const settings = read();
     const changes = Object.entries(savedSettings(settings));

@@ -177,3 +177,14 @@ Eine Lesepatin verteilt den Untertitel „Gestern spiegelte sich der Himmel dari
 **Simulierte Antwort** „Wenn die zweite Zeile mit ‚Heute‘ beginnt, weiß das zweite Kind gleich, wann es dran ist. Steht ‚trocken‘ allein, klingt das beim Vorlesen wie ein eigener Ausruf.“
 
 **Folgerung** Auch nach kleinen Textänderungen prüfen, ob beide Sätze vollständig in jeweils eine Zeile passen.
+
+## 17 · Eine Farbpalette ausprobieren
+
+Eine Kuratorin vergleicht für einen Vortrag über Nachtfotografie die Farbminiaturen. Nach einer ersten Wahl möchte sie die Farbentscheidung wieder der KI überlassen.
+
+1. Woran beurteilst du, welche Palette zu deinen Aufnahmen passt?
+2. Wie würdest du deine Auswahl zurücknehmen?
+
+**Simulierte Antwort** „Ich schaue auf die hellen Akzente vor dem dunklen Hintergrund. Zurück zur Automatik würde ich zuerst in der Galerie suchen. Dass ich dafür ins Auswahlfeld wechseln kann, fällt mir erst später auf.“
+
+**Folgerung** In der Galerie auf die automatische Farbwahl im Auswahlfeld hinweisen.

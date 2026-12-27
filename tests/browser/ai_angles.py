@@ -34,6 +34,13 @@ def handoff(page, narrative, count):
 
 
 def english(page):
+    page.click('#ai-creative-details summary')
+    page.click('#ai-create-colors summary')
+    page.locator('#ai-create-colors [data-theme="Harbor"]').press('Enter')
+    expect(page.locator('#ai-create-theme')).to_have_value('Harbor')
+    page.click('#ai-creative-reset')
+    expect(page.locator('#ai-create-colors [aria-pressed=true]')).to_have_attribute('data-theme', 'auto')
+    page.click('#ai-creative-details summary')
     page.fill('#ai-text', 'Pitch a community garden.')
     page.click('#ai-story-outline > summary')
     beats = page.locator('#ai-beats li')

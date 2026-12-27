@@ -1,6 +1,6 @@
 import { t, language } from '../i18n/index.js';
 import { sampleOutline } from './ai-examples.js';
-import { creativeSelect } from './ai-creative-ui.js';
+import { colorGallery, creativeSelect, setupColors } from './ai-creative-ui.js';
 
 export const outlinePanel = `
   <section id="ai-outline" hidden>
@@ -27,6 +27,7 @@ export const outlinePanel = `
       ${creativeSelect('direction','Visual style','offline-direction')}
       ${creativeSelect('theme','Color theme','offline-theme')}
     </div>
+    ${colorGallery('offline')}
     <p>Designed on this device. No AI requests, credits or prompt history.</p>
     <p id="ai-cache-advice">To reopen without internet, wait for “Ready offline” in File before disconnecting.</p>
   </section>`;
@@ -35,6 +36,7 @@ export const outlinePanel = `
 // This path only prepares a design request. It cannot grant image consent.
 export function setupOutline(el,show,refresh,creative,dialog) {
   const source = el('source');
+  const syncColors = setupColors(el,'offline');
   let syncLook = false, previous;
   dialog.addEventListener('look-selected',()=>{ syncLook = true; });
   source.placeholder = sampleOutline(language);
@@ -90,6 +92,7 @@ export function setupOutline(el,show,refresh,creative,dialog) {
       el('offline-direction').value = el('looks').querySelector(':checked').value;
       el('offline-theme').value = el('create-theme').value;
     }
+    syncColors();
     syncLook = false;
     const status = document.getElementById('offline-state');
     el('cache-advice').hidden = !status || status.hidden || !!document.getElementById('portable-styles');
