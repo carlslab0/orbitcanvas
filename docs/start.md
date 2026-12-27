@@ -10,7 +10,9 @@ Changing the interface preserves your slides. To translate the presentation itse
 
 ## Open Orbit
 
-Run `python3 serve.py` and open [the editor](http://127.0.0.1:3000/) on the same computer, or make a single offline file with `python3 tools/portable.py Orbit.html`. Editing requires no login. On a phone, open a hosted HTTPS copy and tap the arrow beside the deck name for **File**.
+[Download Orbit 0.5](https://github.com/carlslab0/orbitcanvas/releases/download/v0.50.0/Orbit-0.50.0.zip), unzip the archive and open `Orbit-0.50.0.html` in a recent desktop browser. You can edit, present and export offline. On a phone, open a hosted HTTPS copy and tap the arrow beside the deck name for **File**.
+
+If you have the source code, run `python3 serve.py` and open [the editor](http://127.0.0.1:3000/) on the same computer, or make a single offline file with `python3 tools/portable.py Orbit.html`.
 
 Try [Bloom](http://127.0.0.1:3000/?demo=bloom) for a six-stop tour with coordinated object motion, a close-up and a connected map. Run `node examples/bloom.mjs > bloom.orbit` for the same project as a file.
 
