@@ -19,3 +19,7 @@ Die Bildidee steht jetzt im Erzählverlauf. Sie ist als Vorschlag gekennzeichnet
 ## 04 · Ganze Wörter auf Kapitelkarten
 
 Chromium trennte „Wasserkreislauf“ mitten im Wort. Die gemessene Schrift passt den Titel auf den verfügbaren Platz an. Der Beispielbegriff braucht bei 26 px rund 208 von 232 px. Kurze Titel bleiben groß und Sprungziele erhalten. Bei sehr langen Wörtern hat Lesbarkeit Vorrang vor der Vermeidung jedes Umbruchs. Der Pfeil am Kapitel ist außerdem von der Schriftverfügbarkeit abhängig.
+
+## 05 · Ein bearbeitbares Wettermotiv
+
+Für Unterricht über Regen und Wasserkreislauf fehlte ein passendes Bild. Zwei Varianten mit Sonne, Wolke, Regen und Wellen bestehen vollständig aus lokalen Formen. Seitlich bleibt Platz für eine eigene Markierung. Die Worterkennung lässt „Rainbow trout“ unberührt. Für Verdunstung allein wäre eine andere Szene treffender. Eine ganze Beispielgeschichte kann die Auswahl im Zusammenhang prüfen.

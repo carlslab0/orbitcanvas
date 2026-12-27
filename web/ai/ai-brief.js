@@ -22,7 +22,7 @@ const same = /\b(?:same|uniform|consistent|identical|repeat|dasselbe|dieselbe|de
 const mixed = /\b(?:different|distinct|new|varied|vary|abwechsel\w*|andere\w*|unterschiedlich\w*|verschieden\w*|(?:avoid|not|don['’]t)(?: us(?:e|ing))?(?: the)? same) (?:[\p{L}-]+ )?$/u;
 const art = /\b(?:artwork|motifs?|illustrations?|icons?|motive?|illustrationen|grafik|bilder?)\b|イラスト/;
 const layout = /\b(?:layouts?|anordnung|folienlayout)\b|レイアウト/;
-const aliases = {fuchs:'fox',straßenbahn:'tram',strassenbahn:'tram',blatt:'leaf',globus:'globe'};
+const aliases = {regen:'rain',fuchs:'fox',straßenbahn:'tram',strassenbahn:'tram',blatt:'leaf',globus:'globe'};
 export function repeatedDesign(text,visuals=[]) {
   const native = new RegExp('\\b('+[...visuals,...Object.keys(aliases)].join('|')+')\\b','g');
   let fixedSpread = false, fixedVisual, varyArt = false, varyLayout = false;

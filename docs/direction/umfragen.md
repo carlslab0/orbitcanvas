@@ -45,3 +45,14 @@ Ein Erdkundelehrer lässt seine Klasse auf der Leinwand die Kapitel „Regen“,
 **Simulierte Antwort** „Beim Wasserkreislauf können alle das ganze Wort auf einmal lesen. Wenn bei Grundwasserneubildung die zweite Zeile mitten in einer Silbe anfängt, muss ich den Begriff erst vorlesen.“
 
 **Folgerung** Kurze Titel groß lassen. Für besonders lange Einzelwörter an der kleinsten Schriftgröße eine Trennung an Wortbestandteilen prüfen.
+
+## 05 · Regen über dem See
+
+Eine Grundschullehrerin wählt für eine Folie zum Wasserkreislauf eines der beiden Regenbilder aus und passt die Zeichnung für eine Frage zur Verdunstung an.
+
+1. Was würdest du die Kinder im Bild entdecken lassen?
+2. Wie würdest du die Zeichnung für deine Frage verändern?
+
+**Simulierte Antwort** „Die Kinder können den Tropfen von der Wolke bis zum See folgen. Für den Rückweg fehlt mir ein Hinweis. Ich würde neben der Sonne Platz für einen Pfeil nach oben lassen.“
+
+**Folgerung** Bei beiden Varianten prüfen, wo sich zwischen Wellen und Wolke ein eigener Pfeil einfügen lässt.

@@ -8,7 +8,7 @@ import { creativeChoices, creativeKeys, defaults } from './ai-creative-settings.
 const controls = Object.fromEntries(creativeKeys.map(key=>[key,Object.keys(creativeChoices[key])]));
 export const directions = controls.direction;
 export const visuals = ['auto','orbit','growth','globe','target','spark','layers','leaf','landscape',
-  'signal','network','architecture','bloom','tram','skyline','fox'];
+  'signal','network','architecture','bloom','tram','skyline','fox','rain'];
 export const narratives = controls.narrative;
 export const creativities = controls.creativity;
 export const audiences = controls.audience;
@@ -24,6 +24,8 @@ export function hasDirection(request) {
 // Pick families of related motifs. The first is a literal reading of the
 // subject, the others offer different scales and angles on the same topic.
 const subjects = [
+  [/\b(?:water cycle|rain(?:fall|water)?|precipitation|watershed|evaporation|hydrology|wasserkreislauf|regen(?:wasser|fall)?|niederschl[aä]ge?|verdunstung|wolkenbildung|grundwasser)\b/iu,
+    'gallery','Harbor',['rain','landscape','globe','leaf','bloom']],
   [/\b(?:trams?|tramways?|streetcars?|straßenbahn\w*|strassenbahn\w*|trolleybus|light rail|tramlinien?)\b|路面電車/i,
     'gallery','Midnight',['tram','skyline','network','architecture','signal']],
   [/\b(?:route map|linienplan|streckennetz|transit map|metro map|netzplan)\b/i,

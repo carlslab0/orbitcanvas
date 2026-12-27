@@ -43,6 +43,27 @@ export function illustration(visual, x, y, size, colors, variation = 0) {
     case 'fox':
       cityArt(visual,{add,disk,symbol,stroke,spark},colors,second);
       break;
+    case 'rain': {
+      // The cloud, shower and ripples are individually editable.
+      const sun = second ? 111 : 285;
+      disk(sun,101,80,pop);
+      for (const [cx,cy,r] of [[121,157,60],[200,123,88],[277,157,60]]) disk(cx,cy,r,accent);
+      add('shape',121,156,156,61,accent);
+      disk(128,158,36,light);
+      disk(181,141,52,light);
+      disk(235,163,30,light);
+      add('shape',128,157,107,36,light);
+      for (let i=0; i<6; i++) {
+        const x = (second ? 126 : 99)+i*35, y = 237+(second ? i%3 : i%2)*12;
+        stroke([[x,y],[x+(second ? 15 : -15),y+34]],i%2 ? accent : ink,7);
+      }
+      for (let j=0; j<3; j++) {
+        const wave = Array.from({length:61},(_,i)=>[
+          20+i*6,318+j*23+7*Math.sin(i*Math.PI/10+(second ? Math.PI : 0))]);
+        stroke(wave,j === 1 ? light : accent,7);
+      }
+      break;
+    }
     case 'landscape': {
       const sun = second ? 131 : 267;
       disk(sun,119,97,pop);
