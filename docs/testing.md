@@ -4,7 +4,7 @@
 
 ## Studio regression suite
 
-The [Studio workflow](../.github/workflows/studio.yml) runs the core checks and a Chromium suite on pushes and pull requests. After the browser setup below, run this from the checkout root. The suite starts its own static file preview. No provider account is required.
+The [Studio workflow](../.github/workflows/studio.yml) runs the core checks, the WebKit language checks and a Chromium suite on pushes and pull requests. After the browser setup below, run this from the checkout root. The suite starts its own static file preview. No provider account is required.
 
 ```sh
 python3 -u tests/browser/studio_suite.py

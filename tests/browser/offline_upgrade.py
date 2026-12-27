@@ -92,21 +92,17 @@ def upgrade(browser, old, destination):
                 assert before in page.evaluate("async () => (await fetch('./index.html')).text()")
                 origin=page.url
                 # The last client closing lets the prepared release activate.
-                new_worker=ctx.service_workers[-1]
+                # Chromium may restart the worker and discard its JS context.
+                # Check the offline navigation and registration from the next client.
                 page.close()
-                new_worker.evaluate("""async () => {
-                    if (!self.registration.waiting && self.registration.active?.state==='activated') return;
-                    await new Promise((ok,fail)=>{
-                        const timer=setInterval(()=>{
-                            if(!self.registration.waiting && self.registration.active?.state==='activated'){
-                                clearInterval(timer); ok();
-                            }
-                        },50);
-                        setTimeout(()=>{clearInterval(timer); fail(Error('Activation stalled'));},20000);
-                    });
-                }""")
                 page=ctx.new_page()
-                page.goto(origin)
+                response=page.goto(origin)
+                assert response.from_service_worker
+                page.wait_for_function("""async () => {
+                    const sw=await navigator.serviceWorker.ready;
+                    return !sw.waiting && sw.active?.state==='activated' &&
+                        navigator.serviceWorker.controller === sw.active;
+                }""",timeout=20000)
                 expect(page.locator('.build-version')).to_have_text(after)
                 names = page.evaluate(cache_keys)
                 assert len(names) == 1 and names != previous, (previous, names)

@@ -11,7 +11,9 @@
 
 ## Upgrading
 
-Orbit still writes version 8 JSON and reads versions 1–8. Save a private `.orbit` copy in the previous editor before switching. For a standalone upgrade, open the new HTML file and import your backup. For a static site, replace the previous files together. Keep the same site address for access to the browser library. Close all Orbit tabs and reopen the editor to activate the 0.50.0 cache.
+Orbit still writes version 8 JSON and reads versions 1–8. Save a private `.orbit` copy in the previous editor before switching. For a standalone upgrade, open the new HTML file and import your backup. You may need to select your last presentation stop again. The earlier standalone editor did not always associate this bookmark with a unique library.
+
+For a static site, replace the previous files together. Keep the same site address for access to the browser library. Close all Orbit tabs and reopen the editor to activate the 0.50.0 cache.
 
 The `collaborative` branch preserves 0.41.0-alpha.3. To bring a presentation into the local library, download its editable file with the earlier editor and choose **File → Import .orbit** in 0.50.0.
 
