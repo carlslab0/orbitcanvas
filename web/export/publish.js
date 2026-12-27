@@ -196,12 +196,13 @@ export function openExport({ snapshot, labels, index, exportPresentation, export
     }
     message.classList.toggle('out-error', !total && format.value !== 'deck');
     message.textContent = format.value === 'deck' ? t('Editable .orbit') :
-      !total ? 'Enter valid stop numbers from 1 to ' + steps.length + '.' :
+      !total ? t('Enter valid stop numbers from 1 to {0}.', steps.length) :
       format.value === 'html' ? (t('Interactive ·') + ' ') + t(total === 1 ? '{0} stop' : '{0} stops', total) :
-      sanitized() ? total + (total === 1 ? ' view' : ' views') + (' ' + t('· Offline')) :
-      format.value === 'reading' ? total + (total === 1 ? ' section' : ' sections') :
+      sanitized() ? t(total === 1 ? '{0} view' : '{0} views', total) + ' ' + t('· Offline') :
+      format.value === 'reading' ? t(total === 1 ? '{0} section' : '{0} sections', total) :
       isPng ? (t('One image · stop') + ' ') + (index + 1) :
-      total + (format.value === 'pdf' ? (total === 1 ? ' page' : ' pages') : (total === 1 ? ' slide' : ' slides'));
+      format.value === 'pdf' ? t(total === 1 ? '{0} page' : '{0} pages', total) :
+      t(total === 1 ? '{0} slide' : '{0} slides', total);
     save.disabled = !total && format.value !== 'deck' || sanitized() && audience.blocked;
     if (videoFile() && total) {
       const {total: ms, frames} = filmTimeline(steps, pages, seconds());

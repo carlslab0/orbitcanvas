@@ -7,6 +7,36 @@ import tempfile
 from playwright.sync_api import expect, sync_playwright
 
 
+def export_status(page, count, german):
+    page.click('#open-export')
+    scope = page.locator('#export-inclusion')
+    message = page.locator('#export-message')
+    save = page.locator('#export-save')
+    for kind, de, en in [
+        ('pdf', ('Seite', 'Seiten'), ('page', 'pages')),
+        ('pptx', ('Folie', 'Folien'), ('slide', 'slides')),
+        ('pptx-editable', ('Folie', 'Folien'), ('slide', 'slides')),
+        ('reading', ('Abschnitt', 'Abschnitte'), ('section', 'sections')),
+        ('sanitized', ('Ansicht · Offline', 'Ansichten · Offline'), ('view · Offline', 'views · Offline')),
+    ]:
+        singular, plural = de if german else en
+        page.select_option('#export-format', kind)
+        scope.select_option('all')
+        expect(message).to_have_text(f'{count} {plural}')
+        scope.select_option('one')
+        expect(message).to_have_text(f'1 {singular}')
+    page.select_option('#export-format', 'pdf')
+    scope.select_option('custom')
+    page.fill('#export-range', '9')
+    expect(message).to_have_text(f'Gib gültige Stationsnummern von 1 bis {count} ein.' if german else
+                                 f'Enter valid stop numbers from 1 to {count}.')
+    expect(save).to_be_disabled()
+    page.fill('#export-range', '1, 3')
+    expect(message).to_have_text('2 Seiten' if german else '2 pages')
+    expect(save).to_be_enabled()
+    page.click('#export-close')
+
+
 def exercise(browser, url, portable):
     errors = []
     # WebKit's offline emulation can reject even the top-level file: URL.
@@ -33,6 +63,7 @@ def exercise(browser, url, portable):
     expect(page.locator('html')).to_have_attribute('lang', 'de')
     expect(by_id('present')).to_have_text('Vorführen')
     expect(by_id('file-toggle')).to_have_accessible_name('Datei- und Projektmenü')
+    export_status(page, 4, german=True)
     by_id('add-frame').click()
     expect(by_id('frame-title')).to_have_value('Rahmen 5')
     # Author text is intentionally identical to a translated interface key.
@@ -49,6 +80,7 @@ def exercise(browser, url, portable):
     by_id('menu-ai').click()
     expect(by_id('ai-language')).to_have_value('en')
     by_id('ai-close').click()
+    export_status(page, 5, german=False)
     page.reload()
     expect(by_id('file-toggle')).to_be_enabled()
     expect(page.locator('html')).to_have_attribute('lang', 'en')
