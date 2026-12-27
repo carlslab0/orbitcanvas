@@ -124,6 +124,58 @@ def stale_delete(context, url):
     print('PASS Refuse stale deletion after another tab restores and trashes the same deck')
 
 
+def trashed_draft(context, url, permanent_delete=False):
+    first = boot(context, url)
+    rename(first, 'Original')
+    stale = boot(context, url)
+    open_library(first)
+    card(first, 'Original').locator('[data-action=trash]').click()
+    expect(first.locator('#deck-name')).to_have_value('Untitled presentation')
+    stale.fill('#deck-name', 'Interrupted edit')
+    stale.press('#deck-name', 'Enter')
+    expect(stale.locator('#save-status')).to_contain_text('Tab conflict')
+    stale.fill('#frame-title', 'New content in tab B')
+    stale.press('#frame-title', 'Tab')
+    expect(stale.locator('#save-status')).to_contain_text('Tab conflict')
+    if permanent_delete:
+        open_library(first)
+        first.click('#library-trash')
+        original = card(first, 'Original')
+        original.locator('[data-action=delete]').click()
+        original.locator('[data-action=confirm]').click()
+        expect(original).to_have_count(0)
+    before = stores(first)
+    stale.reload()
+    expect(stale.locator('#deck-name')).to_be_enabled()
+    journal = "sessionStorage.getItem('orbit.library.pending')"
+    if permanent_delete:
+        expect(stale.locator('#deck-name')).to_have_value('Untitled presentation')
+        assert stale.evaluate(journal) is None
+        assert stores(stale) == before
+        print('PASS Never revive a permanently deleted project from a stale tab')
+        return
+    expect(stale.locator('#save-status')).to_contain_text('Tab conflict')
+    assert stores(stale) == before
+    stale.click('#save-rescue')
+    with stale.expect_download() as downloaded:
+        stale.click('#library-download')
+    draft = json.loads(downloaded.value.path().read_bytes())
+    downloaded.value.delete()
+    assert draft['title'] == 'Interrupted edit'
+    assert draft['frames'][0]['title'] == 'New content in tab B'
+    assert stale.evaluate(journal)
+    stale.click('#library-recover')
+    expect(stale.locator('#deck-name')).to_have_value('Interrupted edit copy')
+    assert stale.evaluate(journal) is None
+    stale.reload()
+    expect(stale.locator('#deck-name')).to_have_value('Interrupted edit copy')
+    expect(stale.locator('#frame-title')).to_have_value('New content in tab B')
+    after = stores(stale)['projects']
+    assert len(after) == len(before['projects']) + 1 and after[:-1] == before['projects']
+    assert after[0]['title'] == 'Original' and after[0]['trashed']
+    print('PASS Keep a conflicting edit across reload and save it separately from the trashed original')
+
+
 def full_storage(context, url, conflict=False):
     page = context.new_page()
     page.add_init_script("""
@@ -186,7 +238,8 @@ def wrong_library(context, url):
 
 
 def exercise(browser, url):
-    for test in (permanent, stale_delete, wrong_library, full_storage,
+    for test in (permanent, stale_delete, wrong_library, trashed_draft,
+                 lambda ctx, url: trashed_draft(ctx, url, permanent_delete=True), full_storage,
                  lambda ctx, url: full_storage(ctx, url, conflict=True)):
         with browser.new_context(reduced_motion='reduce', locale='en-US') as context:
             context.set_default_timeout(7000)

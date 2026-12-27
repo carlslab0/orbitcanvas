@@ -160,7 +160,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
   // A new library can reuse the same numeric row IDs and revision numbers.
   const projectKey = id => libraryId + '/' + id;
   // Read and seed under the same lock so opening two tabs imports the old deck only once.
-  let active = await transaction(db, async ({ settings, projects, read, write, activate }) => {
+  let active = await transaction(db, async ({ settings, projects, decks, read, write, activate }) => {
     libraryId = await request(settings.get('libraryId'));
     if (!libraryId) {
       libraryId = [...crypto.getRandomValues(new Uint32Array(4))].join('-');
@@ -174,7 +174,16 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     const current = await read(id);
     if (!interrupted || (interrupted.libraryId && interrupted.libraryId !== libraryId)) return current;
     const row = await request(projects.get(interrupted.id));
-    if (!row || row.trashed) return current;
+    if (!row) return current;
+    if (row.trashed) {
+      // Only a draft from this library can outlive a move to Trash. Keep
+      // offering recovery until the user saves a copy, even after a reload.
+      if (interrupted.libraryId !== libraryId) return current;
+      const json = await request(decks.get(row.id));
+      if (json === interrupted.json) return current;
+      unsaved = JSON.stringify(interrupted.deck);
+      return { id: row.id, revision: row.revision, json, copyOnly: true };
+    }
     const source = row.id === id ? current : await read(row.id);
     if (source.json === interrupted.json) return current;
     // IndexedDB may commit a write just as a reload interrupts its completion
