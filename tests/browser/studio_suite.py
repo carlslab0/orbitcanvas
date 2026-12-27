@@ -14,6 +14,7 @@ from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
 import ai_entry
+import ai_compatibility
 import ai_ask
 import ai_draft_exit
 import ai_keyboard
@@ -97,7 +98,7 @@ def run(browser, work, *, file_urls=True):
         ai_ask.export_notes(browser, url)
         smoke.check_small_viewport(browser, url, None)
         for scenario in (local_only, privacy, local_storage, mobile_layout, recap, disclosures, ai_history,
-                         ai_entry, ai_draft_exit, ai_keyboard, ai_review_labels, ai_source_only,
+                         ai_entry, ai_compatibility, ai_draft_exit, ai_keyboard, ai_review_labels, ai_source_only,
                          ai_order, ai_studio, ai_outline, ai_providers, ai_creative,
                          ai_angles, direction_gallery, direction_camera, direction_lesson):
             print('Static site', scenario.__name__)

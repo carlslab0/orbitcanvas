@@ -78,7 +78,15 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
         <div id="ai-device">
           <div class="ai-line" id="ai-engine-row" hidden><label for="ai-engine">Local model</label>
             <select id="ai-engine"><option value="gpu">Qwen · WebGPU</option><option value="native">Gemini Nano · Chrome</option></select></div>
-          <p id="ai-support" aria-live="polite">Checking this browser…</p>
+          <p id="ai-support" role="status">Checking this browser…</p>
+          <div id="ai-local-help" hidden>
+            <p>Use File → Design offline to turn an outline into slides without an account.</p>
+            <details>
+              <summary>Local model requirements</summary>
+              <p><strong>Gemini Nano · Chrome</strong> <span id="ai-native-reason"></span></p>
+              <p><strong>Qwen · WebGPU</strong> <span id="ai-gpu-reason"></span></p>
+            </details>
+          </div>
         </div>
         ${customPanel}
         <div id="ai-tasks">
@@ -295,13 +303,24 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     dialog.classList.toggle('ai-creating',task === 'draft' && stage === 'compose' && !configure);
     el('model-options').hidden = drawing;
     el('cloud').hidden = !cloud || manual();
-    el('engine-row').hidden = !canRun(local.native) || !canRun(local.gpu);
-    el('support').textContent = status ? t(status.message) + (canRun(status) ? '' : (' ' + t('Or choose another provider.'))) : t('Checking this browser…');
+    const unavailable = local.native?.state === 'unavailable' && local.gpu?.state === 'unavailable';
+    const both = canRun(local.native) && canRun(local.gpu);
+    el('engine-row').hidden = !both;
+    el('local-help').hidden = !unavailable;
+    let support = t('Checking this browser…');
+    if (unavailable) {
+      support = t('Local AI is unavailable in this browser on this device.');
+      el('native-reason').textContent = t(local.native.message);
+      el('gpu-reason').textContent = t(local.gpu.message);
+    } else if (status) {
+      support = (both ? '' : el('engine').selectedOptions[0].textContent + ' · ') + t(status.message);
+    }
     if (revising && device && canRun(status) && el('engine').value === 'gpu') {
-      el('support').textContent += (' ' + t('Qwen 0.5B revises one field at a time.') + ' ') +
+      support += (' ' + t('Qwen 0.5B revises one field at a time.') + ' ') +
         (action === 'translate' ? t('Translation is experimental. This small model can change facts and dates. Try a stronger model for translation.') :
           t('Check each suggestion for missing or changed facts.'));
     }
+    if (el('support').textContent !== support) el('support').textContent = support;
     el('account-bar').hidden = offlineReview() || !cloud || manual() || !['compose','confirm','review'].includes(stage);
     el('account').textContent = connected ? t('Connected') : t('Disconnected');
     el('account').classList.toggle('connected',connected);

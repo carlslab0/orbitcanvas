@@ -86,6 +86,14 @@
 #orbit-ai #ai-status { font-weight:620; color:#413b85; }
 #ai-progress { display:block; margin-top:14px; width:100%; height:7px; accent-color:var(--accent); }
 #ai-device, #ai-cloud { margin-top:12px; }
+#ai-device:has(#ai-local-help:not([hidden])) {
+  padding:12px 14px; border:1px solid #e8ca85; border-radius:10px; background:#fff8e6;
+}
+#orbit-ai #ai-device:has(#ai-local-help:not([hidden])) #ai-support {
+  margin:0; color:#724100; font-size:14px; font-weight:650;
+}
+#orbit-ai #ai-local-help p { margin:4px 0; color:#50432d; }
+#orbit-ai #ai-local-help summary { color:#644113; }
 .router-signin form { padding:16px 18px; font-size:13px; line-height:1.55; }
 .router-signin form > * { min-width:0; }
 .router-signin a { color:var(--accent-dark); font-weight:650; }
