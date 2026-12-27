@@ -152,16 +152,27 @@ const approaches = {
     'Follow one object from the brief through a change in scale.','Invite a prediction, then test it against the facts.']
 };
 
-export function directionPrompt(plan,count,compact=false) {
+const visualThreads = {
+  explain:'Start with an observable effect. Isolate the part that explains it, then revisit the effect.',
+  journey:'Follow one recognizable object or place. Keep a landmark visible as its surroundings change.',
+  investigate:'Show the evidence first. Isolate one clue, then distinguish what remains uncertain.',
+  debate:'Show both options at the same scale, in the same context and with equal visual weight.',
+  workshop:'Show the result, isolate the critical action and finish with a visible way to check the work.',
+  pitch:'Show the obstacle in context. Revisit the same scene with the proposed change clearly hypothetical.'
+};
+
+export function directionPrompt(plan,count,compact=false,allowArt=true) {
   const {direction,narrative,variation,creativity,audience,density,theme,arrangement} = plan;
   const choices = approaches[creativity];
   const {beats,angle} = storyBeats(plan,count);
   return [
     (audience === 'auto' ? '' : 'Audience: ' + creativeChoices.audience[audience] + '. ') + readership[audience],
     'Story (' + narrative + '), one idea per slide in order: ' + beats.join(' → ') + '. Adapt to the brief. Never print these labels.',
+    allowArt ? 'Visual thread: ' + visualThreads[narrative] : 'Convey the argument through words and typographic hierarchy.',
     'Where supported, focus on ' + angle + '.',
     'Creativity (' + creativity + '): ' + choices[variation % choices.length] + ' ' + densityGuide[density],
-    'Avoid generic titles, filler and invented facts. ' + visualStyles[direction][1],
+    'Avoid generic titles, filler and invented facts. ' + (allowArt ? visualStyles[direction][1] :
+      narrative === 'debate' ? 'Assess both options against the same criteria in the same order.' : ''),
     ...plan.fixedVisual && plan.fixedVisual !== 'auto' ? ['Use the '+plan.fixedVisual+' illustration on each illustrated slide.'] : [],
     ...compact ? [] : [
       'Visual direction: ' + direction + '. Use theme ' + theme + ' and arrangement ' + arrangement + '.',

@@ -1,0 +1,9 @@
+# Projektgedächtnis zur Regie
+
+Dieses fortlaufende Protokoll dient auch neuen Sitzungen als Einstieg. Es trennt beobachtetes Verhalten von Ideen für die nächsten Runden. Siehe [Vorgehen](plan.md) und [simulierte Befragungen](umfragen.md).
+
+Ausgangspunkt ist `dbac91a`. Der Editor kann bereits lokale Gliederungen und KI-Antworten gestalten. Für sechs Erzählweisen gibt es je drei Handlungsverläufe. Die Bildanweisungen waren weitgehend gleich.
+
+## 01 · Eine Bildidee je Erzählweise
+
+Das Modell erhält je nach Aufgabe z. B. einen sichtbaren Prüfpunkt im Workshop oder vergleichbare Maßstäbe in einer Debatte. Die Umfrage deckte eine widersprüchliche Galerieanweisung bei reinem Text auf. Beide Promptwege prüfen jetzt auch diesen Fall. Eine Anweisung garantiert keine Umsetzung durch das Modell. Die Bildidee sollte schon vor dem Generieren sichtbar sein.
