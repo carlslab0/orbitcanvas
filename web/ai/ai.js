@@ -80,7 +80,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
             <select id="ai-engine"><option value="gpu">Qwen · WebGPU</option><option value="native">Gemini Nano · Chrome</option></select></div>
           <p id="ai-support" role="status">Checking this browser…</p>
           <div id="ai-local-help" hidden>
-            <p>Use File → Design offline to turn an outline into slides without an account.</p>
+            <p>In Create slides, choose “Paste outline · Offline” to work without an account.</p>
             <details>
               <summary>Local model requirements</summary>
               <p><strong>Gemini Nano · Chrome</strong> <span id="ai-native-reason"></span></p>
@@ -342,6 +342,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
       task === 'draft' && el('table').value.trim() ? t('your brief and chart data') :
       task === 'ask' ? t('your question and the Orbit guide') : t('your text');
     const destination = cloud ? t('OpenRouter and your selected provider') : providers.connection()?.baseURL;
+    el('scope').hidden = device && unavailable && !localHelp;
     el('scope').textContent = (manual() ? t('Review the prompt before you copy it. No API connection needed.') :
       device ? t('Runs locally. No prompt or deck data is sent to a provider.') :
       configure ? t('Confirm the endpoint first. No request until you generate.') :

@@ -1,7 +1,7 @@
 // German interface messages. Keys are the English source strings.
 export default {
   'Local AI is unavailable in this browser on this device.': 'Lokale KI ist auf diesem Gerät im aktuellen Browser nicht verfügbar.',
-  'Use File → Design offline to turn an outline into slides without an account.': 'Über „Datei → Offline gestalten“ kannst du deine Gliederung ohne Konto in Folien umwandeln.',
+  'In Create slides, choose “Paste outline · Offline” to work without an account.': 'Du kannst ohne Konto arbeiten. Wähle dafür „Folien erstellen → Gliederung einfügen · Offline“.',
   'Local model requirements': 'Voraussetzungen für lokale Modelle',
   'This browser lacks the Prompt API. Try desktop Chrome 148 or later on a supported device.': 'Diesem Browser fehlt die Prompt API. Probiere Chrome ab Version 148 auf einem unterstützten Computer.',
   'Open Orbit over HTTPS or on localhost to use on-device AI.': 'Öffne Orbit über HTTPS oder auf localhost, um lokale KI zu verwenden.',

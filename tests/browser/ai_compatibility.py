@@ -56,7 +56,9 @@ def local_models(page, german):
     probe()
     expect(support).to_contain_text(warning)
     expect(notice).to_contain_text('ohne Konto' if german else 'without an account')
+    expect(notice).to_contain_text(page.locator('#ai-from-outline strong').inner_text())
     expect(next_button).to_be_disabled()
+    expect(page.locator('#ai-scope')).to_be_hidden()
     expect(page.locator('#ai-device')).to_be_in_viewport(ratio=0.99)
     details = notice.locator('summary')
     details.press('Enter')
@@ -79,6 +81,7 @@ def local_models(page, german):
         expect(page.locator('#ai-engine-row')).to_be_hidden()
         expect(next_button).to_be_enabled()
         expect(notice).to_be_hidden()
+        expect(page.locator('#ai-scope')).to_be_visible()
 
     probe('available', 'download')
     expect(page.locator('#ai-engine-row')).to_be_visible()
