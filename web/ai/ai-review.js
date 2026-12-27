@@ -131,7 +131,12 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
     outline.setSelectionRange(from, details ? end : titleEnd);
     outline.scrollIntoView({block:'center'});
   });
-  const tour = setupTour(el,render);
+  const tour = setupTour(el,render,i=>{
+    index = i;
+    if (!render() || !camera) return;
+    showCloseup(true);
+    closeup.focus();
+  });
   const looks = setupLooks(dialog,el,renderFrame,{render,goTo(i) { index = i; render(); }});
   const preview = el('preview');
   const player = setupDraftPlayback(dialog,el,renderFrame);
@@ -145,7 +150,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       frame.style.transform = `scale(${preview.clientWidth/1280}) translate(${x}px,${y}px) scale(${scale})`;
     } else frame.style.transform = 'scale(' + preview.clientWidth / frame.offsetWidth + ')';
   };
-  closeup.onclick = () => {
+  function showCloseup(active) {
     if (!camera || !slidePreview) return;
     // Discard any partial build so the detail appears fully revealed.
     if (cursor) {
@@ -153,10 +158,11 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       cursor = 0;
       el('play').textContent = t('Preview animation');
     }
-    closeup.setAttribute('aria-pressed',closeup.getAttribute('aria-pressed') !== 'true');
+    closeup.setAttribute('aria-pressed',active);
     fit();
-    preview.scrollIntoView({block:'nearest'});
-  };
+    preview.scrollIntoView({block:'nearest',behavior:'instant'});
+  }
+  closeup.onclick = () => showCloseup(closeup.getAttribute('aria-pressed') !== 'true');
   const observer = new ResizeObserver(fit);
   observer.observe(preview);
   dialog.addEventListener('close', () => { observer.disconnect(); clearTimeout(timer); });

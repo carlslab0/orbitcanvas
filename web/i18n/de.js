@@ -1,5 +1,7 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  'Preview close-up on slide {0} · {1}': 'Vorschau der Detailansicht auf Folie {0} · {1}',
+  'Camera travel per close-up · {0} ms.': 'Kamerafahrt pro Detailansicht · {0} ms.',
   "Resume editing": "Weiterschreiben",
   "Read examples alongside your outline": "Beispiele neben der eigenen Gliederung lesen",
   "Your outline stays unchanged.": "Deine Gliederung bleibt unverändert.",

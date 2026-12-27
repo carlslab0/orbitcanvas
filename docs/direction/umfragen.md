@@ -111,3 +111,14 @@ Die Bibliotheksleiterin aus Runde 06 möchte am Handy die Frage zur Sonntagsöff
 **Simulierte Antwort** „Ich sehe gleich, dass meine Gliederung erhalten bleibt. Nach der Frage zum Sonntag muss ich zurück nach oben scrollen und die Zeile suchen, in der ich gerade war.“
 
 **Folgerung** Bei längeren Beispielen einen Rücksprung zur letzten Schreibposition anbieten.
+
+## 11 · Den Kommentar zur Kamerafahrt abstimmen
+
+Die Analystin aus Runde 08 öffnet die Nahansicht der Winterspitze direkt aus der Liste und ändert das Tempo. Sie plant, wann sie den Spitzenwert nennt.
+
+1. Wie prüfst du von der Liste aus, ob der richtige Ausschnitt erscheint?
+2. Wie nutzt du die angezeigte Fahrtdauer für deinen Kommentar?
+
+**Simulierte Antwort** „Über die Vorschau neben dem Diagramm sehe ich gleich den richtigen Monat. Die Millisekunden muss ich erst umrechnen. Beim Sprechen denke ich eher in halben Sekunden.“
+
+**Folgerung** Die Fahrtdauer auch in Sekunden anzeigen und klar von der Verweildauer am Ziel unterscheiden.

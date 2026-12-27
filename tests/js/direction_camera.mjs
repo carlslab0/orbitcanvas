@@ -4,6 +4,7 @@ import { designSlides } from '../../web/ai/ai-design.js';
 import { closeupCamera, setupTour, tourTargets } from '../../web/ai/ai-tour.js';
 import { viewForStop } from '../../web/core/story.js';
 import { stageCamera } from '../../web/present/playback.js';
+import { chapterCameraDuration, chapterCameraStops } from '../../web/story/camera-stops.js';
 
 const options = {presentationStyle:'zoom',motion:'Cinematic'};
 const metrics = count => Array.from({length:count},(_,i)=>({
@@ -49,7 +50,7 @@ test('a late chart can win the fourth chapter and empty chapters consume no slot
 test('manual inclusions and exclusions survive motion off and classic slides',t=>{
   const rows = metrics(5), slides = designSlides(rows,options);
   const previous = globalThis.document;
-  globalThis.document = {createElement:()=>({append(){}})};
+  globalThis.document = {createElement:()=>({append(){},setAttribute(){}})};
   t.after(()=>{
     if (previous === undefined) delete globalThis.document;
     else globalThis.document = previous;
@@ -93,4 +94,21 @@ test('the static close-up uses the player crop for both regions and objects on d
     assert.equal(closeupCamera(frame),undefined);
     assert.equal(closeupCamera(frame,{itemId:'missing'}),undefined);
   });
+});
+
+test('review timing agrees with both close-up and chapter pullback stops',()=>{
+  const rows = metrics(2), slides = designSlides(rows,options);
+  const frames = slides.map(slide=>slide.frame);
+  const {candidates} = tourTargets(slides,rows);
+  const details = new Map([[frames[1].id,candidates[1]]]);
+  for (const [motion,pace,close,wide] of [
+    ['Subtle','brisk',555,745], ['Cinematic','auto',913,1225], ['Cinematic','slow',1168,1568]
+  ]) {
+    const design = {...options,motion,tour:{details,chapters:true,pace}};
+    const after = chapterCameraStops([{title:'Harvest',rows:slides}],frames,design);
+    const [detail,overview] = after.get(slides[1].stop.id);
+    assert.equal(detail.transition.duration,chapterCameraDuration(motion,pace));
+    assert.equal(detail.transition.duration,close);
+    assert.equal(overview.transition.duration,wide);
+  }
 });

@@ -1,6 +1,7 @@
 import { t } from '../i18n/index.js';
 import { viewForStop } from '../core/story.js';
 import { stageCamera } from '../present/playback.js';
+import { chapterCameraDuration } from '../story/camera-stops.js';
 import { closeupCandidate } from './ai-closeups.js';
 
 // These are optional local stops, never provider-generated object IDs.
@@ -91,7 +92,7 @@ export function closeupCamera(frame,detail) {
   if (view) return stageCamera(view,1280,720);
 }
 
-export function setupTour(el,render) {
+export function setupTour(el,render,previewDetail) {
   const panel = el('tour-panel'), close = el('closeups'), wide = el('wide-chapters');
   const list = el('tour-choices'), info = el('tour-info'), summary = el('tour-summary');
   close.onchange = wide.onchange = () => render();
@@ -129,15 +130,27 @@ export function setupTour(el,render) {
         box.type = 'checkbox';
         box.checked = spec.closeup ?? suggested.has(i);
         box.onchange = () => { spec.closeup = box.checked; render(); };
+        const row = document.createElement('div');
+        label.append(box, (i+1) + '. ' + candidate.title);
+        row.append(label);
         if (box.checked) {
           details.set(slides[i].frame.id,candidate);
           regions ||= !!candidate.rect;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'ai-link';
+          button.textContent = t('Preview');
+          button.setAttribute('aria-label',t('Preview close-up on slide {0} · {1}',i+1,candidate.title));
+          button.setAttribute('aria-controls','ai-preview');
+          button.onclick = () => previewDetail(i);
+          row.append(button);
         }
-        label.append(box, (i+1) + '. ' + candidate.title);
-        list.append(label);
+        list.append(row);
       });
-      info.textContent = !list.childElementCount ? t('No details are large enough for a close-up in this layout.') :
-        t('Choose details to visit after their slides.') + (regions ? ' ' + t('Grouped artwork uses fixed camera regions. Recheck them if you move a slide.') : '');
+      const hints = [t('Choose details to visit after their slides.')];
+      if (details.size) hints.push(t('The camera moves to each detail in {0} ms.',chapterCameraDuration(options.motion,options.pace)));
+      if (regions) hints.push(t('Grouped artwork uses fixed camera regions. Recheck them if you move a slide.'));
+      info.textContent = list.childElementCount ? hints.join(' ') : t('No details are large enough for a close-up in this layout.');
     } else info.textContent = t('Close-ups visit individual details. Pullbacks show chapters with two or more slides.');
     const labels = [];
     if (details.size) labels.push(t(details.size === 1 ? '{0} close-up' : '{0} close-ups', details.size));

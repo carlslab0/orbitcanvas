@@ -43,3 +43,7 @@ Bei lückenhaften Modellantworten hatten alle Szenen denselben Blickwinkel. Der 
 ## 10 · Beispiele lesen, ohne die eigene Arbeit zu verlieren
 
 Die Rückmeldung aus Runde 06 führte zur getrennten Leseansicht. Sie ist bei eigener Eingabe erreichbar. „Weiterschreiben“ bringt den Fokus samt Textauswahl zurück. Die Offline-Prüfung deckt zwei Sprachen und Bildschirmgrößen ab. Die Bildkontrolle der Wasserlektion zeigte auf der Folie zum Regentropfen eine Blüte. Die bisherige Abwechslung verdrängt bisweilen das treffendste Motiv.
+
+## 11 · Direkt vom Stopp zum Ausschnitt
+
+Bei langen Entwürfen war das Blättern zur richtigen Folie mühsam. Die Stopp-Liste öffnet ausgewählte Details direkt. Die Anzeige verwendet dieselbe Fahrtdauer wie die Kapitelplanung. Chromium prüft Tastatursprünge, Tempo und Bewegungsreduktion. Für die Vortragsplanung sind zusammengefasste Zeiten in Sekunden anschaulicher als Millisekunden.
