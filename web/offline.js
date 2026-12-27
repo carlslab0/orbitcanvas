@@ -1,9 +1,9 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store user files, provider requests or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-// Keep beta assets apart from the stable cache until all older tabs close.
-const version = prefix + '0.50.1-beta.1';
-const cacheName = version + '-r3';
+// Keep each stable release separate from earlier versions and beta caches.
+const version = prefix + '0.50.1';
+const cacheName = version;
 const assets = [
   './',
   // Editor and companion pages

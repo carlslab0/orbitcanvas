@@ -30,7 +30,7 @@ The `collaborative` branch preserves 0.41.0-alpha.3. The local editor line start
 
 The [agent notes](agents/README.md) collect decisions, test results and simulated user feedback in German. Keep them separate from the guides and the application.
 
-Tag the exact commit that passed the [release checks](testing.md) with its version, such as `v0.50.0`. Keep published tags fixed. Link to a tag or commit when documenting a past build.
+Tag the exact commit that passed the [release checks](testing.md) with its version, such as `v0.50.1`. Keep published tags fixed. Link to a tag or commit when documenting a past build.
 
 ## Add a feature
 
@@ -106,4 +106,4 @@ python3 tests/browser/offline_upgrade.py ../previous-release.zip
 
 This checks that an open presentation survives the update, that the next launch works offline and that private notes stay out of the exported player.
 
-For 0.50.0, the [packaging workflow](../.github/workflows/release.yml) runs only on a push of the exact release tag. It attaches both editor formats, the editable examples and checksums to an existing draft targeting that commit. It never publishes the draft or replaces existing files. Download and verify the assets before publishing. The site archive carries file timestamps and the water cycle example generates fresh object IDs, so compare extracted content and imported projects when checking a rebuild.
+For 0.50.1, the [packaging workflow](../.github/workflows/release.yml) runs only on a push of the exact release tag. It attaches both editor formats, the editable examples and checksums to an existing draft targeting that commit. It never publishes the draft or replaces existing files. Download and verify the assets before publishing. The site archive carries file timestamps and the water cycle example generates fresh object IDs, so compare extracted content and imported projects when checking a rebuild.

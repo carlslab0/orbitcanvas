@@ -12,7 +12,7 @@ Save a file before switching browsers, moving a standalone editor or clearing si
 
 ### Large backups
 
-If an older Orbit release refused a backup over 25 MiB, keep the original file. In this beta, choose **File → Import .orbit**, select the file and confirm the size warning only if you trust its source. Canceling leaves the open project untouched. Use a desktop browser with enough free memory and storage.
+If an older Orbit release refused a backup over 25 MiB, keep the original file. Choose **File → Import .orbit**, select the file and confirm the size warning only if you trust its source. Canceling leaves the open project untouched. Use a desktop browser with enough free memory and storage.
 
 Duplicating frames or opening an older project can take a deck over 25 MiB. **Save a copy (.orbit)** still includes all embedded media, notes and routes. Verify the download in a fresh browser profile with this version before clearing the original. If you also need a smaller copy, open the backup as a separate project and replace large images there.
 

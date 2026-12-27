@@ -4,7 +4,7 @@
 
 ## Studio regression suite
 
-The [Studio workflow](../.github/workflows/studio.yml) runs the core checks, the WebKit language checks and a Chromium suite on pushes and pull requests. After the browser setup below, run this from the checkout root. The suite starts its own static file preview. No provider account is required.
+The [Studio workflow](../.github/workflows/studio.yml) runs the core checks, local AI availability in Firefox, the WebKit language checks and a Chromium suite on pushes and pull requests. After the browser setup below, run this from the checkout root. The suite starts its own static file preview. No provider account is required.
 
 ```sh
 python3 -u tests/browser/studio_suite.py
@@ -16,14 +16,17 @@ The [large backup tests](../tests/browser/large_backups.py) reopen image-heavy a
 
 The [local workflow](../tests/browser/local_only.py) rejects unexpected HTTP requests and WebSockets while importing, changing, reopening and exporting a presentation. It runs on both distributions. The static build checks recovery after interrupted saves, deletion of a deck with its versions, opt-in prompt history and the HTML export warnings. Both builds check the offline presenter recap.
 
+The [draft playback checks](../tests/browser/ai_draft_exit.py) exercise Escape, keyboard focus, closing a modified draft and preserving the open project. [Source-only drafts](../tests/browser/ai_source_only.py) use a school travel example with a deliberately unsupported claim and a shorter valid reply. Language and keyboard scenarios use fixed local responses. The suite also checks the menu labels in Finder, presenter note guidance and local AI availability.
+
 The suite also compares story angles with the manual handoff and checks color and artwork selection, camera crops and localized travel times. The water cycle scenario plays the nine-stop demo, follows the evaporation shortcut, applies the template and checks that teaching notes stay out of the audience export. It runs on both builds.
 
 ## Language checks
 
-Follow [Browser setup](#browser-setup) and run `python3 -m playwright install webkit` for the WebKit check. Run both editor formats in each engine.
+Follow [Browser setup](#browser-setup) and install the other engines with `python3 -m playwright install firefox webkit`. Check local AI availability in Firefox and run both editor formats in Chromium and WebKit.
 
 ```sh
 node --test tests/js/languages.mjs
+python3 tests/browser/ai_compatibility.py http://127.0.0.1:3000/ --browser firefox
 python3 tools/portable.py Orbit.html
 python3 tests/browser/languages.py http://127.0.0.1:3000/ Orbit.html chromium
 python3 tests/browser/languages.py http://127.0.0.1:3000/ Orbit.html webkit

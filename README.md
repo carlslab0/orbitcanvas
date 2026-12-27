@@ -1,4 +1,4 @@
-[![Orbit 0.5 — One canvas. Many paths.](docs/images/orbit-05-hero.svg)](https://github.com/carlslab0/orbitcanvas/releases/tag/v0.50.0)
+[![Orbit 0.5 — One canvas. Many paths.](docs/images/orbit-05-hero.svg)](https://github.com/carlslab0/orbitcanvas/releases/tag/v0.50.1)
 
 <p align="center">
   <strong>Build zooming presentations offline.</strong><br>
@@ -6,8 +6,8 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/carlslab0/orbitcanvas/releases/download/v0.50.0/Orbit-0.50.0.zip">Download ZIP ↓</a></strong> &nbsp; · &nbsp;
-  <a href="https://github.com/carlslab0/orbitcanvas/releases/download/v0.50.0/Orbit-0.50.0.html">HTML file</a> &nbsp; · &nbsp;
+  <strong><a href="https://github.com/carlslab0/orbitcanvas/releases/download/v0.50.1/Orbit-0.50.1.zip">Download ZIP ↓</a></strong> &nbsp; · &nbsp;
+  <a href="https://github.com/carlslab0/orbitcanvas/releases/download/v0.50.1/Orbit-0.50.1.html">HTML file</a> &nbsp; · &nbsp;
   <a href="docs/start.md">Quick start</a>
 </p>
 
@@ -22,15 +22,15 @@ Follow a bee to a flower. Zoom in on a single golden dot. Pull back to see how t
 </picture>
 </p>
 
-**Take the tour.** Unzip the download and open `Orbit-0.50.0.html` in Chrome or Edge. Choose **Templates → Bloom → Use this template**, then **Present**. Press <kbd>→</kbd> to advance and <kbd>Esc</kbd> to edit.
+**Take the tour.** Unzip the download and open `Orbit-0.50.1.html` in Chrome or Edge. Choose **Templates → Bloom → Use this template**, then **Present**. Press <kbd>→</kbd> to advance and <kbd>Esc</kbd> to edit.
 
 ## Two talks, one canvas
 
 Give the room a two-minute overview, then take a workshop group through the close-ups. [Plan both routes](docs/presenting.md) in one project. Edit a diagram once and both talks change.
 
-[![The Orbit editor shows nine camera stops beside a map of the water cycle, from evaporation to rainfall.](docs/images/water-cycle.png)](https://github.com/carlslab0/orbitcanvas/releases/download/v0.50.0/Water-Cycle.orbit)
+[![The Orbit editor shows nine camera stops beside a map of the water cycle, from evaporation to rainfall.](docs/images/water-cycle.png)](https://github.com/carlslab0/orbitcanvas/releases/download/v0.50.1/Water-Cycle.orbit)
 
-**Try it in Orbit.** Download [Bloom](https://github.com/carlslab0/orbitcanvas/releases/download/v0.50.0/Bloom.orbit) or [the nine-stop water cycle lesson](https://github.com/carlslab0/orbitcanvas/releases/download/v0.50.0/Water-Cycle.orbit), then choose **File → Import .orbit**.
+**Try it in Orbit.** Download [Bloom](https://github.com/carlslab0/orbitcanvas/releases/download/v0.50.1/Bloom.orbit) or [the nine-stop water cycle lesson](https://github.com/carlslab0/orbitcanvas/releases/download/v0.50.1/Water-Cycle.orbit), then choose **File → Import .orbit**.
 
 - **[Start with a sketch](docs/editing.md)** or paste an outline into **Design offline**. [Compare four looks](docs/images/creative-direction.png) before you decide where the camera goes.
 - **[Take questions](docs/presenting.md#during-the-talk)** and zoom in on any detail. Choose **Back to story** to pick up at the exact reveal you left. Keep your notes and next cue on your own screen.
@@ -44,4 +44,4 @@ Orbit saves projects in this browser. Before changing devices, choose **File →
 
 ---
 
-**Orbit 0.50.0 · Local editor** · [All downloads](https://github.com/carlslab0/orbitcanvas/releases/tag/v0.50.0) · [Guides](docs/README.md) · [Release notes](docs/releases.md) · [Development](docs/development.md) · [Tests](docs/testing.md) · [MIT](LICENSE)
+**Orbit 0.50.1 · Local editor** · [All downloads](https://github.com/carlslab0/orbitcanvas/releases/tag/v0.50.1) · [Guides](docs/README.md) · [Release notes](docs/releases.md) · [Development](docs/development.md) · [Tests](docs/testing.md) · [MIT](LICENSE)

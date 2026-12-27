@@ -1,6 +1,25 @@
-# Orbit 0.50.0 · Local editor
+# Orbit 0.50.1 · Local editor
 
 [Quick start](start.md) · [Saving and recovery](saving.md) · [Export guide](export.md) · [Build instructions](development.md#build-and-check-a-release)
+
+- **Keep your work.** Press **Esc** during draft playback to return to the slides. Orbit asks before discarding edited drafts. Dates such as “14. Mai” and ordinal titles survive import and saving.
+- **Recover a presentation.** Confirm large, trusted backups over 25 MiB before import. Keep edits from a tab conflict or a browser storage outage in a separate project. See [Saving and recovery](saving.md).
+- **Start without an account.** Choose **AI → Create slides → Paste outline · Offline**. If the browser cannot run a local AI model, Orbit explains the limitation. You can still design an outline offline.
+- **Review a data brief.** With [Only use my information](ai.md#draft-with-ai), Orbit checks for excerpts in your source and offers a shorter draft when needed. Compare the input and draft to check context and conclusions.
+- **Find tools and share safely.** Search for **Save a copy** or **Kopie speichern**. Ask Orbit shows local guidance on which files contain presenter notes. Navigate long pasted answers with the keyboard. German review labels, route names and export counts follow the interface language.
+- **Edit on a phone.** Choose between Orbit and PowerPoint on import. Rename the deck, drag a selection and reach library actions even on narrow screens.
+
+## Upgrading
+
+Orbit still writes version 8 JSON and reads versions 1–8. Save a private `.orbit` copy in the previous editor before switching. For a standalone upgrade, open the new HTML file and import your backup. You may need to select your last presentation stop again. The earlier standalone editor did not always associate this bookmark with a unique library.
+
+For a static site, replace the previous files together. Keep the same site address for access to the browser library. Close all Orbit tabs and reopen the editor to activate the 0.50.1 cache.
+
+The `collaborative` branch preserves 0.41.0-alpha.3. To bring a presentation into the local library, download its editable file with the earlier editor and choose **File → Import .orbit** in 0.50.1.
+
+## Earlier releases
+
+### [0.50.0](https://github.com/carlslab0/orbitcanvas/releases/tag/v0.50.0) · Local editor
 
 - **Run Orbit locally.** Open a single HTML file or serve the static site. Editing, presenting and exporting run in the browser. The preview command `python3 serve.py` serves only static files.
 - **Move a deck between devices.** Use **File → Save a copy (.orbit)** and import the file on the other device. The editable file contains all routes, speaker notes and original embedded media. For a copy without speaker notes, choose **Export**.
@@ -8,16 +27,6 @@
 - **Present on a second screen.** Use **Present → Presenter → Open audience window** on the same computer. Before ending the talk, choose **Review recap** to download selected stop titles as plain text. Both work offline.
 - **Manage local data.** In **Deck library → Trash**, restore a deck or choose **Delete permanently** to remove it and all its saved versions from the library. Keep an editable backup of work you may need again.
 - **Choose whether to remember prompts.** [Prompt history](ai.md#prompt-history) is off by default. Choose **AI → History → Enable saving** to keep new entries. Previous entries remain available to reuse or delete. Optional remote AI requests go directly to the provider you choose. Check the included text and costs before generating.
-
-## Upgrading
-
-Orbit still writes version 8 JSON and reads versions 1–8. Save a private `.orbit` copy in the previous editor before switching. For a standalone upgrade, open the new HTML file and import your backup. You may need to select your last presentation stop again. The earlier standalone editor did not always associate this bookmark with a unique library.
-
-For a static site, replace the previous files together. Keep the same site address for access to the browser library. Close all Orbit tabs and reopen the editor to activate the 0.50.0 cache.
-
-The `collaborative` branch preserves 0.41.0-alpha.3. To bring a presentation into the local library, download its editable file with the earlier editor and choose **File → Import .orbit** in 0.50.0.
-
-## Earlier releases
 
 ### 0.41 previews · Visual storytelling and camera review
 
