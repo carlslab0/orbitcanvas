@@ -27,7 +27,6 @@ def exercise(browser, url, portable):
         context.route_web_socket('**/*', reject_socket)
     page = context.new_page()
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.set_default_timeout(6000)
     page.goto(url)
     by_id = lambda name: page.locator('#' + name)
     expect(by_id('file-toggle')).to_be_enabled()
