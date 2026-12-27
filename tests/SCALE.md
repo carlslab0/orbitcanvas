@@ -23,6 +23,23 @@ Each performance run opens a fresh browser context with service workers blocked,
 - The player test triggers 20 reveals and 20 camera moves of 360 ms, including two long moves between rows. It verifies the real animation starts and finishes. It records consecutive requestAnimationFrame timestamps from dispatch to completion, excluding idle gaps. The combined percentage weights each interval equally. Percentiles use nearest ranks. The optional flight check separately interrupts a long move and verifies that frames along the path survive and offscreen exclusions clear.
 - The compatibility test imports a v1 deck with an overview and locked group. It saves and reopens the migrated copy, adds repeated visits, a missing object and an alternate route, then confirms that navigation, reveals and zoom leave the JSON unchanged. Invalid versions, artwork and route references must leave both the file and current project intact. Two thumbnails must follow a nudge and undo. The unrelated frame stays mounted.
 
+## Release comparison on 2026-12-27
+
+For [issue #13](https://github.com/carlslab0/orbitcanvas/issues/13), the [Apple M4 reference run](https://github.com/carlslab0/orbitcanvas/issues/13#issuecomment-8122055382) reported edit p95 values of 32.3, 32.9 and 32.8 ms on v0.40.0 and 32.8, 32.4 and 33.0 ms on v0.50.0. All six runs had 100% of animation intervals below 33 ms. Use the **32.4–33.0 ms** and **100%** ranges as the v0.50.0 reference on that device with headless Chrome 159.0.8154.108 and macOS 27.3.
+
+To check the effect of load on Linux, we also ran both releases on the same cloud instance (AMD EPYC 9V74, four CPU quota, 32 GiB memory limit, Debian 13, Playwright 1.62.0, headless Chromium 156.0.8078.79). No other test suites ran during this comparison. Shared host load can still vary. Each pair started with v0.40.0. We served the unmodified web directories from commits `3493158` and `34dd632` on separate loopback ports and used the same v0.50.0 `scale.run` with the fixture above, 60 edits, fresh browser processes, service workers blocked and the flight check enabled.
+
+| Linux run | Edit p95 (ms) | Intervals below 33 ms | Intervals measured |
+|---|---:|---:|---:|
+| v0.40.0 · 1 | 47.8 | 99.85% | 686 |
+| v0.50.0 · 1 | 40.0 | 100% | 685 |
+| v0.40.0 · 2 | 40.9 | 99.85% | 683 |
+| v0.50.0 · 2 | 46.7 | 99.42% | 686 |
+| v0.40.0 · 3 | 35.9 | 100% | 689 |
+| v0.50.0 · 3 | 43.8 | 100% | 685 |
+
+The median edit p95 was 40.9 ms for v0.40.0 and 43.8 ms for v0.50.0. The respective ranges spanned 11.9 and 6.7 ms and overlapped. Both versions passed the two budgets, undo, redo and interrupted flight in all three pairs. These results do not establish a regression. The [Linux samples](scale-0.50.0.json) retain the original timing arrays, start times, fixture digest and revisions for each run. Keep performance gates on the reference device.
+
 ## Measurements
 
 Playwright 1.66.1, headless, local HTTP on an Apple M4 MacBook Air with 10 CPU cores, 24 GiB RAM and macOS 27.3 arm64. Browser Studio 5 denotes the development candidate with editor and camera changes. This machine is a provisional reference. Other tests ran on the same laptop, and load varied.
