@@ -27,5 +27,10 @@ jobs:
           python3 serve.py > "$RUNNER_TEMP/orbit-server.log" 2>&1 &
           server=$!
           trap 'kill "$server"' EXIT
-          python3 -u tests/browser/languages.py http://127.0.0.1:3000/ "$RUNNER_TEMP/Orbit.html" webkit
+          curl --silent --show-error --fail --retry 5 --retry-connrefused http://127.0.0.1:3000/ -o /dev/null
+          if ! python3 -u tests/browser/languages.py http://127.0.0.1:3000/ "$RUNNER_TEMP/Orbit.html" webkit 2> "$RUNNER_TEMP/webkit.log"; then
+            cat "$RUNNER_TEMP/webkit.log" >&2
+            echo "::error file=tests/browser/languages.py::$(tail -c 2400 "$RUNNER_TEMP/webkit.log" | tr '\n' ' ')"
+            exit 1
+          fi
       - run: python3 -u tests/browser/studio_suite.py
