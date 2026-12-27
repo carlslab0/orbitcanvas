@@ -3,7 +3,7 @@ import { metricIndex } from './ai-metric.js';
 import { t } from '../i18n/index.js';
 import { parseChartTable } from '../canvas/charts.js';
 import { outlineSource } from '../story/chapters.js';
-import { readSlideDraft, languageInstruction } from './ai-drafts.js';
+import { buildPrompt, readSlideDraft, languageInstruction } from './ai-drafts.js';
 import { featureGuide, featureSummary } from './ai-features.js';
 import { slideCounts, slideCountError } from './ai-creative-settings.js';
 import { creativeDirection, directSlides, directionPrompt, hasDirection, imageLayouts, themes, validVariation, visuals } from './ai-direction.js';
@@ -128,6 +128,7 @@ function chartSource({labelHeader,valueHeader,rows}) {
 }
 
 export function localContext(request) {
+  if (request.sourceOnly) return '';
   const {table,count} = request;
   const {still} = requestedMotion(request.text || '',animations.slice(2));
   const context = hasDirection(request) ? directionPrompt(creativeDirection(request),count,true,
@@ -139,6 +140,7 @@ export function localContext(request) {
 }
 
 export function storyPrompt(request) {
+  if (request.sourceOnly) return buildPrompt(request);
   const {text, count, style, language, table, presentationStyle, planImages} = request;
   if (typeof text !== 'string' || !text.trim() || text.length > 2000 || !slideCounts.includes(count)) throw Error(slideCountError);
   const excluded = pictureExclusion(text);
@@ -316,7 +318,7 @@ export function imageSuggestions(rows,specs) {
 }
 
 export function storyboard(reply, request) {
-  let {outline,data} = readSlideDraft(reply);
+  let {outline,data} = readSlideDraft(reply,request);
   const info = Array.isArray(data) ? data : data?.slides;
   const rows = outlineSource(outline);
   // Keep the overview useful when a model starts a long talk with a single chapter.

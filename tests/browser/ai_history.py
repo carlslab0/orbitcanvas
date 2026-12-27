@@ -125,6 +125,7 @@ def exercise(browser, url):
     select(page, 'task', 'draft')
     page.fill('#ai-text', TOPIC)
     page.select_option('#ai-count', '3')
+    page.click('#ai-customize > summary')
     page.select_option('#ai-tone', 'Persuasive')
     page.select_option('#ai-language', 'fr')
     page.click('#ai-data summary')

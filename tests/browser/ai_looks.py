@@ -3,6 +3,7 @@ import argparse
 
 from playwright.sync_api import expect, sync_playwright
 
+from ai_draft_exit import discard
 from ai_cloud import mock_openrouter
 from ai_creative import geometry
 from ai_editor import load
@@ -69,7 +70,7 @@ def save_and_apply(page):
     page.fill('#ai-notes', 'Notes edited after applying')
     page.click('#ai-undo-look')
     check_review(page, OTHER, before, outline, 'Notes edited after applying')
-    page.click('#ai-close')
+    discard(page)
     print('PASS Saved only design choices. Apply and Undo restore the preview and keep later edits.')
 
 
@@ -77,6 +78,7 @@ def reuse_and_remove(page):
     page.click('#open-ai')
     brief = 'Draft a new story about the ocean.'
     page.fill('#ai-text', brief)
+    page.click('#ai-customize > summary')
     page.select_option('#ai-create-narrative', 'workshop')
     page.click('#ai-use-saved > summary')
     page.click('#ai-create-library [data-use-look]')
@@ -115,7 +117,7 @@ def blocked_save(page):
     page.click('#ai-remix-deck')
     page.click('#ai-undo-look')
     assert geometry(page) == before
-    page.click('#ai-close')
+    discard(page)
     print('PASS A failed write is reported and the draft stays editable.')
 
 

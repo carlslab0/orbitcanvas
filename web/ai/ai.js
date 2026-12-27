@@ -3,10 +3,10 @@ import { readPhoto } from '../canvas/photo-source.js';
 import { outlinePanel, setupOutline } from './ai-outline-ui.js';
 import { exampleBrief } from './ai-examples.js';
 import { creativePanel, setupCreative } from './ai-creative-ui.js';
-import { savedSettings, slideCounts } from './ai-creative-settings.js';
+import { savedSettings, slideCounts, talkMinutes } from './ai-creative-settings.js';
 import { t, language as uiLanguage, bindMarkup } from '../i18n/index.js';
 import { localPlan } from './ai-structured.js';
-import { buildPrompt, readDraft } from './ai-drafts.js';
+import { buildPrompt, draftSource, readDraft } from './ai-drafts.js';
 import { routeSource, routePrompt, readRoute, routePatch } from './ai-route.js';
 import { deviceAvailability, deviceGenerate } from './ai-device.js';
 import { gpuAvailability, gpuRun } from './ai-webgpu.js';
@@ -81,6 +81,50 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
           <p id="ai-support" aria-live="polite">Checking this browser…</p>
         </div>
         ${customPanel}
+        <div id="ai-tasks">
+        <div id="ai-brief">
+        ${revisionOptions}
+        ${visualOptions}
+        <div id="ai-image-options" hidden>${imageModelSelect('ai-image-model')}</div>
+        <p id="ai-image-scope" hidden></p>
+        <div class="ai-line"><label id="ai-label" for="ai-text"></label><button id="ai-example">Try example</button></div>
+        <textarea id="ai-text" rows="4" dir="auto" maxlength="2000" spellcheck="false"></textarea>
+        ${animateOptions}
+        <div id="ai-settings">
+          <label>Slides<select id="ai-count">${
+            slideCounts.map(count => `<option${count === 5 ? ' selected' : ''}>${count}</option>`).join('')
+          }</select></label>
+          <label>Action<select id="ai-style"><option value="Polish">Polish text</option><option>Shorten</option><option>Expand</option></select></label>
+          <label>Time<select id="ai-time">${
+            talkMinutes.map(n => `<option value="${n}"${n === 5 ? ' selected' : ''}>${t(n === 1 ? '{0} minute' : '{0} minutes',n)}</option>`).join('')
+          }</select></label>
+          <label>Language<select id="ai-language"><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option><option value="ja">日本語</option></select></label>
+        </div>
+        <label id="ai-source-only-row"><input type="checkbox" id="ai-source-only">Only use my information</label>
+        <p id="ai-excerpt-help" hidden>Uses excerpts in the original language. A short source may give you fewer slides.</p>
+        <details id="ai-data"><summary>Add chart data</summary>
+          <p>Paste 2–10 label and number pairs. Use a comma or tab between columns. Orbit draws from these exact values.</p>
+          <textarea id="ai-table" rows="3" placeholder="Spring,12&#10;Summer,36&#10;Autumn,24" aria-label="Chart data" maxlength="1600" spellcheck="false"></textarea>
+        </details>
+        <div id="ai-help-matches" hidden></div>
+        <details id="ai-frames"><summary></summary><div></div></details>
+        </div>
+        <div id="ai-starters">
+          <button id="ai-from-outline" type="button">
+            ${icon('layers')}<strong>Paste outline · Offline</strong>
+            <span>Preview your own slides without an account</span>
+          </button>
+          <details id="ai-customize">
+            <summary>Customize design</summary>
+            <div class="ai-creative-grid">
+              <label>Presentation style<select id="ai-formats"><option value="auto">Auto</option><option value="zoom">Zoom map</option><option value="slides">Classic slides</option></select></label>
+              <label>Tone<select id="ai-tone"><option>Professional</option><option>Conversational</option><option>Persuasive</option></select></label>
+            </div>
+            ${creativePanel}
+          </details>
+          ${pictureOptions}
+        </div>
+        </div>
         <div id="ai-cloud" hidden>
           <div id="ai-cloud-settings">
             ${modelPicker}
@@ -89,36 +133,6 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
           <p id="ai-key-budget"></p>
           <p id="ai-billing">${t('Up to ${0} in OpenRouter credits per hour-long key. Linked providers may also charge.', CLOUD_LIMIT)}
             <a href="https://openrouter.ai/settings/keys" rel="noopener noreferrer" target="_blank">Manage keys</a></p>
-        </div>
-        <div id="ai-tasks">
-        <div id="ai-brief">
-        ${revisionOptions}
-        ${visualOptions}
-        <div id="ai-image-options" hidden>${imageModelSelect('ai-image-model')}</div>
-        <p id="ai-image-scope" hidden></p>
-        <div class="ai-line"><label id="ai-label" for="ai-text"></label><div id="ai-starters"><button id="ai-example">Try example</button>
-        <button id="ai-from-outline" class="ai-link" type="button">Paste outline · Offline</button></div></div>
-        <textarea id="ai-text" rows="4" dir="auto" maxlength="2000" spellcheck="false"></textarea>
-        ${pictureOptions}
-        ${animateOptions}
-        <div id="ai-settings">
-          <label>Slides<select id="ai-count">${
-            slideCounts.map(count => `<option${count === 5 ? ' selected' : ''}>${count}</option>`).join('')
-          }</select></label>
-          <label>Presentation style<select id="ai-formats"><option value="auto">Auto</option><option value="zoom">Zoom map</option><option value="slides">Classic slides</option></select></label>
-          <label>Tone<select id="ai-tone"><option>Professional</option><option>Conversational</option><option>Persuasive</option></select></label>
-          <label>Action<select id="ai-style"><option value="Polish">Polish text</option><option>Shorten</option><option>Expand</option></select></label>
-          <label>Time<select id="ai-time"><option value="3">3 minutes</option><option value="5" selected>5 minutes</option><option value="10">10 minutes</option></select></label>
-          <label>Language<select id="ai-language"><option value="en">English</option><option value="de">Deutsch</option><option value="es">Español</option><option value="fr">Français</option><option value="ja">日本語</option></select></label>
-        </div>
-        <details id="ai-data"><summary>Add chart data</summary>
-          <p>Paste 2–10 label and number pairs. Use a comma or tab between columns. Orbit draws from these exact values.</p>
-          <textarea id="ai-table" rows="3" placeholder="Spring,12&#10;Summer,36&#10;Autumn,24" aria-label="Chart data" maxlength="1600" spellcheck="false"></textarea>
-        </details>
-        <div id="ai-help-matches" hidden></div>
-        <details id="ai-frames"><summary></summary><div></div></details>
-        </div>
-        ${creativePanel}
         </div>
         <p id="ai-scope"></p>
         <p id="ai-history-hint"></p>
@@ -136,6 +150,11 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
       <section id="ai-review" hidden>
         <h3 id="ai-result-title" tabindex="-1"></h3>
         <p id="ai-check"></p>
+        <p id="ai-count-warning" role="status" hidden></p>
+        <details id="ai-compare-source" hidden>
+          <summary>Compare with your input</summary>
+          <p id="ai-original-input" tabindex="0" dir="auto"></p>
+        </details>
         <div id="ai-answer" hidden></div>
         <div id="ai-versions" class="ai-line" hidden>
           <label>Compare drafts<select id="ai-attempt"></select></label>
@@ -182,6 +201,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     <footer>
       <div id="ai-account-bar" role="group" aria-label="OpenRouter connection" hidden>
         <div class="ai-connection-status"><b>OpenRouter</b><span id="ai-account"></span></div>
+        <span id="ai-generation-notice">Generating sends your input to OpenRouter and may cost credits.</span>
         <button class="ai-link" id="ai-switch-account" aria-controls="ai-switch-panel">Switch account</button>
         <button class="secondary-button" id="ai-connect">Disconnect</button>
       </div>
@@ -192,9 +212,11 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
   const provider = value => dialog.querySelector('input[name="ai-mode"][value="' + value + '"]');
   if (Array.from(el('language').options).some(option => option.value === uiLanguage)) el('language').value = uiLanguage;
   const frames = routeSource(deck);
+  let customRouteName = false;
+  el('name').oninput = () => { customRouteName = !!el('name').value.trim(); };
   const input = { draft:'', rewrite:initialText, route:'', ask:'', revise:'', image:'', animate:'', visual:'' };
   let task = initialText && !startWithOutline ? 'rewrite' : 'draft', mode = preferredMode, stage = 'compose', request, stops, controller;
-  let local = {}, probeId = 0, preferredEngine;
+  let local = {}, probeId = 0, preferredEngine, localHelp;
   const providers = setupProviders(el, dialog, refresh, error);
   const prompts = setupHistory(dialog,el,{restore,show,error,refresh});
   const revision = setupRevision(el,{deck,checkProject,refresh});
@@ -240,7 +262,9 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     el('visual-options').hidden = el('visual-result').hidden = el('visual-review').hidden = !diagram;
     el('image-options').hidden = !drawing || switchImage;
     el('settings').hidden = revising || drawing || moving;
-    el('starters').hidden = el('creative').hidden = task !== 'draft';
+    el('starters').hidden = el('source-only-row').hidden = task !== 'draft';
+    el('excerpt-help').hidden = task !== 'draft' || !el('source-only').checked;
+    el('language').disabled = el('tone').disabled = !el('excerpt-help').hidden;
     if (task !== 'draft') el('picture-bar').hidden = true;
     const pictureAction = pictures.update(task === 'draft' && canIllustrate());
     el('animate-options').hidden = !moving;
@@ -252,7 +276,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     el('animate-review').hidden = !moving;
     el('return-review').hidden = !revising || !revision.current();
     if (revising) el('label').textContent = action === 'custom' ? t('What should change?') : t('Direction (optional)');
-    el('text').rows = revising ? 2 : moving ? 3 : 4;
+    el('text').rows = revising ? 2 : moving || task === 'draft' ? 3 : 4;
     el('history-hint').textContent = task === 'rewrite' && initialText ? t('Selected text stays out of prompt history.') :
       prompts.enabled() ? t('Prompt history is on for this browser. Pause or clear it in History.') : t('Prompt history is off. Enable saving in History.');
     const status = engine(), device = mode === 'device', custom = mode === 'custom';
@@ -282,7 +306,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     el('account').textContent = connected ? t('Connected') : t('Disconnected');
     el('account').classList.toggle('connected',connected);
     el('switch-account').disabled = el('connect').disabled = busy;
-    el('connect').hidden = !connected;
+    el('switch-account').hidden = el('connect').hidden = !connected;
     el('switch-panel').hidden = stage !== 'switch';
     el('switch-panel').inert = busy;
     el('use-key').hidden = connected || !!providers.connection();
@@ -321,6 +345,10 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
       if (startWithOutline && !busy) el('back').textContent = t('Orbit AI');
       next.textContent = t('Preview offline');
       next.disabled = !el('source').value.trim();
+    } else if (stage === 'compose' && localHelp && !configure) {
+      el('scope').textContent = t('Runs locally. No prompt or deck data is sent to a provider.');
+      next.disabled = false;
+      next.textContent = t('Done');
     } else if (stage === 'compose' && switchImage && !configure) {
       next.disabled = false;
       next.textContent = t('Use OpenRouter');
@@ -377,16 +405,19 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
   }
   function matches() {
     const region = el('help-matches');
+    localHelp = false;
     region.hidden = task !== 'ask';
     if (region.hidden) return;
     const items = featureMatches(el('text').value || 'Get started',3);
+    localHelp = items.some(item => item.localAnswer);
     region.replaceChildren();
     if (!items.length) return;
     const title = document.createElement('p');
     title.textContent = t('From Orbit Help · Available offline');
     region.append(title);
-    for (const {title,detail,command} of items) {
+    for (const {title,detail,command,localAnswer} of items) {
       const row = document.createElement('details'), label = document.createElement('summary'), description = document.createElement('p');
+      row.open = !!localAnswer;
       label.textContent = t(title);
       description.textContent = t(detail);
       row.append(label,description);
@@ -394,7 +425,8 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
       if (target && !target.hidden && !target.disabled && target.tagName === 'BUTTON') {
         const open = document.createElement('button');
         open.className = 'ai-link';
-        open.textContent = (t('Open') + ' ') + (target.getAttribute('aria-label') || target.textContent.trim() || title) + ' →';
+        open.textContent = localAnswer ? t('Open export') :
+          (t('Open') + ' ') + (target.getAttribute('aria-label') || target.textContent.trim() || title) + ' →';
         open.onclick = () => {
           if (!target.isConnected || target.hidden || target.disabled || controller) return;
           dialog.close();
@@ -427,6 +459,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     el('language').value = entry.language;
     if (task === 'draft') {
       creative.restore(entry);
+      el('source-only').checked = entry.sourceOnly === true;
       el('count').value = String(entry.count);
       el('tone').value = entry.style;
       el('formats').value = entry.presentationStyle || 'auto';
@@ -453,7 +486,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     const key = providers.connection()?.key;
     if (key && (job.text.includes(key) || job.target?.includes(key))) return;
     prompts.save({ ...(job.task === 'draft' ? savedSettings(job) : {}), task:job.task, text:job.text, count:job.count, style:job.style, language:job.language, visualKind:el('visual-kind').value,
-      minutes:job.minutes, action:job.action, target:job.target, presentationStyle:job.presentationStyle, provider:manual() ? 'manual' : mode,
+      sourceOnly:job.sourceOnly, minutes:job.minutes, action:job.action, target:job.target, presentationStyle:job.presentationStyle, provider:manual() ? 'manual' : mode,
       model:job.task === 'image' ? el('image-model').value : manual() ? 'ChatGPT' : mode === 'device' ? (el('engine').value === 'gpu' ? 'Qwen' : 'Gemini') :
         mode === 'cloud' ? el('router-model').value.trim() : providers.connection()?.model });
   }
@@ -535,6 +568,10 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     const draft = task === 'draft', ask = task === 'ask';
     el('revision-review').hidden = el('versions').hidden = true;
     el('answer').hidden = !ask;
+    el('count-warning').hidden = true;
+    el('compare-source').hidden = !draft || !!request.localOutline;
+    el('compare-source').open = !!request.sourceOnly;
+    el('original-input').textContent = el('compare-source').hidden ? '' : draftSource(request);
     el('workbench').hidden = el('facts').hidden = ask;
     el('slide-review').hidden = el('deck-options').hidden = el('outline-label').hidden = !draft;
     el('route').hidden = task !== 'route';
@@ -571,14 +608,15 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
       el('answer').after(el('help-matches'));
     } else if (draft) {
       el('result').maxLength = 12000;
-      el('check').textContent = t('Select a title in the outline to preview that slide.');
+      el('check').textContent = t('Select a title in the outline to preview that slide.') + ' ' +
+        t('Draft check covers wording, length and timing. Verify facts and conclusions yourself.');
       reviewSlides.start(answer, request);
     } else if (task === 'route') {
       stops = readRoute(answer, request);
       el('result-title').textContent = t(stops.length === 1 ? '{0} stop' : '{0} stops',stops.length) +
         ' · ' + t(request.minutes === 1 ? '{0} minute' : '{0} minutes',request.minutes);
       el('check').textContent = t('The original talk stays intact. Times are speaking cues. This route shares the same frames.');
-      el('name').value = request.minutes + '-minute talk';
+      if (!customRouteName) el('name').value = t('{0}-minute talk',request.minutes);
       el('route').querySelector('ol').replaceChildren(...stops.map((stop,i) => {
         const row = document.createElement('li'), label = document.createElement('label');
         label.textContent = stop.title + ' · ' + stop.seconds + 's';
@@ -790,6 +828,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
       }
       if (task === 'draft') {
         request.table = sourceTable(el('table').value);
+        request.sourceOnly = el('source-only').checked;
         request.presentationStyle = el('formats').value;
         Object.assign(request,creative.take(),pictures.take(canIllustrate()));
       }
@@ -872,10 +911,10 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     error('');
     el('status').textContent = t('Disconnected from this tab. OpenRouter stays signed in on its website. You can revoke the key under Manage keys.');
     refresh();
-    el('switch-account').focus();
+    el('next').focus();
   };
   el('switch-account').onclick = () => {
-    if (controller || saving || mode !== 'cloud' || manual() || el('account-bar').hidden) return;
+    if (controller || saving || mode !== 'cloud' || manual() || !cloudConnected() || el('account-bar').hidden) return;
     pictures.reset();
     returnStage = stage;
     cloudDisconnect();
@@ -896,6 +935,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
         return;
       }
       if (stage === 'compose' && mode === 'custom' && !providers.connection()) return providers.confirm();
+      if (stage === 'compose' && localHelp) return dialog.close();
       if (stage === 'compose' && task === 'image' && !canIllustrate()) {
         el('manual').checked = preferredManual = false;
         provider('cloud').click();
@@ -922,7 +962,11 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
         } finally { saving = false; refresh(); }
         return;
       }
-      if (stage === 'handoff') return review(el('paste').value);
+      if (stage === 'handoff') {
+        review(el('paste').value);
+        el('result-title').focus();
+        return;
+      }
       if (task === 'ask') return dialog.close();
       if (task === 'image') insertImage({...generatedImage,text:el('alt').value.trim()},el('image-destination').value);
       else if (task === 'visual') insertVisual(visual.finish(),el('visual-destination').value);
@@ -953,10 +997,10 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     if (controller) return stop();
     if (stage === 'switch') {
       show(returnStage);
-      el('switch-account').focus();
+      el('next').focus();
       return;
     }
-    if (stage === 'compose') return dialog.close();
+    if (stage === 'compose') return closeStudio();
     if (offlineReview()) {
       if (request.localOutline) return outline.open(el('result').value,request);
       show('compose');
@@ -982,15 +1026,36 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     el('brief').append(el('help-matches'));
     show(stage === 'review' && manual() ? 'handoff' : 'compose');
   };
-  el('close').onclick = () => {
+  // Keep the flag across Back and task switches. Rendering a sample and
+  // navigating between slides do not change the author's draft.
+  let editedDraft = false;
+  dialog.addEventListener('input', ({target}) => {
+    if (target === el('source') || (task === 'draft' &&
+        (target === el('paste') || (stage === 'review' && !target.closest('#ai-compare-mode'))))) {
+      editedDraft = true;
+    }
+  });
+  el('workbench').addEventListener('click', ({target}) => {
+    if (task === 'draft' && target.closest('#ai-move-up, #ai-move-down, #ai-remix-deck, #ai-alternative-list button, [data-use-look], #ai-image-remove')) {
+      editedDraft = true;
+    }
+  }, true);
+  function closeStudio() {
+    if (saving || (editedDraft && !confirm(t('Discard the edited slide draft?')))) return;
     // The close event is queued. Stop the batch before another image can start.
     controller?.abort();
     dialog.close();
-  };
+  }
+  el('close').onclick = closeStudio;
   dialog.oncancel = event => {
-    if (saving) event.preventDefault();
-    if (controller) { event.preventDefault(); stop(); }
-    else if (stage === 'switch') { event.preventDefault(); el('back').click(); }
+    event.preventDefault();
+    if (saving) return;
+    if (!el('draft-player').hidden) {
+      reviewSlides.stopPreview();
+      el('play-draft').focus();
+    } else if (controller) stop();
+    else if (stage === 'switch') el('back').click();
+    else closeStudio();
   };
   const expired = () => {
     if (mode !== 'cloud' || manual()) return;

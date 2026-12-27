@@ -4,6 +4,7 @@ import json
 
 from playwright.sync_api import expect, sync_playwright
 
+from ai_draft_exit import discard
 from ai_cloud import KEY, mock_openrouter
 from ai_create import DEFAULT_IMAGE, OTHER_IMAGE, mock_images, verify_image_request
 from ai_editor import load
@@ -348,7 +349,7 @@ def count_mismatch(page, mock, original):
         expect(page.locator('#ai-preview .item-image img')).to_be_visible()
         assert len(mock.images) == before + 1
         verify_image_request(mock.images[-1], SLIDES[0]['imagePrompt'], DEFAULT_IMAGE)
-        page.click('#ai-close')
+        discard(page)
         assert save(page) == original
     print('PASS Short and long replies keep image suggestions and require manual approval even after edits.')
 
@@ -388,7 +389,7 @@ def cancel_batch(page, mock, original):
     expect(checks.first).to_be_disabled()
     expect(page.locator('#ai-picture-generate')).to_contain_text('2 images')
     expect(page.locator('#ai-preview .item-image img')).to_be_visible()
-    page.click('#ai-close')
+    discard(page)
     assert save(page) == original
     assert len(mock.images) == before + 1
     print('PASS Stop aborts the active picture and skips the next. Closing discards the draft.')

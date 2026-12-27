@@ -5,6 +5,52 @@ from urllib.parse import urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 
+def create_slides(page, locale):
+    german = locale.startswith('de')
+    local = page.locator('#ai-from-outline')
+    customize = page.locator('#ai-customize > summary')
+    for width, height in ((1280, 720), (390, 844)):
+        page.set_viewport_size(dict(width=width, height=height))
+        page.click('#open-ai')
+        expect(page.locator('#ai-switch-account')).to_be_hidden()
+        expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter')
+        expect(page.locator('#ai-count')).to_have_value('5')
+        expect(page.locator('#ai-language')).to_have_value('de' if german else 'en')
+        expect(local).to_contain_text('ohne Konto' if german else 'without an account')
+        expect(customize).to_have_text('Gestaltung anpassen' if german else 'Customize design')
+        expect(page.locator('#ai-looks')).to_be_hidden()
+        for field in ('text', 'count', 'language', 'from-outline'):
+            expect(page.locator('#ai-' + field)).to_be_in_viewport(ratio=0.99)
+        if width == 390:
+            notice = page.locator('#ai-generation-notice')
+            expect(notice).to_be_in_viewport(ratio=0.99)
+            expect(notice).to_contain_text('Guthaben' if german else 'credits')
+            expect(notice).to_contain_text('OpenRouter')
+        else:
+            expect(page.locator('#ai-billing')).to_be_in_viewport(ratio=0.99)
+            expect(page.locator('#ai-scope')).to_be_in_viewport(ratio=0.99)
+        page.focus('#ai-text')
+        for selector in ('#ai-count', '#ai-language', '#ai-source-only', '#ai-data > summary',
+                         '#ai-from-outline', '#ai-customize > summary'):
+            page.keyboard.press('Tab')
+            expect(page.locator(selector)).to_be_focused()
+        customize.press('Enter')
+        for selector in ('#ai-looks', '#ai-create-narrative', '#ai-create-creativity'):
+            expect(page.locator(selector)).to_be_visible()
+        customize.press('Enter')
+        if width == 390:
+            local.press('Enter')
+            source = 'April\nMai\nJuni\nJuli\nAugust'
+            page.fill('#ai-source', source)
+            page.click('#ai-next')
+            expect(page.locator('#ai-preview .frame')).to_be_visible()
+            expect(page.locator('#ai-result')).to_have_value(source)
+            expect(page.locator('#ai-account-bar')).to_be_hidden()
+        else:
+            page.keyboard.press('Escape')
+    print('PASS', locale, 'first draft, mobile tab order and offline five-slide preview')
+
+
 def exercise(browser, url):
     for locale, width, button, preview in (
         ('de-DE', 320, 'Offline gestalten', 'Offline-Vorschau'),
@@ -71,6 +117,7 @@ def exercise(browser, url):
             expect(page.locator('#ai-source')).to_be_focused()
             page.keyboard.press('Escape')
             expect(page.locator('#find-tools')).to_be_focused()
+            create_slides(page, locale)
             assert not external, external
             print('PASS Offline draft, plain outline, keyboard return and File menu', locale, width)
 

@@ -3,6 +3,7 @@ import argparse
 
 from playwright.sync_api import expect, sync_playwright
 
+from ai_draft_exit import discard
 from ai_cloud import mock_openrouter
 from ai_editor import load
 from ai_history import enable_history, history
@@ -83,7 +84,7 @@ def compare(page):
     expect(page.locator('#ai-theme')).to_have_value(theme)
     expect(page.locator('#ai-look')).to_have_value(style)
     expect(page.locator('#ai-result')).to_have_value(outline)
-    page.click('#ai-close')
+    discard(page)
 
 
 def exercise(browser, url):

@@ -124,7 +124,7 @@ test('preserves task-specific options and rejects invalid instructions and suspi
   const storage = local(), history = createHistory({ storage });
   history.setEnabled(true);
   for (const data of [
-    { task:'route', minutes:10 }, { task:'rewrite', style:'Expand' },
+    { task:'route', minutes:1 }, { task:'route', minutes:10 }, { task:'rewrite', style:'Expand' },
     { task:'revise', action:'translate', target:'Português (Brasil)' },
     ...['improve','shorten','custom'].map(action => ({ task:'revise', action })),
   ]) {

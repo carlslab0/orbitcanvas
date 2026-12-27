@@ -163,6 +163,22 @@ test('every tool has a bounded local excerpt and optional navigation opens an ex
   }
 });
 
+test('sharing questions use local export rules with matching German menu labels', () => {
+  const question = 'Wie speichere ich in Orbit eine bearbeitbare Kopie mit Vortragsnotizen und wie gebe ich eine Version ohne Notizen weiter? Nenne die deutschen Menüpunkte.';
+  const [answer] = featureMatches(question);
+  assert.equal(answer.localAnswer, true);
+  assert.equal(answer.command, 'open-export');
+  for (const phrase of ['Vortragsnotizen', 'weitergeben', 'Notizen weitergeben', 'How do I share a PDF without speaker notes?'])
+    assert.equal(top(phrase), answer.title);
+  for (const label of ['Save a copy (.orbit)', 'PDF document', 'PowerPoint slides', 'Editable PowerPoint', 'Sanitized audience']) {
+    assert.ok(answer.detail.includes(label));
+    assert.ok(de[answer.detail].includes(de[label]));
+  }
+  assert.match(de[answer.detail], /Vortragsnotizen automatisch weg/);
+  assert.ok(!featureMatches('How do I write speaker notes?')[0].localAnswer);
+  assert.ok(!featureMatches('How do I import a PowerPoint with notes?')[0].localAnswer);
+});
+
 test('natural questions prefer the action and object together', () => {
   for (const [question, answer] of Object.entries({
     'How can I translate my slides?': 'Revise deck',

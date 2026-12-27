@@ -161,4 +161,7 @@ if __name__ == '__main__':
         exercise(browser, sys.argv[1], False)
         exercise(browser, Path(sys.argv[2]).resolve().as_uri(), True)
         no_storage(browser, sys.argv[1])
+        # Native dialog cancellation and the follow-up prompt differ by engine.
+        import ai_draft_exit
+        ai_draft_exit.exercise(browser, sys.argv[1])
         browser.close()

@@ -1,6 +1,7 @@
 """Exercise draft slide identity and reordering in the local editor."""
 import argparse
 
+from ai_draft_exit import discard
 from ai_draft_photo import add_photo
 from chapters import save
 from playwright.sync_api import expect, sync_playwright
@@ -20,7 +21,7 @@ def identity(page):
     expect(page.locator('#ai-notes')).to_have_value('Berliner Zahlen')
     page.click('#ai-prev')
     expect(page.locator('#ai-notes')).to_have_value('Hamburger Zahlen')
-    page.click('#ai-close')
+    discard(page)
     print('PASS Repeated slide titles keep speaker notes when chapters trade places')
 
 

@@ -18,6 +18,8 @@ Check moisture | Water when the surface dries."""
 
 
 def select(page, field, option):
+    if field == 'format' and page.locator('#ai-customize:not([open])').count():
+        page.click('#ai-customize > summary')
     if field in ('task', 'format'):
         return page.select_option('#ai-task-list' if field == 'task' else '#ai-formats', option)
     if field == 'mode':

@@ -1,6 +1,7 @@
 // Public product knowledge only. Each entry is [title, instructions, search
 // aliases, optional navigation button]. No deck, credentials or model output
 // can supply a command. Keep in step with Help, Finder and editor controls.
+const notesExport = 'Sharing a presentation with private notes';
 const topics = {
   start: [
     ['Get started', 'On the welcome bar, choose Blank slides or Import for a separate deck. Import offers Open Orbit project (.orbit) and Import PowerPoint (.pptx). Try a talk explores The 15-minute city. File beside the deck name offers New presentation or Open sample deck. File → Language follows the browser by default. Choose English or Deutsch for this device, or System to follow the browser again. This changes the editor, not project text.', 'beginner tutorial first steps starting from scratch welcome blank slides interface language German Deutsch Sprache Englisch', 'templates'],
@@ -14,8 +15,9 @@ const topics = {
     ['Manual ChatGPT', 'In AI → Change provider with OpenRouter selected, check Use ChatGPT by copy and paste instead. Choose Prepare prompt, review it and copy it into ChatGPT. Paste the reply into Orbit and choose Review response. No API connection is needed. Image generation requires OpenRouter.', 'manual chatgpt account subscription copy paste prompt reply without api'],
     ['Choose a model', 'In AI → Change provider choose a service. Use Local model on device if both engines are available, Text model → Browse models for OpenRouter or Model ID for Custom provider. In Revise deck, Try another model lets you revise again. Compare drafts switches among up to four results until you close Orbit AI.', 'change model switch models compare drafts another ai provider'],
     ['Create slides', 'In AI → Create slides, describe the audience and takeaway. Choose a Presentation style and 3–8 slides. Under Add chart data paste 2–10 label and number pairs separated by commas or tabs. Bar, line, donut, table and metric layouts require supplied data. Remote drafts send it to the model.', 'generate presentation ai design theme deck draft from prompt dynamic layouts change slide count number of slides folienzahl'],
+    ['Only use my information', 'In AI → Create slides, check Only use my information to request original-language excerpts. Keep exact observations and a closing question in the brief. Review a shorter draft or go back to add evidence. Compare with your input to verify facts and conclusions yourself.', 'nur meine angaben daten quelle beleg fakten source evidence facts original excerpts'],
     ['Paste outline · Offline', 'Choose File → Design offline or AI → Create slides → Paste outline · Offline. Enter up to 12 slide titles, one per line. Indent details and start chapters with # and a space. Choose Visual style and Color theme, then Preview offline. Orbit sends no AI requests, uses no credits and skips prompt history.', 'design slides from my own outline offline local no model preview offline gliederung einfügen offline'],
-    ['Creative direction', 'In AI → Create slides choose Magazine, Gallery, Blueprint or Kinetic. Auto uses the topic. Use Story approach to pitch, explain, tell a story, investigate, run a workshop or weigh two sides. Choose Creativity, Audience, Text density, Color theme and Motion pace. Surprise me changes the look and approach before drafting.', 'variety creative direction new ideas storytelling narrative style creativity layout audience settings creative brief'],
+    ['Creative direction', 'In AI → Create slides → Customize design, choose Magazine, Gallery, Blueprint or Kinetic. Auto uses the topic. Use Story approach to pitch, explain, tell a story, investigate, run a workshop or weigh two sides. Choose Creativity, Audience, Text density, Color theme and Motion pace. Surprise me changes the look and approach before drafting.', 'variety creative direction new ideas storytelling narrative style creativity layout audience settings creative brief'],
     ['Story outline', 'In AI → Create slides open Story outline to preview the suggested sequence for your topic and slide count. Try another angle changes the focus and sequence while keeping your visual style. Each story approach has three angles. The model can change the wording.', 'try another angle change focus preview story sequence beats erzählverlauf andere perspektive ausprobieren'],
     ['Compare looks', 'In AI slide review choose Compare looks to see your slide in four styles and apply one to the deck. This slide lets you compare arrangements for one slide. Remix deck changes the design throughout. These previews run locally and keep text, speaker notes and pictures.', 'remix redesign compare looks different vary repetitive creative local alternatives'],
     ['Saved looks', 'In AI slide review choose Save look. Under Saved looks in Create slides or review, choose a design to reuse it or select Remove. This browser keeps up to 12 designs. Saved looks exclude text, pictures and individual slide edits.', 'save look reuse design style library gespeicherte stile stil speichern'],
@@ -49,7 +51,7 @@ const topics = {
     ['Review revisions', 'Compare each original with its replacement. Use Preview frames to inspect layout. Check numbers and longer text. Edit or deselect suggestions. A filter leaves hidden selections intact. New copy requires the local deck library. For Current deck, one Undo restores the original text. Frame edits affect every route using them.', 'revise deck compare drafts model review changes apply undo wording translations'],
     ['Prompt history', 'Off by default. AI → History → Enable saving stores up to 40 prompts across decks in this browser profile. Search by prompt or model, filter by task, pin up to 10 or delete entries. Reuse opens a prompt without sending it. Check the current model and scope. On a shared device, Pause saving before typing. Clear all removes even pinned prompts.', 'reuse a prompt recent instructions saved prompts clear history'],
     ['Rewrite', 'Select one heading or unlocked plain text box, then AI → Rewrite. Polish, Shorten or Expand up to 2,000 characters. Grouped or mixed-style text cannot be replaced directly. Paste text to insert a new box or copy the result.', 'reword improve wording shorten text copywriting'],
-    ['Shorter talk', 'AI → Shorter talk plans a new route from up to 60 checked frame titles. Specify audience and 3, 5 or 10 minutes, review cues and name the route. Suggested speaking times do not drive playback.', 'shorten presentation condense executive briefing summary talk'],
+    ['Shorter talk', 'AI → Shorter talk plans a new route from up to 60 checked frame titles. Specify audience and 1, 3, 5 or 10 minutes, review cues and name the route. Suggested speaking times do not drive playback.', 'shorten presentation condense executive briefing summary talk'],
     ['On this device', 'AI → Change provider → On this device runs locally. Choose Local model if both options appear. Qwen uses WebGPU and about 297 MB of downloads. Enable hardware acceleration in desktop Chrome. Gemini Nano may need several GB. Set up before going offline. No automatic cloud fallback.', 'offline ai local privacy private inference gemini nano qwen webgpu apple silicon download'],
     ['OpenRouter', 'AI → Text model → Browse models or enter a Model ID. Choose a text model supporting private routing. This uses your credits. Review what will be sent before generating. Stopping may not prevent charges. For manual ChatGPT use, open Change provider with OpenRouter selected.', 'chatgpt cloud credits billing costs paste gpt'],
     ['OpenRouter sign-in', 'Connect online. Paste a fresh single-use code into the same standalone tab. A 402 can concern the one-hour key’s $1 cap, workspace or account budget. Read the failed step. Use existing API key opens Custom provider → OpenRouter with your model. Your key’s limits apply. Keep keys out of prompts.', 'openrouter credits 402 limit balance key verification authorization code exchange error'],
@@ -145,6 +147,7 @@ const topics = {
     ['Review recap', 'In Present → Presenter, choose Review recap. Omit unwanted stop titles and download the remaining list as plain text. Works offline. Leaving clears the list.', 'recap visited summary record download'],
   ],
   files: [
+    [notesExport, 'File → Save a copy (.orbit) keeps your presenter notes in the editable project. For your audience, choose Export → PDF document, PowerPoint slides or Editable PowerPoint. All three automatically omit presenter notes. No switch is needed. Export → Sanitized audience also omits notes and saves selected views as pictures.', 'share notes export notes Vortragsnotizen weitergeben', 'open-export'],
     ['Save editable file', 'File → Save a copy (.orbit) or Ctrl/⌘+S downloads an editable backup with media, all routes and private notes. To use another device transfer the file and import it there. A site link alone opens that browser’s library.', 'Save a copy Use another device save orbit save deck json project transfer backup'],
     ['Import Orbit file', 'File → Import .orbit accepts .orbit, .orbit.json and .json projects. Confirm the size warning for trusted backups over 25 MiB. Orbit reads versions 1–8 and writes version 8 JSON. Imports open as separate projects in the local library. Without a library, back up your deck first.', 'Open a deck load json restore project backup'],
     ['Deck library', 'File → Deck library. Search by title, sort or filter by folder. Star favorites. Move changes folders. Rename, duplicate or move to Trash. Open Trash to restore or permanently delete a deck and its versions. Folders and favorites are local to this browser.', 'Find a presentation organize library deleted trash recovery', 'open-library'],
@@ -185,8 +188,8 @@ const vocabulary = {
   image: 'bild imagen foto 画像 写真', crop: 'zuschneiden recortar recadrer トリミング',
   background: 'hintergrund fondo arrièreplan 背景', slides: 'folien diapositivas diapositives スライド',
   animate: 'animieren animar animer animationen animaciones アニメーション',
-  notes: 'notizen sprechernotizen notas メモ ノート', presenter: 'referent presentador presentateur 発表者',
-  share: 'teilen compartir partager 共有', save: 'speichern guardar enregistrer 保存',
+  notes: 'notizen sprechernotizen vortragsnotizen notas メモ ノート', presenter: 'referent presentador presentateur 発表者',
+  share: 'teilen weitergeben weitergabe sharing compartir partager 共有', save: 'speichern speichere guardar enregistrer 保存',
   template: 'vorlage plantilla modele テンプレート', shortcut: 'tastenkurzel atajos raccourcis ショートカット',
   draw: 'zeichnen dibujar dessiner 描画', layers: 'ebenen capas calques レイヤー',
   route: 'routen rutas parcours ルート', video: '動画', audio: '音声',
@@ -224,6 +227,12 @@ export function featureMatches(text, limit = 3) {
   const query = fold(String(text ?? '').slice(0, 4000));
   if (!query || !Number.isFinite(limit) || limit < 1) return [];
   const terms = words(query);
+  // Sharing rules come from the editor, even when a provider is connected.
+  if (terms.has('note') && !terms.has('import') &&
+      ['share','export','exporting','pdf','powerpoint','pptx','save','weiter','kopie'].some(word => terms.has(word))) {
+    const item = entries.find(entry => entry.feature.title === notesExport);
+    return [{ ...item.feature, localAnswer: true }];
+  }
   for (const [name, word] of translations) {
     if (/\p{Script=Han}|\p{Script=Katakana}/u.test(name) && query.includes(name)) terms.add(word);
   }

@@ -42,6 +42,16 @@ test('sends only numbered approved titles, the brief and the time budget', () =>
   assert.throws(() => routePrompt({ ...request, text: 'a'.repeat(2001) }), /2,000/);
 });
 
+test('one-minute talks keep one or two speaker cues within a minute', () => {
+  const { deck, request } = setup();
+  request.minutes = 1;
+  assert.match(routePrompt(request), /1-minute talk. Choose one frame/);
+  const stops = readRoute('1 | State the problem.\n2 | Give the result.', request);
+  assert.deepEqual(stops.map(stop => stop.seconds), [30, 30]);
+  assert.equal(routePatch(deck, 'Summary', stops).story[1].notes, '[30s] Give the result.');
+  assert.throws(() => readRoute('1 | One\n2 | Two\n3 | Three', request), /one or two stops/);
+});
+
 test('retains the suggested order and language and assigns exact whole seconds', () => {
   const frames = Array.from({ length: 7 }, (_, i) => ({ id: 'frame' + i, title: 'Station ' + i }));
   const response = '```text\n| Frame | Speaker cue |\n| --- | --- |\n| 2 | **次の駅** |\n| 1 | Salida |\n' +

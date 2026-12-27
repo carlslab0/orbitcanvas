@@ -1,4 +1,4 @@
-import { creativeKeys, savedSettings, slideCounts } from './ai-creative-settings.js';
+import { creativeKeys, savedSettings, slideCounts, talkMinutes } from './ai-creative-settings.js';
 
 // The caller supplies only text entered by the author. Never serialize a request,
 // a model response, or connection settings. Apply the same rules on reload.
@@ -30,7 +30,7 @@ function prompt(entry) {
   if (action === 'translate' && (!/^\p{L}[\p{L}\p{M} ()'’,-]{0,63}$/u.test(target) || sensitive(target))) return;
   const language = ['en','de','es','fr','ja'].includes(entry.language) ? entry.language : 'en';
   const count = task === 'draft' && slideCounts.includes(entry.count) ? entry.count : 5;
-  const minutes = task === 'route' && [3,5,10].includes(entry.minutes) ? entry.minutes : 5;
+  const minutes = task === 'route' && talkMinutes.includes(entry.minutes) ? entry.minutes : 5;
   const style = styles[task]?.includes(entry.style) ? entry.style : styles[task]?.[0] || '';
   const provider = ['device','cloud','custom','manual'].includes(entry.provider) ? entry.provider : '';
   const model = typeof entry.model === 'string' && /^[a-z0-9~_][a-z0-9+._:/~-]{0,159}$/i.test(entry.model) &&
@@ -38,6 +38,7 @@ function prompt(entry) {
   const design = task === 'draft' && ['zoom','slides'].includes(entry.presentationStyle) ?
     {presentationStyle:entry.presentationStyle} : {};
   if (task === 'draft') Object.assign(design,savedSettings(entry));
+  if (task === 'draft' && entry.sourceOnly === true) design.sourceOnly = true;
   if (task === 'visual' && ['process','diagram','chart'].includes(entry.visualKind)) design.visualKind = entry.visualKind;
   return { task, text, language, count, style, minutes, action, target, provider, model, ...design };
 }
@@ -107,7 +108,7 @@ export function createHistory({ storage = local(), now = Date.now } = {}) {
     const data = prompt(entry);
     if (!data) return false;
     // A rerun updates its timestamp and model, while retaining the pin.
-    const match = rows.find(row => ['task','text','language','count','style','minutes','action','target','presentationStyle','visualKind',...creativeKeys]
+    const match = rows.find(row => ['task','text','language','count','style','minutes','action','target','presentationStyle','visualKind','sourceOnly',...creativeKeys]
       .every(key => row[key] === data[key]));
     const at = now();
     let suffix = 0;

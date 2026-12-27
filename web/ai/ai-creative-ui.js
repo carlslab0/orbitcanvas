@@ -109,9 +109,6 @@ export function arrange(dialog,query,place) {
 }
 
 export function setupCreative(el,dialog) {
-  arrange(dialog,'(max-width:850px)',narrow => {
-    el(narrow ? 'text' : 'brief').after(el('creative'));
-  });
   const syncColors = setupColors(el,'create');
   const looks = el('looks');
   function read() {

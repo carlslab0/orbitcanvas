@@ -93,9 +93,10 @@ def interrupt(page, mock, batches, model):
     expect(page.locator('#ai-switch-panel')).to_be_visible()
     page.click('#ai-back')
     expect(next_button).to_have_text('Connect OpenRouter')
-    page.click('#ai-switch-account')
+    expect(page.locator('#ai-switch-account')).to_be_hidden()
+    expect(next_button).to_be_focused()
     with page.expect_popup() as popup:
-        page.click('#ai-reconnect')
+        next_button.click()
     popup.value.wait_for_url('https://openrouter.ai/auth?**')
     popup.value.click('button')
     expect(next_button).to_have_text('Resume')

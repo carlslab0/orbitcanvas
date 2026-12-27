@@ -106,7 +106,7 @@ def german(page):
     before = angle.inner_text()
     assert before in angles
     page.set_viewport_size(dict(width=375, height=730))
-    expect(page.locator('#ai-brief #ai-creative')).to_be_visible()
+    expect(page.locator('#ai-customize #ai-creative')).to_be_visible()
     page.click('#ai-change-angle')
     expect(angle).not_to_have_text(before)
     page.click('#ai-angles summary')
@@ -173,6 +173,7 @@ def exercise(browser, url):
             enable_history(page)
             page.click('#ai-providers > summary')
             page.check('#ai-manual')
+            page.click('#ai-customize > summary')
             check(page)
             if locale == 'en-US':
                 check_motion(page)

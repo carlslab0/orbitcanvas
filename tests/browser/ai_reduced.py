@@ -4,6 +4,7 @@ import re
 
 from playwright.sync_api import expect, sync_playwright
 
+from ai_draft_exit import discard
 from ai_cloud import mock_openrouter
 from ai_editor import load
 from publish import fixture
@@ -74,7 +75,7 @@ def exercise(browser, url):
 
         # Keep a reference so removing the dialog alone cannot hide a leaked timer.
         dialog = page.locator('#orbit-ai').element_handle()
-        page.click('#ai-close')
+        discard(page)
         expect(page.locator('#orbit-ai')).to_have_count(0)
         snapshot = """dialog => ['#ai-draft-position', '#ai-draft-progress', '#ai-draft-player']
             .map(selector => dialog.querySelector(selector).innerHTML)"""

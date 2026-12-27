@@ -115,6 +115,7 @@ def exercise(browser, url):
         page.click('#open-ai')
         enable_history(page)
         page.fill('#ai-text', BRIEF)
+        page.click('#ai-customize > summary')
         page.click('#ai-mix')
         expect(page.locator('#ai-looks input[value=auto]')).not_to_be_checked()
         expect(page.locator('#ai-create-narrative')).not_to_have_value('auto')

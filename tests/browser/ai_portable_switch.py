@@ -90,7 +90,7 @@ def exercise(browser, path):
             check_inputs()
             return query['code_challenge'][0]
 
-        expect(switch).to_be_visible()
+        expect(switch).to_be_hidden()
         expect(primary).to_have_text('Connect OpenRouter')
         first = approve(primary, 'first-code', 1)
         expect(budget).to_contain_text('$0.25')
@@ -132,7 +132,8 @@ def exercise(browser, path):
         disconnect.click()
         expect(primary).to_have_text('Connect OpenRouter')
         expect(disconnect).to_be_hidden()
-        expect(switch).to_be_visible()
+        expect(switch).to_be_hidden()
+        expect(primary).to_be_focused()
         assert not page.evaluate('calls')
         assert not errors, errors
         print('PASS Portable account switch after 402, fresh sign-in, explicit rewrite and narrow-screen disconnect')

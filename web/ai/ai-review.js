@@ -88,7 +88,6 @@ export const slidePreview = `
     </div>
   </div>`;
 export const deckStyle = `<div id="ai-deck-options" hidden>
-  <p id="ai-count-warning" role="status" hidden></p>
   <div class="ai-provider-row" id="ai-style-row">
   <label>Presentation style<select id="ai-delivery">
     <option value="auto">Auto</option><option value="zoom">Zoom map</option><option value="slides">Classic slides</option></select></label>
@@ -499,6 +498,8 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       warning.hidden = !mismatch;
       warning.textContent = mismatch ? t('Requested {0} slides, received {1}. Review the outline before applying.',mismatch.requested,mismatch.returned)
         + (request.autoImages ? ' ' + t('Automatic images skipped.') : '') : '';
+      if (request.sourceOnly && mismatch && mismatch.returned < mismatch.requested)
+        warning.textContent += ' ' + t('Use this shorter draft or go back and add another observation for each missing slide.');
       looks.start(plan);
       tour.start(plan);
       el('draft-timing').open = false;

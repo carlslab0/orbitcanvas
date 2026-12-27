@@ -20,7 +20,7 @@ On-device prompts stay in the browser. During remote generation, OpenRouter and 
 
 The standalone HTML file can edit offline. **OpenRouter requires internet access.** In **AI → OpenRouter**, choose a model, click **Connect OpenRouter**, follow the link and approve a one-hour key with a positive, nonrenewing limit of at most $1. Paste the fresh authorization code into the same tab where you started. Signing in sends no presentation content.
 
-**Wrong account?** Choose **Switch account** at the bottom of the Orbit AI dialog. This clears the temporary key from this tab. Open the dashboard link, then use the [OpenRouter account menu](https://learn.openrouter.ai/courses/what-is-openrouter/create-an-account) to choose the funded account or organization. For a different login, sign out on OpenRouter and sign back in there. Return to Orbit, choose **Reconnect OpenRouter** and authorize a fresh key. Check your prompt and model before generating. Reconnecting never resends a request.
+**Wrong account?** Once connected, choose **Switch account** at the bottom of the Orbit AI dialog. This clears the temporary key from this tab. Open the dashboard link, then use the [OpenRouter account menu](https://learn.openrouter.ai/courses/what-is-openrouter/create-an-account) to choose the funded account or organization. For a different login, sign out on OpenRouter and sign back in there. Return to Orbit, choose **Reconnect OpenRouter** and authorize a fresh key. Check your prompt and model before generating. Reconnecting never resends a request.
 
 **Disconnect** clears Orbit’s temporary key and leaves the OpenRouter website signed in. To invalidate a key on the server, revoke it in [OpenRouter settings](https://openrouter.ai/settings/keys). For a personal API key entered through **Custom provider**, use **Forget connection**.
 
@@ -44,7 +44,7 @@ For your own offline draft, paste up to 12 slide titles, one per line. Indent de
 
 ### Check and edit a draft
 
-These controls work locally on both generated slides and pasted outlines.
+These controls work locally on both generated slides and pasted outlines. During playback, **Esc** returns to the slide review. Closing an edited slide draft with **Esc** or **×** asks for confirmation. Download the outline before leaving to keep a text copy.
 
 1. Expand **Draft check**. Select a suggestion to jump to the slide and select the affected text. Orbit flags repeated titles within the same written chapter, titles longer than 70 characters and details longer than 300. A general opening or closing title with supporting text also gets a suggestion on drafts of three or more slides. You can keep intentional repetitions. Review facts and sources yourself.
 2. Enter a **Time budget** in whole minutes. The estimate uses 120 words per minute with at least five seconds for each slide. It counts speaker notes when present, otherwise the title, details and points. It excludes unscripted pauses and camera travel. The estimate under the notes links back to the budget. The collapsed check also shows any overrun. [Rehearse](presenting.md) for actual timing.
@@ -58,7 +58,9 @@ In **Story outline**, open **Compare three story angles**. Each choice shows its
 
 The first menu in Orbit AI switches tasks. Choose **Create slides** and describe the topic, audience and takeaway. Choose **3 to 8 slides**, a tone and a language. For an editable example, leave the brief empty, select a **Story approach** and choose **Try example**.
 
-Under **Creative direction**, try **Magazine** for a feature story, **Gallery** for scenes, **Blueprint** for a process or **Kinetic** for bold contrasts. **Auto** uses your topic. Adjust **Creativity** and expand **Audience, text, colors & pace** to refine the draft. **Surprise me** changes the visual style, story approach and theme.
+Choose **Only use my information** for a data brief. Write out observations, uncertainties and any closing question in the language you want to present. Orbit asks for continuous excerpts, checks each title against its supporting passage and drops extra model fields such as speaker notes. The original language takes precedence over tone, storytelling and translation. If the reply contains unsupported wording, add the missing evidence or request fewer slides. You can review a shorter draft or go back to supply more facts. Use **Compare with your input** to check the original text and any table alongside the draft. Check the context and conclusions yourself. The text and timing checks cannot establish whether a claim is true.
+
+Open **Customize design** to adjust the presentation style and tone. Under **Creative direction**, try **Magazine** for a feature story, **Gallery** for scenes, **Blueprint** for a process or **Kinetic** for bold contrasts. **Auto** uses your topic. Adjust **Creativity** and expand **Audience, text, colors & pace** to refine the draft. **Surprise me** changes the visual style, story approach and theme.
 
 Use **Story approach** to pitch an idea, explain a concept, tell a story, investigate, run a workshop or weigh two sides. **Story outline** previews one suggested step per slide locally. Use **Try another angle** to shift an investigation from a gap in the evidence to an apparent contradiction, for example. Each of the six approaches has three sequences. Changing the angle preserves the visual style. Model wording can vary.
 
@@ -176,8 +178,8 @@ Choose **Pause saving** before entering sensitive material. Delete an entry or c
 
 **Rewrite** uses the text you select or paste, up to 2,000 characters. Select a heading or an unlocked, ungrouped plain text box to replace it directly. Review the result before choosing **Replace text**, **Insert text** or **Copy text**, as available.
 
-**Shorter talk** uses your brief and up to 60 checked frame titles. Choose 3, 5 or 10 minutes, then review the proposed order and speaker cues. **Add route** makes the new route active and keeps the original. Suggested speaking times do not control playback.
+**Shorter talk** uses your brief and up to 60 checked frame titles. Choose 1, 3, 5 or 10 minutes, then review the proposed order and speaker cues. Orbit suggests a route name in your interface language. You can edit it before choosing **Add route**. This makes the new route active and keeps the original. Suggested speaking times do not control playback.
 
-**Ask Orbit** searches a built-in feature guide as you type. Expand suggestions or open the suggested editor tools without a model. Generation sends a question and reference text to the selected model. Local models use a shorter set of matching entries. Qwen chooses an existing topic and displays its exact English instructions. The guide contains no project data. Update `ai-features.js` alongside Help and Finder when adding features. Run `tests/js/ai_features.mjs` with Node to check coverage. Ask Orbit answers questions without editing your deck.
+**Ask Orbit** searches a built-in feature guide as you type. For questions about sharing presentations with private notes, Orbit displays the local export rules and a link to **Export**. The editable project includes notes. PDF and PowerPoint omit them automatically. Expand suggestions or open the suggested editor tools without a model. Generation sends a question and reference text to the selected model. Local models use a shorter set of matching entries. Qwen chooses an existing topic and displays its exact English instructions. The guide contains no project data. Update `ai-features.js` alongside Help and Finder when adding features. Run `tests/js/ai_features.mjs` with Node to check coverage. Ask Orbit answers questions without editing your deck.
 
 See [Verify](testing.md) for simulated provider tests and optional live checks.

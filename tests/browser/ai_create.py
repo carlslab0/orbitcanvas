@@ -136,7 +136,7 @@ def image_frame(page, mock):
         verify_image_request(mock.images[-1], IMAGE_REQUEST, DEFAULT_IMAGE)
         destination = page.locator('#ai-image-destination')
         if camera:
-            expect(destination.locator('option[value=current]')).to_be_disabled()
+            expect(destination.locator('option[value=current]')).to_have_js_property('disabled', True)
             expect(destination).to_have_value('new')
         else:
             expect(destination).to_have_value('current')
@@ -254,7 +254,7 @@ def create_deck(page, mock, style):
 
 
 def exercise(browser, url):
-    with browser.new_context(service_workers='block', viewport=dict(width=1440, height=920),
+    with browser.new_context(locale='en-US', service_workers='block', viewport=dict(width=1440, height=920),
                              reduced_motion='no-preference') as context:
         context.set_default_timeout(7500)
         mock = mock_openrouter(context, url)

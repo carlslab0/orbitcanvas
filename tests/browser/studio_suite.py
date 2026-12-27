@@ -14,6 +14,12 @@ from zipfile import ZipFile
 from playwright.sync_api import expect, sync_playwright
 
 import ai_entry
+import ai_ask
+import ai_draft_exit
+import ai_keyboard
+import ai_review_labels
+import ai_source_only
+import finder
 import ai_order
 import ai_outline
 import ai_creative
@@ -87,9 +93,12 @@ def run(browser, work, *, file_urls=True):
         for boundary in (False, True):
             large_backups.exercise(browser, url, work, boundary)
         welcome.import_choices(browser, url)
+        finder.localized_commands(browser, url)
+        ai_ask.export_notes(browser, url)
         smoke.check_small_viewport(browser, url, None)
         for scenario in (local_only, privacy, local_storage, mobile_layout, recap, disclosures, ai_history,
-                         ai_entry, ai_order, ai_studio, ai_outline, ai_providers, ai_creative,
+                         ai_entry, ai_draft_exit, ai_keyboard, ai_review_labels, ai_source_only,
+                         ai_order, ai_studio, ai_outline, ai_providers, ai_creative,
                          ai_angles, direction_gallery, direction_camera, direction_lesson):
             print('Static site', scenario.__name__)
             scenario.exercise(browser, url)
@@ -105,6 +114,7 @@ def run(browser, work, *, file_urls=True):
         editor = portable / 'Orbit.html'
         print('Standalone HTML from disk')
         languages.exercise(browser, editor.as_uri(), True)
+        ai_draft_exit.exercise(browser, editor.as_uri())
         ai_portable_smart.exercise(browser, editor)
 
     with serve(portable) as url:

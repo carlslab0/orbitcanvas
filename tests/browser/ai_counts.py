@@ -4,6 +4,7 @@ import json
 
 from playwright.sync_api import expect, sync_playwright
 
+from ai_draft_exit import discard
 from ai_cloud import mock_openrouter
 from ai_create import mock_images
 from ai_editor import load
@@ -120,12 +121,13 @@ def exercise(browser, url):
         enable_history(page)
         expect(page.locator('#ai-count')).to_have_value('5')
         expect(page.locator('#ai-count option')).to_have_text(['3', '4', '5', '6', '7', '8'])
+        page.click('#ai-customize > summary')
         page.click('#ai-story-outline > summary')
         connect(page)
         for count, limit in ((4, 2), (6, 3), (7, 3)):
             topic = draft(page, mock, count, limit)
         restore_and_handoff(page, mock, topic)
-        page.click('#ai-close')
+        discard(page)
         assert save(page) == original
         assert len(mock.auth) == 1 and len(mock.prompts) == 3 and len(mock.images) == 8
         assert not mock.errors, mock.errors

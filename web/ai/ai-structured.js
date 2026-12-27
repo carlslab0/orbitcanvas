@@ -11,7 +11,8 @@ const string = {type:'string', minLength:1};
 const bad = 'The local draft was incomplete. Try a shorter brief.';
 export function localPlan(request, prompt) {
   const { task, language, text, count, frames, minutes, style } = request;
-  if (task === 'rewrite') return {prompt, decode:reply => reply};
+  // The excerpt prompt accepts fewer slides. Fixed slots would force filler.
+  if (task === 'rewrite' || (task === 'draft' && request.sourceOnly)) return {prompt, decode:reply => reply};
   if (task === 'ask') {
     const topics = helpTopics(text);
     const titles = topics.map(t => t.title);
