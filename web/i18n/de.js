@@ -1,5 +1,8 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  "Resume editing": "Weiterschreiben",
+  "Read examples alongside your outline": "Beispiele neben der eigenen Gliederung lesen",
+  "Your outline stays unchanged.": "Deine Gliederung bleibt unverändert.",
   "Preview close-up": "Detailansicht prüfen",
   "The last tram": "Die letzte Tram",
   "Water cycle": "Wasserkreislauf",

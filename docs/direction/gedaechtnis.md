@@ -39,3 +39,7 @@ Bisher stand nur ein Titel für den Detailstopp. Die Vorschau verwendet jetzt de
 ## 09 · Bildaufträge mit wechselndem Ausschnitt
 
 Bei lückenhaften Modellantworten hatten alle Szenen denselben Blickwinkel. Der lokale Vorschlag orientiert sich am Layout. Für das Schlussbild eines Pitches regt er eine Konzeptskizze an. Vorhandene Bildtexte bleiben erhalten. Tests prüfen 300 Zeichen, private Notizen und die unveränderte Auswahl. Die Wirkung einer realen Bildgenerierung bleibt ungemessen.
+
+## 10 · Beispiele lesen, ohne die eigene Arbeit zu verlieren
+
+Die Rückmeldung aus Runde 06 führte zur getrennten Leseansicht. Sie ist bei eigener Eingabe erreichbar. „Weiterschreiben“ bringt den Fokus samt Textauswahl zurück. Die Offline-Prüfung deckt zwei Sprachen und Bildschirmgrößen ab. Die Bildkontrolle der Wasserlektion zeigte auf der Folie zum Regentropfen eine Blüte. Die bisherige Abwechslung verdrängt bisweilen das treffendste Motiv.

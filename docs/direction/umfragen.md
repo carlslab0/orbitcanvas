@@ -100,3 +100,14 @@ Eine Stadtplanerin prüft die Bildvorschläge für eine Präsentation über den 
 **Simulierte Antwort** „Ich nehme die Platzansicht zum Einstieg und am Ende denselben Blick mit den geplanten Bäumen. Wenn der Schluss wie ein aktuelles Foto wirkt, könnte der Stadtrat den Entwurf für den heutigen Zustand halten.“
 
 **Folgerung** Bei Projekten in Planung den Schluss als mögliche Zukunft kennzeichnen und den Bildauftrag vor der Auswahl bearbeiten lassen.
+
+## 10 · Beim Schreiben im Beispiel nachlesen
+
+Die Bibliotheksleiterin aus Runde 06 möchte am Handy die Frage zur Sonntagsöffnung aus dem Beispiel mit ihren eigenen Stichpunkten abgleichen.
+
+1. Wie findest du die gesuchte Stelle, während du an deiner Gliederung arbeitest?
+2. Wie setzt du danach die Arbeit an deinen Stichpunkten fort?
+
+**Simulierte Antwort** „Ich sehe gleich, dass meine Gliederung erhalten bleibt. Nach der Frage zum Sonntag muss ich zurück nach oben scrollen und die Zeile suchen, in der ich gerade war.“
+
+**Folgerung** Bei längeren Beispielen einen Rücksprung zur letzten Schreibposition anbieten.

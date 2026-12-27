@@ -4,9 +4,7 @@ import { creativeSelect } from './ai-creative-ui.js';
 
 export const outlinePanel = `
   <section id="ai-outline" hidden>
-    <div class="ai-line">
-      <h3>Design an outline</h3>
-    </div>
+    <h3>Design an outline</h3>
     <div id="ai-samples" class="ai-line">
       <select id="ai-sample" aria-label="Sample outline">
         <option value="tram">The last tram</option>
@@ -19,6 +17,12 @@ export const outlinePanel = `
     <label for="ai-source">Slide outline</label>
     <textarea id="ai-source" rows="10" dir="auto" spellcheck="false" autocomplete="off" aria-describedby="ai-outline-help" maxlength="12000"></textarea>
     <div class="ai-line"><span id="ai-source-count" role="status"></span></div>
+    <details id="ai-references" hidden>
+      <summary>Read examples alongside your outline</summary>
+      <p>Your outline stays unchanged.</p>
+      <div id="ai-reference-list"></div>
+      <button type="button" class="ai-link" id="ai-resume-outline">Resume editing</button>
+    </details>
     <div class="ai-creative-grid">
       ${creativeSelect('direction','Visual style','offline-direction')}
       ${creativeSelect('theme','Color theme','offline-theme')}
@@ -34,6 +38,25 @@ export function setupOutline(el,show,refresh,creative,dialog) {
   let syncLook = false, previous;
   dialog.addEventListener('look-selected',()=>{ syncLook = true; });
   source.placeholder = sampleOutline(language);
+  const reference = el('references');
+  el('resume-outline').onclick = () => {
+    reference.open = false;
+    source.focus();
+    source.scrollIntoView({block:'center'});
+  };
+  reference.ontoggle = () => {
+    const list = el('reference-list');
+    if (!reference.open || list.childElementCount) return;
+    for (const option of el('sample').options) {
+      const row = document.createElement('details');
+      const heading = document.createElement('summary');
+      heading.textContent = option.textContent;
+      const text = document.createElement('p');
+      text.textContent = sampleOutline(language,option.value);
+      row.append(heading,text);
+      list.append(row);
+    }
+  };
   function update() {
     let n = 0, underSlide = false;
     for (const line of source.value.split('\n')) {
@@ -42,6 +65,8 @@ export function setupOutline(el,show,refresh,creative,dialog) {
       else if (!underSlide || /^\S/.test(line)) { n++; underSlide = true; }
     }
     el('samples').hidden = !!source.value.trim();
+    reference.hidden = !el('samples').hidden;
+    if (reference.hidden) reference.open = false;
     el('source-count').textContent = t(n === 1 ? '{0} slide' : '{0} slides',n);
     refresh();
   }
