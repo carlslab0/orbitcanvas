@@ -1,5 +1,6 @@
 """Run with python3 tests/browser/languages.py URL Orbit.html [chromium|webkit]."""
 from pathlib import Path
+import re
 import sys
 import tempfile
 
@@ -8,7 +9,22 @@ from playwright.sync_api import expect, sync_playwright
 
 def exercise(browser, url, portable):
     errors = []
-    context = browser.new_context(locale='de-AT', offline=portable, viewport={'width': 1350, 'height': 850})
+    # WebKit's offline emulation can reject even the top-level file: URL.
+    # In that engine block network requests individually and fail on any attempt.
+    guard_file = portable and browser.browser_type.name == 'webkit'
+    context = browser.new_context(locale='de-AT', offline=portable and not guard_file,
+                                  viewport={'width': 1350, 'height': 850})
+    if guard_file:
+        def reject_request(route):
+            errors.append('Unexpected network request: ' + route.request.url)
+            route.abort()
+
+        def reject_socket(socket):
+            errors.append('Unexpected WebSocket: ' + socket.url)
+            socket.close()
+
+        context.route(re.compile(r'^https?://'), reject_request)
+        context.route_web_socket('**/*', reject_socket)
     page = context.new_page()
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.set_default_timeout(6000)
