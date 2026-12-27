@@ -2,7 +2,7 @@ import { setupDraftChecks } from './ai-draft-checks.js';
 import { prepareChapters } from '../story/chapters.js';
 import { outlinePlan } from './ai-outline.js';
 import { outlineRanges, canMove, moveSlide } from './ai-order.js';
-import { cameraTour, setupTour } from './ai-tour.js';
+import { cameraTour, closeupCamera, setupTour } from './ai-tour.js';
 import { lookControls, setupLooks } from './ai-looks.js';
 import { t, bindMarkup } from '../i18n/index.js';
 import { designSlides, designPalette } from './ai-design.js';
@@ -37,6 +37,13 @@ export const slidePreview = `
     </div>
     <p id="ai-draft-progress" hidden></p>
     <div id="ai-draft-settings">
+    <button type="button" class="secondary-button" id="ai-preview-closeup" aria-controls="ai-preview" aria-pressed="false" hidden>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+        <circle cx="6.5" cy="6.5" r="5"/><path d="M10 10l4.5 4.5M4.5 6.5h4"/><path d="M6.5 4.5v4"/>
+      </svg>
+      <span>Preview close-up</span>
+      <bdi id="ai-closeup-title"></bdi>
+    </button>
     <div id="ai-filmstrip" hidden></div>
     <div id="ai-slide-order" role="group" aria-labelledby="ai-order-label">
       <span id="ai-order-label"></span>
@@ -128,9 +135,27 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
   const looks = setupLooks(dialog,el,renderFrame,{render,goTo(i) { index = i; render(); }});
   const preview = el('preview');
   const player = setupDraftPlayback(dialog,el,renderFrame);
+  const closeup = el('preview-closeup');
+  let camera;
   const fit = () => {
     const frame = preview.firstElementChild;
-    if (frame && preview.clientWidth) frame.style.transform = 'scale(' + preview.clientWidth / frame.offsetWidth + ')';
+    if (!frame || !preview.clientWidth) return;
+    if (camera && closeup.getAttribute('aria-pressed') === 'true') {
+      const {x,y,scale} = camera;
+      frame.style.transform = `scale(${preview.clientWidth/1280}) translate(${x}px,${y}px) scale(${scale})`;
+    } else frame.style.transform = 'scale(' + preview.clientWidth / frame.offsetWidth + ')';
+  };
+  closeup.onclick = () => {
+    if (!camera || !slidePreview) return;
+    // Discard any partial build so the detail appears fully revealed.
+    if (cursor) {
+      preview.innerHTML = renderFrame(slidePreview.frame);
+      cursor = 0;
+      el('play').textContent = t('Preview animation');
+    }
+    closeup.setAttribute('aria-pressed',closeup.getAttribute('aria-pressed') !== 'true');
+    fit();
+    preview.scrollIntoView({block:'nearest'});
   };
   const observer = new ResizeObserver(fit);
   observer.observe(preview);
@@ -194,6 +219,11 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       looks.update({plan,index,rows,options,slides});
       const visits = tour.update(slides,rows,plan,options);
       const arrangement = tour.placement(presentationStyle,defaults.arrangement);
+      const detail = visits?.details.get(slidePreview.frame.id);
+      camera = closeupCamera(slidePreview.frame,detail);
+      closeup.hidden = !camera;
+      closeup.setAttribute('aria-pressed',false);
+      el('closeup-title').textContent = detail?.title || '';
       fit();
       el('prev').disabled = index === 0;
       el('forward').disabled = index === rows.length-1;
@@ -275,6 +305,8 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
     } catch (reason) {
       checks.invalidate();
       preview.replaceChildren();
+      closeup.hidden = true;
+      camera = undefined;
       pictures.invalidate();
       looks.invalidate(plan);
       slidePreview = null;
@@ -332,6 +364,8 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
   };
   el('play').onclick = () => {
     if (!slidePreview) return;
+    closeup.setAttribute('aria-pressed',false);
+    fit();
     const step = playBuilds(preview,slidePreview.frame,slidePreview.stop,cursor);
     cursor = step.cursor;
     el('play').textContent = cursor === step.total ? t('Replay animation') :

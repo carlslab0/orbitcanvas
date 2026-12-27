@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { designSlides } from '../../web/ai/ai-design.js';
-import { setupTour, tourTargets } from '../../web/ai/ai-tour.js';
+import { closeupCamera, setupTour, tourTargets } from '../../web/ai/ai-tour.js';
+import { viewForStop } from '../../web/core/story.js';
+import { stageCamera } from '../../web/present/playback.js';
 
 const options = {presentationStyle:'zoom',motion:'Cinematic'};
 const metrics = count => Array.from({length:count},(_,i)=>({
@@ -69,4 +71,26 @@ test('manual inclusions and exclusions survive motion off and classic slides',t=
     assert.equal(el('wide-chapters').disabled,true);
     assert.deepEqual([...update().details.keys()],expected);
   }
+});
+
+test('the static close-up uses the player crop for both regions and objects on displaced slides',()=>{
+  const rows = metrics(2);
+  Object.assign(rows[1],chart);
+  const slides = designSlides(rows,options);
+  const {candidates} = tourTargets(slides,rows);
+  assert.ok(candidates[0].rect && candidates[1].itemId);
+  slides.forEach(({frame},i)=>{
+    Object.assign(frame,{x:1900,y:-800});
+    const detail = candidates[i], {rect,itemId} = detail;
+    const target = rect ? {type:'region',rect:{...rect,x:rect.x+frame.x,y:rect.y+frame.y}} :
+      {type:'object',frameId:frame.id,itemId};
+    const view = viewForStop({frames:[frame]},{target});
+    const {x,y,scale} = stageCamera(view,1280,720);
+    const camera = closeupCamera(frame,detail);
+    assert.equal(camera.scale,scale);
+    assert.ok(Math.abs(camera.x - (x + frame.x*scale)) < 1e-8);
+    assert.ok(Math.abs(camera.y - (y + frame.y*scale)) < 1e-8);
+    assert.equal(closeupCamera(frame),undefined);
+    assert.equal(closeupCamera(frame,{itemId:'missing'}),undefined);
+  });
 });

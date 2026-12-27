@@ -1,5 +1,6 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  "Preview close-up": "Detailansicht prüfen",
   "The last tram": "Die letzte Tram",
   "Water cycle": "Wasserkreislauf",
   "Library hours": "Öffnungszeiten der Bibliothek",

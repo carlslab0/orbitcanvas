@@ -19,6 +19,7 @@ import ai_providers
 import ai_studio
 import ai_angles
 import direction_gallery
+import direction_camera
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.build_site import pack
@@ -70,7 +71,7 @@ def run(browser, work):
         site.extractall(work / 'site')
     with serve(work / 'site') as url:
         reopen_offline(browser, url)
-        for scenario in (ai_entry, ai_order, ai_studio, ai_outline, ai_providers, ai_creative, ai_angles, direction_gallery):
+        for scenario in (ai_entry, ai_order, ai_studio, ai_outline, ai_providers, ai_creative, ai_angles, direction_gallery, direction_camera):
             print('Static site', scenario.__name__)
             scenario.exercise(browser, url)
 

@@ -31,3 +31,7 @@ Ein einzelner Erzählstil reichte als Testfläche nicht aus. Zum Tram-Abenteuer 
 ## 07 · Ein Sprungziel ohne Symbolschrift
 
 Auf dem Linux-Rechner fehlte der Pfeil als Schriftzeichen. Eine native Pfeilform rechts oben auf den Karten und ein Vektor in der Vorschau ersetzen das Zeichen. Nummer, Titel, Fläche und Pfeil teilen ein Sprungziel. Die Prüfung umfasst die portable Version. Die Form könnte auch als externer Link verstanden werden. Beschriftung und Ziel bleiben deshalb gemeinsam auf der Karte.
+
+## 08 · Eine Nahaufnahme vor der Übernahme prüfen
+
+Bisher stand nur ein Titel für den Detailstopp. Die Vorschau verwendet jetzt denselben Bildausschnitt wie der Player bei 1280 × 720, skaliert auf das Vorschaufenster. Ein erneuter Tastendruck zeigt die ganze Folie. Der Offline-Test prüft auch Resize, Folienmodus und deaktivierte Bewegung. Das Standbild zeigt keine Fahrtdauer. Viele Stopps sollten direkt aus der Liste prüfbar sein.

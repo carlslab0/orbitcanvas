@@ -78,3 +78,14 @@ Eine Moderatorin möchte während der Fragerunde auf einem Tablet von der Übers
 **Simulierte Antwort** „Ich tippe auf das Wort Kosten. Den Pfeil kenne ich von Links, die eine Webseite öffnen. Mitten im Vortrag würde ich ihn deshalb meiden.“
 
 **Folgerung** Beim Antippen der ganzen Karte eine sichtbare Rückmeldung geben und das Sprungziel mit dem Kapitelnamen ankündigen.
+
+## 08 · Den Bildausschnitt vorab prüfen
+
+Eine Analystin wechselt in der Entwurfsprüfung zwischen der ganzen Folie und der Nahaufnahme eines Diagramms zum Stromverbrauch. Sie entscheidet, ob sie den Kamerastopp behält.
+
+1. Worauf achtest du beim Wechsel zwischen den beiden Ansichten?
+2. Was kannst du anhand der Vorschau über den Kamerastopp entscheiden?
+
+**Simulierte Antwort** „Ich behalte den Stopp, wenn ich die Winterspitze samt Monat und Einheit lesen kann. Wie schnell die Kamera dorthin fährt, kann ich am Standbild nicht beurteilen.“
+
+**Folgerung** Bei Diagrammen die Achsenbeschriftungen im Ausschnitt berücksichtigen. Für die Beurteilung des Tempos auf die Wiedergabe verweisen.

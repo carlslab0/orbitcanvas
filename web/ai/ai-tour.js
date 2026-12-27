@@ -1,4 +1,6 @@
 import { t } from '../i18n/index.js';
+import { viewForStop } from '../core/story.js';
+import { stageCamera } from '../present/playback.js';
 import { closeupCandidate } from './ai-closeups.js';
 
 // These are optional local stops, never provider-generated object IDs.
@@ -77,6 +79,16 @@ export function tourTargets(slides, rows) {
   }
   if (best) picks.push(best);
   return {candidates, suggested:new Set(spreadPicks(picks).map(pick=>pick.index))};
+}
+
+// The review shows one frame at the origin. Use the same margins and zoom
+// limit as the 1280 × 720 draft player, even in a narrow preview.
+export function closeupCamera(frame,detail) {
+  if (!detail) return;
+  const target = detail.rect ? {type:'region',rect:detail.rect} :
+    {type:'object',frameId:frame.id,itemId:detail.itemId};
+  const view = viewForStop({frames:[{...frame,x:0,y:0}]},{target});
+  if (view) return stageCamera(view,1280,720);
 }
 
 export function setupTour(el,render) {
