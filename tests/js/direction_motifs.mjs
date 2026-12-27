@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { sampleOutline } from '../../web/ai/ai-examples.js';
 import { outlinePlan } from '../../web/ai/ai-outline.js';
 import { creativeDirection } from '../../web/ai/ai-direction.js';
 import { illustration } from '../../web/ai/ai-design-art.js';
@@ -18,7 +19,7 @@ function editions(visual,theme) {
 }
 
 test('rain is editable, can be requested and does not displace unrelated topics',()=>{
-  for (const title of ['Wasserkreislauf','Water cycle','Rainfall','Verdunstung']) {
+  for (const title of ['Wasserkreislauf','Water cycle','Rainfall','Niederschlag']) {
     const plan = outlinePlan(title+'\n  Clouds and rivers\nNext\nLast');
     assert.equal(plan.specs[0].visual,'rain');
     assert.equal(plan.theme,'Harbor');
@@ -27,4 +28,14 @@ test('rain is editable, can be requested and does not displace unrelated topics'
   assert.notEqual(outlinePlan('Rainbow trout').specs[0].visual,'rain');
   assert.equal(outlinePlan('Regen',{theme:'Plum'}).theme,'Plum');
   editions('rain','Harbor');
+});
+
+test('the water lesson distinguishes falling rain from invisible vapour even after a quiet slide',()=>{
+  editions('evaporation','Harbor');
+  for (const language of ['de','en']) for (const variation of [0,1,2,3,7,17]) {
+    const {specs} = outlinePlan(sampleOutline(language,'water'),{variation});
+    assert.deepEqual([0,1,3,5].map(i=>specs[i].visual),['rain','evaporation','rain','evaporation']);
+    assert.equal(specs[2].layout,'statement');
+  }
+  assert.equal(creativeDirection({text:'Keep the same rain on every slide.'}).fixedVisual,'rain');
 });

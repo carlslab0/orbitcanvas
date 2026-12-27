@@ -43,6 +43,25 @@ export function illustration(visual, x, y, size, colors, variation = 0) {
     case 'fox':
       cityArt(visual,{add,disk,symbol,stroke,spark},colors,second);
       break;
+    case 'evaporation': {
+      // Arrows are a diagram of the invisible vapour rising from the water.
+      const sun = second ? 111 : 289;
+      disk(sun,105,82,pop);
+      disk(sun,105,58,accent,16);
+      for (let i=0; i<3; i++) {
+        const x = 89+i*111;
+        const y = i === 1 ? 64 : 116;
+        const flow = Array.from({length:41},(_,j)=>[
+          x+17*Math.sin(j*Math.PI/20)*(second ? -1 : 1),278-j*(278-y)/40]);
+        const color = Math.abs(x-sun)<45 ? accent : ink;
+        stroke(flow,color,7);
+        stroke([[x-22,y+26],[x,y],[x+22,y+26]],color,7);
+      }
+      for (let i=0; i<4; i++) {
+        stroke([[25+i*18,305+i*20],[375-i*18,305+i*20]],i%2 ? light : accent,10);
+      }
+      break;
+    }
     case 'rain': {
       // The cloud, shower and ripples are individually editable.
       const sun = second ? 111 : 285;

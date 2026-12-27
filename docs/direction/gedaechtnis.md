@@ -51,3 +51,7 @@ Bei langen Entwürfen war das Blättern zur richtigen Folie mühsam. Die Stopp-L
 ## 12 · Ein Vergleich auf Augenhöhe
 
 Für ein Paar aus einem kurzen und einem langen Argument wurden die Schriftgrößen bisher getrennt gewählt. Gleiche Flächen, ein gemeinsames Schriftmaß und die Bezeichnungen A und B stellen beide Alternativen gleichwertig dar. Der Test prüft die Argumente der Bibliothek in fünf Stilen und vier Variationen. Gleiche Gestaltung allein schützt nicht vor einseitigen Informationen.
+
+## 13 · Wiederkehrende Motive mit inhaltlichem Grund
+
+In der Browseransicht der Wasserlektion war auf Folie vier eine Blüte statt Regen zu sehen. Nach einem Zwischenmotiv darf ein eindeutiger Themenbezug das erste Motiv zurückholen. Pfeile über der Wasserfläche zeigen die Verdunstung. Die Zuordnung ist für sechs Variationen auf Deutsch und Englisch getestet. Die Kondensation erklärt weiterhin eine ruhige Textfolie.

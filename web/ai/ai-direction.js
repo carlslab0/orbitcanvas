@@ -8,7 +8,7 @@ import { creativeChoices, creativeKeys, defaults } from './ai-creative-settings.
 const controls = Object.fromEntries(creativeKeys.map(key=>[key,Object.keys(creativeChoices[key])]));
 export const directions = controls.direction;
 export const visuals = ['auto','orbit','growth','globe','target','spark','layers','leaf','landscape',
-  'signal','network','architecture','bloom','tram','skyline','fox','rain'];
+  'signal','network','architecture','bloom','tram','skyline','fox','rain','evaporation'];
 export const narratives = controls.narrative;
 export const creativities = controls.creativity;
 export const audiences = controls.audience;
@@ -24,8 +24,10 @@ export function hasDirection(request) {
 // Pick families of related motifs. The first is a literal reading of the
 // subject, the others offer different scales and angles on the same topic.
 const subjects = [
-  [/\b(?:water cycle|rain(?:fall|water)?|precipitation|watershed|evaporation|hydrology|wasserkreislauf|regen(?:wasser|fall)?|niederschl[aä]ge?|verdunstung|wolkenbildung|grundwasser)\b/iu,
-    'gallery','Harbor',['rain','landscape','globe','leaf','bloom']],
+  [/\b(?:water cycle|rain(?:fall|water)?|precipitation|watershed|hydrology|wasserkreislauf|regen(?:wasser|fall)?|niederschl[aä]ge?|wolkenbildung|grundwasser)\b/iu,
+    'gallery','Harbor',['rain','landscape','globe','evaporation']],
+  [/\b(?:evaporat(?:e[sd]?|ion|ing)|water vapou?r|invisible vapou?r|verdunst\w*|wasserdampf|unsichtbarer dampf)\b/iu,
+    'gallery','Harbor',['evaporation','landscape','globe','rain']],
   [/\b(?:trams?|tramways?|streetcars?|straßenbahn\w*|strassenbahn\w*|trolleybus|light rail|tramlinien?)\b|路面電車/i,
     'gallery','Midnight',['tram','skyline','network','architecture','signal']],
   [/\b(?:route map|linienplan|streckennetz|transit map|metro map|netzplan)\b/i,
@@ -266,8 +268,12 @@ export function directSlides(rows,specs,plan,text) {
       const match = subjectOf(topic)?.[3];
       const choices = match || family;
       const start = i ? (variation + i) % choices.length : 0;
-      const ordered = [match?.[0],...choices.slice(start),...choices.slice(0,start)];
-      spec.visual = ordered.find(visual=>visual && !recent.slice(-2).includes(visual));
+      // A literal cue can return after an intervening illustration. Keep
+      // variety among generic choices and avoid back-to-back duplicates.
+      const literal = match?.[0];
+      const ordered = [...choices.slice(start),...choices.slice(0,start)];
+      spec.visual = literal && recent.at(-1) !== literal ? literal :
+        ordered.find(visual=>!recent.slice(-2).includes(visual));
     }
     recent.push(spec.visual);
   });

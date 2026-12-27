@@ -133,3 +133,14 @@ Die Lehrerin aus Runde 01 stellt dem Schülerrat die Dachgärten A und B zur Abs
 **Simulierte Antwort** „Mit A und B kann ich die Stimmen gut zuordnen. Beide Texte sind gleich gut lesbar, aber bei A frage ich mich, wer dort gießen soll.“
 
 **Folgerung** Für beide Alternativen dieselben Kriterien abfragen und fehlende Angaben als offene Fragen sichtbar machen.
+
+## 13 · Vom Regen zur Verdunstung und zurück
+
+Die Grundschullehrerin aus Runde 05 lässt die Kinder anhand der Zeichnungen erklären, was nach einem Regenschauer mit dem Wasser geschieht.
+
+1. Wie würdest du die Pfeile über dem Wasser im Unterricht einsetzen?
+2. Welche Frage würdest du stellen, wenn das Regenbild wieder erscheint?
+
+**Simulierte Antwort** „Ich würde einen Pfeil direkt über die Pfütze schieben. Beim nächsten Regenbild frage ich, wie aus unsichtbarem Wasserdampf wieder Tropfen werden. Genau dieser Schritt fehlt mir zwischen den Bildern.“
+
+**Folgerung** Für die Wolkenbildung eine eigene Zeichnung prüfen, die das Entstehen kleiner Tröpfchen beim Abkühlen zeigt.
