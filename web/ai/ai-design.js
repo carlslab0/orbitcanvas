@@ -1,7 +1,7 @@
 import { newFrame, newItem, newStop } from '../core/model.js';
 import { chartItems } from '../canvas/charts.js';
 import { directions, validVariation, imageLayouts, visuals } from './ai-direction.js';
-import { composeDirected } from './ai-compositions.js';
+import { comparisonPair, composeDirected } from './ai-compositions.js';
 import { illustration } from './ai-design-art.js';
 import { animateDraft, animateStop } from './ai-animation.js';
 
@@ -229,13 +229,7 @@ function compose(slide, index, count, theme, chapter) {
     if (detail) text(detail,73,125+style.height,1045,167-style.height,29,muted);
     const n = points.length, step = 1056/n;
     if (layout === 'comparison') {
-      add('line',600,338,2,221,accent,{opacity:47});
-      points.forEach((point,i) => {
-        const x = i ? 644 : 72;
-        const icon = add('drawing',x,337,62,62,accent,{variant:i ? 'spark' : 'ring'});
-        body(point,x,421,475,160,36,ink,620);
-        builds.push([icon,reveal.at(-1)]);
-      });
+      comparisonPair({frame,points,builds,reveal,fit},{y:308,ink,accent});
     } else {
       const process = layout === 'process';
       const center = i => 72+step*(i+.5);

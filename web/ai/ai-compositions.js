@@ -12,6 +12,31 @@ const spreads = {
 const number = n => String(n).padStart(2,'0');
 const white = '#ffffff';
 
+// Size the two alternatives as a pair. The longer argument sets the size
+// for both, and each letter travels with its own editable text on reveal.
+export function comparisonPair({frame,points,builds,reveal,fit}, {x=72,y,vertical=false,fill,ink,accent}) {
+  const width = vertical ? 540 : 516, height = vertical ? 243 : 600-y;
+  const inset = fill ? 26 : 0;
+  const w = vertical ? width-84 : width-2*inset;
+  const h = vertical ? height-30 : height-84-inset;
+  const weight = 620, lineHeight = 1.2;
+  const size = Math.min(...points.map(point=>fit(point,w,h,vertical ? 38 : 44,
+    {weight,leading:lineHeight,wordFloor:22}).size));
+  points.forEach((point,i)=>{
+    const left = x + (vertical ? 0 : i*540), top = y + (vertical ? i*height : 0);
+    const field = fill ? newItem('shape',{x:left,y:top,w:width,h:height,color:fill}) :
+      newItem('line',{x:vertical ? left : left+68,y:vertical ? top : top+37,
+        w:vertical ? width : width-68,h:3,color:accent});
+    const key = newItem('text',{text:i ? 'B' : 'A',x:left+inset,y:top+(vertical ? (height-76)/2 : fill ? 8 : 0),
+      w:58,h:76,fontSize:54,fontFamily:'system-ui',weight:750,color:accent,valign:'middle'});
+    const copy = newItem('text',{text:point,x:left+(vertical ? 84 : inset),y:top+(vertical ? 15 : 84),
+      w,h,fontSize:size,fontFamily:'system-ui',weight,lineHeight,color:ink,valign:vertical ? 'middle' : 'top'});
+    frame.items.push(field,key,copy);
+    reveal.push(copy);
+    builds.push(fill ? [field,key,copy] : [key,copy]);
+  });
+}
+
 export function composeDirected({slide,index,count,chapter,theme,direction,variant,palette,visual,fit,photo,chart}) {
   const {title,layout,points,detail} = slide;
   const combined = [detail,...points].filter(Boolean).join('\n');
@@ -62,7 +87,8 @@ export function composeDirected({slide,index,count,chapter,theme,direction,varia
   // Heading coordinates are whole percentages in Orbit. Keep them native for
   // the agenda, inline editing, accessibility and full-text search.
   function measure(width,height,max) {
-    return fit(title,width*12,height,max,{font:face,weight:book ? 400 : 750,leading:1.15,limit:3,balance:true});
+    return fit(title,width*12,height,max,{font:face,weight:book ? 400 : 750,leading:1.15,limit:3,
+      balance:true,wordFloor:layout === 'comparison' ? 24 : undefined});
   }
   function heading(x,y,width,style,align='left') {
     if (style.width) {
@@ -281,9 +307,19 @@ export function composeDirected({slide,index,count,chapter,theme,direction,varia
         top += 32;
       }
     }
+    if (layout === 'comparison') {
+      const panels = !vertical && mode === 3;
+      comparisonPair({frame,points,builds,reveal,fit},{
+        x:vertical && !mirror ? 588 : 72,y:top,vertical,
+        fill:panels && (flash ? palette.dark : palette.tint),
+        ink:panels ? (flash ? white : palette.dark) : ink,
+        accent:panels ? (flash ? palette.pop : palette.accent) : accent
+      });
+      return;
+    }
     // Keep room for the last label even with a long introduction.
     const rise = ordered && !vertical && mode === 3 ? Math.min(84,410-top)/(n-1) : 0;
-    const signs = map ? ['ring','hexagon','plus','triangle'] : ['ring','diamond'];
+    const signs = ['ring','hexagon','plus','triangle'];
     points.forEach((point,i) => {
       const start = frame.items.length;
       const x = vertical ? (mirror ? 72 : 588) : 72+step*i;
@@ -300,7 +336,6 @@ export function composeDirected({slide,index,count,chapter,theme,direction,varia
         const cy = y+step/2;
         if (ordered && i) add('arrow',x+26,y-15,21,30,accent,{direction:'down'});
         if (map) line(mirror ? 595 : 548,cy,57,2);
-        if (!ordered && !map) line(x,y,540,press ? 2 : 6);
         if (ordered) text(number(i+1),x,cy-41,74,82,57,spot,book ? 400 : 750,'center',face,'middle');
         else add('drawing',map && mirror ? 551 : x+13,cy-24,48,48,accent,{variant:signs[i]});
         body(point,map && mirror ? x : x+100,y+12,440,step-24,n===2 ? 41 : 31,ink,610,
@@ -313,19 +348,8 @@ export function composeDirected({slide,index,count,chapter,theme,direction,varia
           add('arrow',cx-step+63,y+32-rise/2,step-126,22,accent,{rotation});
         }
         if (ordered) text(number(i+1),cx-61,y,122,87,64,spot,book ? 400 : 760,'center',face,'middle');
-        else if (map) add('drawing',cx-31,y+16,62,62,accent,{variant:signs[i]});
-        else if (mode === 3) {
-          const left = x + (i ? 12 : 0);
-          const shade = i ? palette.dark : white;
-          add('shape',left,y,step-12,602-y,i ? palette.tint : palette.accent);
-          add('drawing',left+30,y+26,48,48,shade,{variant:signs[i]});
-          body(point,left+30,y+96,step-72,484-y,40,shade,650);
-        } else {
-          line(x,y,step-31,press ? 2 : 7);
-          add('drawing',x,y+34,62,62,accent,{variant:signs[i]});
-          body(point,x,y+112,step-46,489-y,45,ink,610);
-        }
-        if (map || ordered) body(point,x+9,y+100,step-18,501-y,n===2 ? 45 : 32,ink,610,'center');
+        else add('drawing',cx-31,y+16,62,62,accent,{variant:signs[i]});
+        body(point,x+9,y+100,step-18,501-y,n===2 ? 45 : 32,ink,610,'center');
       }
       builds.push(frame.items.slice(start));
     });

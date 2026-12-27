@@ -122,3 +122,14 @@ Die Analystin aus Runde 08 öffnet die Nahansicht der Winterspitze direkt aus de
 **Simulierte Antwort** „Über die Vorschau neben dem Diagramm sehe ich gleich den richtigen Monat. Die Millisekunden muss ich erst umrechnen. Beim Sprechen denke ich eher in halben Sekunden.“
 
 **Folgerung** Die Fahrtdauer auch in Sekunden anzeigen und klar von der Verweildauer am Ziel unterscheiden.
+
+## 12 · Zwei Alternativen zur Abstimmung
+
+Die Lehrerin aus Runde 01 stellt dem Schülerrat die Dachgärten A und B zur Abstimmung vor. Nur bei B enthält die Beschreibung auch Angaben zur Pflege.
+
+1. Wie würdest du die beiden Vorschläge in der Diskussion benennen?
+2. Was fällt dir beim Lesen der beiden Felder auf?
+
+**Simulierte Antwort** „Mit A und B kann ich die Stimmen gut zuordnen. Beide Texte sind gleich gut lesbar, aber bei A frage ich mich, wer dort gießen soll.“
+
+**Folgerung** Für beide Alternativen dieselben Kriterien abfragen und fehlende Angaben als offene Fragen sichtbar machen.

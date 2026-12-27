@@ -47,3 +47,7 @@ Die Rückmeldung aus Runde 06 führte zur getrennten Leseansicht. Sie ist bei ei
 ## 11 · Direkt vom Stopp zum Ausschnitt
 
 Bei langen Entwürfen war das Blättern zur richtigen Folie mühsam. Die Stopp-Liste öffnet ausgewählte Details direkt. Die Anzeige verwendet dieselbe Fahrtdauer wie die Kapitelplanung. Chromium prüft Tastatursprünge, Tempo und Bewegungsreduktion. Für die Vortragsplanung sind zusammengefasste Zeiten in Sekunden anschaulicher als Millisekunden.
+
+## 12 · Ein Vergleich auf Augenhöhe
+
+Für ein Paar aus einem kurzen und einem langen Argument wurden die Schriftgrößen bisher getrennt gewählt. Gleiche Flächen, ein gemeinsames Schriftmaß und die Bezeichnungen A und B stellen beide Alternativen gleichwertig dar. Der Test prüft die Argumente der Bibliothek in fünf Stilen und vier Variationen. Gleiche Gestaltung allein schützt nicht vor einseitigen Informationen.
