@@ -171,10 +171,21 @@
     <button id="welcome-design" aria-haspopup="dialog" title="Design slides from an outline without signing in">Design offline</button>
     <button id="welcome-blank">Blank slides</button>
     <button id="welcome-outline" hidden>Paste outline</button>
-    <button id="welcome-import" title="Start a new deck from PowerPoint" aria-label="Import PowerPoint">Import<span> PPTX</span></button>
+    <button id="welcome-import" aria-haspopup="dialog">Import</button>
     <button id="welcome-dismiss" title="Keep editing" aria-label="Dismiss welcome"><svg class="icon"><use href="#i-close"/></svg></button>
     <input id="welcome-file" type="file" accept=".pptx" hidden>
   </section>
+
+  <dialog id="welcome-formats" class="utility-dialog" aria-labelledby="welcome-formats-title">
+    <form method="dialog" class="dialog-heading">
+      <h2 id="welcome-formats-title">Import</h2>
+      <button class="icon-button" aria-label="Cancel"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </form>
+    <div class="welcome-choices">
+      <button id="welcome-orbit" autofocus>Open Orbit project (.orbit)</button>
+      <button id="welcome-pptx">Import PowerPoint (.pptx)</button>
+    </div>
+  </dialog>
 
   <nav class="app-toolbar" aria-label="Editor tools">
     <div class="toolbar-group">

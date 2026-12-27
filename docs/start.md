@@ -31,7 +31,7 @@ Double-click empty space and type. Tap a spot before choosing Shape or Arrow. Dr
 
 Choose **File → Save a copy (.orbit)** or press **Ctrl/⌘ + S** before switching builds or devices. The editable `.orbit` file contains version 8 JSON. Keep it private. It includes all routes, speaker notes and embedded media. Older builds may discard newer features when saving.
 
-Use **File → Import .orbit** to open Orbit projects. Confirm the size warning for [large backups](saving.md#large-backups). Orbit reads versions 1–8, including older `.orbit.json` and `.json` files. Each import opens as a separate project in the local library. If the library is unavailable, back up your current deck first.
+On your first visit, **Import** offers **Open Orbit project (.orbit)** and **Import PowerPoint (.pptx)**. You can also use **File → Import .orbit** to open Orbit projects. Confirm the size warning for [large backups](saving.md#large-backups). Orbit reads versions 1–8, including older `.orbit.json` and `.json` files. Each import opens as a separate project in the local library. If the library is unavailable, back up your current deck first.
 
 See [Saving and recovery](saving.md) to restore an earlier version, remove a deck or prepare for offline editing.
 

@@ -2,11 +2,56 @@
 import argparse
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 from zipfile import ZipFile
 
 from playwright.sync_api import expect, sync_playwright
 from publish import SECRET, fixture
+
+
+def import_choices(browser, url):
+    root = Path(__file__).resolve().parents[2]
+    bloom = subprocess.check_output(['node', 'examples/bloom.mjs'], cwd=root)
+    for locale in ('de-DE', 'en-US'):
+        with browser.new_context(locale=locale, viewport=dict(width=390, height=844), has_touch=True) as ctx:
+            page = ctx.new_page()
+            page.goto(url)
+            button = page.locator('#welcome-import')
+            expect(page.locator('#deck-name')).to_be_enabled()
+            original = page.input_value('#deck-name')
+            dialog = page.locator('#welcome-formats')
+            orbit = page.locator('#welcome-orbit')
+            pptx = page.locator('#welcome-pptx')
+            button.tap()
+            expect(orbit).to_be_focused()
+            expect(orbit).to_have_text('Orbit-Projekt öffnen (.orbit)' if locale == 'de-DE'
+                                       else 'Open Orbit project (.orbit)')
+            expect(pptx).to_have_text('PowerPoint importieren (.pptx)' if locale == 'de-DE'
+                                      else 'Import PowerPoint (.pptx)')
+            page.keyboard.press('Escape')
+            expect(dialog).to_be_hidden()
+            expect(button).to_be_focused()
+            button.press('Enter')
+            page.keyboard.press('Tab')
+            expect(pptx).to_be_focused()
+            with page.expect_file_chooser() as picker:
+                pptx.press('Enter')
+            assert picker.value.element.get_attribute('accept') == '.pptx'
+            picker.value.set_files([])
+            expect(page.locator('#deck-name')).to_have_value(original)
+            button.tap()
+            with page.expect_file_chooser() as picker:
+                orbit.tap()
+            assert '.orbit' in picker.value.element.get_attribute('accept').split(',')
+            picker.value.set_files(dict(name='Bloom.orbit', mimeType='application/json', buffer=bloom))
+            expect(page.locator('#deck-name')).to_have_value(json.loads(bloom)['title'])
+            expect(button).to_be_hidden()
+            page.tap('#file-toggle')
+            page.tap('#open-library')
+            expect(page.locator('.library-card')).to_have_count(2)
+            expect(page.locator('.library-card').filter(has_text=original)).to_have_count(1)
+            print('PASS Mobile welcome, cancel PowerPoint, open Bloom separately', locale)
 
 
 def run(browser, url, work, width, screens):
@@ -63,8 +108,9 @@ def run(browser, url, work, width, screens):
                     <a:xfrm><a:off x="0" y="0"/><a:ext cx="5080000" cy="1270000"/></a:xfrm></p:spPr>
                     <p:txBody><a:p><a:r><a:t>Travel</a:t></a:r></a:p></p:txBody>
                     </p:sp></p:spTree></p:cSld></p:sld>''')
+            page.tap('#welcome-import')
             with page.expect_file_chooser() as picker:
-                page.click('#welcome-import')
+                page.tap('#welcome-pptx')
             picker.value.set_files(path)
             page.click('#ppt-add')
             expect(page.locator('#deck-name')).to_have_value('Travel')
@@ -126,6 +172,7 @@ if __name__ == '__main__':
         browser = getattr(pw, args.engine).launch()
         if args.screens:
             args.screens.mkdir(exist_ok=True, parents=True)
+        import_choices(browser, args.url)
         for width in (1360, 320):
             run(browser, args.url, Path(work), width, args.screens)
         browser.close()

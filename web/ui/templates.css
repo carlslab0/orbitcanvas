@@ -143,13 +143,18 @@ body:has(> #welcome:not([hidden])) {
   color:#4538a4; background:white; border:1px solid #d9d4fb; border-radius:8px;
 }
 #welcome #welcome-tour { color:white; background:#5543d9; border-color:#4333c1; gap:6px; }
-#welcome-import span { margin-left:.3em; }
+.welcome-choices { display:grid; gap:8px; padding:16px; }
+.welcome-choices button {
+  min-height:44px; padding:8px 12px; text-align:left; font-size:14px; font-weight:600;
+  color:var(--accent-dark); background:var(--accent-soft); border-radius:8px;
+}
+.welcome-choices button:hover { box-shadow:inset 0 0 0 1px var(--accent); }
 #welcome #welcome-dismiss { border:none; background:none; padding:6px; }
 #welcome button:hover { filter:brightness(.94); box-shadow:0 1px 5px #1e12531a; }
 #welcome #welcome-dismiss:hover { background:#e2dfff; }
 @media (max-width:860px) {
   #welcome { gap:5px; padding:4px; }
-  #welcome strong, #welcome-import span { display:none; }
+  #welcome strong { display:none; }
   #welcome button { min-height:38px; font-size:12px; padding-inline:9px; }
 }
 @media (max-width:600px) {

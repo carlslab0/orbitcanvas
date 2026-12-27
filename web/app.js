@@ -4799,7 +4799,16 @@ if (demo) {
       blank.story.push(newStop({ type: 'frame', frameId: frame.id }, { automatic: true }));
       replaceDeck(blank);
     };
-    byId('welcome-import').onclick = () => byId('welcome-file').click();
+    const formats = byId('welcome-formats');
+    byId('welcome-import').onclick = () => formats.showModal();
+    byId('welcome-orbit').onclick = () => {
+      formats.close();
+      byId('import-file').click();
+    };
+    byId('welcome-pptx').onclick = () => {
+      formats.close();
+      byId('welcome-file').click();
+    };
     const outline = byId('paste-outline');
     if (outline) {
       byId('welcome-outline').hidden = false;
