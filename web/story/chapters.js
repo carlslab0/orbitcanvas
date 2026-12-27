@@ -24,7 +24,9 @@ export function outlineSource(text) {
     } else if (current && /^\s/.test(line)) {
       current.details.push(line.trim());
     } else {
-      const title = line.trim().replace(/^(?:#{2,6}|[-*•]|\d+[.)])\s+/, '');
+      // Keep dotted numbers verbatim. Even consecutive numbers can be
+      // ordinals or dates ("1. Halbjahr", "2. Mai"). Use 1) for a list.
+      const title = line.trim().replace(/^(?:#{2,6}|[-*•]|\d+\))\s+/, '');
       if (title.length > 120) throw Error(t('Keep slide titles within 120 characters. Indent a line to add details.'));
       current = { title, chapter, details: [] };
       slides.push(current);

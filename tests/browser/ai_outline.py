@@ -3,6 +3,7 @@ import argparse
 
 from playwright.sync_api import expect, sync_playwright
 
+from ai_draft_exit import discard
 from ai_cloud import mock_openrouter
 from ai_editor import load
 from ai_editor_cloud import OUTLINE, TOPIC
@@ -81,7 +82,7 @@ def manual_handoff(page):
     expect(page.locator('#ai-paste')).to_have_value(OUTLINE)
     page.click('#ai-back')
     expect(page.locator('#ai-text')).to_have_value(TOPIC)
-    page.click('#ai-close')
+    discard(page)
 
 
 def apply_outline(page, original):
@@ -120,6 +121,26 @@ def apply_outline(page, original):
     page.click('#undo')
 
 
+def dated_titles(page):
+    titles = ['14. Mai – Elternabend', '21. Mai – Elternabend', '28. Mai – Ausflug']
+    page.click('#file-toggle')
+    page.click('#menu-design')
+    page.fill('#ai-source', '# Terminplan\n14. Mai – Elternabend\n  Aula\n21. Mai – Elternabend\n  Bibliothek\n28. Mai – Ausflug')
+    page.click('#ai-next')
+    page.select_option('#ai-delivery', 'slides')
+    page.select_option('#ai-destination', 'current')
+    for i, title in enumerate(titles):
+        if i:
+            page.click('#ai-forward')
+        expect(page.locator('#ai-preview .frame-title')).to_have_text(title)
+    expect(page.locator('#ai-hint-list button')).to_have_count(0)
+    page.click('#ai-next')
+    expect(page.locator('.chapter-slide > span')).to_have_text(titles)
+    page.click('#chapters-apply')
+    assert [frame['title'] for frame in save(page)['frames'][-3:]] == titles
+    page.click('#undo')
+
+
 def exercise(browser, url):
     for locale in ('en-US', 'de-DE'):
         with browser.new_context(locale=locale, service_workers='block', reduced_motion='reduce',
@@ -136,6 +157,7 @@ def exercise(browser, url):
             sample(page, locale == 'de-DE')
             if locale == 'de-DE':
                 manual_handoff(page)
+                dated_titles(page)
             else:
                 apply_outline(page, original)
             assert save(page) == original

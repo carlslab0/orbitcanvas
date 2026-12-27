@@ -9,6 +9,14 @@ import { t } from '../../web/i18n/index.js';
 
 const rows = plan => designInput(plan.outline,plan);
 
+test('outline titles preserve dotted dates and ordinals, but accept explicit numbered lists', () => {
+  const titles = text => rows(outlinePlan(text)).map(row => row.title);
+  assert.deepEqual(titles('# Terminplan\n14. Mai – Elternabend\n  Aula\n21. Mai – Elternabend\n  Bibliothek\n28. Mai – Ausflug'),
+    ['14. Mai – Elternabend', '21. Mai – Elternabend', '28. Mai – Ausflug']);
+  assert.deepEqual(titles('1. Halbjahr\n2. Halbjahr'), ['1. Halbjahr', '2. Halbjahr']);
+  assert.deepEqual(titles('1) Introduction\n2) Questions\n3) Next steps'), ['Introduction', 'Questions', 'Next steps']);
+});
+
 test('local design keeps consecutive titles, chapter boundaries and verbatim details through review', () => {
   const outline = '# Night routes\nFirst train\nLast bus\n  Friday | Saturday\n\t3.5 hours · €15\n\n# 帰り道\nNext stop\nHome';
   const plan = outlinePlan(outline.replaceAll('\n','\r\n'));
