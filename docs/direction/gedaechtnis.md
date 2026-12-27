@@ -35,3 +35,7 @@ Auf dem Linux-Rechner fehlte der Pfeil als Schriftzeichen. Eine native Pfeilform
 ## 08 · Eine Nahaufnahme vor der Übernahme prüfen
 
 Bisher stand nur ein Titel für den Detailstopp. Die Vorschau verwendet jetzt denselben Bildausschnitt wie der Player bei 1280 × 720, skaliert auf das Vorschaufenster. Ein erneuter Tastendruck zeigt die ganze Folie. Der Offline-Test prüft auch Resize, Folienmodus und deaktivierte Bewegung. Das Standbild zeigt keine Fahrtdauer. Viele Stopps sollten direkt aus der Liste prüfbar sein.
+
+## 09 · Bildaufträge mit wechselndem Ausschnitt
+
+Bei lückenhaften Modellantworten hatten alle Szenen denselben Blickwinkel. Der lokale Vorschlag orientiert sich am Layout. Für das Schlussbild eines Pitches regt er eine Konzeptskizze an. Vorhandene Bildtexte bleiben erhalten. Tests prüfen 300 Zeichen, private Notizen und die unveränderte Auswahl. Die Wirkung einer realen Bildgenerierung bleibt ungemessen.

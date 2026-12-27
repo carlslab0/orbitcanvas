@@ -224,31 +224,41 @@ const artStyles = {
   Midnight:'A screen print in turquoise and coral on deep navy',
   Harbor:'Documentary photography in coastal daylight with sea blue, mist and sand',
   Graphite:'Monochrome architectural photography in angled light with a pale citron accent',
-  Sienna:'A tactile close-up in warm afternoon light with umber, clay and soft aqua',
+  Sienna:'A tactile scene in warm afternoon light with umber, clay and soft aqua',
   Plum:'A still life in soft window light with aubergine, lilac and apricot'
 };
 
 const artFraming = {
-  editorial:'Isolate a telling detail.',
+  editorial:'Use strong contrast.',
   gallery:'Use depth and natural light.',
   blueprint:'Use a crisp isometric view.',
   kinetic:'Freeze a diagonal action.'
 };
 
+// A fallback can change scale without borrowing private context from other slides.
+const shotByLayout = {
+  hero:'Establish the setting.',
+  section:'Show a change of scene.',
+  editorial:'Focus on one detail.',
+  closing:'Show the final state.',
+  proposal:'Show a concept sketch.'
+};
+
 // Only send a checked title and fixed art instructions for sparse replies.
-export function imageIdea(title,theme,direction) {
+export function imageIdea(title,theme,direction,layout) {
   const subject = imageText(title,120);
   if (!subject) return {};
   const style = artStyles[take(themes,theme) || 'Studio'];
+  const shot = Object.hasOwn(shotByLayout,layout) ? shotByLayout[layout] + ' ' : '';
   const view = Object.hasOwn(artFraming,direction) ?
-    'Illustrate “' + subject + '”. ' + artFraming[direction] + ' Center the subject.' :
-    'Show one concrete scene illustrating “' + subject + '”. Center the subject against a simple background.';
+    'Illustrate “' + subject + '”. ' + shot + artFraming[direction] + ' Center subject.' :
+    'Show “' + subject + '”. Center the subject against a simple background.';
   return {imagePrompt:style + '. ' + view + ' No text or logos.', imageAlt:subject};
 }
 
 const words = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 
-function planArtwork(rows, specs, info, theme, table, direction) {
+function planArtwork(rows, specs, info, theme, table, direction, narrative) {
   const planned = Array.isArray(info) && info.some(slide=>slide && Object.hasOwn(slide,'imagePrompt'));
   const excluded = specs.map(spec=>spec.notes);
   if (table) excluded.push(table.labelHeader, table.valueHeader, ...table.rows.map(row=>row.label));
@@ -270,7 +280,10 @@ function planArtwork(rows, specs, info, theme, table, direction) {
     // Keep alternatives available for manual review. A sparse plan must
     // never turn into additional paid requests just to fill the allowance.
     if (planned) spec.imageProposed = !!imagePrompt;
-    if (!imagePrompt) return Object.assign(spec,imageIdea(title,theme,direction));
+    if (!imagePrompt) {
+      const shot = narrative === 'pitch' && spec.layout === 'closing' ? 'proposal' : spec.layout;
+      return Object.assign(spec,imageIdea(title,theme,direction,shot));
+    }
     const imageAlt = safe(source.imageAlt,160) || plain(imagePrompt,160) || title;
     Object.assign(spec,{imagePrompt,imageAlt,imageProposed:true});
   });
@@ -332,7 +345,7 @@ export function storyboard(reply, request) {
   // A malformed process or diagram may need a text layout. Never let a
   // repair upgrade an ineligible illustration into a paid image proposal.
   const excluded = pictureExclusion(request.text);
-  if (request.planImages === true && !excluded) planArtwork(rows,specs,info,plan.theme,tab,plan.direction);
+  if (request.planImages === true && !excluded) planArtwork(rows,specs,info,plan.theme,tab,plan.direction,plan.narrative);
   ensureChart(specs,request,plan.direction,rows);
   if (plan.direction) directSlides(rows,specs,plan,request.text);
   const {animation,still} = requestedMotion(request.text,animations.slice(2));

@@ -89,3 +89,14 @@ Eine Analystin wechselt in der Entwurfsprüfung zwischen der ganzen Folie und de
 **Simulierte Antwort** „Ich behalte den Stopp, wenn ich die Winterspitze samt Monat und Einheit lesen kann. Wie schnell die Kamera dorthin fährt, kann ich am Standbild nicht beurteilen.“
 
 **Folgerung** Bei Diagrammen die Achsenbeschriftungen im Ausschnitt berücksichtigen. Für die Beurteilung des Tempos auf die Wiedergabe verweisen.
+
+## 09 · Bildvorschläge für einen geplanten Umbau
+
+Eine Stadtplanerin prüft die Bildvorschläge für eine Präsentation über den geplanten Umbau eines Marktplatzes. Sie möchte zwei Bilder auswählen.
+
+1. Welche Vorschläge würdest du auswählen und warum?
+2. Was würdest du vor der Freigabe am Bildauftrag für den Schluss ändern?
+
+**Simulierte Antwort** „Ich nehme die Platzansicht zum Einstieg und am Ende denselben Blick mit den geplanten Bäumen. Wenn der Schluss wie ein aktuelles Foto wirkt, könnte der Stadtrat den Entwurf für den heutigen Zustand halten.“
+
+**Folgerung** Bei Projekten in Planung den Schluss als mögliche Zukunft kennzeichnen und den Bildauftrag vor der Auswahl bearbeiten lassen.
