@@ -97,24 +97,6 @@
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 16v4h16v-4"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></symbol>
-    <defs>
-      <g id="new-earth">
-       <circle r="82" fill="#3266ba"/><path fill="#66c8a9" d="M-78-24C-68-58-37-82-2-82L14-61 1-47-10-47-26-26-17-15-28-3-45-18-56-14-73-24ZM-10 2L5 0 30 18 18 40 14 56-3 72-15 58-12 38-28 15ZM53-62L38-27 53-16 60 5 78 22A82 82 0 0 0 53-62"/>
-       <path d="M-76 30Q-15 74 47 26T69-44A82 82 0 0 1-76 30" fill="#132f69" opacity=".23"/>
-       <path d="M-51-40h40m23 21h41m-107 44h28m35 21h24" stroke="white" opacity=".74" stroke-width="8" stroke-linecap="round"/>
-      </g>
-      <g id="new-moon">
-       <circle r="72" fill="#f3b654"/><path d="M-65 30Q-9 68 35 17T55-46A72 72 0 0 1-65 30" fill="#e68a48"/>
-       <g fill="#c9753b" opacity=".43"><circle cx="-24" cy="-19" r="15"/><circle cx="11" cy="26" r="11"/><circle cx="37" cy="-28" r="8"/><circle cx="-36" cy="18" r="6"/></g>
-      </g>
-      <g id="new-spark" fill="#eaa440"><path d="M0-12Q2-2 12 0Q2 2 0 12Q-2 2-12 0Q-2-2 0-12"/></g>
-      <g id="new-ship">
-       <path d="M-26-12l-31 12 31 12" fill="#ec824a"/><path d="M-10-11l-24-20-2 20 9 10-9 12 2 20 24-20" fill="#6353d7"/>
-       <path d="M-28-14Q12-24 39 0Q12 24-28 14Z" fill="#fff" stroke="#1b2851" stroke-width="3"/>
-       <circle r="7" fill="#3275b3"/><path d="M20-12L37 0 20 12Q24 0 20-12" fill="#ed7453"/>
-      </g>
-      <pattern id="new-dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#73b9b1" opacity=".44"/></pattern>
-    </defs>
   </svg>
 
   <header class="app-header">
@@ -137,7 +119,7 @@
         </label>
         <div class="project-sections"><div>
           <section aria-label="Create &amp; import"><h2>Create &amp; import</h2>
-            <button id="new-deck" aria-haspopup="dialog"><svg class="icon"><use href="#i-plus"/></svg>New presentation</button>
+            <button id="new-deck"><svg class="icon"><use href="#i-plus"/></svg>New presentation</button>
             <button id="menu-ai" aria-haspopup="dialog"><svg class="icon"><use href="#i-spark"/></svg>Orbit AI</button>
             <button id="menu-design" aria-haspopup="dialog" title="Design slides from an outline without signing in"><svg class="icon"><use href="#i-palette"/></svg>Design offline</button>
             <button id="open-sample"><svg class="icon"><use href="#i-orbit"/></svg>Open sample deck</button>
@@ -187,54 +169,12 @@
     <strong>New to Orbit?</strong>
     <button id="welcome-tour"><svg class="icon"><use href="#i-play"/></svg>Try a talk</button>
     <button id="welcome-design" aria-haspopup="dialog" title="Design slides from an outline without signing in">Design offline</button>
-    <button id="welcome-blank" aria-haspopup="dialog">New presentation</button>
+    <button id="welcome-blank">Blank slides</button>
     <button id="welcome-outline" hidden>Paste outline</button>
     <button id="welcome-import" aria-haspopup="dialog">Import</button>
     <button id="welcome-dismiss" title="Keep editing" aria-label="Dismiss welcome"><svg class="icon"><use href="#i-close"/></svg></button>
     <input id="welcome-file" type="file" accept=".pptx" hidden>
   </section>
-
-  <dialog id="new-project-dialog" aria-labelledby="new-project-title" aria-describedby="new-project-description">
-    <button id="cancel-new-project" class="icon-button" aria-label="Cancel"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
-    <h2 id="new-project-title">How would you like to start?</h2>
-    <p id="new-project-description">You can switch between both views at any time in the same project.</p>
-    <div class="new-choices">
-      <button class="new-choice" id="start-canvas">
-        <svg class="new-art" viewBox="0 0 440 208" aria-hidden="true">
-          <rect width="440" height="208" fill="url(#new-dots)"/>
-          <path d="M103 125Q186 1 332 77" stroke="#00746b" stroke-width="2.5" stroke-dasharray="6 6" fill="none"/>
-          <use href="#new-earth" transform="translate(101 127) scale(.60)"/><use href="#new-moon" transform="translate(333 74) scale(.56)"/>
-          <use href="#new-ship" transform="translate(210 59) rotate(-12) scale(.6)"/>
-          <path stroke="#00746b" stroke-width="2.6" d="M268 52V24h30M368 24h30v28M268 96v28h30M368 124h30V96" fill="none"/>
-          <use href="#new-spark" transform="translate(235 144)"/><use href="#new-spark" transform="translate(64 42) scale(.8)"/>
-        </svg>
-        <span class="new-copy">
-          <span class="new-label"><span class="new-icon"><svg class="icon" aria-hidden="true"><use href="#i-route"/></svg></span><strong>Free canvas</strong></span>
-          <span class="new-hint">Place objects anywhere. Move the camera between details without drawing frames.</span>
-          <span class="new-action">Start with a blank canvas<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></span>
-        </span>
-      </button>
-      <button class="new-choice" id="start-slides">
-        <svg class="new-art" viewBox="0 0 440 208" aria-hidden="true">
-         <rect x="124" y="20" width="260" height="146" rx="9" fill="#c1b6fc" transform="rotate(6 254 93)"/>
-         <rect x="92" y="26" width="277" height="156" rx="9" fill="#ddd7ff" stroke="#b4a9ed" transform="rotate(1 230 104)"/>
-         <g transform="translate(68 34) rotate(-4 137 77)">
-          <rect width="274" height="154" rx="7" fill="white" stroke="#beb6ea"/>
-          <rect width="40" height="6" x="23" y="34" rx="3" fill="#6554cf"/>
-          <rect x="23" y="57" width="104" height="14" rx="4" fill="#252646"/>
-          <path d="M24 96H125M24 110H98" stroke="#bdc3d7" stroke-width="6" stroke-linecap="round"/>
-          <use href="#new-moon" transform="translate(202 79) scale(.67)"/>
-          <use href="#new-spark" transform="translate(148 39) scale(.7)"/>
-         </g>
-        </svg>
-        <span class="new-copy">
-          <span class="new-label"><span class="new-icon"><svg class="icon" aria-hidden="true"><use href="#i-layout"/></svg></span><strong>Slides</strong></span>
-          <span class="new-hint">Start with a blank 16∶9 slide. Add slides and choose a layout for each one.</span>
-          <span class="new-action">Create the first slide<svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></span>
-        </span>
-      </button>
-     </div>
-  </dialog>
 
   <dialog id="welcome-formats" class="utility-dialog" aria-labelledby="welcome-formats-title">
     <form method="dialog" class="dialog-heading">
@@ -290,14 +230,14 @@
       </div>
       <button id="resume-show" hidden aria-keyshortcuts="Shift+P"></button>
       <div id="story-list" class="story-list"></div>
-      <div class="story-footer"><button id="new-frame" class="secondary-button"><svg class="icon"><use href="#i-plus"/></svg><span>Add frame</span></button></div>
+      <div class="story-footer"><button id="new-frame" class="secondary-button"><svg class="icon"><use href="#i-plus"/></svg> Add frame</button></div>
     </aside>
 
     <section class="editor-area" aria-label="Canvas editor">
       <div class="editor-views" role="group" aria-label="Editor view">
-        <button id="view-map" aria-pressed="true" title="Place objects and plan camera moves"><svg class="icon"><use href="#i-map"/></svg>Canvas</button>
         <button id="view-slides" aria-pressed="false" title="Edit one slide"><svg class="icon"><use href="#i-layout"/></svg>Slides</button>
-        <button id="view-storyboard" aria-label="Storyboard" aria-haspopup="dialog" aria-keyshortcuts="B" title="Arrange story stops (B)"><svg class="icon"><use href="#i-template"/></svg><span>Storyboard</span></button>
+        <button id="view-map" aria-pressed="true" title="Arrange topics, paths and connections"><svg class="icon"><use href="#i-map"/></svg>Map</button>
+        <button id="view-storyboard" aria-haspopup="dialog" aria-keyshortcuts="B" title="Arrange story stops (B)"><svg class="icon"><use href="#i-template"/></svg>Storyboard</button>
       </div>
       <div id="slide-tools" role="group" aria-label="Slide tools" hidden>
         <label id="slide-layout-label"><svg class="icon"><use href="#i-plus"/></svg>Layout<svg class="icon"><use href="#i-chevron-down"/></svg>
@@ -320,10 +260,7 @@
       <div id="slide-preview" hidden>
         <div id="slide-preview-label" role="status"></div>
         <div class="board-screen" aria-hidden="true" inert></div>
-        <div class="slide-preview-actions">
-          <button id="slide-first" hidden><svg class="icon"><use href="#i-plus"/></svg>Add first slide</button>
-          <button id="slide-edit-map">Edit on canvas</button>
-        </div>
+        <button id="slide-edit-map">Edit in Map</button>
       </div>
       <div id="slide-stepper" role="group" aria-label="Browse story stops" hidden>
         <button id="slide-prev" aria-label="Previous stop"><svg class="icon"><use href="#i-arrow-left"/></svg></button>
@@ -331,10 +268,10 @@
         <button id="slide-next" aria-label="Next stop"><svg class="icon"><use href="#i-arrow-right"/></svg></button>
       </div>
       <div id="viewport" class="viewport"><div id="world" class="world"></div>
-        <div id="blank-guide" hidden><strong>Start anywhere</strong>Double-tap to write, drop an image or choose a shape.<span><br>Add two camera stops to create a camera move.</span></div></div>
+        <div id="blank-guide" hidden><strong>Start anywhere</strong>Double-tap to write, drop an image or choose a shape.<span><br>Draw a view when you’re ready to tell the story.</span></div></div>
       <div class="canvas-authoring" aria-label="Canvas authoring">
         <button id="add-stop" class="secondary-button" aria-label="Add story stop" title="Add story stop"><svg class="icon"><use href="#i-plus"/></svg><span>Add stop</span></button>
-        <button id="draw-view" data-touch-label="Camera stop" class="secondary-button" aria-label="Add camera stop" title="Draw a region or use the current view"><svg class="icon"><use href="#i-frame"/></svg><span>Add camera stop</span></button>
+        <button id="draw-view" data-touch-label="View" class="secondary-button" aria-label="Draw a view" title="Draw a camera view"><svg class="icon"><use href="#i-frame"/></svg><span>Draw view</span></button>
         <button id="group-tool" data-touch-label="Zoom out" class="secondary-button" aria-label="Add zoom-out step" aria-pressed="false" title="Add zoom-out step"><svg class="icon"><use href="#i-fit"/></svg><span>Zoom-out step</span></button>
         <button id="connect-tool" data-touch-label="Connect" class="secondary-button" aria-label="Connect frames" aria-pressed="false" title="Connect frames"><svg class="icon"><use href="#i-arrow-right"/></svg><span>Connect frames</span></button>
       </div>

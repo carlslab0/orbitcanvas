@@ -56,8 +56,6 @@ def run(browser, url, work):
     page.set_input_files('#import-file', dict(name='moves.orbit.json',mimeType='application/json',
                                               buffer=json.dumps(deck).encode()))
     expect(page.locator('#deck-name')).to_have_value('Four frames')
-    expect(page.locator('#view-slides')).to_have_attribute('aria-pressed', 'true')
-    page.click('#view-map')
     rows = page.locator('#story-list .story-select')
     rows.nth(1).click()
     page.select_option('#motion-travel','wide')
@@ -86,13 +84,8 @@ def run(browser, url, work):
     assert doc['story'][2]['transition']['pullback']==72
     assert doc['story'][3]['transition']['travel']=='cut'
     page.reload()
-    expect(page.locator('#deck-name')).to_have_value('Four frames')
-    expect(page.locator('#view-map')).to_have_attribute('aria-pressed', 'true')
     rows.nth(1).click()
     expect(page.locator('#motion-travel')).to_have_value('wide')
-    page.click('#view-slides')
-    expect(page.locator('#slide-position')).to_have_text('2 / 4')
-    assert download(page) == doc
     page.click('#present')
     stage = page.locator('#presentation-world')
     expect(stage.locator('[data-frame-id=a].is-current')).to_be_visible()

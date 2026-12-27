@@ -35,7 +35,6 @@ import large_backups
 import mobile_layout
 import smoke
 import welcome
-import editor_modes
 import local_storage
 import local_only
 import privacy
@@ -96,7 +95,6 @@ def run(browser, work, *, file_urls=True):
         for boundary in (False, True):
             large_backups.exercise(browser, url, work, boundary)
         welcome.import_choices(browser, url)
-        editor_modes.run(browser, url)
         finder.localized_commands(browser, url)
         ai_ask.export_notes(browser, url)
         smoke.check_small_viewport(browser, url, None)
@@ -124,7 +122,6 @@ def run(browser, work, *, file_urls=True):
     with serve(portable) as url:
         print('Standalone HTML', ai_studio.__name__)
         welcome.import_choices(browser, url + 'Orbit.html')
-        editor_modes.run(browser, url + 'Orbit.html')
         ai_studio.exercise(browser, url + 'Orbit.html')
         direction_lesson.exercise(browser, url + 'Orbit.html')
         recap.exercise(browser, url + 'Orbit.html')

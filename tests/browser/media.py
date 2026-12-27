@@ -77,7 +77,6 @@ def run(browser, url, work):
         page.reload()
     page.click("#file-toggle")
     page.click("#new-deck")
-    page.click("#start-canvas")
     expect(page.locator("#viewport .frame")).to_have_count(0)
     page.set_viewport_size({"width": 390, "height": 844})
     upload(page, "bad.xyz", "application/octet-stream", b"test")

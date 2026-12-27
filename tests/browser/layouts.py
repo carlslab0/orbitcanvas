@@ -8,7 +8,7 @@ from frame_sets import download
 
 
 def run(browser, url):
-    page = browser.new_page(locale='en-US', viewport=dict(width=1280,height=720), reduced_motion='reduce')
+    page = browser.new_page(viewport=dict(width=1280,height=720), reduced_motion='reduce')
     page.set_default_timeout(5000)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -61,7 +61,7 @@ def run(browser, url):
     print('PASS 20 frames, locked logo, preview, matched text, unchanged links and cues, single undo')
     prepare(page,url,saved)
     assert download(page) == saved
-    expect(page.locator('#view-slides')).to_have_attribute('aria-pressed', 'true')
+    page.click('#view-slides')
     page.select_option('#slide-layout','change')
     page.check('#layout-reset')
     page.click('#layout-apply')
@@ -100,7 +100,7 @@ def run(browser, url):
     assert final['title'] == 'Questions?' and final['layout']['id'] == 'closing'
     page.reload()
     assert download(page)['frames'][-1] == final
-    expect(page.locator('#view-slides')).to_have_attribute('aria-pressed', 'true')
+    page.click('#view-slides')
     print('PASS Editable chart layout, shared chart identity and closing frame after reload')
     page.select_option('#slide-layout','gallery')
     page.set_viewport_size(dict(width=390,height=844))

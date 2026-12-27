@@ -20,7 +20,7 @@ const commands = [
   ['line','Line','shape','stroke'],
   ['connect-tool','Connect frames','route','arrow bend link relation'],
   ['group-tool','Zoom out to several frames','fit','wide view overview relation'],
-  ['draw-view','Add camera stop','frame','region zoom draw a camera view kamerafahrt'],
+  ['draw-view','Draw a camera view','frame','region zoom'],
   ['add-stop','Add story stop','plus','target camera visit'],
   ['view-storyboard','Storyboard','template','rearrange repeat preview reorder sequence','B'],
   ['path-tool','Build a camera path','route','travel sequence'],
@@ -83,8 +83,7 @@ export function openFinder({ deck, icon, insert, visit, title, labels }) {
     const aliases = [name, keywords];
     if (!direct) aliases.push(button.textContent, button.title, button.getAttribute('aria-label'), button.dataset.touchLabel);
     if (id === 'add-frame') aliases.push(t('Slide'));
-    const label = id === 'add-frame' && document.body.dataset.editorView === 'slides' ? t('New slide') : t(name);
-    add(label,t('Tool'),symbol,'',()=>direct ? insert(id) : byId(id)?.click(),aliases.join(' '),key);
+    add(t(name),t('Tool'),symbol,'',()=>direct ? insert(id) : byId(id)?.click(),aliases.join(' '),key);
   }
   for (const frame of deck.frames) {
     const name = frame.free ? t('Free canvas') : (frame.title || t('Untitled frame'));

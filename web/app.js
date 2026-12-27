@@ -52,7 +52,6 @@ import { EFFECT_LABELS, headingObjects, mapHeadingIds, objectsInStop, timelineFo
 setupLanguage(document.getElementById('ui-language'), () => {
   draftStatus(draftInput);
   offline.refresh();
-  editorViews.refreshLabels();
   render(!draftInput);
 });
 
@@ -178,7 +177,7 @@ const selectedConnection = () => deck.connections.find(({ id }) => id === select
 const picking = () => tool === 'group' || tool === 'connect';
 
 const editorViews = setupEditorViews({
-  viewport, world, fit: fitCanvas, focusTarget: focusFrame, changed: updateFrameStatus, showBoard, addFrame, labels: targetLabels,
+  viewport, world, fit: fitCanvas, showBoard, addFrame, labels: targetLabels,
   headings: frame => changeHeadings(frame, selectedHeading()?.field),
   state: () => ({
     deck, camera, auto: showContext, frame: selectedFrame(), stop: activeStop(),
@@ -799,11 +798,8 @@ function storyTitle(node) {
   if (node.type === 'section') return node.title || t('Untitled section');
   const frame = deck.frames.find(({ id }) => id === node.target.frameId);
   const item = frame?.items.find(({ id }) => id === node.target.itemId);
-  if (node.target.type === 'frame') {
-    if (!frame) return node.title || t('Missing frame');
-    return node.title || frame.title || t('Slide {0}', regularFrames().indexOf(frame) + 1);
-  }
-  return node.title || (node.target.type === 'object' ? item?.text.trim().slice(0, 60) || t(itemLabels[item?.type]) || t('Missing object')
+  return node.title || (node.target.type === 'frame' ? frame?.title || t('Missing frame')
+    : node.target.type === 'object' ? item?.text.trim().slice(0, 60) || t(itemLabels[item?.type]) || t('Missing object')
     : node.target.type === 'wide' ? t('Zoom out') : t(targetLabels[node.target.type]));
 }
 
@@ -821,23 +817,15 @@ function thumbnail(frame) {
   }).join('');
 }
 
-function updateFrameStatus() {
-  const count = regularFrames().length;
-  byId('status-frames').textContent = editorViews.slides
-    ? t(count === 1 ? '{0} slide' : '{0} slides', count)
-    : t(count === 1 ? '{0} frame on canvas' : '{0} frames on canvas', count);
-  const tab = byId('frame-tab');
-  if (tab && !selectedFrame()?.free) tab.textContent = editorViews.slides ? t('Slide') : t('Frame');
-}
-
 function renderStory() {
   routeChoices(byId('active-route'), deck);
+  const count = regularFrames().length;
   const entries = storyEntries(deck);
   const steps = entries.filter(({ node }) => node.type === 'stop');
   const positions = new Map(steps.map(({ node }, index) => [node.id, index + 1]));
   const active = selectedStoryId ?? (!selectedConnectionId ? activeStop()?.id : undefined);
   byId('story-count').textContent = steps.length;
-  updateFrameStatus();
+  byId('status-frames').textContent = t(count === 1 ? '{0} frame on canvas' : '{0} frames on canvas', count);
   // One background per frame, even when its story stop is repeated.
   const fills = new Map();
   for (const key of Array.from(storyList.style)) {
@@ -1692,11 +1680,11 @@ function renderInspector() {
   const stop = frame && focusedVisit(frame.id);
   const heading = selectedHeading();
   byId('inspector-tabs').innerHTML = frame ? `
-    <button class="inspector-tab${!item && !heading && inspectorTab === 'frame' ? ' selected' : ''}" id="frame-tab">${frame.free ? t('Canvas') : editorViews.slides ? t('Slide') : t('Frame')}</button>
+    <button class="inspector-tab${!item && !heading && inspectorTab === 'frame' ? ' selected' : ''}" id="frame-tab">${frame.free ? t('Canvas') : t('Frame')}</button>
     <button class="inspector-tab${item || heading || inspectorTab === 'elements' ? ' selected' : ''}" id="elements-tab">${t('Elements')}</button>
     ${stop ? '<button class="inspector-tab" id="stop-tab">' + t('Stop') + '</button><button class="inspector-tab" id="animation-tab">' + t('Animate') + '</button>' : ''}` : '';
   if (!frame) {
-    inspector.innerHTML = '<div class="inspector-empty"><strong>' + t('Free canvas') + '</strong><p>' + t('Double-tap anywhere to write or choose Text, Shape, Arrow or Image. To plan a camera move, add two camera stops.') + '</p></div>';
+    inspector.innerHTML = '<div class="inspector-empty"><strong>' + t('Free canvas') + '</strong><p>' + t('Double-tap anywhere to write, or tap a spot and choose Text, Shape, Arrow or Image. Draw a view to add a camera stop.') + '</p></div>';
     return;
   }
   byId('frame-tab').onclick = () => { setSelection(frame.id); };
@@ -1922,7 +1910,6 @@ function render(inspect = true, { appendedInk, translation } = {}) {
   byId('present').disabled = !storySteps(deck).some((stop) => viewForStop(deck, stop));
   byId('path-tool').disabled = storySteps(deck).length < 2 && tool !== 'path';
   byId('blank-guide').hidden = deck.frames.length > 0 || tool !== 'select';
-  byId('free-canvas').hidden = !regularFrames().length;
   byId('free-canvas').setAttribute('aria-pressed', String(!selectedFrame() || !!selectedFrame().free));
   byId('group-tool').disabled = regularFrames().length < 2;
   byId('connect-tool').disabled = regularFrames().length < 2;
@@ -2062,27 +2049,15 @@ function addFrame(layout) {
   setTool('select');
   const id = typeof layout === 'string' && Object.hasOwn(FRAME_LAYOUTS,layout) ? layout : undefined;
   const frame = frameForLayout(id);
-  if (editorViews.slides && (!id || id === 'blank')) return placeFrame(blankSlide(frame.x, frame.y));
   if (!id) return placeFrame(frame);
   const defaults = layoutDefaults(id,[selectedFrame(),...regularFrames()].filter(Boolean));
   placeFrame(planLayout(frame,defaults).frame);
 }
 
-function blankSlide(x = 0, y = 0) {
-  return newFrame({ x, y, w: 960, h: 540, title: '' });
-}
-
-function frameVisit(frame, slide) {
-  return newStop({ type: 'frame', frameId: frame.id }, {
-    automatic: true, transition: slide ? { travel: 'cut' } : undefined,
-  });
-}
-
 function placeFrame(frame) {
-  const anchor = editorViews.slides ? storyEntry(selectedStoryId ?? activeStop()?.id) : undefined;
   mutate(() => {
     deck.frames.push(frame);
-    insertVisit(frameVisit(frame, editorViews.slides), anchor);
+    deck.story.push(newStop({ type: 'frame', frameId: frame.id }, { automatic: true }));
     selectedStoryId = undefined;
     selectedConnectionId = undefined;
     selectedFrameId = frame.id;
@@ -2180,10 +2155,9 @@ function quickActions(x, y, target) {
 }
 
 function addItem(type, properties = {}) {
-  if (editorViews.previewing) return notify(t('Choose a slide or switch to Canvas to add content.'));
+  if (editorViews.previewing) return notify(t('Choose a slide or switch to Map to add content.'));
   drawing.cancel();
   setTool('select');
-  if (type === 'text' && properties.text == null) properties = { ...properties, text: t('Add your text') };
   if (!selectedFrame() || selectedFrame().free) return placeFree(type, properties);
   const frame = selectedFrame();
   const offset = (frame.items.length % 6) * 24;
@@ -2345,18 +2319,14 @@ function moveToSection(id, sectionId) {
   });
 }
 
-function insertVisit(stop, anchor) {
-  if (anchor?.node.type === 'section' && anchor.depth < 11) {
-    anchor.node.children.push(stop);
-    collapsedSections.delete(anchor.node.id);
-  } else if (anchor) anchor.siblings.splice(anchor.index + 1, 0, stop);
-  else deck.story.push(stop);
-}
-
 function insertStop(stop, beside = selectedStoryId ?? activeStop()?.id) {
   const anchor = storyEntry(beside);
   mutate(() => {
-    insertVisit(stop, anchor);
+    if (anchor?.node.type === 'section' && anchor.depth < 11) {
+      anchor.node.children.push(stop);
+      collapsedSections.delete(anchor.node.id);
+    } else if (anchor) anchor.siblings.splice(anchor.index + 1, 0, stop);
+    else deck.story.push(stop);
     selectedStoryId = stop.id;
     selectedItemId = undefined;
     selectedConnectionId = undefined;
@@ -3070,7 +3040,6 @@ function loadProject(nextDeck) {
   render();
   layers.hide();
   fitCanvas();
-  editorViews.open(library?.projectId());
   saveStatus('Saved locally');
   openMenu(false);
 }
@@ -3098,7 +3067,6 @@ function replaceDeck(nextDeck) {
     inspectorTab = 'frame';
   });
   fitCanvas();
-  editorViews.open();
   openMenu(false);
 }
 
@@ -3403,29 +3371,7 @@ byId('deck-name').addEventListener('keydown', (event) => {
 });
 
 fileToggle.onclick = () => openMenu(projectMenu.hidden);
-const newProjectDialog = byId('new-project-dialog');
-function chooseProject() {
-  openMenu(false);
-  newProjectDialog.showModal();
-}
-byId('new-deck').onclick = chooseProject;
-byId('welcome-blank').onclick = chooseProject;
-byId('cancel-new-project').onclick = () => newProjectDialog.close();
-for (const mode of ['canvas', 'slides']) {
-  byId('start-' + mode).onclick = async () => {
-    const blank = blankPresentation();
-    if (mode === 'slides') {
-      const frame = blankSlide();
-      blank.frames.push(frame);
-      blank.story.push(frameVisit(frame, true));
-    }
-    // Leave the library open underneath the chooser so its folder is retained.
-    newProjectDialog.close();
-    if (await replaceDeck(blank) === false) return;
-    editorViews.set(mode === 'slides' ? 'slides' : 'map');
-    viewport.focus({ preventScroll: true });
-  };
-}
+byId('new-deck').onclick = () => replaceDeck(blankPresentation());
 byId('open-sample').onclick = () => replaceDeck(createSampleDeck());
 byId('export-deck').onclick = exportDeck;
 // Save an editable backup, even when an inline editor handles its own keys.
@@ -4821,8 +4767,7 @@ if (demo) {
     try {
       library = await setupLibrary({
         initialDeck: deck, fallbackId, replaceLocal: loadProject, notify, download: downloadFile,
-        chooseProject,
-        onDelete(id) { bookmarks.forget(id); editorViews.forget(id); },
+        onDelete: bookmarks.forget,
         onError(message, name) {
           const reason = name === 'QuotaExceededError' ? 'Storage full'
             : name === 'TabConflictError' ? 'Tab conflict' : 'Autosave paused';
@@ -4847,6 +4792,13 @@ if (demo) {
   if (library?.firstProject && !savedDeck.deck && !location.search && !location.hash) {
     welcome.hidden = false;
     byId('welcome-tour').onclick = () => showTemplates('mind-map');
+    byId('welcome-blank').onclick = () => {
+      const blank = blankPresentation();
+      const frame = newFrame({ w: 960, h: 540, title: '' });
+      blank.frames.push(frame);
+      blank.story.push(newStop({ type: 'frame', frameId: frame.id }, { automatic: true }));
+      replaceDeck(blank);
+    };
     const formats = byId('welcome-formats');
     byId('welcome-import').onclick = () => formats.showModal();
     byId('welcome-orbit').onclick = () => {
@@ -4870,7 +4822,6 @@ if (demo) {
   persist(deck, undefined, true);
   render();
   fitCanvas();
-  editorViews.open(library?.projectId(), library?.firstProject && !savedDeck.deck ? 'map' : undefined);
   if (library?.hasFallback && !location.search && !location.hash) library.open();
   if (!savedDeck.error) {
     const url = new URL(location.href);
@@ -4880,12 +4831,6 @@ if (demo) {
       await showTemplates(template);
       if (!portable) {
         url.searchParams.delete('template');
-        window.history.replaceState(window.history.state, '', url);
-      }
-    } else if (url.searchParams.get('new') === '1') {
-      chooseProject();
-      if (location.protocol !== 'file:') {
-        url.searchParams.delete('new');
         window.history.replaceState(window.history.state, '', url);
       }
     } else if (url.searchParams.get('tool') === 'draw') {

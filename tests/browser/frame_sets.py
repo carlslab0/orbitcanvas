@@ -173,8 +173,6 @@ def run(url):
                 page.set_input_files('#import-file', dict(name='frames.orbit.json', mimeType='application/json',
                                                           buffer=json.dumps(fixture()).encode()))
                 expect(page.locator('#toast')).to_have_text('Presentation imported')
-                expect(page.locator('#view-slides')).to_have_attribute('aria-pressed', 'true')
-                (page.tap if mobile else page.click)('#view-map')
                 (phone if mobile else desktop)(page)
                 assert not errors, errors
         browser.close()

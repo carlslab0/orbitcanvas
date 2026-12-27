@@ -35,13 +35,11 @@ def run(browser, url, work, mobile, screenshots):
         page.click('#board-repeat')
         expect(board.locator('.board-card')).to_have_count(5)
         page.click('#board-close')
-        expect(page.locator('#view-map')).to_have_attribute('aria-pressed', 'true')
         assert len(download(page)['story'])==4
         deck=fixture(54)
         page.set_input_files('#import-file',dict(name='test.orbit.json',mimeType='application/json',
                                                       buffer=json.dumps(deck).encode()))
         expect(page.locator('#toast')).to_have_text('Presentation imported')
-        expect(page.locator('#view-slides')).to_have_attribute('aria-pressed', 'true')
         before=download(page)
         page.keyboard.press('b')
         cards=board.locator('.board-card')
@@ -116,8 +114,6 @@ def run(browser, url, work, mobile, screenshots):
         page.click('#board-open')
         expect(board).to_have_count(0)
         expect(page.locator('.story-row.selected')).to_have_attribute('data-id',copy_id)
-        expect(page.locator('#view-slides')).to_have_attribute('aria-pressed', 'true')
-        expect(page.locator('#world .frame:visible')).to_have_attribute('data-frame-id','scene-1')
         assert not errors,errors[:2]
         print('PASS Live previews, lazy rendering, cross-section move, repeat, undo and open stop at',width)
 if __name__=='__main__':

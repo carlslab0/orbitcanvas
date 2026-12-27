@@ -130,7 +130,6 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as working:
     context.set_offline(True)
     page.click('#file-toggle')
     page.click('#new-deck')
-    page.click('#start-canvas')
     path = Path(working) / 'fixture.pptx'
     fixture(path)
     load(path)
@@ -159,12 +158,10 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as working:
     page.fill('#ppt-range', '2')
     page.click('#ppt-add')
     expect(page.locator('#viewport .item-image img')).to_have_count(1)
-    expect(page.locator('#view-map')).to_have_attribute('aria-pressed', 'true')
     assert page.locator('#viewport .item-image img').evaluate('e => e.naturalWidth > 200')
     print('PASS Read back an exported PowerPoint slide as a static embedded image offline')
     page.click('#file-toggle')
     page.click('#new-deck')
-    page.click('#start-canvas')
     layered_fixture(path)
     requests = []
     page.on('request', lambda request: requests.append(request.url) if request.url.startswith('http') else None)

@@ -29,7 +29,6 @@ def open_blank(browser, mobile=False):
     page.reload()
     page.click('#file-toggle')
     page.click('#new-deck')
-    page.click('#start-canvas')
     expect(page.locator('#blank-guide')).to_be_visible()
     return page
 
@@ -160,7 +159,6 @@ def roundtrip(page, temp):
             assert path.read_bytes().startswith(b'PK')
     page.click('#file-toggle')
     page.click('#new-deck')
-    page.click('#start-canvas')
     expect(page.locator('#blank-guide')).to_be_visible()
     page.set_input_files('#import-file', deck)
     page.click('#viewport [data-item-id^="plot-title-"]')

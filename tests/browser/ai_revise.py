@@ -41,7 +41,6 @@ def respond(page, fields, edits):
 
 
 def revise_selection(page, original):
-    page.click('#view-map')
     frames = page.locator(FRAMES)
     frames.first.click()
     frames.nth(1).click(modifiers=['Shift'])

@@ -10,20 +10,15 @@ Changing the interface preserves your slides. To translate the presentation itse
 
 ## Open Orbit
 
-To try the two starting options in this branch, run `python3 serve.py` from the source directory and open [the project chooser](http://127.0.0.1:3000/?new=1) on the same computer. You can also build a single offline file with `python3 tools/portable.py Orbit.html`. On a phone, open a hosted HTTPS copy and tap the arrow beside the deck name for **File**.
+[Download Orbit 0.5](https://github.com/carlslab0/orbitcanvas/releases/download/v0.50.1/Orbit-0.50.1.zip), unzip the archive and open `Orbit-0.50.1.html` in a recent desktop browser. You can edit, present and export offline. On a phone, open a hosted HTTPS copy and tap the arrow beside the deck name for **File**.
 
-The [Orbit 0.50.1 download](https://github.com/carlslab0/orbitcanvas/releases/download/v0.50.1/Orbit-0.50.1.zip) has the earlier editor. Unzip the archive and open `Orbit-0.50.1.html` to edit, present and export offline.
+If you have the source code, run `python3 serve.py` and open [the editor](http://127.0.0.1:3000/) on the same computer, or make a single offline file with `python3 tools/portable.py Orbit.html`.
 
 Try [Bloom](http://127.0.0.1:3000/?demo=bloom) for a six-stop tour with coordinated object motion, a close-up and a connected map. Run `node examples/bloom.mjs > bloom.orbit` for the same project as a file.
 
-## Choose how to start
+## Start with the canvas
 
-Choose **New presentation** on the welcome bar or in **File**. You can also start a new deck from **File → Deck library**. **Cancel** leaves your current project open.
-
-- **Free canvas** starts with space to arrange objects. Double-click or double-tap an empty spot to write. Add a second idea some distance away, then [set up a camera move](presenting.md#move-between-two-details).
-- **Slides** starts with one blank 16∶9 slide and its first stop. Add text or an image. Choose **New slide** for another blank slide or **Layout** to start with a design.
-
-Switch between **Canvas** and **Slides** above the work area. Both views edit the same project and play the same sequence. Switching alone leaves your content and stops unchanged. See [how to insert a slide between camera stops](editing.md#combine-slides-and-camera-stops).
+Double-click empty space and type. Tap a spot before choosing Shape or Arrow. Drag an object across the edge of a frame to detach it. Drop it entirely inside a frame to attach it. Shift-click several free objects and choose **Frame selection** to wrap them. Choose **Zoom stop** to track one object, or **Draw view** to save any area of the composition as a stop. See [the editor comparison](history/research.md) for the design rationale.
 
 ## Make a short tour
 

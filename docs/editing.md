@@ -2,27 +2,13 @@
 
 # Editing the canvas
 
-## Combine slides and camera stops
-
-**Canvas** shows the whole composition. **Slides** focuses on one frame at a time. A frame holds editable content, and a stop tells the camera where to go. The same frame can have several stops.
-
-1. In **Canvas**, [save two camera stops](presenting.md#move-between-two-details), for example Earth and the Moon. Select the Earth stop in the story path.
-2. Switch to **Slides**. The Earth region appears as a **Camera preview**. Choose **Edit on canvas** to change the original objects.
-3. To add a question between the two views, stay in **Slides** and choose **Add first slide** if the project has no slides, or **New slide** otherwise. Type your question on the new slide.
-4. Choose **Present** and advance through the stops. The order is the same in both views. Return to **Canvas** to see how the slide fits alongside the original objects.
-
-Switching views keeps each view’s zoom and the undo history. Orbit remembers your choice of view for this project in the local library when browser storage is available. The choice stays out of the editable file.
-
-Adding a slide creates a frame and a stop. The automatic overview grows to include new content. Use a saved region for a fixed composition.
-
 ## Frames and objects
 
-- Choose **File → New presentation → Free canvas** for a blank workspace or **Slides** for a blank slide. In **Canvas**, drag frames into place or enter positions and sizes in the Inspector.
-- Tap empty canvas space before choosing a tool to place an object freely. Drag an object out of a frame to detach it or drop it fully inside a frame to attach it. Select free objects and choose **Frame selection** to wrap them in a frame.
+- Start from the sample or choose **File → New presentation**. Add frames from the toolbar. Drag them on the canvas or enter positions and sizes in the inspector.
 - Press **L** or select **File → Object layers**. Search for text or an object type, click a covered object to select it, or use **Up** and **Down** to change its stacking order. Choose **Rename** or press **F2** to rename it. Names stay in the editable project.
 - Right-click, long-press and release, or press **Shift + F10** for actions at the selection. Drag with **Ctrl** or **Cmd** held to copy objects. Hold **Alt** to drag without snapping. **Esc** cancels a drag.
 - Use the inspector to edit a frame’s title, subtitle, and color. The toolbar adds text, shapes, and images to the selected frame and switches to Select. Drag the new element to move it, or drag its corner handle to resize it. Double-click or double-tap text to edit it on the canvas.
-- In **Canvas**, use **Hand** to pan and the wheel or canvas controls to zoom. Press **0** to fit the canvas, or to fit the current slide in **Slides**.
+- Use the **Hand** tool to pan and the wheel or canvas controls to zoom. **Fit canvas** returns to the overview.
 - The **Story** and **Edit** buttons on a phone switch between the path and the Inspector. Tap the same button again to hide the panel. Hold Space and drag to pan, including while drawing.
 - Preview a title, subtitle or selected text on the canvas as you type. Choose **Fit text** for a clipped label to try a smaller font size inside the same box. Undo restores the original size.
 - Press **/** or **Ctrl/Cmd + K** outside a text field. Type a tool like “arrow” or “zoom out”, or find a word anywhere on your canvas. On touchscreens tap the magnifier by the zoom controls.
@@ -37,7 +23,7 @@ Adding a slide creates a frame and a stop. The automatic overview grows to inclu
 - Choose **File → Deck styles** to preview five combinations of frame colors and type. Include free text to try a different font on gallery templates. The choice is optional and the edit is undoable.
 - Highlight a phrase in the Inspector or inline text editor and apply bold, italic, underline or a distinct color.
 - Select a frame or objects and choose **Save to collection**. In another local project, open **File → My collection** to place a fresh, editable copy. Collections live in this browser. Move projects between devices with an editable `.orbit` file.
-- In **Canvas**, select **Connect frames**, then pick two frames. Drag the middle of the selected line to bend it. Choose one arrow, two or none, and set a color, thickness or dash pattern. Add a **Zoom-out step** to show both frames, the curve and its label together.
+- Select **Connect frames**, then pick two frames. Drag the middle of the selected line to bend it. Choose one arrow, two or none, and set a color, thickness or dash pattern. Add a **Zoom-out step** to show both frames, the curve and its label together.
 - Choose **File → Canvas background** or select frames and choose **Background**. Start with a solid color or two-color gradient. Add an embedded photo, adjust its focal point and darken it for contrast.
 
 ## Images, charts and media
@@ -63,7 +49,7 @@ The site must allow the browser to read the image directly through cross-origin 
 
 ## Draw on iPad
 
-Open Orbit in Safari and tap **Draw** with Apple Pencil, or bookmark [the drawing view](http://127.0.0.1:3000/?tool=draw) on your own host. It opens the current local project. For a blank page, use **New presentation → Free canvas** first. Try [Coastlines](http://127.0.0.1:3000/?template=coastlines) or **Templates → Coastlines → Use** to open a practice sheet with editable pressure strokes.
+Open Orbit in Safari and tap **Draw** with Apple Pencil, or bookmark [the drawing view](http://127.0.0.1:3000/?tool=draw) on your own host. It opens the current local project. For a blank page, use **New presentation** first. Try [Coastlines](http://127.0.0.1:3000/?template=coastlines) or **Templates → Coastlines → Use** to open a practice sheet with editable pressure strokes.
 
 - **Pencil only** turns on when the browser identifies a pen. Turn it off to allow finger drawing. Between strokes, use two fingers to pan and pinch. Pressure changes width only on supported pens. A mouse, the highlighter and pens without pressure use a fixed width.
 - Choose **Line** for straight ink, **Eraser** to remove entire strokes, or **Lasso** to select multiple strokes in one frame or on the canvas. Drag the selection to move it. **Group** keeps it together.

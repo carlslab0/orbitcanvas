@@ -17,7 +17,6 @@ def open_blank(context, errors):
     page.goto(URL)
     page.click('#file-toggle')
     page.click('#new-deck')
-    page.click('#start-canvas')
     expect(page.locator('#blank-guide')).to_be_visible()
     context.set_offline(True)
     return page

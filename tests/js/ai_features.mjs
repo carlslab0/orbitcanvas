@@ -20,7 +20,7 @@ const top = text => featureMatches(text, 1)[0]?.title;
 // Map public controls to their reference topics. Both missing topics and
 // newly shipped buttons should prompt a review, even for non-navigable tools.
 const controls = {
-  'Get started': 'deck-name file-toggle ui-language new-deck open-sample welcome-tour welcome-blank welcome-dismiss start-canvas start-slides cancel-new-project',
+  'Get started': 'deck-name file-toggle ui-language new-deck open-sample welcome-tour welcome-blank welcome-dismiss',
   'Find tools and content': 'menu-search find-tools',
   'Orbit AI': 'menu-ai open-ai',
   'Templates': 'templates',
@@ -51,7 +51,7 @@ const controls = {
   'Fit canvas': 'pan-tool zoom-in zoom-level zoom-out fit minimap',
   'Build a camera path': 'path-tool finish-path',
   'Free canvas': 'free-canvas',
-  'New slide': 'add-frame new-frame slide-first',
+  'Frame': 'add-frame new-frame',
   'Layout gallery': 'layout-gallery slide-layout',
   'Topic or subtopic': 'topics-tool',
   'Text': 'add-text',
@@ -64,11 +64,11 @@ const controls = {
   'Undo and redo': 'undo redo',
   'Align and space': 'snap-tool',
   'Routes': 'active-route manage-routes',
-  'Canvas and Slides': 'view-slides view-map slide-edit-map slide-prev slide-next',
+  'Map and Slides': 'view-slides view-map slide-edit-map slide-prev slide-next',
   'Move and style headings': 'slide-headings',
   'Text style': 'slide-smaller slide-larger slide-italic slide-underline',
   'Add story stop': 'add-stop stop-type stop-target cancel-stop confirm-stop',
-  'Add camera stop': 'draw-view use-current-region save-region cancel-region',
+  'Draw a camera view': 'draw-view use-current-region save-region cancel-region',
   'Zoom-out step': 'group-tool finish-builder cancel-builder',
   'Connect frames': 'connect-tool',
   'Keyboard shortcuts': 'show-shortcuts',
@@ -101,29 +101,6 @@ test('Help sections, indexed help questions and Finder commands stay covered', (
   assert.ok(commands.length >= 40);
   const related = { 'Design offline': 'Paste outline · Offline', Arrow: 'Shapes', Rectangle: 'Shapes', Circle: 'Shapes', 'Zoom out to several frames': 'Zoom-out step' };
   for (const command of commands) assert.equal(top(command), related[command] || command, command);
-});
-
-test('help explains the shared editor views and a camera move in both languages',()=>{
-  const [english,german] = read('help.html').split('<template id="help-de"');
-  for (const [question,translation,title,controls] of [
-    ['New presentation','Neue Präsentation','Get started',['Free canvas','Slides']],
-    ['How do I switch between Canvas and Slides?','Wie wechsle ich zwischen Leinwand und Folien?',
-      'Canvas and Slides',['Canvas','Slides','Edit on canvas']],
-    ['How do I add a camera stop?','Wie lege ich eine Kamerafahrt an?',
-      'Add camera stop',['Add camera stop','Use view','Save region','Travel','Preview move']],
-    ['How do I insert a slide between two camera stops?','Neue Folie',
-      'New slide',['New slide','Add first slide']],
-  ]) {
-    const [item] = featureMatches(question);
-    assert.equal(item.title,title);
-    assert.equal(top(translation),title);
-    for (const control of controls) {
-      assert.ok(item.detail.includes(control),control);
-      assert.ok(english.includes('<strong>' + control + '</strong>'),control);
-      assert.ok(german.includes('<strong>' + de[control] + '</strong>'),control);
-      assert.ok(de[item.detail].includes(de[control]),control);
-    }
-  }
 });
 
 test('layout names, templates and AI choices match editor terminology', () => {
@@ -204,8 +181,6 @@ test('sharing questions use local export rules with matching German menu labels'
 
 test('natural questions prefer the action and object together', () => {
   for (const [question, answer] of Object.entries({
-    'How do I add a slide?': 'New slide',
-    'Wie wechsle ich in den Folienmodus?': 'Canvas and Slides',
     'How can I translate my slides?': 'Revise deck',
     'Where can I reuse a prompt?': 'Prompt history',
     'How do I make a Prezi-style presentation?': 'Presentation style',
