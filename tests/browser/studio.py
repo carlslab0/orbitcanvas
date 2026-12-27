@@ -36,9 +36,10 @@ def download(page, fmt):
 
 
 def templates(page):
-    for i in range(9):
+    # Leave the drawing template open for the pen checks below.
+    for i in [*range(8), 9, 8]:
         page.click('#templates')
-        expect(page.locator('[data-preview-template]')).to_have_count(9)
+        expect(page.locator('[data-preview-template]')).to_have_count(10)
         page.click(f'[data-preview-template="{i}"]')
         page.click('#template-next')
         expect(page.locator('#template-position')).to_contain_text('2 / ')
@@ -50,7 +51,7 @@ def templates(page):
     expect(page.locator('#world .item-drawing path[fill-rule=nonzero]')).to_have_count(8)
     page.reload()
     expect(page.locator('#deck-name')).to_have_value(name)
-    print('PASS Preview and create all nine templates offline and reopen the saved project')
+    print('PASS Preview and create all ten templates offline and reopen the saved project')
 
 
 def topics(page):

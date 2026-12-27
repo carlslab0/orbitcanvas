@@ -1,3 +1,13 @@
+# Orbit 0.41.0-alpha.3 · Visual storytelling and camera review
+
+- Try [the water cycle](ai.md#create-slides) as an editable nine-stop template, or pick one of three bilingual offline outlines. Read examples alongside your own writing.
+- Compare three angles for each of six story approaches. Inspect the visual suggestion, compare palettes and preview a native illustration on your slide.
+- Review actual close-up framing, jump to a detail and read the total travel time for optional stops. Automatic suggestions now span longer stories.
+- Chapter labels and centered captions use measured widths. Paired comparisons use a common type size. Draft check flags generic openings and endings with supporting copy.
+- Artwork suggestions use the final layout. A repeated fallback subject counts once, even when the framing instructions differ.
+
+Project format 8 is unchanged. The cache uses `0.41.0-alpha.3`. Reopen the editor after closing older tabs. Tests cover local drafts and simulated providers. Live generation quality and billing have not been verified.
+
 # Orbit 0.41.0-alpha.2 · Review and rehearse a draft
 
 - Start from **Design offline** on the welcome bar or in **File**. Expand **Text model** in Orbit AI for OpenRouter model selection.

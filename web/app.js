@@ -79,7 +79,7 @@ function blankPresentation() {
 const portable = !!byId('portable-styles');
 // The public example is a player, isolated from the browser's local projects.
 const demoName = new URLSearchParams(location.search).get('demo');
-const demo = !location.hash && ['first-flight','bloom'].includes(demoName);
+const demo = !location.hash && ['first-flight','bloom','water-cycle'].includes(demoName);
 const remotePage = demo || (!portable && location.hash.startsWith('#share='));
 let viewerOnly = false, updateReader;
 let library, sharing, pendingSave, saveNumber = 0;
@@ -3906,7 +3906,7 @@ async function showTemplates(name) {
   drawing.cancel();
   try {
     const { setupTemplates } = await import('./ui/templates.js');
-    openTemplates ??= setupTemplates({ createProject: replaceDeck, notify, itemMarkup, renderConnections,
+    openTemplates ??= setupTemplates({ createProject: replaceDeck, notify, itemMarkup, renderConnections, renderFrame:previewFrame,
       startDrawing() { drawing.open('draw'); fitCanvas(); } });
     openTemplates(name);
   } catch (error) {

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { directions, themes } from '../../web/ai/ai-direction.js';
-import { imageIdea, localContext, storyboard, storyPrompt } from '../../web/ai/ai-storyboard.js';
+import { designInput, imageIdea, imageSuggestions, localContext, storyboard, storyPrompt } from '../../web/ai/ai-storyboard.js';
 
 const brief = {text:'Investigate rooftop gardening',count:5,style:'Professional',variation:0};
 
@@ -35,7 +35,33 @@ test('sparse artwork varies the shot without forwarding speaker notes or selecti
   assert.deepEqual(plan.specs.map(row=>row.imageProposed),[false,false,true,false]);
   for (const {imagePrompt} of plan.specs) assert.doesNotMatch(imagePrompt,/Speaker|Private|rooftop/);
   for (const theme of themes) for (const direction of directions) for (const {layout} of slides) {
-    const {imagePrompt} = imageIdea('A '.repeat(60),theme,direction,layout);
+    const {imagePrompt} = imageIdea('Abcd '.repeat(23)+'Trees',theme,direction,layout);
     assert.ok(imagePrompt.length<=300,imagePrompt);
+  }
+});
+
+test('different shot cues cannot multiply paid suggestions for the same fallback title',()=>{
+  const slides = ['hero','statement','statement','closing'].map((layout,i)=>({
+    layout,title:['One cloud','Heat','A breeze','ONE cloud!'][i],detail:'Above the hills.'
+  }));
+  function suggest(input) {
+    const plan = storyboard(JSON.stringify({slides:input}),{...brief,count:4,direction:'gallery',planImages:true,autoImages:2});
+    assert.notEqual(plan.specs[0].imagePrompt,plan.specs[3].imagePrompt);
+    return imageSuggestions(designInput(plan.outline,plan),plan.specs);
+  }
+  assert.deepEqual(suggest(slides),[0]);
+  slides[3].title = 'One cloud';
+  assert.deepEqual(suggest(slides),[0]);
+  slides[3].title = 'Snow on the ground';
+  assert.deepEqual(suggest(slides),[0,3]);
+});
+
+test('fallback shots follow the final repaired layout without creating new image candidates',()=>{
+  for (const layout of [undefined,'hero']) {
+    const slides = Array.from({length:5},(_,i)=>({title:'Roof '+i,detail:'At dusk.',layout}));
+    const plan = storyboard(JSON.stringify({slides}),{...brief,narrative:'pitch',planImages:true});
+    assert.equal(plan.specs.at(-1).layout,'closing');
+    assert.match(plan.specs.at(-1).imagePrompt,/concept sketch/);
+    assert.match(plan.specs[0].imagePrompt,/Establish the setting/);
   }
 });

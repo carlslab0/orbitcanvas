@@ -77,7 +77,7 @@ export function setupDraftChecks(el,edit) {
     balance.textContent = !valid ? t('Enter 1 to 1440 whole minutes.') :
       remaining < 0 ? t('{0} min over budget',clock(-remaining)) :
       remaining === 0 ? t('On budget') : t('{0} min to spare',clock(remaining));
-    time.textContent = warning ? estimate + ' · ' + balance.textContent : estimate;
+    time.textContent = t('Speaking time') + ' · ' + estimate + (warning ? ' · ' + balance.textContent : '');
     el('notes-time').textContent = t('Draft check') + ' · ' + estimate + ' · ' + balance.textContent;
   }
   el('notes-time').onclick = () => {

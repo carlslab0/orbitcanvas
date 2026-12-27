@@ -20,6 +20,7 @@ import ai_studio
 import ai_angles
 import direction_gallery
 import direction_camera
+import direction_lesson
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.build_site import pack
@@ -71,7 +72,8 @@ def run(browser, work):
         site.extractall(work / 'site')
     with serve(work / 'site') as url:
         reopen_offline(browser, url)
-        for scenario in (ai_entry, ai_order, ai_studio, ai_outline, ai_providers, ai_creative, ai_angles, direction_gallery, direction_camera):
+        for scenario in (ai_entry, ai_order, ai_studio, ai_outline, ai_providers, ai_creative,
+                         ai_angles, direction_gallery, direction_camera, direction_lesson):
             print('Static site', scenario.__name__)
             scenario.exercise(browser, url)
 
@@ -82,6 +84,7 @@ def run(browser, work):
     with serve(portable) as url:
         print('Standalone HTML', ai_studio.__name__)
         ai_studio.exercise(browser, url + 'Orbit.html')
+        direction_lesson.exercise(browser, url + 'Orbit.html')
 
 
 if __name__ == '__main__':

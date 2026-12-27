@@ -1,5 +1,8 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  "Speaking time": "Redezeit",
+  "{0} restored on slide {1}.": "{0} auf Folie {1} wiederhergestellt.",
+  "Follow a puddle from evaporation to rainfall. Pause on the arrows and raindrops, then return to the opening question.": "Folge einer Pfütze von der Verdunstung bis zum Regen. Halte an den Pfeilen und den Regentropfen an und kehre zur Einstiegsfrage zurück.",
   "Compare three story angles": "Drei Perspektiven vergleichen",
   "Artwork changed on slide {0}.": "Grafik auf Folie {0} geändert.",
   "Choose editable artwork for slide {0} only.": "Wähle eine bearbeitbare Grafik nur für Folie {0}.",

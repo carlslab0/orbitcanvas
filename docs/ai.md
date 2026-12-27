@@ -32,6 +32,10 @@ To skip the code exchange, choose **Use existing API key** or **Change provider 
 
 **Try the sample without credits.** Choose **Design offline** on the welcome bar or in **File**, then **Load sample**. You can also use **AI → Create slides → Paste outline · Offline**. Try **Gallery** and **Midnight**, then **Preview offline** to follow a fox on the last tram. Click the slide counter to see all five slides or [compare looks](#compare-looks). This path needs no sign-in or model, sends no AI requests and skips prompt history.
 
+**Compare examples.** Before loading, choose **The last tram**, **Water cycle** or **Library hours**. The sample text appears as a placeholder. Entering your own text hides the load action. **Read examples alongside your outline** opens a read-only reference, and **Resume editing** returns to the selected text. **Compare color themes** shows the eight palettes and an automatic option.
+
+**Present a lesson.** Open [Water cycle](http://127.0.0.1:3000/?demo=water-cycle) on a local server. Press the right arrow to reveal the next build or move forward. On the first screen, use the chapter names for section starts and the illustrated labels for the two detail stops and the closing activity. [Open the template](http://127.0.0.1:3000/?template=water-cycle) to edit the slides, drawings and teaching notes. The standalone presentation HTML omits the notes.
+
 For a hosted editor, check **File → Ready offline** before disconnecting. Wait until the editor is cached before closing it. Save the project or download the outline before you leave the draft.
 
 Use **Back** from an offline preview to edit the source. When you select **Preview offline** again, matching slides keep their photos, notes and design changes. This draft stays in memory until you close the dialog.
@@ -42,13 +46,15 @@ For your own offline draft, paste up to 12 slide titles, one per line. Indent de
 
 These controls work locally on both generated slides and pasted outlines.
 
-1. Expand **Draft check**. Select a suggestion to jump to the slide and select the affected text. Orbit flags repeated titles within the same written chapter, titles longer than 70 characters and details longer than 300. You can keep intentional repetitions. Review facts and sources yourself.
+1. Expand **Draft check**. Select a suggestion to jump to the slide and select the affected text. Orbit flags repeated titles within the same written chapter, titles longer than 70 characters and details longer than 300. A general opening or closing title with supporting text also gets a suggestion on drafts of three or more slides. You can keep intentional repetitions. Review facts and sources yourself.
 2. Enter a **Time budget** in whole minutes. The estimate uses 120 words per minute with at least five seconds for each slide. It counts speaker notes when present, otherwise the title, details and points. It excludes unscripted pauses and camera travel. The estimate under the notes links back to the budget. The collapsed check also shows any overrun. [Rehearse](presenting.md) for actual timing.
 3. Use **Move slide up** or **Move slide down** to reorder within a chapter. Notes, images and motion choices move with the slide. To rearrange whole chapters, move the heading and its slides together. Identical text within a chapter is ambiguous when pasted. Use the buttons for these slides.
 4. **Download outline (.txt)** saves exactly the text in the outline, including any private text typed there. Separate notes, images and style choices stay out of the file. Paste its contents into **Design offline** to start a new draft.
 5. Review the preview and apply. Save an editable `.orbit` project to keep the full presentation including speaker notes. You can undo the insertion in one step.
 
 ### Draft with AI
+
+In **Story outline**, open **Compare three story angles**. Each choice shows its opening and ending. Select one to inspect the full sequence and suggested visual argument. A text-only brief hides the illustration suggestion. These are instructions for a model and results may vary.
 
 The first menu in Orbit AI switches tasks. Choose **Create slides** and describe the topic, audience and takeaway. Choose **3 to 8 slides**, a tone and a language. For an editable example, leave the brief empty, select a **Story approach** and choose **Try example**.
 
@@ -88,6 +94,8 @@ Orbit resizes the photo to a JPEG on your device. Transparent areas become white
 
 Open **Compare looks** to preview the selected slide locally without credits. Compare up to four styles under **Visual style** or eight palettes under **Color theme**. Orbit shows the choices that fit. Either choice applies to the whole draft. **This slide** changes only the selected slide, offering up to four arrangements depending on what fits.
 
+On an illustrated slide, choose **Compare looks → Artwork** to compare graphics with your own title and caption. Pick a card to update only the current slide. Photos and structured layouts keep their content. Select **Undo look** or press Ctrl+Z (Command+Z on Mac) while focused on a preview card. Use **Rain** and **Evaporation** for two distinct parts of a water cycle.
+
 For a recurring illustration, try “Use the same fox on every slide, with different layouts.” This applies to Orbit’s built-in illustrations. Charts and photos keep their own content.
 
 **Remix deck** tries another arrangement while keeping text, notes and pictures. **Undo look** reverses remixes, comparison choices, visual style changes and applied saved looks.
@@ -107,6 +115,8 @@ Change **Presentation style** in review without regenerating. Under **Story path
 In **Zoom map**, moving a chapter break moves the automatic camera pullback. A camera move you set under **Speaker notes & camera** stays on that slide.
 
 With **Auto** or **Zoom map** and motion enabled, choose **Add close-ups** and check details to visit after their slides. **Pull back after each chapter** adds a wide view for chapters with at least two slides. Recheck fixed camera regions after moving frames.
+
+The automatic selection suggests up to three details across eligible chapters. Use **Preview** beside a selected detail to see its static framing at the player’s 16:9 reference size. **Preview close-up** switches back to the full slide. Changing pace updates the travel estimate for these extra stops. It excludes other transitions, speech and pauses. Rehearse with **Play draft** to see how speech and movement overlap.
 
 To specify an effect for the whole draft, try “Use fade on every slide” or “Nutze Überblenden auf jeder Folie.” “No animations” or “Keine Animationen” starts with **Motion → None**. You can still change this in review.
 

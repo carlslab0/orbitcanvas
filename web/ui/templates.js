@@ -1,4 +1,5 @@
 import { t } from '../i18n/index.js';
+import { waterCycle } from './water-cycle.js';
 import { bloom } from './bloom.js';
 import { firstFlight } from '../story/flightpath.js';
 import { backdropFill, createBlankDeck, makeId, newConnection, newEffect, newFrame, newItem, newSection, newStop } from '../core/model.js';
@@ -397,6 +398,7 @@ const designs = [
   { recipe: firstFlight, category: 'First flight', description: 'Follow a night patrol in this fictional island story. Use Present to reveal the lights and compare the two roads.' },
   { recipe: bloom, category: 'Bloom', description: 'Bring in a bee on a curved path, zoom in on a strawberry and return to the whole map.' },
   { recipe: coastlines, category: 'Coastlines', description: 'Try Apple Pencil, a finger or a mouse. Choose Use this template to open Draw. Add waves on the right, then try the lasso.' },
+  { recipe: waterCycle, category: 'Water cycle', description: 'Follow a puddle from evaporation to rainfall. Pause on the arrows and raindrops, then return to the opening question.' },
 ];
 
 // Return a fresh editable deck for the requested template.
@@ -412,7 +414,7 @@ function icon(name) {
 
 // The preview uses the same item renderer and camera targets as the editor.
 // It stays inert, including jump links, and never modifies the open project.
-function preview(container, deck, itemMarkup, renderConnections) {
+function preview(container, deck, itemMarkup, renderConnections, renderFrame) {
   const stage = document.createElement('span');
   stage.className = 'tpl-stage';
   stage.inert = true;
@@ -422,7 +424,8 @@ function preview(container, deck, itemMarkup, renderConnections) {
     layer.className = frame.free ? 'tpl-layer' : 'tpl-layer tpl-card-frame';
     Object.assign(layer.style, { left: frame.x + 'px', top: frame.y + 'px',
       width: frame.w + 'px', height: frame.h + 'px' });
-    layer.innerHTML = frame.items.map(item => itemMarkup(item, false)).join('');
+    layer.innerHTML = frame.backdrop && renderFrame ? renderFrame(frame) :
+      frame.items.map(item => itemMarkup(item, false)).join('');
     stage.append(layer);
   }
   if (deck.backdrop) container.style.background = backdropFill(deck.backdrop);
@@ -458,7 +461,7 @@ function preview(container, deck, itemMarkup, renderConnections) {
   return { show, close() { resize.disconnect(); flight?.cancel(); } };
 }
 
-export function setupTemplates({ createProject, notify, itemMarkup, renderConnections, startDrawing }) {
+export function setupTemplates({ createProject, notify, itemMarkup, renderConnections, renderFrame, startDrawing }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog';
   dialog.id = 'template-dialog';
@@ -536,7 +539,7 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
       use.setAttribute('aria-label', (t('Use') + ' ') + deck.title);
       use.onclick = () => create(i);
       grid.append(card);
-      previews.push(preview(card.querySelector('.tpl-screen'), deck, itemMarkup, renderConnections));
+      previews.push(preview(card.querySelector('.tpl-screen'), deck, itemMarkup, renderConnections, renderFrame));
     });
     const covers = grid.querySelectorAll('.tpl-preview');
     covers[focusIndex].focus();
@@ -564,7 +567,7 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
       </div>`;
     content.querySelector('p').textContent = t(designs[i].description);
     dialog.append(content);
-    const player = preview(content.querySelector('.tpl-screen'), deck, itemMarkup, renderConnections);
+    const player = preview(content.querySelector('.tpl-screen'), deck, itemMarkup, renderConnections, renderFrame);
     previews.push(player);
     const steps = storySteps(deck);
     let cursor = 0;

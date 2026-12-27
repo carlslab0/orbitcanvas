@@ -210,3 +210,14 @@ Die Bibliotheksleiterin aus Runde 10 vergleicht per Tastatur drei Erzählverläu
 **Simulierte Antwort** „Die Bitte um einen Versuch passt zum Beschluss, den ich brauche. Bei fünf Folien möchte ich aber wissen, wo ich erklären kann, wann wir den Versuch abbrechen.“
 
 **Folgerung** Bei kurzen Vorträgen über einen Versuch im Ablauf Platz für die Entscheidung über Abbruch oder Fortsetzung vorsehen.
+
+## 20 · Die Pfütze im Klassenzimmer
+
+Die Grundschullehrerin aus Runde 13 bereitet mit den Notizen der Vorlage eine Stunde vor. Am Schulrechner spielt sie die exportierte HTML-Datei offline ab.
+
+1. Wo würdest du die Klasse während der Vorführung zu Wort kommen lassen?
+2. Wie würdest du nach einer Rückfrage wieder zur Verdunstung gelangen?
+
+**Simulierte Antwort** „Bei den Pfeilen lasse ich die Kinder erklären, wohin das Wasser geht. Auf der Kapitelkarte suche ich dann nach ‚Verdunstung‘. Dass die Pfeile gleich im ersten Kapitel vorkommen, muss ich mir merken.“
+
+**Folgerung** Auf der Kapitelkarte die beiden Nahaufnahmen mit ihrem Thema ankündigen, damit Lehrkräfte sie bei Rückfragen wiederfinden.

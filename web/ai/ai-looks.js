@@ -144,6 +144,14 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     render();
   }
   modes.onchange = () => render();
+  // Keep the editor's undo and text-field undo outside the preview list.
+  list.onkeydown = event => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey ||
+        event.key.toLowerCase() !== 'z' || undo.disabled) return;
+    event.preventDefault();
+    event.stopPropagation();
+    undo.click();
+  };
   function update({plan,index,rows,options,slides}) {
     if (current && index !== current.index) el('look-status').textContent = '';
     current = {plan,index,rows,options,slides};
@@ -215,12 +223,18 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     plan.direction = el('look').value = before.direction;
     plan.variation = before.variation;
     if (before.settings) applyFields(before.settings);
-    for (const spec of plan.specs) {
+    let status = t('Previous look restored.');
+    for (const spec of [...plan.specs,...(plan.removed || []).map(entry=>entry.spec)]) {
       if (before.slides.has(spec)) spec.variation = before.slides.get(spec);
       const artwork = before.art?.get(spec);
-      if (artwork && spec.visual === artwork.after) spec.visual = artwork.before;
+      if (artwork && spec.visual === artwork.after) {
+        spec.visual = artwork.before;
+        const index = plan.specs.indexOf(spec);
+        const name = spec.visual || 'auto';
+        if (index >= 0) status = t('{0} restored on slide {1}.',t(name[0].toUpperCase()+name.slice(1)),index+1);
+      }
     }
-    el('look-status').textContent = t('Previous look restored.');
+    el('look-status').textContent = status;
     render();
   };
   return {start, update, invalidate};

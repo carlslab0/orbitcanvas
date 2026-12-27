@@ -81,3 +81,11 @@ Die Auswahl über Namen zeigte die Wirkung erst nach dem Wechsel. Unter „Looks
 ## 19 · Drei Perspektiven direkt vergleichen
 
 Ein zyklischer Wechsel machte die übrigen Perspektiven schwer vergleichbar. Die Vorschau zeigt je Ansatz Anfang und Schluss zusammen. Die Wahl bestimmt die vollständige Abfolge und den Prompt. Im Pilotversuch fiel bei fünf Folien das Abbruchkriterium weg. Ab vier Folien bleibt die Entscheidung vor dem Antrag erhalten. Tests vergleichen Vorschau und beide Promptwege. Die Abschlussrunde verbindet Erzählung, Gestaltung und Bewegung in einem vorführbaren Beispiel.
+
+## 20 · Eine Unterrichtsstunde in neun Stationen
+
+Die Vorlage „Wo ist die Pfütze geblieben?“ verbindet sechs bearbeitbare Folien, eine Kapitelkarte, zwei Nahaufnahmen und eigene Notizen. Zuerst blieb bei der Verdunstung ein Teil des Absatzes im Bild. Die zentrierte Illustration beseitigt das bei beiden geprüften Projektorgrößen. Aus dem letzten Fragebogen entstanden beschriftete Direktsprünge auf der Karte. Die HTML-Vorführung enthält die Unterrichtsnotizen nicht.
+
+Die [unabhängige Prüfung](abnahme.md) fand eine Kostenfalle in Runde 09. Zwei unterschiedliche Bildausschnitte desselben Ersatztitels konnten zwei Aufträge auslösen. Die Automatik erkennt nun auch den normalisierten Ausgangstitel. Außerdem folgt der Ausschnitt dem reparierten Layout. Der Grenztest verwendet volle 120 Titelzeichen. Im Grafikvergleich lässt sich eine Auswahl per Strg+Z zurücknehmen, auch die gespeicherten Angaben einer ausgeschnittenen Folie werden beim Zurücknehmen berücksichtigt.
+
+Für spätere Sitzungen gilt als Ausgangspunkt Version `0.41.0-alpha.3`. Die Tests für Gestaltung, Kamerafahrten und die Unterrichtsvorlage stehen in `tests/js/direction_*.mjs` und `tests/browser/direction_*.py`. Bei der nächsten Sichtprüfung sind abweichende Seitenverhältnisse und die Unterschiede zwischen lokalen Modellen und externen Diensten besonders interessant. Die 20 Einträge dokumentieren technische Beobachtungen und simuliertes Feedback. Es gibt keine Messwerte zur Wirkung auf ein reales Publikum.

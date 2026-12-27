@@ -12,6 +12,8 @@ python3 -u tests/browser/studio_suite.py
 
 With a compatible system Chromium, append `--chromium /usr/bin/chromium`. The suite builds a fresh static ZIP and an isolated standalone HTML file in a temporary directory. It serves each on an ephemeral loopback port and disconnects the browser after the editor loads for the offline edit checks. A separate check waits for the service worker cache, closes the tab and reopens the editor offline. The provider scenarios intercept requests. The standalone run uses HTTP and leaves direct file URL checks to the release suite.
 
+The suite also compares story angles with the manual handoff and checks color and artwork selection, camera crops and localized travel times. The water cycle scenario plays the nine-stop demo, follows the evaporation shortcut, applies the template and checks that teaching notes stay out of the audience export. It runs on both builds.
+
 ## Language checks
 
 Start the local server and install the browser engines as described below. Run both editor formats in each engine.

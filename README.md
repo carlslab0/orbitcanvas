@@ -8,7 +8,9 @@
 
 ## Try the experimental editor
 
-Run the editor below, then choose **Design offline → Load sample**. Pick **Gallery** and **Midnight**, then **Preview offline**. Follow a fox aboard the last tram, try **Compare looks** on slide four or give the whole deck a new layout. No sign-in or credits needed.
+[Play the water cycle lesson](http://127.0.0.1:3000/?demo=water-cycle) after starting the editor below. The nine stops include two close-ups and a linked chapter map. [Open the editable template](http://127.0.0.1:3000/?template=water-cycle) to change the artwork or teaching notes. The lesson follows your English or German interface setting.
+
+To design your own version, choose **Design offline → Load sample**. Pick **Gallery** and **Midnight**, then **Preview offline**. Follow a fox aboard the last tram, try **Compare looks** on slide four or give the whole deck a new layout. No sign-in or credits needed.
 
 Open [Draft check](docs/ai.md#check-and-edit-a-draft) for title and length suggestions, a speaking time estimate and your time budget. Move slides with their notes or download the outline for editing.
 
@@ -35,4 +37,4 @@ For a **single-file editor** you can take offline, run `python3 tools/portable.p
 
 ---
 
-**Orbit 0.41.0-alpha.2 · Experimental** · [Stable v0.40.0](https://github.com/carlslab0/orbitcanvas/releases/tag/v0.40.0) · [MIT license](LICENSE) · [Project map](docs/development.md#project-map) · [Testing](docs/testing.md)
+**Orbit 0.41.0-alpha.3 · Experimental** · [Stable v0.40.0](https://github.com/carlslab0/orbitcanvas/releases/tag/v0.40.0) · [MIT license](LICENSE) · [Project map](docs/development.md#project-map) · [Testing](docs/testing.md)

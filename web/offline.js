@@ -1,7 +1,7 @@
 // One complete release, including normally lazy-loaded export dependencies.
 // Never store API requests, sharing tokens or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
-const version = prefix + '0.41.0-alpha.2';
+const version = prefix + '0.41.0-alpha.3';
 const assets = [
   './',
   // Editor and companion pages
@@ -164,6 +164,7 @@ const assets = [
   './story/visits.js',
   // ui
   './ui/bloom.js',
+  './ui/water-cycle.js',
   './ui/checks.css',
   './ui/checks.js',
   './ui/finder.css',

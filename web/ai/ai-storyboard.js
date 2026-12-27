@@ -238,7 +238,7 @@ const artFraming = {
 // A fallback can change scale without borrowing private context from other slides.
 const shotByLayout = {
   hero:'Establish the setting.',
-  section:'Show a change of scene.',
+  section:'Change the scene.',
   editorial:'Focus on one detail.',
   closing:'Show the final state.',
   proposal:'Show a concept sketch.'
@@ -258,7 +258,7 @@ export function imageIdea(title,theme,direction,layout) {
 
 const words = text => text.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 
-function planArtwork(rows, specs, info, theme, table, direction, narrative) {
+function planArtwork(rows, specs, info, theme, table, direction) {
   const planned = Array.isArray(info) && info.some(slide=>slide && Object.hasOwn(slide,'imagePrompt'));
   const excluded = specs.map(spec=>spec.notes);
   if (table) excluded.push(table.labelHeader, table.valueHeader, ...table.rows.map(row=>row.label));
@@ -280,10 +280,7 @@ function planArtwork(rows, specs, info, theme, table, direction, narrative) {
     // Keep alternatives available for manual review. A sparse plan must
     // never turn into additional paid requests just to fill the allowance.
     if (planned) spec.imageProposed = !!imagePrompt;
-    if (!imagePrompt) {
-      const shot = narrative === 'pitch' && spec.layout === 'closing' ? 'proposal' : spec.layout;
-      return Object.assign(spec,imageIdea(title,theme,direction,shot));
-    }
+    if (!imagePrompt) return Object.assign(spec,imageIdea(title,theme,direction));
     const imageAlt = safe(source.imageAlt,160) || plain(imagePrompt,160) || title;
     Object.assign(spec,{imagePrompt,imageAlt,imageProposed:true});
   });
@@ -294,7 +291,7 @@ function planArtwork(rows, specs, info, theme, table, direction, narrative) {
 export function imageSuggestions(rows,specs) {
   const candidates = rows.map((row,i)=>i).filter(i=>imageLayouts.includes(rows[i].layout) &&
     specs[i]?.imagePrompt?.trim() && specs[i].imageProposed !== false && !specs[i].image);
-  const selected = [], seen = new Set();
+  const selected = [], seen = new Set(), fallbackSubjects = new Set();
   function rank(i) {
     const row = rows[i];
     if (row.layout === 'hero') return 0;
@@ -307,8 +304,12 @@ export function imageSuggestions(rows,specs) {
     candidates.sort((a,b)=>rank(a)-rank(b) || gap(b)-gap(a) || a-b);
     const i = candidates.shift();
     const scene = words(specs[i].imagePrompt);
-    if (seen.has(scene)) continue;
+    // Shot instructions differ by layout. They must not turn a repeated
+    // fallback subject into another paid suggestion.
+    const subject = specs[i].imageProposed === undefined && words(specs[i].imageAlt || rows[i].title || '');
+    if (seen.has(scene) || (subject && fallbackSubjects.has(subject))) continue;
     seen.add(scene);
+    if (subject) fallbackSubjects.add(subject);
     selected.push(i);
   }
   return selected.sort((a,b)=>a-b);
@@ -345,9 +346,18 @@ export function storyboard(reply, request) {
   // A malformed process or diagram may need a text layout. Never let a
   // repair upgrade an ineligible illustration into a paid image proposal.
   const excluded = pictureExclusion(request.text);
-  if (request.planImages === true && !excluded) planArtwork(rows,specs,info,plan.theme,tab,plan.direction,plan.narrative);
+  if (request.planImages === true && !excluded) planArtwork(rows,specs,info,plan.theme,tab,plan.direction);
   ensureChart(specs,request,plan.direction,rows);
-  if (plan.direction) directSlides(rows,specs,plan,request.text);
+  if (plan.direction) {
+    directSlides(rows,specs,plan,request.text);
+    // Keep the original eligibility and sanitized title. A repair can change
+    // framing, never add a job or rewrite an accepted model description.
+    for (const spec of specs) {
+      if (spec.imageProposed || !spec.imagePrompt || !imageLayouts.includes(spec.layout)) continue;
+      const shot = plan.narrative === 'pitch' && spec.layout === 'closing' ? 'proposal' : spec.layout;
+      Object.assign(spec,imageIdea(spec.imageAlt,plan.theme,plan.direction,shot));
+    }
+  }
   const {animation,still} = requestedMotion(request.text,animations.slice(2));
   if (animation) for (const spec of specs) spec.animation = animation;
   if (still) plan.still = true;
