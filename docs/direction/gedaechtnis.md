@@ -7,3 +7,7 @@ Ausgangspunkt ist `dbac91a`. Der Editor kann bereits lokale Gliederungen und KI-
 ## 01 · Eine Bildidee je Erzählweise
 
 Das Modell erhält je nach Aufgabe z. B. einen sichtbaren Prüfpunkt im Workshop oder vergleichbare Maßstäbe in einer Debatte. Die Umfrage deckte eine widersprüchliche Galerieanweisung bei reinem Text auf. Beide Promptwege prüfen jetzt auch diesen Fall. Eine Anweisung garantiert keine Umsetzung durch das Modell. Die Bildidee sollte schon vor dem Generieren sichtbar sein.
+
+## 02 · Kamerastopps bis zum Ende
+
+Bisher bekamen nur die ersten drei geeigneten Kapitel einen Detailvorschlag. Die Auswahl verteilt sich jetzt auf Drittel der geeigneten Kapitel. Ein neues Diagramm kann im Schlussdrittel gewinnen, eine identische Wiederholung wird zurückgestellt. Manuelle Auswahl bleibt möglich. Bei unterschiedlich langen Kapiteln ist die Verteilung zeitlich nicht zwingend gleichmäßig. Eine Vorschau sollte die Auswahl leichter überprüfbar machen.

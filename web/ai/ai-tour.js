@@ -36,24 +36,47 @@ export const cameraTour = `
     <div id="ai-tour-choices"></div>
   </details>`;
 
+// Reserve a visit for each third of the chapters with usable details.
+// Prefer fresh subjects, then content priority. Break ties toward the
+// opening, midpoint and end without relying on generated item IDs.
+function spreadPicks(picks) {
+  if (picks.length <= 3) return picks;
+  const seen = new Set();
+  return [0,1,2].map(part => {
+    const start = Math.floor(part*picks.length/3);
+    const end = Math.floor((part+1)*picks.length/3);
+    const target = part*(picks.length-1)/2;
+    const [best] = picks.slice(start,end).sort((a,b) =>
+      Number(seen.has(a.subject)) - Number(seen.has(b.subject)) ||
+      b.score - a.score || Math.abs(a.chapter-target) - Math.abs(b.chapter-target));
+    seen.add(best.subject);
+    return best;
+  });
+}
+
 export function tourTargets(slides, rows) {
   const candidates = slides.map(({frame},i) => closeupCandidate({...rows[i],frame}));
   // Choose one substantial focus per chapter. A chart or photo is usually
   // worth more time than a decorative illustration. Never force a close-up.
   const picks = [];
-  let best = -1, priority = -1;
+  let best;
   for (let i=0; i<rows.length; i++) {
     if (rows[i].chapter) {
-      if (best >= 0) picks.push(best);
-      best = priority = -1;
+      if (best) picks.push(best);
+      best = undefined;
     }
     if (!candidates[i]) continue;
-    const plot = slides[i].frame.items.some(item=>item.chartData);
-    const score = plot ? 4 : rows[i].image ? 3 : rows[i].layout === 'metric' ? 2 : rows[i].points?.length ? 1 : 0;
-    if (score > priority) { best = i; priority = score; }
+    const {items} = slides[i].frame;
+    const plot = items.find(item=>item.chartData);
+    const photo = items.find(item=>item.id === candidates[i].itemId && item.type === 'image');
+    const score = plot ? 4 : photo ? 3 : rows[i].layout === 'metric' ? 2 : rows[i].points?.length ? 1 : 0;
+    if (!best || score > best.score) {
+      const subject = photo?.src || JSON.stringify([rows[i].layout,candidates[i].title,plot?.chartData]);
+      best = {index:i,chapter:picks.length,score,subject};
+    }
   }
-  if (best >= 0) picks.push(best);
-  return {candidates, suggested:new Set(picks.slice(0,3))};
+  if (best) picks.push(best);
+  return {candidates, suggested:new Set(spreadPicks(picks).map(pick=>pick.index))};
 }
 
 export function setupTour(el,render) {
