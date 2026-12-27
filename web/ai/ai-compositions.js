@@ -76,8 +76,9 @@ export function composeDirected({slide,index,count,chapter,theme,direction,varia
     return add('line',x,y,w,h,color,{opacity});
   }
   function text(value,x,y,w,h,max,color=ink,weight=480,align='left',font='system-ui',valign='top') {
-    const {size} = fit(value,w,h,max,{font,weight});
-    return add('text',x,y,w,h,color,{text:value,fontSize:size,fontFamily:font,lineHeight:1.24,weight,align,valign});
+    const caption = align === 'center' && (feature || layout === 'editorial');
+    const {size,width=w} = fit(value,w,h,max,{font,weight,caption});
+    return add('text',x+(w-width)/2,y,width,h,color,{text:value,fontSize:size,fontFamily:font,lineHeight:1.24,weight,align,valign});
   }
   function body(...args) {
     const item = text(...args);

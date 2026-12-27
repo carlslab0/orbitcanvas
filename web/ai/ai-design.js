@@ -42,7 +42,7 @@ function chooseVisual(slide, index, theme, layout, direction, variation) {
 // text-wrap:pretty. The fallback keeps the designer usable in Node as well.
 let metrics;
 function fit(value, w, h, maximum, { font='system-ui', weight=500, limit=20, leading=1.24,
-  balance=false, wordFloor } = {}) {
+  balance=false, wordFloor, caption=false } = {}) {
   const context = metrics ??= globalThis.document?.createElement('canvas').getContext('2d');
   if (context) context.font = weight + ' 100px ' + font;
   const estimate = c => /[ .,il'!:]/.test(c) ? .34 : /[a-z0-9]/.test(c) ? .62 : /[A-Z]/.test(c) ? .79 : 1.05;
@@ -63,7 +63,8 @@ function fit(value, w, h, maximum, { font='system-ui', weight=500, limit=20, lea
     }
     return lines;
   }
-  const longest = balance || wordFloor ? Math.max(...paragraphs.flat().map(part=>part.width)) : 0;
+  const shortCaption = caption && paragraphs.length === 1 && value.length <= 160;
+  const longest = balance || wordFloor || shortCaption ? Math.max(...paragraphs.flat().map(part=>part.width)) : 0;
   let fallback;
   for (let size = maximum; size >= 10; size--) {
     const capacity = w*.925/size;
@@ -77,9 +78,22 @@ function fit(value, w, h, maximum, { font='system-ui', weight=500, limit=20, lea
       if (size < (wordFloor ?? fallback.size*.77)) return fallback;
       if (longest > capacity) continue;
     }
-    if (!balance) return {size,height};
+    // Keep the original line count even if the safety margin alone would
+    // have pushed the last word onto another line.
+    const narrow = shortCaption && lines >= 2 && lines <= 3 && wrapped(w/size) === lines;
+    if (!balance && !narrow) return {size,height};
+    // Prefer a sentence boundary when both lines are roughly equal and the
+    // next word still starts on line two. No breaks enter the editable text.
+    const sentence = narrow && lines === 2 && value.match(/^(.+?[.!?])( +)(\S+)(.*)$/u);
+    if (sentence) {
+      const [,first,space,word,rest] = sentence;
+      const a = measure(first), b = measure(word+rest);
+      const width = Math.ceil(Math.max(a,b)*size/.925);
+      if (Math.min(a,b) >= .7*Math.max(a,b) && width < w && width < measure(first+space+word)*size)
+        return {size,height,width};
+    }
     let width = w;
-    // Narrow the native heading column to avoid a lone word on the last line.
+    // Narrow the native text column to avoid a lone word on the last line.
     // Use whole percentages of the 1200px canvas without changing the title.
     while (lines > 1 && width > 36 && longest <= (width-12)*.925/size &&
       wrapped((width-12)*.925/size) === lines) width -= 12;
@@ -178,8 +192,9 @@ function compose(slide, index, count, theme, chapter) {
     return item;
   }
   function text(value,x,y,w,h,max,color=ink,weight=500,align='left',font='system-ui') {
-    const {size} = fit(value,w,h,max,{font,weight});
-    return add('text',x,y,w,h,color,{text:value,fontSize:size,fontFamily:font,lineHeight:1.24,weight,align});
+    const caption = layout === 'closing' && align === 'center';
+    const {size,width=w} = fit(value,w,h,max,{font,weight,caption});
+    return add('text',x+(w-width)/2,y,width,h,color,{text:value,fontSize:size,fontFamily:font,lineHeight:1.24,weight,align});
   }
   function body(...args) { reveal.push(text(...args)); }
   function titleSize(width, height, maximum, font=palette.font) {

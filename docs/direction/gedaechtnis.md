@@ -65,3 +65,7 @@ Der lokale Entwurfscheck erkennt allgemeine Titel am Anfang oder Ende ab drei Fo
 Die Entwurfsprüfung berechnet die Dauer zusätzlicher Fahrten aus den gültigen Detail- und Kapitelstopps. Einzelfolien liefern keine Rückfahrt. Die Ansicht zeigt die Summe in Sekunden, je nach Sprache mit Komma oder Punkt. Sprechzeit und Pausen bleiben getrennt, weil während der Fahrt gesprochen werden kann. Eine Probe ist die bessere Quelle für die gesamte Dauer.
 
 Ein Test für den lokalen Verlauf schlug zufällig an, weil ein Zeitstempel die ausgeschlossene Ziffernfolge „1111“ enthielt. Er verwendet jetzt die vorhandene Uhrenschnittstelle mit fester Zeit.
+
+## 16 · Ausgewogene Untertitel
+
+In der zentrierten Variante der Wasserlektion stand „trocken.“ allein. Die Breite kurzer Untertitel wird nun beim Gestalten auf zwei bis drei Zeilen abgestimmt. Ähnlich lange Sätze können jeweils eine Zeile bilden. Der Text bleibt in einem Feld und behält manuelle Umbrüche. Geänderte Schriftarten oder längere Sätze können die Aufteilung weiterhin beeinflussen.

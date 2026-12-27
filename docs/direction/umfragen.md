@@ -166,3 +166,14 @@ Die Analystin aus Runde 11 hat fünf Minuten für ihren Bericht. Sie prüft die 
 **Simulierte Antwort** „Während der Rückfahrt spreche ich schon weiter. Vor der Winterspitze warte ich, bis das Diagramm steht. Wenn ich alle Fahrzeiten zur Redezeit addiere, plane ich zu viel Zeit ein.“
 
 **Folgerung** Redezeit und Fahrzeit getrennt ausweisen. Für die tatsächliche Dauer auf eine Probe mit gesprochenem Kommentar verweisen.
+
+## 16 · Zwei Sätze über eine Pfütze
+
+Eine Lesepatin verteilt den Untertitel „Gestern spiegelte sich der Himmel darin. Heute ist der Gehweg trocken.“ auf zwei Kinder. Dann ersetzt sie „Gehweg“ durch „Schulhof“.
+
+1. Wie zeigst du den Kindern, wo ihr jeweiliger Einsatz beginnt?
+2. Worauf achtest du nach dem Austausch des Wortes?
+
+**Simulierte Antwort** „Wenn die zweite Zeile mit ‚Heute‘ beginnt, weiß das zweite Kind gleich, wann es dran ist. Steht ‚trocken‘ allein, klingt das beim Vorlesen wie ein eigener Ausruf.“
+
+**Folgerung** Auch nach kleinen Textänderungen prüfen, ob beide Sätze vollständig in jeweils eine Zeile passen.
