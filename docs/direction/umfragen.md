@@ -144,3 +144,14 @@ Die Grundschullehrerin aus Runde 05 lässt die Kinder anhand der Zeichnungen erk
 **Simulierte Antwort** „Ich würde einen Pfeil direkt über die Pfütze schieben. Beim nächsten Regenbild frage ich, wie aus unsichtbarem Wasserdampf wieder Tropfen werden. Genau dieser Schritt fehlt mir zwischen den Bildern.“
 
 **Folgerung** Für die Wolkenbildung eine eigene Zeichnung prüfen, die das Entstehen kleiner Tröpfchen beim Abkühlen zeigt.
+
+## 14 · Eine Frage zum Einstieg
+
+Ein Vereinsvorsitzender prüft vor der Mitgliederversammlung die Titel „Einleitung“ und „Vielen Dank!“ in seinem Entwurf zur Hallensanierung.
+
+1. Wie würdest du nach dem Hinweis den Einstieg formulieren?
+2. Was möchtest du mit der letzten Folie erreichen?
+
+**Simulierte Antwort** „Ich steige mit der Frage ein, wie wir das neue Dach bezahlen. Am Ende will ich den Helfern namentlich danken. Da passt für mich der Hinweis auf den nächsten Schritt nicht.“
+
+**Folgerung** Bei einem bewusst gesetzten Dank den Schlusshinweis für diesen Titel ausblenden lassen.

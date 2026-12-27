@@ -27,3 +27,16 @@ test('time planning counts notes or the slide text once and floors short slides'
   assert.equal(speechSeconds({...row,notes:'Pause'}),5);
   assert.equal(speechSeconds({...row,notes:'Wort '.repeat(121)}),60.5);
 });
+
+test('generic bookends with body copy get optional advice without flagging dividers or specific titles',()=>{
+  const row = title=>({title,detail:'One useful clue.'});
+  for (const [first,last] of [['ÜBERBLICK…','Vielen Dank!'],['Introduction','Summary.']]) {
+    const rows = [row(first),row('A plant'),row(last)];
+    const original = structuredClone(rows);
+    assert.deepEqual(draftHints(rows),[{index:0,kind:'opening'},{index:2,kind:'ending'}]);
+    assert.deepEqual(rows,original);
+    assert.deepEqual(draftHints(rows.map(r=>({...r,detail:''}))),[]);
+    assert.deepEqual(draftHints(rows.map(r=>({...r,title:r.title+' in Berlin'}))),[]);
+    assert.deepEqual(draftHints(rows.slice(1)),[]);
+  }
+});

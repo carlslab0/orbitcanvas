@@ -8,7 +8,17 @@ export function draftHints(rows) {
     if (chapter) titles.clear();
     const key = title.normalize('NFKC').trim().replace(/\s+/gu,' ').toLowerCase();
     if (titles.has(key)) hints.push({index, kind:'repeat', first:titles.get(key)});
-    else titles.set(key,index);
+    else {
+      titles.set(key,index);
+      // A stand-alone section divider may deliberately be a single word.
+      if (rows.length >= 3 && detail.trim()) {
+        const label = key.replace(/[.!?:…]+$/u,'').trim();
+        if (!index && /^(?:introduction|welcome|overview|einleitung|willkommen|überblick)$/.test(label))
+          hints.push({index,kind:'opening'});
+        if (index === rows.length-1 && /^(?:conclusion|summary|thank you|thanks|fazit|zusammenfassung|vielen dank|danke)$/.test(label))
+          hints.push({index,kind:'ending'});
+      }
+    }
     if (Array.from(title).length > 70) hints.push({index,kind:'title'});
     if (Array.from(detail).length > 300) hints.push({index,kind:'detail'});
   });
@@ -16,6 +26,8 @@ export function draftHints(rows) {
 }
 
 function hintText({index,kind,first}) {
+  if (kind === 'opening') return t('Slide {0} opens with a generic title. Try the question your talk will answer.',index+1);
+  if (kind === 'ending') return t('Slide {0} ends with a generic title. Name the people involved, the result or the next step.',index+1);
   if (kind === 'repeat') return t('Slide {0} repeats the title of slide {1}. Make it distinct.',index+1,first+1);
   if (kind === 'title') return t('Slide {0} has a long title. Aim for 70 characters or fewer.',index+1);
   return t('Slide {0} has over 300 characters of detail. Consider splitting it.',index+1);
@@ -46,7 +58,7 @@ export const draftChecks = `
     </div>
     <p id="ai-time-help">Estimate at 120 words per minute, at least 5 seconds per slide. Uses notes when provided, otherwise slide text. Rehearse to account for pauses.</p>
     <div id="ai-hint-list"></div>
-    <p id="ai-hint-help">Checks repeated titles within a chapter and the length of outline text. Suggestions are optional.</p>
+    <p id="ai-hint-help">Checks repeated titles within a chapter, generic openings and endings with supporting text, and text length. Suggestions are optional.</p>
   </details>`;
 
 export function setupDraftChecks(el,edit) {

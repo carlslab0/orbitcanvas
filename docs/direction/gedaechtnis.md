@@ -55,3 +55,7 @@ Für ein Paar aus einem kurzen und einem langen Argument wurden die Schriftgrö�
 ## 13 · Wiederkehrende Motive mit inhaltlichem Grund
 
 In der Browseransicht der Wasserlektion war auf Folie vier eine Blüte statt Regen zu sehen. Nach einem Zwischenmotiv darf ein eindeutiger Themenbezug das erste Motiv zurückholen. Pfeile über der Wasserfläche zeigen die Verdunstung. Die Zuordnung ist für sechs Variationen auf Deutsch und Englisch getestet. Die Kondensation erklärt weiterhin eine ruhige Textfolie.
+
+## 14 · Ein konkreter Anfang und ein eigener Schluss
+
+Der lokale Entwurfscheck erkennt allgemeine Titel am Anfang oder Ende ab drei Folien mit Begleittext. Der Hinweis führt zur markierten Zeile. Bewusste Trenner ohne Text bleiben frei. Für einen gewollten Dank schlägt der Hinweis auch vor, Beteiligte zu nennen. Der Test prüft die Korrektur per Tastatur. Hinweise bleiben freiwillig und lassen sich noch nicht einzeln stummschalten.

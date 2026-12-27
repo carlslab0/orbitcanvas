@@ -1,5 +1,7 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  "Slide {0} opens with a generic title. Try the question your talk will answer.": "Folie {0} beginnt mit einem allgemeinen Titel. Welche Frage beantwortet dein Vortrag?",
+  "Slide {0} ends with a generic title. Name the people involved, the result or the next step.": "Folie {0} endet mit einem allgemeinen Titel. Nenne die Beteiligten, das Ergebnis oder den nächsten Schritt.",
   'Preview close-up on slide {0} · {1}': 'Vorschau der Detailansicht auf Folie {0} · {1}',
   'Camera travel per close-up · {0} ms.': 'Kamerafahrt pro Detailansicht · {0} ms.',
   "Resume editing": "Weiterschreiben",
@@ -55,7 +57,7 @@ export default {
   'Slide {0} repeats the title of slide {1}. Make it distinct.': 'Folie {0} hat denselben Titel wie Folie {1}. Wähle einen eigenen Titel.',
   'Slide {0} has a long title. Aim for 70 characters or fewer.': 'Folie {0} hat einen langen Titel. Kürze ihn möglichst auf 70 Zeichen.',
   'Slide {0} has over 300 characters of detail. Consider splitting it.': 'Folie {0} enthält über 300 Zeichen im Detailtext. Prüfe, ob du sie aufteilen kannst.',
-  'Checks repeated titles within a chapter and the length of outline text. Suggestions are optional.': 'Prüft doppelte Titel im selben Kapitel und die Textlänge in der Gliederung. Alle Hinweise sind optional.',
+  'Checks repeated titles within a chapter, generic openings and endings with supporting text, and text length. Suggestions are optional.': 'Prüft doppelte Titel im selben Kapitel, allgemeine Einstiegs- und Schlusstitel mit Begleittext sowie die Textlänge. Alle Hinweise sind optional.',
   'Review {0}': '{0} prüfen',
   'Select a title in the outline to preview that slide.': 'Wähle einen Titel in der Gliederung für die Vorschau.',
   'Use my photo': 'Eigenes Foto verwenden',
