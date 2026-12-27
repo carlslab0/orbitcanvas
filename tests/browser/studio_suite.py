@@ -4,7 +4,9 @@ from contextlib import contextmanager
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import os
 import sys
+import traceback
 from tempfile import TemporaryDirectory
 from threading import Thread
 from zipfile import ZipFile
@@ -123,4 +125,11 @@ if __name__ == '__main__':
     args = parser.parse_args()
     with TemporaryDirectory() as work, sync_playwright() as pw:
         with pw.chromium.launch(executable_path=args.chromium) as browser:
-            run(browser, Path(work), file_urls=not args.skip_file_urls)
+            try:
+                run(browser, Path(work), file_urls=not args.skip_file_urls)
+            except Exception:
+                # Surface the failing scenario in the check even without log access.
+                if os.environ.get('GITHUB_ACTIONS') == 'true':
+                    detail = ' '.join(traceback.format_exc().splitlines())[-2400:]
+                    print('::error file=tests/browser/studio_suite.py::' + detail.replace('%', '%25'))
+                raise

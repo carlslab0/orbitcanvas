@@ -648,7 +648,8 @@ body:has(> .app-layout) {
     width: auto; height: auto; max-width: 100%; overflow: hidden;
   }
 }
-@media (min-width: 420px) and (max-width: 660px) and (min-height: 520px) {
+/* Leave room for wider system fonts in the twelve-button insert row. */
+@media (min-width: 460px) and (max-width: 660px) and (min-height: 520px) {
   .app-toolbar:lang(en) .toolbar-group:has(#free-canvas) .toolbar-button > span {
     display: block; position: static; clip-path: none;
     width: auto; height: auto; max-width: 100%; overflow: hidden;

@@ -84,7 +84,7 @@ def exercise(browser, url):
                 page.set_viewport_size(dict(width=width, height=740))
                 title(page, width)
                 library(page, width)
-            for width in (375, 390, 412, 430):
+            for width in (375, 390, 412, 430, 460):
                 page.set_viewport_size(dict(width=width, height=844))
                 toolbar(page, width, lang)
             print('PASS', lang, 'phone title, library actions and toolbar labels')
