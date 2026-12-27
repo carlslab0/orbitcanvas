@@ -8,7 +8,11 @@ export const localPanel = `
   <div id="ai-device">
     <div id="ai-engine-row">
       <label for="ai-engine">Local model</label>
-      <select id="ai-engine" aria-describedby="ai-support" disabled></select>
+      <select id="ai-engine" aria-describedby="ai-runtime-kind ai-support" disabled></select>
+    </div>
+    <div id="ai-runtime-row" hidden>
+      <strong id="ai-runtime-kind"></strong>
+      <button type="button" class="ai-link" id="ai-remove-model" hidden></button>
     </div>
     <p id="ai-support" role="status">Checking this browser…</p>
     <details id="ai-model-manager">
@@ -20,6 +24,11 @@ export const localPanel = `
         <input type="file" id="ai-gguf" accept=".gguf" hidden>
         <label><input type="checkbox" id="ai-store-gguf"> Keep a copy in this browser</label>
         <p>Use a trusted chat model up to 2 GiB. Without a saved copy, reopen the file after reloading.</p>
+      </div>
+      <div id="ai-local-servers" class="ai-line">
+        <strong>Local server</strong>
+        <button type="button" class="ai-link" data-server="ollama">Ollama</button>
+        <button type="button" class="ai-link" data-server="lmstudio">LM Studio</button>
       </div>
       <details id="ai-local-help">
         <summary>Local model requirements</summary>
@@ -46,11 +55,11 @@ let preferred; // Tab only. Never persist local file names or hardware details.
 
 export function chooseLocal(choices, wanted, outputLanguage = 'en', ram) {
   if (usable(choices[wanted])) return wanted;
-  const ids = Object.keys(choices);
   const cpu = outputLanguage !== 'en' && !(ram && ram <= 2) ? 'qwen-cpu' : 'smollm';
-  return ids.find(id=>choices[id].state === 'ready') ||
+  const ids = [cpu,...Object.keys(choices)];
+  return ['native','gpu',...ids].find(id=>choices[id]?.state === 'ready') ||
     ids.find(id=>usable(choices[id]) && choices[id].file) ||
-    ['gpu','native',cpu,...ids].find(id=>usable(choices[id])) || cpu;
+    ['gpu','native',...ids].find(id=>usable(choices[id])) || cpu;
 }
 
 async function runtimeFiles() {
@@ -80,7 +89,7 @@ async function clearRuntime(oldOnly = false) {
 // Loading the picker is entirely local. Cache inspection is deferred to the
 // expanded manager so old, large model shards never delay the first paint.
 export function setupModels(el,{refresh,manage,recheck}) {
-  const select = el('engine'), manager = el('model-manager');
+  const select = el('engine'), manager = el('model-manager'), remove = el('remove-model');
   let serial = 0, scan = 0, choices = {}, files = [], runtimeReady = false, estimate;
   const selected = () => choices[select.value];
   const cpuError = () => !globalThis.isSecureContext ? 'Open Orbit over HTTPS or on localhost to use on-device AI.'
@@ -95,13 +104,21 @@ export function setupModels(el,{refresh,manage,recheck}) {
   function showChoice() {
     const choice = selected();
     const support = el('support');
+    el('runtime-row').hidden = !usable(choice);
+    el('runtime-kind').textContent = !usable(choice) ? '' :
+      choice.kind === 'cpu' ? t('Browser · CPU · WebAssembly') :
+      choice.kind === 'gpu' ? t('Browser · GPU · WebGPU') :
+      t('Chrome · Gemini Nano · Hardware managed by Chrome');
+    remove.hidden = !choice?.file && !(choice?.kind === 'gpu' && choice.state === 'ready');
+    remove.textContent = t(choice?.file?.temporary ? 'Close file' : 'Delete model');
     const prefix = !usable(choice) ? (choice && cpuSupported() ? '' : t('Local AI is unavailable in this browser on this device.')) :
-      choice.kind !== 'cpu' ? choice.name + ' ·' :
-      !usable(choices.gpu) && !usable(choices.native) ? t('CPU mode without WebGPU.') : '';
+      choice.kind === 'cpu' && !usable(choices.gpu) && !usable(choices.native) ? t('CPU mode without WebGPU.') : '';
+    const scope = choice?.kind === 'native' ? t('Managed by your browser. Orbit cannot measure or remove this model.') :
+      choice?.file?.temporary ? '· ' + t('This tab only') : '';
     const ram = navigator.deviceMemory;
     const large = choice?.kind === 'cpu' && (choice.size >= 1024**3 || (ram && choice.size * 3 > ram * 1024**3));
     support.textContent = !choice ? t('Checking this browser…') :
-      [prefix,describe(choice),large && t('This model may exceed available memory. Try a smaller model first.')].filter(Boolean).join(' ');
+      [prefix,describe(choice),scope,large && t('This model may exceed available memory. Try a smaller model first.')].filter(Boolean).join(' ');
     support.classList.toggle('unavailable',!!choice && !usable(choice));
     for (const button of el('local-model-list').querySelectorAll('[data-select-model]')) {
       const active = button.dataset.selectModel === select.value;
@@ -223,13 +240,20 @@ export function setupModels(el,{refresh,manage,recheck}) {
     item.append(button);
     return button;
   }
-  function removal(item,fn) {
-    const title = item.querySelector('b').textContent;
-    action(item,'Remove',()=>{
-      if (confirm(t('Remove {0} from Orbit? Your presentations and original files will stay intact.',title)))
-        manage(fn,'Model storage updated.');
-    }).setAttribute('aria-label',t('Remove {0}',title));
+  function removeModel(key) {
+    const model = choices[key];
+    if (!model || (!model.file && key !== 'gpu')) return;
+    const question = model.file?.temporary ?
+      t('Close {0} in this tab? The original file will stay intact.',model.name) :
+      t('Delete {0} from this browser? Your presentations and original files will stay intact.',model.label);
+    if (!confirm(question)) return;
+    manage(async () => {
+      if (key === 'gpu') await removeGpu({currentOnly:true});
+      else await forgetModel(key);
+      if (preferred === key) preferred = undefined;
+    },'Model storage updated.');
   }
+  remove.onclick = () => removeModel(select.value);
 
   async function inventoryList() {
     if (!manager.open || !selected()) return;
@@ -259,13 +283,19 @@ export function setupModels(el,{refresh,manage,recheck}) {
         pick.dataset.selectModel = key;
         if (key !== 'native' && model.state === 'download') action(item,model.file ? 'Download runtime' : 'Download',()=>download(key));
       }
-      if (model.file) removal(item,()=>forgetModel(key));
-      if (key === 'gpu' && gpu?.count) removal(item,()=>removeGpu({currentOnly:true}));
+      if (model.file || (key === 'gpu' && gpu?.count)) {
+        const temporary = model.file?.temporary;
+        const button = action(item,temporary ? 'Close file' : 'Remove',()=>removeModel(key));
+        button.setAttribute('aria-label',temporary ? t('Close file') + ' · ' + model.name : t('Remove {0}',model.label));
+      }
     }
     if (runtimeSize || cpuTemporary()) {
       const item = row(t('CPU runtime'),[runtimeSize && size(runtimeSize),cpuTemporary() && size(cpuBytes) + ' · ' + t('This tab only'),
         t('Shared by GGUF models. Removing it requires a new download before use.')].filter(Boolean).join(' · '));
-      removal(item,()=>clearRuntime());
+      action(item,'Remove',()=>{
+        if (confirm(t('Remove {0} from Orbit? Your presentations and original files will stay intact.',t('CPU runtime'))))
+          manage(()=>clearRuntime(),'Model storage updated.');
+      }).setAttribute('aria-label',t('Remove {0}',t('CPU runtime')));
     }
     const orphaned = entries?.filter(entry=>entry.old || !files.length || !runtimeReady).reduce((sum,e)=>sum+e.bytes,0) || 0;
     if (orphaned || gpu?.obsoleteCount || gpu?.partial) {

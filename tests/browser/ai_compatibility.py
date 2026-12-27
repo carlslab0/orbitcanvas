@@ -67,6 +67,10 @@ def local_models(page, german):
     expect(engine).to_have_value('smollm')
     probe()
     expect(engine).to_have_value('qwen-cpu')
+    runtime = page.locator('#ai-runtime-kind')
+    expect(runtime).to_contain_text('CPU')
+    expect(runtime).to_contain_text('WebAssembly')
+    expect(page.locator('#ai-remove-model')).to_be_hidden()
     expect(engine.locator('option[value=smollm]')).to_be_enabled()
     expect(engine.locator('option[value=qwen-cpu]')).to_be_enabled()
     expect(support).to_contain_text('CPU-Modus' if german else 'CPU mode')
@@ -112,6 +116,7 @@ def local_models(page, german):
         expect(support).to_contain_text(message)
         expect(engine.locator('option:checked')).to_contain_text('Qwen' if selected == 'gpu' else 'Gemini Nano')
         expect(engine).to_have_value(selected)
+        expect(runtime).to_contain_text('WebGPU' if selected == 'gpu' else 'Chrome')
         expect(next_button).to_be_enabled()
         expect(page.locator('#ai-scope')).to_be_visible()
 
@@ -122,7 +127,7 @@ def local_models(page, german):
     engine.select_option('smollm')
     expect(support).to_contain_text('110 MB')
     engine.select_option('qwen-cpu')
-    expect(support).to_contain_text('400 MB')
+    expect(support).to_contain_text('500 MB')
 
     # With all runtimes disabled the guide still leads to a local outline.
     probe(cpu=False)

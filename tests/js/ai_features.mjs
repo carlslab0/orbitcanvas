@@ -254,6 +254,8 @@ test('creative controls have searchable English and German instructions', () => 
 test('compact help retains provider choices, local chart data, image costs, motion scope and style differences', () => {
   const local = query => featureGuide(query, {compact:true});
   const provider = local('How do I change provider?');
+  assert.match(featureSummary(), /AI starts On this device/);
+  assert.match(local('Ollama'), /Find models/);
   assert.match(provider, /Reloading resets it to On this device/);
   assert.match(local('Models & storage'), /Clean up clears unused and incomplete files/);
   assert.match(provider, /Use ChatGPT by copy and paste instead/);

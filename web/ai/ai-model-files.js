@@ -4,7 +4,7 @@ const MiB = 1024 ** 2;
 const catalog = [
   {id:'smollm', name:'SmolLM2 135M', repo:'bartowski/SmolLM2-135M-Instruct-GGUF', size:110_000_000,
     filename:'SmolLM2-135M-Instruct-Q4_K_M.gguf'},
-  {id:'qwen-cpu', name:'Qwen2.5 0.5B', repo:'Qwen/Qwen2.5-0.5B-Instruct-GGUF', size:400_000_000,
+  {id:'qwen-cpu', name:'Qwen2.5 0.5B', repo:'Qwen/Qwen2.5-0.5B-Instruct-GGUF', size:500_000_000,
     filename:'qwen2.5-0.5b-instruct-q4_k_m.gguf'}
 ];
 export const cpuCatalog = Object.freeze(catalog.map(model => Object.freeze(model)));
@@ -17,11 +17,19 @@ const corrupt = 'The model file failed verification. No model was installed.';
 const busy = 'A model is in use in another tab. Try again when it finishes.';
 
 export async function exclusiveModel(work) {
-  if (!globalThis.navigator?.locks?.request) return work();
-  return navigator.locks.request('orbit.local.models', {ifAvailable:true}, lock => {
-    if (!lock) throw Error(busy);
-    return work();
-  });
+  let started = false;
+  try {
+    const locks = globalThis.navigator?.locks;
+    if (locks?.request) return await locks.request('orbit.local.models', {ifAvailable:true}, lock => {
+      if (!lock) throw Error(busy);
+      started = true;
+      return work();
+    });
+  } catch (error) {
+    // Some origins expose Web Locks but deny access. Never retry work.
+    if (started || error?.name !== 'SecurityError') throw error;
+  }
+  return work();
 }
 
 export async function storageEstimate() {
@@ -98,7 +106,11 @@ export async function forgetModel(id) {
 
 export async function checkGguf(file) {
   if (!file || file.size < 24 || file.size > 2 ** 31 || !/\.gguf$/i.test(file.name)) throw Error(invalid);
-  const bytes = new DataView(await file.slice(0,24).arrayBuffer());
+  checkHeader(await file.slice(0,24).arrayBuffer());
+}
+
+function checkHeader(buffer) {
+  const bytes = new DataView(buffer);
   if (bytes.getUint32(0,false) !== 0x47475546 || ![2,3].includes(bytes.getUint32(4,true)) ||
       !bytes.getBigUint64(8,true) || !bytes.getBigUint64(16,true)) throw Error(invalid);
 }
@@ -135,7 +147,7 @@ export function resolveGguf(id,info) {
   if (!spec || typeof revision !== 'string' || !/^[a-f0-9]{40}$/.test(revision) || !Array.isArray(info.siblings)) throw Error(downloadFailed);
   const model = info.siblings.find(file=>typeof file?.rfilename === 'string' && file.rfilename.toLowerCase() === spec.filename.toLowerCase());
   const {size,sha256} = model?.lfs || {};
-  if (!Number.isSafeInteger(size) || size < 16 * MiB || size > spec.size * 1.3 ||
+  if (!Number.isSafeInteger(size) || size < 16 * MiB || size > spec.size ||
       typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sha256)) throw Error(downloadFailed);
   return {size,sha256,filename:model.rfilename,revision,
     url:'https://huggingface.co/' + spec.repo + '/resolve/' + revision + '/' + model.rfilename};
@@ -147,7 +159,7 @@ export async function installModel(id,{signal,onProgress}={}) {
   if (!(await modelFiles()).persistent) throw Error(storage);
   checkSpace(await storageEstimate(),spec.size);
   const options = {signal,credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store'};
-  let meta, file;
+  let meta, bytes, reader;
   try {
     const response = await fetch('https://huggingface.co/api/models/' + spec.repo + '?blobs=true',options);
     if (!response.ok) throw Error(downloadFailed);
@@ -156,28 +168,31 @@ export async function installModel(id,{signal,onProgress}={}) {
     const result = await fetch(meta.url,options);
     if (!result.ok || !result.body) throw Error(downloadFailed);
     let received = 0;
-    // Let the browser spool large weights to a Blob instead of holding a
-    // second full copy as an array of JS chunks during checksum verification.
-    const stream = result.body.pipeThrough(new TransformStream({
-      transform(chunk, controller) {
-        signal?.throwIfAborted();
-        received += chunk.byteLength;
-        if (received > meta.size) throw Error(corrupt);
-        onProgress?.(0.9 * received / meta.size);
-        controller.enqueue(chunk);
-      }
-    }));
-    const blob = await new Response(stream).blob();
-    if (blob.size !== meta.size) throw Error(corrupt);
-    file = new File([blob],meta.filename,{type:'application/octet-stream'});
+    // Safari can reject a full File.arrayBuffer() read even when the header
+    // is readable. Fill the bounded checksum buffer directly from the stream.
+    reader = result.body.getReader();
+    bytes = new Uint8Array(meta.size);
+    for (;;) {
+      signal?.throwIfAborted();
+      const {done,value} = await reader.read();
+      if (done) break;
+      if (received + value.byteLength > meta.size) throw Error(corrupt);
+      bytes.set(value,received);
+      received += value.byteLength;
+      onProgress?.(0.9 * received / meta.size);
+    }
+    if (received !== meta.size) throw Error(corrupt);
   } catch (e) {
+    reader?.cancel().catch(()=>{});
     signal?.throwIfAborted();
     throw Error([full,corrupt].includes(e.message) ? e.message : downloadFailed);
   }
   signal?.throwIfAborted();
-  await checkGguf(file);
-  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()));
+  checkHeader(bytes.buffer);
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+  signal?.throwIfAborted();
   if (Array.from(hash,n=>n.toString(16).padStart(2,'0')).join('') !== meta.sha256) throw Error(corrupt);
+  const file = new File([bytes],meta.filename,{type:'application/octet-stream'});
   onProgress?.(1);
   return storeFile({id,name:spec.name,file,revision:meta.revision,sha256:meta.sha256},signal);
 }

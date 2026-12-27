@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { checkGguf, checkSpace, cpuCatalog, exclusiveModel, forgetModel, getModel, importModel,
   installModel, modelFiles, resolveGguf, storageEstimate } from '../../web/ai/ai-model-files.js';
+import { chooseLocal } from '../../web/ai/ai-models.js';
 
 const MiB = 1024 ** 2, revision = 'a'.repeat(40), sha256 = 'b'.repeat(64);
 const [small] = cpuCatalog, originalFetch = globalThis.fetch;
@@ -69,6 +70,24 @@ function database({quotaError = false,beforeCommit} = {}) {
   return rows;
 }
 
+test('choose the CPU model by language and memory even after installing both models',()=>{
+  const choices = {smollm:{state:'ready',file:{}},'qwen-cpu':{state:'ready',file:{}}};
+  assert.equal(chooseLocal(choices,undefined,'de'),'qwen-cpu');
+  assert.equal(chooseLocal(choices,undefined,'en'),'smollm');
+  assert.equal(chooseLocal(choices,undefined,'de',2),'smollm');
+  assert.equal(chooseLocal(choices,'smollm','de'),'smollm');
+  for (const choice of Object.values(choices)) choice.state = 'download'; // Missing shared runtime.
+  assert.equal(chooseLocal(choices,undefined,'de'),'qwen-cpu');
+});
+
+test('prefer a ready model over a new download unless the user explicitly chose one',()=>{
+  const choices = {gpu:{state:'download'},smollm:{state:'ready',file:{}},'qwen-cpu':{state:'download'}};
+  assert.equal(chooseLocal(choices,undefined,'de'),'smollm');
+  assert.equal(chooseLocal(choices,'qwen-cpu','de'),'qwen-cpu');
+  choices['qwen-cpu'].state = 'unavailable';
+  assert.equal(chooseLocal(choices,'qwen-cpu','de'),'smollm');
+});
+
 test('bind model downloads to the catalog, exact commit and expected quantization',()=>{
   for (const spec of cpuCatalog) {
     const info = manifest(spec), file = info.siblings[0];
@@ -83,7 +102,7 @@ test('bind model downloads to the catalog, exact commit and expected quantizatio
   for (const sha of ['main',revision.slice(1),[revision]]) bad({...manifest(),sha});
   for (const rfilename of [null,42,'../'+small.filename,'https://unrelated.invalid/'+small.filename])
     bad({sha:revision,siblings:[{...manifest().siblings[0],rfilename}]});
-  for (const size of [0,16*MiB-1,small.size*2,small.size+0.5,String(small.size)]) bad(manifest(small,{size,sha256}));
+  for (const size of [0,16*MiB-1,small.size+1,small.size+0.5,String(small.size)]) bad(manifest(small,{size,sha256}));
   for (const hash of [null,'z'.repeat(64),sha256.slice(1),[sha256]]) bad(manifest(small,{size:small.size,sha256:hash}));
 });
 
@@ -174,6 +193,53 @@ test('a second tab cannot interrupt an exclusive model operation',async()=>{
   assert.equal(runs,0);
   allowed = true;
   assert.equal(await exclusiveModel(task),1);
+});
+
+test('denied Web Locks still allow local models and never repeat a failed operation',async()=>{
+  const denied = new DOMException('Denied','SecurityError');
+  let runs = 0;
+  const task = () => ++runs;
+  Object.defineProperty(navigator,'locks',{configurable:true,get() { throw denied; }});
+  assert.equal(await exclusiveModel(task),1);
+  const locks = {request:async()=>{ throw denied; }};
+  Object.defineProperty(navigator,'locks',{configurable:true,value:locks});
+  assert.equal(await exclusiveModel(task),2);
+  locks.request = async () => { throw Error('Unexpected lock error'); };
+  await assert.rejects(exclusiveModel(task),/Unexpected lock error/);
+  locks.request = (name,options,callback) => callback({});
+  await assert.rejects(exclusiveModel(async()=>{ runs++; throw denied; }),{name:'SecurityError'});
+  assert.equal(runs,3);
+});
+
+test('verify streamed weights without rereading the entire File and cancel oversized downloads',async t=>{
+  // Safari can read a small slice yet reject the full GGUF as unreadable.
+  t.mock.method(File.prototype,'arrayBuffer',async()=>{ throw new DOMException('Denied','NotReadableError'); });
+  const original = globalThis.TransformStream;
+  t.after(()=>{ globalThis.TransformStream = original; });
+  globalThis.TransformStream = undefined;
+  database();
+  const bytes = new Uint8Array(16*MiB);
+  bytes.set(header());
+  const info = manifest(small,{size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')});
+  let overflow = false, cancelled = false;
+  globalThis.fetch = async url => url.includes('/api/models/') ? Response.json(info) :
+    new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(bytes.subarray(0,8*MiB));
+        controller.enqueue(bytes.subarray(8*MiB));
+        if (overflow) controller.enqueue(new Uint8Array(1));
+        else controller.close();
+      },
+      cancel() { cancelled = true; }
+    }));
+  const progress = [];
+  const id = await installModel(small.id,{onProgress:n=>progress.push(n)});
+  assert.deepEqual(progress,[0.45,0.9,1]);
+  const saved = await getModel(id);
+  overflow = true;
+  await assert.rejects(installModel(id),/failed verification/);
+  assert.equal(cancelled,true);
+  assert.equal(await getModel(id),saved);
 });
 
 test('verify downloaded bytes before committing and keep prior versions after cancellation or corruption',async()=>{

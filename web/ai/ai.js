@@ -71,9 +71,9 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
             <summary><span id="ai-provider-symbol" aria-hidden="true"></span><strong id="ai-provider-name"></strong>
               <span>Change provider ${icon('chevron-down')}</span></summary>
             <fieldset class="ai-options"><legend>Where should AI run?</legend>
-              <label><input type="radio" name="ai-mode" value="device"><span>${deviceIcon}<b>On this device</b><small>Private · No credits</small></span></label>
-              <label><input type="radio" name="ai-mode" value="cloud"><span>${cloudIcon}<b>OpenRouter</b><small>Cloud · Credits</small></span></label>
-              <label><input type="radio" name="ai-mode" value="custom"><span>${icon('sliders')}<b>Custom provider</b><small>API key or server</small></span></label>
+              <label><input type="radio" name="ai-mode" value="device"><span>${deviceIcon}<b>On this device</b><small>In the browser · No credits</small></span></label>
+              <label><input type="radio" name="ai-mode" value="cloud"><span>${cloudIcon}<b>OpenRouter</b><small>Cloud API · Credits</small></span></label>
+              <label><input type="radio" name="ai-mode" value="custom"><span>${icon('sliders')}<b>Custom provider</b><small>Ollama, LM Studio or API</small></span></label>
             </fieldset>
             <label id="ai-manual-choice"><input type="checkbox" id="ai-manual"> Use ChatGPT by copy and paste instead</label>
           </details>
@@ -125,6 +125,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
         </div>
         </div>
         <div id="ai-cloud" hidden>
+          <strong id="ai-cloud-kind">Cloud API · Hardware managed by the provider</strong>
           <div id="ai-cloud-settings">
             ${modelPicker}
             <button class="ai-link" id="ai-use-key">Use existing API key</button>
@@ -255,7 +256,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
   const needsDownload = status => status?.state === 'download' && status.kind !== 'native';
   const canRun = model => !!model && model.state !== 'unavailable';
   function refresh() {
-    const busy = !!controller || saving, cloud = mode === 'cloud', budget = cloudKeyBudget(), connected = !!budget;
+    const busy = !!controller || saving || providers.deleting(), cloud = mode === 'cloud', budget = cloudKeyBudget(), connected = !!budget;
     const revising = task === 'revise', action = el('action').value;
     el('revision-options').hidden = !revising;
     const drawing = task === 'image', moving = task === 'animate', switchImage = drawing && !canIllustrate();
@@ -282,7 +283,9 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
       prompts.enabled() ? t('Prompt history is on for this browser. Pause or clear it in History.') : t('Prompt history is off. Enable saving in History.');
     const status = engine(), device = mode === 'device', custom = mode === 'custom';
     const configure = custom && !providers.connection();
+    const preset = configure ? el('service').value : providers.connection()?.localPreset;
     const providerName = manual() ? t('ChatGPT · Copy and paste') : cloud ? 'OpenRouter' : device ? t('On this device') :
+      preset === 'ollama' ? 'Ollama' : preset === 'lmstudio' ? 'LM Studio' :
       (providers.connection()?.routerPreset || (configure && el('service').value === 'openrouter')) ? t('OpenRouter · API key') : t('Custom provider');
     if (el('provider-name').textContent !== providerName) {
       el('provider-name').textContent = providerName;
@@ -291,6 +294,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     el('manual-choice').hidden = !cloud;
     el('task-list').hidden = configure;
     el('custom').hidden = !custom;
+    el('local-servers').hidden = !!providers.connection();
     el('tasks').hidden = configure;
     dialog.classList.toggle('ai-creating',task === 'draft' && stage === 'compose' && !configure);
     el('model-options').hidden = drawing;
@@ -321,7 +325,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     el('scope').hidden = device && (unavailable || drawing) && !localHelp;
     el('scope').textContent = (manual() ? t('Review the prompt before you copy it. No API connection needed.') :
       device ? t('Runs locally. No prompt or deck data is sent to a provider.') :
-      configure ? t('Confirm the endpoint first. No request until you generate.') :
+      configure ? t('Check the server and model. Your prompt is sent only when you generate.') :
       (t('Generation sends') + ' ') + payload + (' ' + t('with instructions and settings to') + ' ') + destination + '.');
     dialog.classList.toggle('ai-designing', stage === 'review' && task === 'draft');
     for (const name of ['compose','outline','handoff','review','confirm']) {
@@ -331,8 +335,8 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     prompts.update(stage,busy);
     const next = el('next');
     next.hidden = busy || stage === 'history' || stage === 'switch';
-    el('close').disabled = el('back').disabled = saving;
-    el('back').textContent = importingPhoto ? t('Stop import') : managing ? t('Cancel') : busy ? t('Stop generation') : stage === 'compose' ? t('Cancel') : t('Back');
+    el('close').disabled = el('back').disabled = saving || providers.deleting();
+    el('back').textContent = importingPhoto ? t('Stop import') : managing || providers.deleting() ? t('Cancel') : busy ? t('Stop generation') : stage === 'compose' ? t('Cancel') : t('Back');
     const connect = cloud && !connected && !manual();
     next.disabled = stage === 'compose' && ((device && !canRun(status)) ||
       (!connect && !configure && (task === 'route' ? !selected().length :
@@ -947,6 +951,15 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     }
   }
   el('copy').onclick = () => copy(el('clipboard'));
+  for (const button of el('local-servers').querySelectorAll('[data-server]')) {
+    button.onclick = () => {
+      if (controller || providers.connection()) return;
+      provider('custom').click();
+      el('service').value = button.dataset.server;
+      el('service').dispatchEvent(new Event('change',{bubbles:true}));
+      el('find-models').focus();
+    };
+  }
   el('use-key').onclick = el('recover').onclick = () => {
     if (controller || providers.connection()) return;
     provider('custom').click();
@@ -1091,7 +1104,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     }
   }, true);
   function closeStudio() {
-    if (saving || (editedDraft && !confirm(t('Discard the edited slide draft?')))) return;
+    if (saving || providers.deleting() || (editedDraft && !confirm(t('Discard the edited slide draft?')))) return;
     // The close event is queued. Stop the batch before another image can start.
     controller?.abort();
     dialog.close();

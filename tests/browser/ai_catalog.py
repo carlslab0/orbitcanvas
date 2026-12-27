@@ -1,6 +1,6 @@
 """Opt-in browser acceptance of the public CPU models. Uses disposable storage.
 
-Downloads about 550 MB total. Only a fixed sample prompt is used, offline.
+Downloads about 630 MB total. Only a fixed sample prompt is used, offline.
 """
 import argparse
 from pathlib import Path
@@ -14,6 +14,16 @@ from studio_suite import serve
 def check_model(context, url, model):
     page = context.new_page()
     page.set_default_timeout(12000)
+    seen = []
+    errors = []
+
+    def request(req):
+        dest = urlsplit(req.url)
+        if dest.scheme in ('http', 'https') and dest.netloc != urlsplit(url).netloc:
+            seen.append(dest.hostname)
+            assert req.method == 'GET' and req.post_data is None
+
+    context.on('request', request)
     page.goto(url)
     page.click('#welcome-dismiss')
     page.click('#open-ai')
@@ -22,14 +32,7 @@ def check_model(context, url, model):
     question = 'The moon travels around Earth.'
     page.fill('#ai-text', question)
     expect(page.locator('#ai-next')).to_have_text('Download model')
-    seen = []
-    errors = []
-
-    def request(req):
-        dest = urlsplit(req.url)
-        if dest.scheme in ('http', 'https'):
-            seen.append(dest.hostname)
-            assert req.method == 'GET' and req.post_data is None
+    assert not seen, seen
 
     def response(res):
         if res.status >= 400:
@@ -40,18 +43,40 @@ def check_model(context, url, model):
         dialog.accept()
 
     page.on('dialog', confirm)
-    context.on('request', request)
     context.on('response', response)
     page.click('#ai-next')
     page.wait_for_function("""() => document.querySelector('#ai-error').textContent ||
-        document.querySelector('#ai-support').textContent.includes('Ready offline')""", timeout=180000)
+        document.querySelector('#ai-support').textContent.includes('Ready offline')""", timeout=240000)
     error = page.locator('#ai-error')
     assert not error.inner_text(), (model, error.inner_text(), errors, set(seen))
     assert 'huggingface.co' in seen and 'cdn.jsdelivr.net' in seen
     expect(page.locator('#ai-text')).to_have_value(question)
     print('PASS Verified download', model, page.locator('#ai-support').inner_text())
+    # Reload before disconnecting. The editor must find both the
+    # installed weights and runtime without a provider or another download.
     seen.clear()
-    context.set_offline(True)
+    page.reload()
+    page.click('#open-ai')
+    page.select_option('#ai-task-list', 'rewrite')
+    expect(page.locator('#ai-engine')).to_have_value(model)
+    expect(page.locator('#ai-support')).to_contain_text('Ready offline')
+    page.fill('#ai-text', question)
+    assert not seen, seen
+
+    def deny(route):
+        seen.append(route.request.url)
+        route.abort()
+
+    def reject_socket(socket):
+        seen.append(socket.url)
+        socket.close()
+
+    # Offline emulation in WebKit also blocks local File reads.
+    context.route('http://**/*', deny)
+    context.route('https://**/*', deny)
+    context.route_web_socket('**/*', reject_socket)
+    if context.browser.browser_type.name != 'webkit':
+        context.set_offline(True)
     page.click('#ai-next')
     try:
         page.wait_for_function("""() => document.querySelector('#ai-error').textContent ||
@@ -73,11 +98,12 @@ def check_model(context, url, model):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--download', action='store_true', required=True)
-    parser.add_argument('--browser', choices=('chromium', 'firefox'), default='firefox')
+    parser.add_argument('--browser', choices=('chromium', 'firefox', 'webkit'), default='firefox')
     parser.add_argument('--chromium')
     args = parser.parse_args()
     with sync_playwright() as pw, serve(Path(__file__).resolve().parents[2] / 'web') as origin:
-        with getattr(pw, args.browser).launch(executable_path=args.chromium) as browser:
+        executable = args.chromium if args.browser == 'chromium' else None
+        with getattr(pw, args.browser).launch(executable_path=executable) as browser:
             for name in ('smollm', 'qwen-cpu'):
                 with browser.new_context(locale='en-US', service_workers='block') as profile:
                     check_model(profile, origin, name)

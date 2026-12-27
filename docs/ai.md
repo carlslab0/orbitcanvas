@@ -10,14 +10,18 @@ Seven tasks can run locally. **Image** and slide illustration requests require O
 
 ## Local models
 
+You can start with an empty browser profile. No server, API key or preinstalled model is required. The first download needs internet access. Each browser stores its own copy for this site.
+
 1. Open **AI → Create slides** and choose a **Local model**. Orbit checks what your browser can run and prefers a model that is ready to use.
 2. For a CPU or WebGPU model, choose **Download model** if prompted. Review the size and file sources before confirming. The hosts can see your IP address and the requested files. Orbit sends no prompt with the download.
-3. Choose **Try example** or write a short brief. Review the model and language, then generate. Check names, numbers and facts before applying the draft.
+3. Choose **Try example** or write a short brief. Review the model and language, then generate. Small models can invent facts and make grammar mistakes. Review each slide before applying the draft.
+
+The line under the model selector shows how Orbit runs the selected model. **Browser · CPU · WebAssembly** uses the processor. **Browser · GPU · WebGPU** uses the graphics adapter. Chrome manages Gemini Nano and decides which hardware to use.
 
 | Local model | When to try it | Approximate download |
 |---|---|---|
 | SmolLM2 135M · CPU | Short English text or limited memory | 110 MB |
-| Qwen2.5 0.5B · CPU | Multilingual text, including German, without WebGPU | 400 MB |
+| Qwen2.5 0.5B · CPU | Multilingual text, including German, without WebGPU | 500 MB |
 | Qwen2.5 0.5B · WebGPU | GPU acceleration on a compatible device | 297 MB |
 | Gemini Nano · Chrome | Eligible devices with [Chrome’s Prompt API](https://developer.chrome.com/docs/ai/prompt-api) and support for the selected language | Browser-managed, potentially several GB |
 
@@ -37,9 +41,23 @@ Open **Models & storage → Local model requirements**. Firefox and other browse
 
 Open **AI → On this device → Models & storage** to check the space used by Orbit AI, the estimated space available to this site and individual download states. The available estimate depends on your browser’s quota. Chrome manages Gemini Nano separately, so Orbit cannot report its size or remove it.
 
-- Choose **Remove** to forget a model or delete its saved copy. Removing the shared CPU runtime means downloading it again before any GGUF model can run.
+- **Delete model** removes the selected copy from this browser after confirmation. **Close file** releases a temporary GGUF. Both leave the original file alone. Use **Remove** in the list to delete individual saved copies or the shared CPU runtime. Removing the runtime requires another download before any GGUF model can run.
 - Choose **Clean up** when offered to reclaim space from incomplete downloads, recognized obsolete files and unused runtime files. This works even if WebGPU is no longer available. Presentations, prompt history and original GGUF files stay intact.
 - Before going offline, check both the editor and model, then test generation without a connection. Browser storage is specific to the site and profile. Private windows and standalone files can have storage restrictions, and browsers may evict cached files. Back up your presentations before clearing site data.
+
+### Use a server on this computer
+
+If you already run **Ollama** or **LM Studio**, Firefox, Chrome and Safari can use the same installation. Start the server and open Orbit at [http://127.0.0.1:3000/](http://127.0.0.1:3000/) with [the local preview](development.md).
+
+1. In **AI → Models & storage**, choose **Ollama** or **LM Studio**. This opens **Custom provider**. If a custom connection is already configured, choose **Forget connection** first.
+2. Select **Find models**. Orbit requests model names from `http://localhost:11434/v1/models` for Ollama or `http://localhost:1234/v1/models` for LM Studio, without a key, prompt or deck. If the server requires authentication for its list, enter the model ID manually. For another port use **Other compatible API**.
+3. Review the model and address, then choose **Use for this tab**. Generating sends your input to the selected server. Check that the model runs locally if you want to keep your input on this device. A server may also offer hosted models.
+
+With Ollama, **Check CPU/GPU** reads the [running model list](https://docs.ollama.com/api/ps) without generating text. If your model is unloaded, generate some text and check again. The figures describe how much model memory Ollama reports on the GPU. They cannot measure the share of computation run on each processor.
+
+For a model selected via **Find models**, **Delete from Ollama** asks for confirmation before [removing it from the server](https://docs.ollama.com/api/delete). This affects every app using that installation. **Forget connection** clears Orbit's connection and keeps the model installed. Manage [LM Studio models](https://lmstudio.ai/docs/developer/rest) in LM Studio and cloud models at their provider.
+
+If the connection fails, check the server is running, the browser allows connections to localhost and the server allows the editor’s exact origin. A standalone file may have a restricted origin. Try the local preview before changing server settings.
 
 ## Optional providers
 
@@ -48,7 +66,7 @@ Choose **Change provider** to use **OpenRouter** or **Custom provider**. Orbit r
 To use ChatGPT manually, open **Change provider** with **OpenRouter** selected and check **Use ChatGPT by copy and paste instead**. Choose **Prepare prompt**, review what to copy into ChatGPT, paste the reply and choose **Review response**. This works without an API connection.
 
 - Under **OpenRouter**, expand **Text model** to enter a model ID or choose **Browse models** to search the public catalog and compare token prices. GPT-4.1 mini is the default. Choose a text Chat Completions model with a provider that allows private routing. Connect through [OpenRouter OAuth with PKCE](https://openrouter.ai/docs/guides/overview/auth/oauth). In a standalone file, paste the single-use authorization code back into Orbit when prompted. Generation uses your OpenRouter credits. A [linked provider](https://openrouter.ai/docs/guides/overview/auth/byok) may charge separately. A one-hour key with a nonrenewing limit of at most $1 stays in tab memory until disconnect, expiration or page exit. Disconnect removes the local session. Revoke issued keys at [OpenRouter settings](https://openrouter.ai/settings/keys). No Orbit API key is required.
-- **Custom provider** sends requests directly to a trusted OpenAI-compatible Chat Completions endpoint. Choose OpenAI, OpenRouter, Ollama, LM Studio or Other compatible API. Check the base URL including the API version (e.g. `https://example.com/v1`), its model ID and any required key. For text tasks Orbit appends `/chat/completions`. Choose **Use for this tab** to confirm the destination. Only generation sends the request. The server must allow the editor origin through CORS and accept non-streaming JSON responses. For local servers use a loopback address, allow the specific Orbit origin and grant browser local network access if requested. Remote servers require HTTPS. Model features and context limits vary.
+- **Custom provider** sends requests directly to a trusted OpenAI-compatible Chat Completions endpoint. Choose OpenAI, OpenRouter, Ollama, LM Studio or Other compatible API. Check the base URL including the API version (e.g. `https://example.com/v1`), its model ID and any required key. For text tasks Orbit appends `/chat/completions`. Choose **Use for this tab** to confirm the destination. Only generation sends your prompt. The server must allow the editor origin through CORS and accept non-streaming JSON responses. For local servers use a loopback address, allow the specific Orbit origin and grant browser local network access if requested. Remote servers require HTTPS. Model features and context limits vary.
 - **Credentials** stay in page memory. Local prompt history can include provider and model names. Use a short-lived, restricted personal credential only on a trusted installation. Anyone controlling scripts on the page could access it. Use a controlled gateway for shared or production credentials. Clear the custom session with **Forget connection** or reload. Orbit’s temporary key limit applies only to its built-in OpenRouter connection.
 - **Hosting** requires the full static bundle, including `ai-cloud.html` at the same path level as the editor. Allow its OAuth callback query parameters. Exclude these query strings from access logs and analytics. Serve the editor without third-party scripts. A restrictive CSP must allow the model file hosts, blob workers and WebAssembly for CPU and WebGPU models, and connections to openrouter.ai for cloud generation. Allow specific trusted custom providers in connect-src as needed. Neither model files nor cloud credentials are bundled into an Orbit export.
 

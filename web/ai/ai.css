@@ -92,6 +92,12 @@
 }
 #ai-engine-row { display:flex; align-items:center; gap:10px; min-width:0; }
 #orbit-ai #ai-engine { width:auto; flex:1; min-width:0; max-width:440px; margin:0; }
+#ai-runtime-row, .ai-runtime-line {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:3px 14px;
+}
+#ai-runtime-row { grid-column:1/-1; margin-top:3px; }
+#ai-runtime-kind, #ai-api-kind, #ai-cloud-kind { font-size:12px; color:#413b85; line-height:1.55; }
+#orbit-ai :is(#ai-remove-model,#ai-delete-ollama,#ai-delete-current) { color:#a32b39; min-height:30px; }
 #orbit-ai #ai-support { grid-column:1/-1; margin:0; color:#4c5066; }
 #orbit-ai #ai-support.unavailable { color:#854309; font-weight:600; }
 #ai-model-manager { min-width:0; }
@@ -115,6 +121,7 @@
 #ai-import-gguf { margin:14px 0 12px; display:flex; align-items:center; flex-wrap:wrap; gap:8px 14px; }
 #orbit-ai #ai-import-gguf label { font-size:12px; font-weight:500; display:flex; align-items:center; gap:5px; }
 #orbit-ai #ai-import-gguf p { margin:0; flex-basis:100%; }
+#ai-local-servers { margin-bottom:10px; flex-wrap:wrap; }
 #ai-local-help { border-top:1px solid #dedfeb; padding-top:7px; }
 #ai-local-help strong { color:var(--ink); }
 #orbit-ai #ai-gpu-values { font-variant-numeric:tabular-nums; background:white; padding:6px; border-radius:6px; }
@@ -212,6 +219,12 @@
 #orbit-ai :is(#ai-picker,#ai-custom,#ai-catalogue,#ai-notes-panel,#ai-data,#ai-points-label,#ai-outline-label,#ai-help-matches) { display:block; margin-top:12px; }
 #orbit-ai .ai-provider-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:end; }
 #orbit-ai #ai-custom-form > label { display:block; margin-top:12px; }
+#ai-api-runtime { background:#f6f7fc; border:1px solid #e2e4ef; border-radius:12px; padding:9px 12px; margin-bottom:12px; }
+#orbit-ai #ai-api-hardware { margin:2px 0 0; color:#4c5066; }
+#ai-configured .ai-line { flex-wrap:wrap; justify-content:space-between; }
+#ai-remote-model { overflow-wrap:anywhere; }
+#ai-server-lookup { margin-top:8px; }
+#orbit-ai #ai-server-status { margin:0; }
 #orbit-ai :is(input[type=password],input[type=url],input[type=search]) {
   font:inherit; font-weight:480; color:var(--ink); width:100%; display:block; padding:9px;
   min-width:0; background:white; border:1px solid #d5d8e6; border-radius:8px; margin-top:6px;
@@ -256,4 +269,5 @@
   #ai-providers > summary > span:last-child { font-size:11px; flex:none; }
   #orbit-ai :is(input[type=url],input[type=password],input[type=search]) { font-size:16px; }
   #orbit-ai .ai-provider-row label { min-width:0; }
+  #orbit-ai #ai-custom-form .ai-provider-row { grid-template-columns:1fr; }
 }
