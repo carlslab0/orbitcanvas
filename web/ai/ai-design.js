@@ -41,7 +41,8 @@ function chooseVisual(slide, index, theme, layout, direction, variation) {
 // Greedy line measurement with a safety margin for other devices and CSS
 // text-wrap:pretty. The fallback keeps the designer usable in Node as well.
 let metrics;
-function fit(value, w, h, maximum, { font='system-ui', weight=500, limit=20, leading=1.24, balance=false } = {}) {
+function fit(value, w, h, maximum, { font='system-ui', weight=500, limit=20, leading=1.24,
+  balance=false, wordFloor } = {}) {
   const context = metrics ??= globalThis.document?.createElement('canvas').getContext('2d');
   if (context) context.font = weight + ' 100px ' + font;
   const estimate = c => /[ .,il'!:]/.test(c) ? .34 : /[a-z0-9]/.test(c) ? .62 : /[A-Z]/.test(c) ? .79 : 1.05;
@@ -62,19 +63,21 @@ function fit(value, w, h, maximum, { font='system-ui', weight=500, limit=20, lea
     }
     return lines;
   }
-  const longest = balance ? Math.max(...paragraphs.flat().map(part=>part.width)) : 0;
+  const longest = balance || wordFloor ? Math.max(...paragraphs.flat().map(part=>part.width)) : 0;
   let fallback;
   for (let size = maximum; size >= 10; size--) {
     const capacity = w*.925/size;
     const lines = wrapped(capacity);
     const height = Math.ceil(size*(lines*leading+.15));
     if (lines > limit || height > h) continue;
-    if (!balance) return {size,height};
     // Prefer intact words. A very long compound can still break across lines
     // if keeping it intact would cost too much of the display size.
-    fallback ??= {size,height};
-    if (size < fallback.size*.77) return fallback;
-    if (longest > capacity) continue;
+    if (balance || wordFloor) {
+      fallback ??= {size,height};
+      if (size < (wordFloor ?? fallback.size*.77)) return fallback;
+      if (longest > capacity) continue;
+    }
+    if (!balance) return {size,height};
     let width = w;
     // Narrow the native heading column to avoid a lone word on the last line.
     // Use whole percentages of the 1200px canvas without changing the title.
@@ -84,6 +87,14 @@ function fit(value, w, h, maximum, { font='system-ui', weight=500, limit=20, lea
   }
   if (fallback) return fallback;
   throw Error('This slide has too much text to fit. Shorten it or split it into two slides.');
+}
+
+// Chapter cards have fixed columns. Keep words together down to 16px, then
+// allow wrapping so a single compound cannot force tiny type.
+export function chapterTitleStyle(title,w,h) {
+  const weight = 750, lineHeight = 1.14;
+  const {size} = fit(title,w,h,34,{weight,leading:lineHeight,wordFloor:16});
+  return {fontFamily:'system-ui',weight,lineHeight,fontSize:size};
 }
 
 function prepare(slide, i, count) {

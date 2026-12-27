@@ -34,3 +34,14 @@ Eine Museumsredakteurin plant eine Zeitreise durch den Umbau des Bahnhofs. Vor d
 **Simulierte Antwort** „Ich würde die Bahnhofsuhr als festen Bezugspunkt nehmen. Aus der Vorschau weiß ich noch nicht, ob ich die Uhr selbst nennen muss. Für den Audioguide helfen mir die Erzählschritte auch ohne Bildidee.“
 
 **Folgerung** Die Bildidee als Vorschlag kennzeichnen und zeigen, wo sich ein bestimmtes Motiv vorgeben lässt.
+
+## 04 · Fachbegriffe in der Kapitelübersicht
+
+Ein Erdkundelehrer lässt seine Klasse auf der Leinwand die Kapitel „Regen“, „Der Wasserkreislauf“ und „Grundwasserneubildung“ finden.
+
+1. Wie würdest du die Klasse durch die Übersicht führen?
+2. Welche Titel würdest du für die letzte Sitzreihe überarbeiten und warum?
+
+**Simulierte Antwort** „Beim Wasserkreislauf können alle das ganze Wort auf einmal lesen. Wenn bei Grundwasserneubildung die zweite Zeile mitten in einer Silbe anfängt, muss ich den Begriff erst vorlesen.“
+
+**Folgerung** Kurze Titel groß lassen. Für besonders lange Einzelwörter an der kleinsten Schriftgröße eine Trennung an Wortbestandteilen prüfen.

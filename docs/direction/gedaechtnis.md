@@ -15,3 +15,7 @@ Bisher bekamen nur die ersten drei geeigneten Kapitel einen Detailvorschlag. Die
 ## 03 · Den Bildvorschlag vorab sehen
 
 Die Bildidee steht jetzt im Erzählverlauf. Sie ist als Vorschlag gekennzeichnet und verweist für eigene Motive auf den Auftrag. Der Browser prüft englische Anweisungen gegen den kopierbaren Prompt sowie die deutsche Anzeige und das Ausblenden bei reinem Text. Ein konkretes Motiv braucht auch eine geeignete lokale Illustration.
+
+## 04 · Ganze Wörter auf Kapitelkarten
+
+Chromium trennte „Wasserkreislauf“ mitten im Wort. Die gemessene Schrift passt den Titel auf den verfügbaren Platz an. Der Beispielbegriff braucht bei 26 px rund 208 von 232 px. Kurze Titel bleiben groß und Sprungziele erhalten. Bei sehr langen Wörtern hat Lesbarkeit Vorrang vor der Vermeidung jedes Umbruchs. Der Pfeil am Kapitel ist außerdem von der Schriftverfügbarkeit abhängig.

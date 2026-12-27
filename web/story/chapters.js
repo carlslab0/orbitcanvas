@@ -4,6 +4,7 @@ import { t } from '../i18n/index.js';
 import { newFrame, newItem, newSection, newStop, newConnection, makeId } from '../core/model.js';
 import { boundsForFrames, storyEntries, storySteps, viewForStop } from '../core/story.js';
 import { styleDesign } from '../ai/ai-presentation-style.js';
+import { chapterTitleStyle } from '../ai/ai-design.js';
 
 const colors = ['#b2f6df', '#ffda94', '#ffd1df', '#b6e4ff', '#ded6ff', '#f7efa0'];
 const number = i => String(i + 1).padStart(2, '0');
@@ -112,12 +113,13 @@ function overview(groups, offset, palette, zoom) {
     const x = 54 + i % columns * (width + 18), y = top + Math.floor(i / columns) * (height + 18);
     const groupId = makeId('group'), jumpId = rows[0].stop.id;
     const link = { groupId, jumpId };
+    const style = palette ? chapterTitleStyle(title,width - 40,height - 68) :
+      { weight: 750, fontSize: Math.min(34, Math.floor(Math.sqrt((width - 40) * (height - 72) / (title.length * 1.55)))) };
     frame.items.push(newItem('shape', { x, y, w: width, h: height, color: palette ? (i % 2 ? palette.light : palette.tint) : colors[i], ...link }),
       newItem('text', { x: x + 20, y: y + 18, w: width - 40, h: 26, text: number(i + offset) + '   ↗',
         fontSize: 17, color: '#363158', ...link }),
       newItem('text', { x: x + 20, y: y + 56, w: width - 40, h: height - 68, text: title,
-        weight: 750, fontSize: Math.min(34, Math.floor(Math.sqrt((width - 40) * (height - 72) / (title.length * 1.55)))),
-        color: '#201c44', ...link }));
+        color: '#201c44', ...style, ...link }));
   });
   return frame;
 }
