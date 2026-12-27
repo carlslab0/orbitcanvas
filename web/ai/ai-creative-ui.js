@@ -1,5 +1,6 @@
 import { savedLooks, setupShelf } from './ai-look-shelf.js';
-import { creativeDirection, storyBeats } from './ai-direction.js';
+import { pictureExclusion } from './ai-brief.js';
+import { creativeDirection, storyBeats, visualThreads } from './ai-direction.js';
 import { t } from '../i18n/index.js';
 import { creativeChoices, creativeKeys, defaults, nextVariation, savedSettings } from './ai-creative-settings.js';
 
@@ -36,6 +37,7 @@ export const creativePanel = `
       <div class="ai-line"><strong id="ai-story-angle" aria-live="polite"></strong>
         <button type="button" class="ai-link" id="ai-change-angle">Try another angle</button>
       </div>
+      <p id="ai-visual-thread"></p>
       <ol id="ai-beats"></ol>
       <p>Suggested sequence for the model. The wording can change.</p>
     </details>
@@ -83,6 +85,10 @@ export function setupCreative(el,dialog) {
     const plan = creativeDirection({...read(),variation,angleIndex,text:el('text').value.trim(),
       table:!!el('table').value.trim(),style:el('tone').value});
     const {beats,angle} = storyBeats(plan,Number(el('count').value));
+    const thread = el('visual-thread');
+    thread.hidden = ['text','art'].includes(pictureExclusion(el('text').value));
+    thread.textContent = thread.hidden ? '' : t('Suggested visual') + ' · ' + t(visualThreads[plan.narrative]) +
+      ' ' + t('Name a specific subject in your brief.');
     const label = t('Focus on {0}',t(angle));
     if (el('story-angle').textContent !== label) el('story-angle').textContent = label;
     el('beats').replaceChildren(...beats.map(beat=>{

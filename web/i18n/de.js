@@ -1,5 +1,13 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  "Suggested visual": "Bildvorschlag",
+  "Name a specific subject in your brief.": "Ein bestimmtes Motiv kannst du im Auftrag nennen.",
+  "Start with an observable effect. Isolate the part that explains it, then revisit the effect.": "Zeige zuerst eine Beobachtung, dann das entscheidende Detail. Kehre am Ende zur Beobachtung zurück.",
+  "Follow one recognizable object or place. Keep a landmark visible as its surroundings change.": "Folge einem Gegenstand oder Ort. Zeige einen festen Bezugspunkt, während sich das Umfeld verändert.",
+  "Show the evidence first. Isolate one clue, then distinguish what remains uncertain.": "Zeige zuerst die Belege. Hebe eine Spur hervor und mache deutlich, was offenbleibt.",
+  "Show both options at the same scale, in the same context and with equal visual weight.": "Zeige beide Möglichkeiten im gleichen Maßstab und Umfeld. Gib beiden gleich viel Raum.",
+  "Show the result, isolate the critical action and finish with a visible way to check the work.": "Zeige das Ergebnis, dann den entscheidenden Handgriff und schließlich eine sichtbare Erfolgskontrolle.",
+  "Show the obstacle in context. Revisit the same scene with the proposed change clearly hypothetical.": "Zeige das Hindernis im Alltag. Wiederhole die Szene mit der vorgeschlagenen Änderung als erkennbares Gedankenexperiment.",
   'Design offline': 'Offline gestalten',
   'Text model': 'Textmodell',
   'In AI → Change provider choose a service. Use Local model on device if both engines are available, Text model → Browse models for OpenRouter or Model ID for Custom provider. In Revise deck, Try another model lets you revise again. Compare drafts switches among up to four results until you close Orbit AI.': 'Wähle unter „KI → Anbieter wechseln“ einen Dienst. Auf dem Gerät kannst du „Lokales Modell“ wählen, wenn beide Modelle verfügbar sind. Bei OpenRouter findest du die Auswahl unter „Textmodell → Modelle durchsuchen“, bei einem eigenen Anbieter unter „Modell-ID“. Unter „Überarbeiten → Anderes Modell testen“ kannst du eine weitere Fassung erstellen. Mit „Entwürfe vergleichen“ wechselst du bis zum Schließen von Orbit KI zwischen bis zu vier Fassungen.',

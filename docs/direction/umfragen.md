@@ -23,3 +23,14 @@ Eine Verkehrsplanerin führt den Stadtrat von der morgendlichen Verkehrslage üb
 **Simulierte Antwort** „Zuerst zeige ich die Engstelle, dann die Ausweichroute. Am Ende brauche ich die Fahrzeiten. Ein weiteres Straßenfoto hilft mir da wenig, selbst wenn es einen neuen Ort zeigt.“
 
 **Folgerung** Die Stopps über den Vortrag verteilen. Bei der Auswahl für den Schluss prüfen, ob ein neues Motiv einen entscheidenden Beleg verdrängt.
+
+## 03 · Die Bildidee vor dem Entwurf
+
+Eine Museumsredakteurin plant eine Zeitreise durch den Umbau des Bahnhofs. Vor dem Erstellen prüft sie den Erzählverlauf und wechselt für den Audioguide zu „Nur Text“.
+
+1. Was erwartest du nach dem Lesen der Vorschau vom Entwurf?
+2. Wie deutest du die Veränderungen beim Wechsel zu „Nur Text“?
+
+**Simulierte Antwort** „Ich würde die Bahnhofsuhr als festen Bezugspunkt nehmen. Aus der Vorschau weiß ich noch nicht, ob ich die Uhr selbst nennen muss. Für den Audioguide helfen mir die Erzählschritte auch ohne Bildidee.“
+
+**Folgerung** Die Bildidee als Vorschlag kennzeichnen und zeigen, wo sich ein bestimmtes Motiv vorgeben lässt.

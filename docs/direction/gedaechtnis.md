@@ -11,3 +11,7 @@ Das Modell erhält je nach Aufgabe z. B. einen sichtbaren Prüfpunkt im Workshop
 ## 02 · Kamerastopps bis zum Ende
 
 Bisher bekamen nur die ersten drei geeigneten Kapitel einen Detailvorschlag. Die Auswahl verteilt sich jetzt auf Drittel der geeigneten Kapitel. Ein neues Diagramm kann im Schlussdrittel gewinnen, eine identische Wiederholung wird zurückgestellt. Manuelle Auswahl bleibt möglich. Bei unterschiedlich langen Kapiteln ist die Verteilung zeitlich nicht zwingend gleichmäßig. Eine Vorschau sollte die Auswahl leichter überprüfbar machen.
+
+## 03 · Den Bildvorschlag vorab sehen
+
+Die Bildidee steht jetzt im Erzählverlauf. Sie ist als Vorschlag gekennzeichnet und verweist für eigene Motive auf den Auftrag. Der Browser prüft englische Anweisungen gegen den kopierbaren Prompt sowie die deutsche Anzeige und das Ausblenden bei reinem Text. Ein konkretes Motiv braucht auch eine geeignete lokale Illustration.

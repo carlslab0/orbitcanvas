@@ -20,6 +20,9 @@ def handoff(page, narrative, count):
     page.click('#ai-next')
     expect(page.locator('#ai-handoff')).to_be_visible()
     prompt = page.input_value('#ai-clipboard')
+    cue = page.locator('#ai-visual-thread').inner_text()
+    assert cue.startswith('Suggested visual · ')
+    assert cue.split(' · ')[1].removesuffix(' Name a specific subject in your brief.') in prompt
     assert brief in prompt and f'Build exactly {count} slides' in prompt
     assert f'Story ({narrative}), one idea per slide in order: ' + ' → '.join(sequence) + '.' in prompt
     assert 'Where supported, ' + angle.lower() + '.' in prompt
@@ -74,6 +77,12 @@ def german(page):
     summary = page.locator('#ai-story-outline > summary')
     expect(summary).to_have_text('Erzählverlauf')
     summary.click()
+    cue = page.locator('#ai-visual-thread')
+    expect(cue).to_contain_text('Beobachtung')
+    page.fill('#ai-text', 'Nur Text, keine Bilder')
+    expect(cue).to_be_hidden()
+    page.fill('#ai-text', 'Erkläre die Entstehung der Jahreszeiten.')
+    expect(cue).to_be_visible()
     expect(page.locator('#ai-change-angle')).to_have_text('Andere Perspektive ausprobieren')
     for _ in range(3):
         if page.locator('#ai-beats li').first.inner_text() == 'Ein konkretes Rätsel stellen':

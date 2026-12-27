@@ -152,7 +152,7 @@ const approaches = {
     'Follow one object from the brief through a change in scale.','Invite a prediction, then test it against the facts.']
 };
 
-const visualThreads = {
+export const visualThreads = {
   explain:'Start with an observable effect. Isolate the part that explains it, then revisit the effect.',
   journey:'Follow one recognizable object or place. Keep a landmark visible as its surroundings change.',
   investigate:'Show the evidence first. Isolate one clue, then distinguish what remains uncertain.',
