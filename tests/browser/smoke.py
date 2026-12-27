@@ -726,7 +726,7 @@ def exercise_editor(page, url, directory):
 
 def check_small_viewport(browser, url, screenshot_dir):
     with browser.new_context(
-        viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True
+        viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, locale="en-US"
     ) as context:
         page = context.new_page()
         page.goto(url)

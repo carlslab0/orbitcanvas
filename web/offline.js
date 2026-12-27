@@ -3,7 +3,7 @@
 const prefix = 'orbit-static-' + self.registration.scope;
 // Keep beta assets apart from the stable cache until all older tabs close.
 const version = prefix + '0.50.1-beta.1';
-const cacheName = version;
+const cacheName = version + '-r2';
 const assets = [
   './',
   // Editor and companion pages

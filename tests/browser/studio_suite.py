@@ -23,6 +23,7 @@ import direction_camera
 import direction_lesson
 import large_backups
 import mobile_layout
+import smoke
 import welcome
 import local_storage
 import local_only
@@ -84,6 +85,7 @@ def run(browser, work, *, file_urls=True):
         for boundary in (False, True):
             large_backups.exercise(browser, url, work, boundary)
         welcome.import_choices(browser, url)
+        smoke.check_small_viewport(browser, url, None)
         for scenario in (local_only, privacy, local_storage, mobile_layout, recap, disclosures, ai_history,
                          ai_entry, ai_order, ai_studio, ai_outline, ai_providers, ai_creative,
                          ai_angles, direction_gallery, direction_camera, direction_lesson):
