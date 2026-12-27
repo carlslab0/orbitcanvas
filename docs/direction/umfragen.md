@@ -59,11 +59,22 @@ Eine Grundschullehrerin wählt für eine Folie zum Wasserkreislauf eines der bei
 
 ## 06 · Ein Offline-Beispiel auswählen
 
-Eine Bibliotheksleiterin hat bereits eigene Stichpunkte eingegeben. Offline möchte sie den Aufbau des Beispiels zu den Öffnungszeiten prüfen.
+Eine Bibliotheksleiterin prüft offline das Beispiel zu den Öffnungszeiten. Dann gibt sie eigene Stichpunkte ein und möchte noch einmal in die Vorschau schauen.
 
 1. Was erfährst du aus der Vorschau über den Aufbau des Beispiels?
 2. Wie würdest du mit deinen Stichpunkten weiterarbeiten, wenn du das Beispiel ausprobieren möchtest?
 
-**Simulierte Antwort** „Der Vergleich von Sonntag und Feierabend passt zu unserer Sitzung. Ich würde meine Notizen zur Sicherheit kopieren. Beim gesperrten Knopf frage ich mich, ob mir die Internetverbindung fehlt.“
+**Simulierte Antwort** „Der Vergleich von Sonntag und Feierabend passt zu unserer Sitzung. Nach dem ersten Stichpunkt finde ich die Beispiele nicht mehr. Muss ich meine Notizen erst kopieren und das Feld leeren?“
 
-**Folgerung** Direkt beim Ladeknopf erklären, welche Eingaben das Laden verhindern und wie sie sich sichern lassen.
+**Folgerung** Die Vorschau auch bei eigenen Eingaben zugänglich halten und das Laden weiterhin sperren.
+
+## 07 · Vom Überblick ins Kapitel
+
+Eine Moderatorin möchte während der Fragerunde auf einem Tablet von der Übersicht direkt zum Kapitel „Kosten“ springen.
+
+1. Wo würdest du tippen, um die Kosten aufzurufen?
+2. Was erwartest du beim Tippen auf den Pfeil rechts oben?
+
+**Simulierte Antwort** „Ich tippe auf das Wort Kosten. Den Pfeil kenne ich von Links, die eine Webseite öffnen. Mitten im Vortrag würde ich ihn deshalb meiden.“
+
+**Folgerung** Beim Antippen der ganzen Karte eine sichtbare Rückmeldung geben und das Sprungziel mit dem Kapitelnamen ankündigen.

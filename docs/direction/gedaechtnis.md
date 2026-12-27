@@ -27,3 +27,7 @@ Für Unterricht über Regen und Wasserkreislauf fehlte ein passendes Bild. Zwei 
 ## 06 · Drei verschiedene Probegeschichten
 
 Ein einzelner Erzählstil reichte als Testfläche nicht aus. Zum Tram-Abenteuer kommen eine Erklärung und eine Entscheidung. Ein Wechsel ändert zunächst nur den Platzhalter. Eigener Text blendet die Beispielauswahl aus. Der Browser prüft beide neuen Themen offline bei 375 und 1280 px. Die simulierte Sorge um eigene Eingaben spricht für eine spätere getrennte Leseansicht.
+
+## 07 · Ein Sprungziel ohne Symbolschrift
+
+Auf dem Linux-Rechner fehlte der Pfeil als Schriftzeichen. Eine native Pfeilform rechts oben auf den Karten und ein Vektor in der Vorschau ersetzen das Zeichen. Nummer, Titel, Fläche und Pfeil teilen ein Sprungziel. Die Prüfung umfasst die portable Version. Die Form könnte auch als externer Link verstanden werden. Beschriftung und Ziel bleiben deshalb gemeinsam auf der Karte.

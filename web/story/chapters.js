@@ -116,8 +116,11 @@ function overview(groups, offset, palette, zoom) {
     const style = palette ? chapterTitleStyle(title,width - 40,height - 68) :
       { weight: 750, fontSize: Math.min(34, Math.floor(Math.sqrt((width - 40) * (height - 72) / (title.length * 1.55)))) };
     frame.items.push(newItem('shape', { x, y, w: width, h: height, color: palette ? (i % 2 ? palette.light : palette.tint) : colors[i], ...link }),
-      newItem('text', { x: x + 20, y: y + 18, w: width - 40, h: 26, text: number(i + offset) + '   ↗',
+      newItem('text', { x: x + 20, y: y + 18, w: 52, h: 26, text: number(i + offset),
         fontSize: 17, color: '#363158', ...link }),
+      // The jump marker must survive offline playback without a symbol font.
+      newItem('arrow', { x: x + width - 42, y: y + 20, w: 24, h: 16, rotation: -45,
+        color: '#201c44', ...link }),
       newItem('text', { x: x + 20, y: y + 56, w: width - 40, h: height - 68, text: title,
         color: '#201c44', ...style, ...link }));
   });
@@ -260,11 +263,12 @@ function sketch(target, { groups, hubs, frames, edges }) {
       y2="${b.y + b.h / 2}" stroke="#9385d5" stroke-width="16"/>`;
   });
   const tile = ({ x, y, w, h }, fill, value, pinned) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"
-    fill="${fill}" rx="40" stroke="${pinned ? '#4332d5' : '#2c234333'}" stroke-width="${pinned ? 26 : 8}"/>
-    <text x="${x + w / 2}" y="${y + h / 2}" font-size="${Math.min(h * .48, w * .32)}"
-    fill="${fill === '#5545ed' ? 'white' : '#292449'}" text-anchor="middle" dominant-baseline="central"
-    font-weight="680">${value}</text>`;
-  const tiles = hubs.map(hub => tile(hub, '#5545ed', '↗'));
+    fill="${fill}" rx="40" stroke="${pinned ? '#4332d5' : '#2c234333'}" stroke-width="${pinned ? 26 : 8}"/>` +
+    (value ? `<text x="${x + w / 2}" y="${y + h / 2}" font-size="${Math.min(h * .48, w * .32)}"
+      fill="#292449" text-anchor="middle" dominant-baseline="central" font-weight="680">${value}</text>` :
+      `<path transform="translate(${x + w / 2} ${y + h / 2})" d="M-90 90L90 -90M-58 -90H90V58"
+        fill="none" stroke="white" stroke-width="40"/>`);
+  const tiles = hubs.map(hub => tile(hub, '#5545ed'));
   let n = 0;
   groups.forEach(({ rows }, i) => rows.forEach(row => {
     tiles.push(tile(frames[n], colors[i % 6], number(n), row.pinned));

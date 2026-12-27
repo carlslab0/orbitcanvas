@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { designPalette, designSlides } from '../../web/ai/ai-design.js';
 import { createBlankDeck, parseDeck } from '../../web/core/model.js';
+import { visualBox } from '../../web/core/story.js';
 import { assembleChapters, draftRows, layoutChapters, prepareChapters } from '../../web/story/chapters.js';
 
 const lesson = [
@@ -41,3 +42,34 @@ for (const count of [3, 6]) {
     assert.equal(titles[2].fontSize,34);
   });
 }
+
+test('native chapter arrows stay inside each linked card across overview pages', () => {
+  const design = {presentationStyle:'zoom', palette:designPalette('Studio')};
+  const source = lesson.map(([chapter,title]) => ({chapter,title}));
+  source.splice(1,0,{title:'Was passiert mit dem Dampf?'});
+  source.push({chapter:'Wasserkreislauf',title:'Was haben wir gelernt?'});
+  const slides = designSlides(source,design);
+  const deck = createBlankDeck();
+  const plan = layoutChapters(deck,draftRows(slides),'radial',design);
+  const saved = parseDeck(JSON.stringify(assembleChapters(deck,plan)));
+  const targets = slides.filter(slide => slide.chapter);
+  assert.equal(plan.hubs.length,2);
+  let index = 0;
+  for (const hub of plan.hubs) {
+    const items = saved.frames.find(frame => frame.id === hub.id).items;
+    for (const card of items.filter(item => item.type === 'shape')) {
+      const {chapter,stop} = targets[index++];
+      const parts = items.filter(item => item.groupId === card.groupId);
+      assert.ok(parts.every(item => item.jumpId === stop.id));
+      const [number,title] = parts.filter(item => item.type === 'text');
+      assert.equal(number.text,String(index).padStart(2,'0'));
+      assert.equal(title.text,chapter);
+      const arrows = parts.filter(item => item.type === 'arrow');
+      assert.equal(arrows.length,1);
+      const {x,y,w,h} = visualBox(arrows[0]);
+      assert.ok(x >= number.x + number.w && x + w <= card.x + card.w);
+      assert.ok(y >= card.y && y + h <= title.y);
+    }
+  }
+  assert.equal(index,targets.length);
+});
