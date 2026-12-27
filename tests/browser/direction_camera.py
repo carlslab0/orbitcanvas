@@ -14,6 +14,37 @@ def zoom(page):
     }""")
 
 
+def localized_time(browser, url):
+    with browser.new_context(locale='de-DE', service_workers='block', reduced_motion='no-preference',
+                             viewport=dict(width=375, height=730)) as context:
+        mock = mock_openrouter(context, url)
+        page = context.new_page()
+        page.on('pageerror', lambda error: mock.errors.append(str(error)))
+        page.goto(url)
+        expect(page.locator('#open-ai')).to_be_enabled()
+        context.set_offline(True)
+        page.click('#open-ai')
+        sample(page)
+        page.select_option('#ai-delivery', 'zoom')
+        page.select_option('#ai-pace', 'brisk')
+        page.select_option('#ai-motion', 'Subtle')
+        page.click('#ai-tour-panel > summary')
+        page.check('#ai-wide-chapters')
+        timing = page.locator('#ai-tour-time')
+        expect(timing).to_contain_text('2 zusätzliche Stationen · 1,5 s Kamerafahrt')
+        expect(timing).to_contain_text('2 Rückfahrten · je 0,7 s (745 ms)')
+        expect(timing).to_contain_text('Redezeit und Pausen sind hier nicht eingerechnet.')
+        page.check('#ai-closeups')
+        expect(timing).to_contain_text('4 zusätzliche Stationen · 2,6 s Kamerafahrt')
+        expect(timing).to_contain_text('2 Detailansichten · je 0,6 s (555 ms)')
+        assert timing.evaluate('n=>n.scrollWidth<=n.clientWidth+1')
+        page.uncheck('#ai-closeups')
+        page.fill('#ai-result', '# Ankunft\nAussteigen')
+        expect(timing).to_contain_text('0 zusätzliche Stationen · 0,0 s Kamerafahrt')
+        expect(timing).to_contain_text('Für eine Rückfahrt muss ein Kapitel mindestens zwei Folien enthalten.')
+        assert not mock.requests and not mock.auth and not mock.exchanges and not mock.errors
+
+
 def exercise(browser, url):
     with browser.new_context(locale='en-US', service_workers='block', reduced_motion='no-preference',
                              viewport=dict(width=1366, height=820)) as context:
@@ -30,6 +61,9 @@ def exercise(browser, url):
         page.click('#ai-tour-panel > summary')
         toggle = page.locator('#ai-preview-closeup')
         expect(toggle).to_be_hidden()
+        timing = page.locator('#ai-tour-time')
+        expect(timing).to_be_hidden()
+        speech = page.locator('#ai-speech-time').inner_text()
         page.check('#ai-closeups')
         buttons = page.locator('#ai-tour-choices button')
         expect(buttons).to_have_count(2)
@@ -37,9 +71,16 @@ def exercise(browser, url):
         page.select_option('#ai-pace', 'brisk')
         page.select_option('#ai-motion', 'Subtle')
         expect(info).to_contain_text('555 ms')
+        expect(timing).to_contain_text('2 extra stops · 1.1 s of camera travel')
         page.select_option('#ai-motion', 'Cinematic')
         page.select_option('#ai-pace', 'slow')
         expect(info).to_contain_text('1168 ms')
+        page.check('#ai-wide-chapters')
+        expect(timing).to_contain_text('4 extra stops · 5.5 s of camera travel')
+        expect(timing).to_contain_text('2 pullbacks · 1.6 s each')
+        expect(page.locator('#ai-speech-time')).to_have_text(speech)
+        page.uncheck('#ai-wide-chapters')
+        expect(timing).to_contain_text('2 extra stops · 2.3 s of camera travel')
         expect(toggle).to_contain_text('The last tram')
         expect(toggle).to_have_attribute('aria-pressed', 'false')
         assert abs(zoom(page) - 1) < .001
@@ -66,6 +107,7 @@ def exercise(browser, url):
         second = page.get_by_label('2. Window seat', exact=True)
         second.check()
         expect(buttons).to_have_count(3)
+        expect(timing).to_contain_text('3 extra stops · 3.5 s of camera travel')
         expect(toggle).to_contain_text('Window seat')
         page.click('#ai-prev')
         second.focus()
@@ -115,6 +157,7 @@ def exercise(browser, url):
         for field, value, restore in [('motion', 'None', 'Cinematic'), ('delivery', 'slides', 'zoom')]:
             page.select_option('#ai-' + field, value)
             expect(toggle).to_be_hidden()
+            expect(timing).to_be_hidden()
             expect(buttons).to_have_count(0)
             assert abs(zoom(page) - 1) < .001
             page.select_option('#ai-' + field, restore)
@@ -127,9 +170,23 @@ def exercise(browser, url):
         page.click('#ai-play-draft')
         expect(toggle).to_have_attribute('aria-pressed', 'false')
         expect(page.locator('#ai-result')).to_have_value(outline)
+        page.uncheck('#ai-closeups')
+        page.check('#ai-wide-chapters')
+        page.fill('#ai-result', '# Arrival\nTravel\n# Departure\nReturn')
+        expect(timing).to_contain_text('0 extra stops · 0.0 s of camera travel')
+        expect(timing).to_contain_text('A pullback needs at least two slides in one chapter.')
+        expect(page.locator('#ai-tour-summary')).to_be_empty()
+        page.fill('#ai-result', '# Arrival\nTravel\nWalk\n# Departure\nReturn')
+        expect(timing).to_contain_text('1 extra stop · 1.6 s of camera travel')
+        expect(timing).to_contain_text('1 pullback')
+        page.fill('#ai-result', '# Empty chapter')
+        expect(timing).to_be_hidden()
+        page.fill('#ai-result', outline)
+        expect(timing).to_contain_text('2 extra stops')
         assert not mock.requests and not mock.auth and not mock.exchanges
         assert not mock.errors, mock.errors
-        print('PASS Offline close-up crops, keyboard jumps, travel timing, reduced motion and mobile resizing')
+    localized_time(browser, url)
+    print('PASS Offline close-up crops, keyboard jumps, localized travel timing, reduced motion and mobile resizing')
 
 
 if __name__ == '__main__':

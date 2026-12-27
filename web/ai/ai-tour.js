@@ -1,7 +1,8 @@
-import { t } from '../i18n/index.js';
+import { language, t } from '../i18n/index.js';
 import { viewForStop } from '../core/story.js';
 import { stageCamera } from '../present/playback.js';
-import { chapterCameraDuration } from '../story/camera-stops.js';
+import { chapterCameraDuration, chapterCameraStops } from '../story/camera-stops.js';
+import { draftRows, prepareChapters } from '../story/chapters.js';
 import { closeupCandidate } from './ai-closeups.js';
 
 // These are optional local stops, never provider-generated object IDs.
@@ -35,7 +36,10 @@ export const cameraTour = `
       <label><input id="ai-closeups" type="checkbox"> Add close-ups</label>
       <label><input id="ai-wide-chapters" type="checkbox"> Pull back after each chapter</label>
     </div>
-    <p id="ai-tour-info"></p>
+    <div id="ai-tour-info">
+      <output id="ai-tour-time" for="ai-closeups ai-wide-chapters ai-motion ai-pace" aria-atomic="true" hidden></output>
+      <p id="ai-tour-hints"></p>
+    </div>
     <div id="ai-tour-choices"></div>
   </details>`;
 
@@ -92,9 +96,41 @@ export function closeupCamera(frame,detail) {
   if (view) return stageCamera(view,1280,720);
 }
 
+// Use the planner's validated targets. Placement shifts regions but does
+// not change their eligibility, so the review needs no canvas layout.
+export function tourTiming(slides,design) {
+  const groups = [];
+  for (const row of prepareChapters(draftRows(slides),design.presentationStyle)) {
+    if (row.chapter != null) groups.push({title:row.chapter,rows:[]});
+    groups.at(-1).rows.push(row);
+  }
+  const after = chapterCameraStops(groups,slides.map(slide=>slide.frame),design);
+  const stops = after ? [...after.values()].flat() : [];
+  const pullbacks = stops.filter(stop=>stop.target.type === 'wide').length;
+  const duration = stops.reduce((total,stop)=>total + stop.transition.duration,0);
+  return {closeups:stops.length-pullbacks,pullbacks,duration};
+}
+
+function timingText({closeups,pullbacks,duration},options,chapters) {
+  const seconds = ms => (ms/1000).toLocaleString(language,{minimumFractionDigits:1,maximumFractionDigits:1});
+  const total = closeups + pullbacks;
+  const lines = [t(total === 1 ? '{0} extra stop' : '{0} extra stops',total) + ' · ' +
+    t('{0} s of camera travel',seconds(duration))];
+  for (const [count,wide] of [[closeups,false],[pullbacks,true]]) {
+    if (!count) continue;
+    const name = wide ? t(count === 1 ? '{0} pullback' : '{0} pullbacks',count) :
+      t(count === 1 ? '{0} close-up' : '{0} close-ups',count);
+    const ms = chapterCameraDuration(options.motion,options.pace,wide);
+    lines.push(name + ' · ' + t(count === 1 ? '{0} s ({1} ms)' : '{0} s each ({1} ms)',seconds(ms),ms));
+  }
+  if (chapters && !pullbacks) lines.push(t('A pullback needs at least two slides in one chapter.'));
+  if (total) lines.push(t('Speaking time and pauses are excluded.'));
+  return lines.join('\n');
+}
+
 export function setupTour(el,render,previewDetail) {
   const panel = el('tour-panel'), close = el('closeups'), wide = el('wide-chapters');
-  const list = el('tour-choices'), info = el('tour-info'), summary = el('tour-summary');
+  const list = el('tour-choices'), info = el('tour-hints'), summary = el('tour-summary'), time = el('tour-time');
   close.onchange = wide.onchange = () => render();
   const canvas = el('arrangements');
   let arrangement;
@@ -112,6 +148,11 @@ export function setupTour(el,render,previewDetail) {
   function start(plan) {
     arrangement = plan.arrangement;
     panel.open = close.checked = wide.checked = false;
+  }
+  function invalidate() {
+    time.hidden = true;
+    time.textContent = info.textContent = summary.textContent = '';
+    list.replaceChildren();
   }
   function update(slides,rows,plan,options) {
     const disabled = options.presentationStyle === 'slides' || options.motion === 'None';
@@ -148,16 +189,20 @@ export function setupTour(el,render,previewDetail) {
         list.append(row);
       });
       const hints = [t('Choose details to visit after their slides.')];
-      if (details.size) hints.push(t('The camera moves to each detail in {0} ms.',chapterCameraDuration(options.motion,options.pace)));
       if (regions) hints.push(t('Grouped artwork uses fixed camera regions. Recheck them if you move a slide.'));
       info.textContent = list.childElementCount ? hints.join(' ') : t('No details are large enough for a close-up in this layout.');
-    } else info.textContent = t('Close-ups visit individual details. Pullbacks show chapters with two or more slides.');
+    } else info.textContent = chapters ? '' : t('Close-ups visit individual details. Pullbacks show chapters with two or more slides.');
+    const tour = {details,chapters,pace:options.pace};
+    time.hidden = disabled || !(close.checked || chapters);
+    const timing = time.hidden ? null : tourTiming(slides,{...options,tour});
+    const text = timing ? timingText(timing,options,chapters) : '';
+    if (time.textContent !== text) time.textContent = text;
     const labels = [];
-    if (details.size) labels.push(t(details.size === 1 ? '{0} close-up' : '{0} close-ups', details.size));
-    if (chapters) labels.push(t('Chapter pullbacks'));
+    if (timing?.closeups) labels.push(t(timing.closeups === 1 ? '{0} close-up' : '{0} close-ups', timing.closeups));
+    if (timing?.pullbacks) labels.push(t('Chapter pullbacks'));
     summary.textContent = labels.join(' · ');
     list.querySelectorAll('input')[index]?.focus({preventScroll:true});
-    if (details.size || chapters) return {details,chapters,pace:options.pace};
+    if (details.size || chapters) return tour;
   }
-  return {start, update, placement};
+  return {start, update, placement, invalidate};
 }

@@ -155,3 +155,14 @@ Ein Vereinsvorsitzender prüft vor der Mitgliederversammlung die Titel „Einlei
 **Simulierte Antwort** „Ich steige mit der Frage ein, wie wir das neue Dach bezahlen. Am Ende will ich den Helfern namentlich danken. Da passt für mich der Hinweis auf den nächsten Schritt nicht.“
 
 **Folgerung** Bei einem bewusst gesetzten Dank den Schlusshinweis für diesen Titel ausblenden lassen.
+
+## 15 · Kamerafahrten im Zeitplan
+
+Die Analystin aus Runde 11 hat fünf Minuten für ihren Bericht. Sie prüft die Fahrzeiten zu den Details und zurück zur Kapitelübersicht.
+
+1. Wie beziehst du die angezeigten Sekunden in deine Probe ein?
+2. Wie entscheidest du, welche Kamerafahrten du beibehältst?
+
+**Simulierte Antwort** „Während der Rückfahrt spreche ich schon weiter. Vor der Winterspitze warte ich, bis das Diagramm steht. Wenn ich alle Fahrzeiten zur Redezeit addiere, plane ich zu viel Zeit ein.“
+
+**Folgerung** Redezeit und Fahrzeit getrennt ausweisen. Für die tatsächliche Dauer auf eine Probe mit gesprochenem Kommentar verweisen.

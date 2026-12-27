@@ -310,6 +310,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       return {slides, theme, motion, presentationStyle, tour:visits, palette:designPalette(theme), arrangement};
     } catch (reason) {
       checks.invalidate();
+      tour.invalidate();
       preview.replaceChildren();
       closeup.hidden = true;
       camera = undefined;

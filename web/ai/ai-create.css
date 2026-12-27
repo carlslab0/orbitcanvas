@@ -19,6 +19,11 @@
 #ai-tour-choices label { flex:1; min-width:0; }
 #orbit-ai #ai-tour-choices button { min-height:36px; padding:5px 7px; }
 #ai-tour-choices button:focus-visible { outline-offset:-2px; }
+#ai-tour-time {
+  display:block; white-space:pre-line; overflow-wrap:anywhere; margin:5px 0 8px; padding:8px 10px;
+  border-radius:7px; background:white; color:#50566e; font-size:12px; line-height:1.55; font-variant-numeric:tabular-nums;
+}
+#ai-tour-time::first-line { color:var(--accent-dark); font-weight:650; }
 #ai-illustrate { padding:9px 12px; border:1px solid var(--rule); border-radius:10px; margin-top:12px; }
 #orbit-ai #ai-illustrate summary { color:var(--accent-dark); }
 #ai-illustration-form label { display:block; margin-top:10px; }

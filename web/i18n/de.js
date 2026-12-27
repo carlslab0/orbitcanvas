@@ -1,9 +1,15 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  '{0} s of camera travel': '{0} s Kamerafahrt',
+  '{0} pullback': '{0} Rückfahrt',
+  '{0} pullbacks': '{0} Rückfahrten',
+  '{0} s ({1} ms)': '{0} s ({1} ms)',
+  '{0} s each ({1} ms)': 'je {0} s ({1} ms)',
+  'A pullback needs at least two slides in one chapter.': 'Für eine Rückfahrt muss ein Kapitel mindestens zwei Folien enthalten.',
+  'Speaking time and pauses are excluded.': 'Redezeit und Pausen sind hier nicht eingerechnet.',
   "Slide {0} opens with a generic title. Try the question your talk will answer.": "Folie {0} beginnt mit einem allgemeinen Titel. Welche Frage beantwortet dein Vortrag?",
   "Slide {0} ends with a generic title. Name the people involved, the result or the next step.": "Folie {0} endet mit einem allgemeinen Titel. Nenne die Beteiligten, das Ergebnis oder den nächsten Schritt.",
   'Preview close-up on slide {0} · {1}': 'Vorschau der Detailansicht auf Folie {0} · {1}',
-  'Camera travel per close-up · {0} ms.': 'Kamerafahrt pro Detailansicht · {0} ms.',
   "Resume editing": "Weiterschreiben",
   "Read examples alongside your outline": "Beispiele neben der eigenen Gliederung lesen",
   "Your outline stays unchanged.": "Deine Gliederung bleibt unverändert.",

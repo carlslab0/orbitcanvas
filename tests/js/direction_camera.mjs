@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { designSlides } from '../../web/ai/ai-design.js';
-import { closeupCamera, setupTour, tourTargets } from '../../web/ai/ai-tour.js';
+import { closeupCamera, setupTour, tourTargets, tourTiming } from '../../web/ai/ai-tour.js';
 import { viewForStop } from '../../web/core/story.js';
 import { stageCamera } from '../../web/present/playback.js';
 import { chapterCameraDuration, chapterCameraStops } from '../../web/story/camera-stops.js';
@@ -111,4 +111,36 @@ test('review timing agrees with both close-up and chapter pullback stops',()=>{
     assert.equal(detail.transition.duration,close);
     assert.equal(overview.transition.duration,wide);
   }
+});
+
+test('only reachable close-ups and multi-slide chapters contribute to travel time',()=>{
+  const rows = metrics(5);
+  rows[1].chapter = rows[4].chapter = undefined;
+  const slides = designSlides(rows,options);
+  const {candidates} = tourTargets(slides,rows);
+  const details = new Map([
+    [slides[0].frame.id,candidates[0]],
+    [slides[1].frame.id,{itemId:'deleted'}],
+    [slides[2].frame.id,{rect:{x:-1,y:0,w:200,h:180}}],
+  ]);
+  const design = {...options,tour:{details,chapters:true,pace:'slow'}};
+  const original = structuredClone({slides,design});
+  assert.deepEqual(tourTiming(slides,design),{closeups:1,pullbacks:2,duration:1168+2*1568});
+  for (const disabled of [{motion:'None'},{presentationStyle:'slides'}]) {
+    assert.deepEqual(tourTiming(slides,{...design,...disabled}),{closeups:0,pullbacks:0,duration:0});
+  }
+  assert.deepEqual({slides,design},original);
+});
+
+test('pullbacks account for inferred chapter breaks, single slides and one continuous chapter',()=>{
+  const rows = metrics(3);
+  const slides = designSlides(rows,options);
+  const design = {...options,tour:{chapters:true}};
+  const none = {closeups:0,pullbacks:0,duration:0};
+  assert.deepEqual(tourTiming(slides,design),none);
+  assert.deepEqual(tourTiming(slides.slice(0,1),design),none);
+  slides[1].chapter = undefined;
+  assert.deepEqual(tourTiming(slides.slice(0,2),design),none);
+  assert.deepEqual(tourTiming(slides.slice(0,2),{...design,presentationStyle:'auto'}),
+    {closeups:0,pullbacks:1,duration:1225});
 });

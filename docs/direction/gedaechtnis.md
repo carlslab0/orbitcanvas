@@ -59,3 +59,9 @@ In der Browseransicht der Wasserlektion war auf Folie vier eine Blüte statt Reg
 ## 14 · Ein konkreter Anfang und ein eigener Schluss
 
 Der lokale Entwurfscheck erkennt allgemeine Titel am Anfang oder Ende ab drei Folien mit Begleittext. Der Hinweis führt zur markierten Zeile. Bewusste Trenner ohne Text bleiben frei. Für einen gewollten Dank schlägt der Hinweis auch vor, Beteiligte zu nennen. Der Test prüft die Korrektur per Tastatur. Hinweise bleiben freiwillig und lassen sich noch nicht einzeln stummschalten.
+
+## 15 · Wie viel Zeit die Kamerafahrten brauchen
+
+Die Entwurfsprüfung berechnet die Dauer zusätzlicher Fahrten aus den gültigen Detail- und Kapitelstopps. Einzelfolien liefern keine Rückfahrt. Die Ansicht zeigt die Summe in Sekunden, je nach Sprache mit Komma oder Punkt. Sprechzeit und Pausen bleiben getrennt, weil während der Fahrt gesprochen werden kann. Eine Probe ist die bessere Quelle für die gesamte Dauer.
+
+Ein Test für den lokalen Verlauf schlug zufällig an, weil ein Zeitstempel die ausgeschlossene Ziffernfolge „1111“ enthielt. Er verwendet jetzt die vorhandene Uhrenschnittstelle mit fester Zeit.

@@ -15,7 +15,8 @@ test('creative history restores authored settings only and deduplicates automati
     getItem:key=>key==='orbit.ai.history' ? payload : null,
     setItem:(key,value)=>{ if (key==='orbit.ai.history') payload = value; }
   };
-  const prompts = createHistory({storage});
+  // A wall-clock timestamp or ID can itself contain the excluded variation digits.
+  const prompts = createHistory({storage,now:()=>1700000000000});
   prompts.save({...brief, ...choices, variation:1111, autoImages:3, planImages:true, imagePrompt:'private'});
   prompts.save({...brief, ...choices, variation:2222, pictureModel:'private', motionPlan:{timing:50}});
   assert.equal(prompts.list().length,1);
