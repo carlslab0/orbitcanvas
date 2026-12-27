@@ -34,6 +34,7 @@ def run(page, root):
         page.click('#welcome-dismiss')
     page.click('#file-toggle')
     page.click('#new-deck')
+    page.click('#start-canvas')
     page.click('#chart-tool')
     page.click('[data-chart-type=table]')
     paste(page.get_by_label('Label 1', exact=True), 'Quarter\tSales\nQ1\t12\nQ2\t24\nQ3\t36\nQ4\t48')
@@ -102,6 +103,7 @@ def run(page, root):
 
     page.click('#file-toggle')
     page.click('#new-deck')
+    page.click('#start-canvas')
     page.click('#add-text')
     page.fill('#inline-text', 'One\nTwo\nThree')
     page.press('#inline-text', 'Enter')

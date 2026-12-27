@@ -140,7 +140,7 @@ function libraryDialog() {
   return dialog;
 }
 
-export async function setupLibrary({ initialDeck, fallbackId, replaceLocal, notify, onError, onDelete, download }) {
+export async function setupLibrary({ initialDeck, fallbackId, replaceLocal, chooseProject, notify, onError, onDelete, download }) {
   const db = await database();
   // A refresh can interrupt the final asynchronous transaction. Only journal
   // in-flight work, in this tab, and never overwrite a newer revision.
@@ -685,7 +685,7 @@ export async function setupLibrary({ initialDeck, fallbackId, replaceLocal, noti
     resetFilters();
     queue(refresh);
   };
-  dialog.querySelector('#library-new').onclick = () => newProject(createBlankDeck());
+  dialog.querySelector('#library-new').onclick = chooseProject;
   search.oninput = folder.onchange = sort.onchange = () => {
     list.scrollTop = 0;
     render();

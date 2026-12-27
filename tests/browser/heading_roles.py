@@ -19,7 +19,7 @@ def metrics(frame):
 
 
 def run(browser, url, work):
-    page = browser.new_page(viewport=dict(width=1360, height=820), reduced_motion='reduce')
+    page = browser.new_page(locale='en-US', viewport=dict(width=1360, height=820), reduced_motion='reduce')
     page.set_default_timeout(6500)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
@@ -39,6 +39,7 @@ def run(browser, url, work):
     page.set_input_files('#import-file', dict(name='legacy.orbit.json', mimeType='application/json',
                                               buffer=json.dumps(old).encode()))
     expect(page.locator('#world [data-item-id=link]')).to_have_count(1)
+    page.click('#view-map')
     frame = page.locator('#world .frame').first
     title = frame.locator('.frame-title')
     roles = frame.locator('[data-heading]').evaluate_all(

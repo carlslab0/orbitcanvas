@@ -1,4 +1,4 @@
-"""One project and undo stack across Map, Slides and Storyboard."""
+"""One project and undo stack across Canvas, Slides and Storyboard."""
 import argparse
 from playwright.sync_api import expect, sync_playwright
 from navigator import fixture, prepare, SECRET
@@ -46,13 +46,16 @@ def size_check(page):
 
 
 def run(browser, url):
-    context = browser.new_context(viewport=dict(width=1280,height=720), reduced_motion='reduce')
+    context = browser.new_context(locale='en-US', viewport=dict(width=1280,height=720), reduced_motion='reduce')
     page = context.new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.set_default_timeout(4000)
     prepare(page,url,talk())
     visible = page.locator('#world .frame:visible')
+    expect(page.locator('#view-map')).to_have_accessible_name('Canvas')
+    expect(page.locator('#view-slides')).to_have_accessible_name('Slides')
+    expect(page.locator('#draw-view')).to_have_accessible_name('Add camera stop')
     expect(page.locator('#view-map')).to_have_attribute('aria-pressed','true')
     expect(visible).to_have_count(3)
     size_check(page)
@@ -122,7 +125,9 @@ def run(browser, url):
         expect(page.locator('#add-text')).to_be_disabled()
         expect(page.locator('#slide-position')).to_have_text(f'{n+4} / 9')
     size_check(page)
+    expect(page.locator('#slide-edit-map')).to_have_accessible_name('Edit on canvas')
     page.click('#slide-edit-map')
+    expect(page.locator('#view-map')).to_be_focused()
     expect(page.locator('#add-text')).to_be_enabled()
     expect(visible).to_have_count(3)
     expect(page.locator('#stop-notes')).to_have_value('Notes 3')

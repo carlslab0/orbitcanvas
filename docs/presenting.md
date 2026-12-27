@@ -4,15 +4,24 @@
 
 A **frame** holds artwork. A **stop** visits a frame, object, region or overview. A **route** puts stops in order. You can show a different route to each audience while editing just one set of frames.
 
+## Move between two details
+
+1. Choose **Canvas**. Place two objects apart, for example Earth and the Moon. In a new free canvas project the first object also adds an overview.
+2. Choose **Add camera stop** and drag a box around Earth. Alternatively, pan and zoom first, then choose **Add camera stop → Use view**. Choose **Save region**.
+3. Repeat for the Moon. Select the Moon stop in the story path. The destination controls the move from the previous stop.
+4. Set **Travel** to **Direct**. Try **Time (ms)** of 1500 for a 1.5-second move. Adjust **Bend** and choose **Preview move**. Use **Present** to check the full sequence.
+
+A saved region keeps its position when objects move. To follow one object, select it and choose **Zoom stop**. In **Slides**, a region or object stop shows a **Camera preview**. Choose **Edit on canvas** to change its contents. You can [insert a slide between two stops](editing.md#combine-slides-and-camera-stops) in the same route.
+
 ## Plan a route
 
-- Use **Add stop** to visit a frame again, focus on one object, draw a canvas region, or return to the whole canvas. For a region, draw the rectangle or choose **Use view**, then choose **Save region**. Use **Change target** to retarget an existing stop.
+- Use **Add stop** in **Canvas** to visit a frame again, focus on one object or return to the whole canvas. Use **Change target** to retarget an existing stop.
 - Drag stops in **Story path** or use **Move earlier** and **Move later** in the inspector. Create a **Section** from **Add stop**, select it to add stops inside it, or use the **Section** field to move existing stops and sections. Story order is independent of canvas stacking.
 - Choose **Routes** above **Story path** to copy visits or start an empty route. Routes share artwork and keep separate order, jumps, notes, timing, poses and reveals. Delete a stop to remove just that visit. Deleting its frame affects every route. **Routes → Print / PDF** prints the active talk.
-- Use **Path** to set playback order within a section. Tap frames or story stops and drag the diamond on an incoming line to bend the move. Adjust **Time (ms)** and choose **Preview move** in the inspector to watch it.
+- In **Canvas**, use **Path** to set playback order within a section. Tap frames or story stops and drag the diamond on an incoming line to bend the move.
 - Choose **Zoom-out step** to select several frames for one wide view. Tap at least two frames and choose **Save step**. Change the step's title, position, or included frames in the inspector.
 - Use **Connect frames** to draw a relationship. Select the starting frame and then the destination. Select the line to label it or reverse its arrow. Use **Arrow** in the toolbar for an arrow shape inside a frame, with color, size, and direction in the inspector.
-- Choose **Storyboard** next to **Map** or press **B**. Compare each stop on arrival and after the reveals. Drag stops to rearrange them, move them to another section or repeat a visit with its own cues. Apply the whole edit at once.
+- In either view, choose **Storyboard** or press **B**. Compare each stop on arrival and after the reveals. Drag stops to rearrange them, move them to another section or repeat a visit with its own cues. Apply the whole edit at once.
 - Select a story stop and choose **Travel → Zoom out to fit both** to show where it sits relative to the preceding stop. Use an instant cut to skip motion. Select a video or sound clip and trim its playback times without changing the source file.
 - Try **First flight** at [127.0.0.1:3000/?demo=first-flight](http://127.0.0.1:3000/?demo=first-flight) when running the editor. Choose **Templates → First flight → Use** to open an editable copy. Generate the same example with `node examples/flightpath.mjs > flightpath.orbit`.
 

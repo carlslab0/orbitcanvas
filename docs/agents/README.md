@@ -4,7 +4,7 @@ Hier sammeln wir technische Entscheidungen, überprüfbare Befunde und offene Fr
 
 ## Aktueller Stand
 
-- [Projektvorschlag · Freie Leinwand und Folien](editor-modes/README.md) mit einem lokalen Klickmodell. Der Vorschlag ist noch nicht in die Beta integriert.
+- [Freie Leinwand und Folien im Orbit-Editor](editor-modes/README.md) mit lokaler Startanleitung und einem Beispiel für beide Ansichten im Branch `proposal/editor-modes`.
 
 [0.50.0 · Lokaler Editor](0.50.0.md) dokumentiert den Ausgangsstand, den Umgang mit vorhandenen Projekten, die Grenzen des Datenschutzes und die Tests für diese Version.
 

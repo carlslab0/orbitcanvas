@@ -53,6 +53,7 @@ def load(page):
     page.set_input_files('#import-file', dict(name='example.orbit.json', mimeType='application/json',
                                               buffer=json.dumps(fixture()).encode()))
     expect(page.locator('#deck-name')).to_have_value('Navigation')
+    page.click('#view-map')
     expect(page.locator('#world .frame-item')).to_have_count(4)
 
 

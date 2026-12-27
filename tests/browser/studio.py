@@ -57,6 +57,7 @@ def templates(page):
 def topics(page):
     page.click('#file-toggle')
     page.click('#new-deck')
+    page.click('#start-canvas')
     page.click('#topics-tool')
     page.fill('#topics-title', 'Fieldwork')
     page.locator('#topics-list input').nth(1).fill('Observations')

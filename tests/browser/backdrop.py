@@ -19,6 +19,7 @@ def check_editor(page):
     page.set_input_files('#import-file', dict(name='frames.orbit.json', mimeType='application/json',
                                               buffer=json.dumps(original).encode()))
     expect(page.locator('#toast')).to_have_text('Presentation imported')
+    page.click('#view-map')
     frames = page.locator(FRAMES)
     frames.first.click()
     frames.nth(1).click(modifiers=['Shift'])

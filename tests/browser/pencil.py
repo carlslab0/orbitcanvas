@@ -55,6 +55,7 @@ def palm_contacts(page, session, art):
 def precision(page, mark, size, art):
     page.tap('#file-toggle')
     page.tap('#new-deck')
+    page.tap('#start-canvas')
     page.tap('#draw-tool')
     page.tap('#draw-pen')
     if page.locator('#draw-line').get_attribute('aria-pressed') == 'true':
@@ -162,6 +163,7 @@ def tablet(page, engine, work):
         }""",n)
     page.tap('#file-toggle')
     page.tap('#new-deck')
+    page.tap('#start-canvas')
     page.tap('#draw-tool')
     expect(page.locator(TOOLS)).to_be_visible()
     expect(page.locator(PEN)).to_have_attribute('aria-pressed','false')

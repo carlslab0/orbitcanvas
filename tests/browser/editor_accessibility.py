@@ -14,6 +14,9 @@ COMMON = {
     'Library': ['file-toggle', 'open-library'], 'Find': ['find-tools'],
     'Export': ['open-export'], 'Text': ['add-text'], 'Draw': ['draw-tool'],
     'Shapes': ['shapes-tool'], 'Layers': ['layers-tab'], 'Present': ['present'],
+    'New project': ['file-toggle', 'new-deck'],
+    'Blank canvas': ['file-toggle', 'new-deck', 'start-canvas'],
+    'Blank slide': ['file-toggle', 'new-deck', 'start-slides'],
 }
 DESKTOP = {
     'Routes': ['manage-routes'],
@@ -22,7 +25,7 @@ DESKTOP = {
     'Presenter': ['present', 'presenter-toggle'],
     'Keyboard': ['show-shortcuts'], 'Styles': ['file-toggle', 'deck-styles'],
     'Check': ['file-toggle', 'open-checks'], 'History': ['file-toggle', 'history-open'],
-    'Blank deck': ['file-toggle', 'new-deck'], 'Draw view': ['draw-view'],
+    'Add camera stop': ['draw-view'],
     'Motion': ['animation-tab'], 'Stop': ['stop-tab'], 'Connections': ['connect-tool'],
     'Chart': ['chart-tool'], 'Media': ['media-tool'], 'Background': ['file-toggle', 'canvas-background'],
 }

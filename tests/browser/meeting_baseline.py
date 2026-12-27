@@ -74,6 +74,9 @@ def imported_fixture(page):
     }""", [SLIDES, NOTE])
     page.click('#file-toggle')
     page.click('#new-deck')
+    # This fixture also runs against the release preceding the mode picker.
+    if page.locator('#new-project-dialog').count():
+        page.click('#start-canvas')
     expect(page.locator('#story-list .story-row')).to_have_count(0)
     page.set_input_files('#ppt-file', dict(name='meeting.pptx', mimeType='application/vnd.openxmlformats-officedocument.presentationml.presentation',
                                             buffer=base64.b64decode(data)))

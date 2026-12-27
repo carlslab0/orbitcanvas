@@ -84,6 +84,7 @@ def edit(page, folder):
     assert {item['groupId'] for item in data['frames'][0]['items']} == {group}
     page.click('#file-toggle')
     page.click('#new-deck')
+    page.click('#start-canvas')
     expect(page.locator('#blank-guide')).to_be_visible()
     page.set_input_files('#import-file', deck)
     title.click()

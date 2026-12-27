@@ -88,7 +88,10 @@ def run(browser, options, payload):
     expect(page.locator('#deck-name')).to_be_enabled()
     page.set_input_files('#import-file', dict(name='scale.orbit.json', mimeType='application/json', buffer=payload))
     expect(page.locator('#deck-name')).to_have_value('Scale fixture')
+    # Measure editing with all 100 frames on the canvas, as in the baseline.
+    page.click('#view-map')
     expect(page.locator('#world .frame')).to_have_count(100)
+    expect(page.locator('#world .frame:visible')).to_have_count(100)
     expect(page.locator('#world .frame-item')).to_have_count(1000)
     expect(page.locator('#world .item-image img')).to_have_count(30)
     page.evaluate("()=>Promise.all([...document.querySelectorAll('#world .item-image img')].map(i=>i.decode()))")

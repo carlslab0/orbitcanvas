@@ -24,6 +24,7 @@ def download(page, folder, kind):
 def exercise(page, folder):
     page.click('#file-toggle')
     page.click('#new-deck')
+    page.click('#start-canvas')
     page.click('#add-text')
     page.fill('#inline-text', 'Plan a trip')
     page.press('#inline-text', 'Enter')
@@ -161,6 +162,7 @@ def main():
         page.goto(url)
         page.tap('#file-toggle')
         page.tap('#new-deck')
+        page.tap('#start-canvas')
         page.tap('#add-text')
         page.fill('#inline-text', 'One bold word')
         page.locator('#inline-text').evaluate('e => e.setSelectionRange(4, 8)')

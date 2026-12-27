@@ -92,6 +92,7 @@ def cross_tab(page, context):
 def filters(page):
     for title in ['Field trip 2', 'Gamma']:
         menu(page, 'new-deck')
+        page.click('#start-canvas')
         expect(page.locator('#deck-name')).to_have_value('Untitled presentation')
         change_name(page, title)
     open_library(page)
@@ -216,7 +217,10 @@ def folder_conflict(page, context):
     other.close()
     page.select_option('#library-folder', label=FOLDER)
     page.click('#library-new')
+    page.click('#start-slides')
     expect(page.locator('#deck-name')).to_have_value('Untitled presentation')
+    expect(page.locator('#view-slides')).to_have_attribute('aria-pressed', 'true')
+    expect(page.locator('#story-list .story-row')).to_have_count(1)
     open_library(page)
     expect(card(page, 'Untitled presentation').locator('.library-folder-tag')).to_have_text(FOLDER)
     print('PASS Prevent competing moves from reverting a folder and create a deck in the selected folder')

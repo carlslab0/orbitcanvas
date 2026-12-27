@@ -23,10 +23,10 @@ body[data-editor-view=slides] #toast { bottom: calc(var(--status-height) + 60px)
 }
 .editor-area :is(.editor-views,#slide-tools,#slide-stepper) .icon { width: 15px; height: 15px; }
 .editor-area :is(.editor-views,#slide-tools,#slide-stepper) button:disabled { opacity: .42; cursor: default; }
-.editor-area :is(.editor-views,#slide-tools,#slide-stepper) button:hover:not(:disabled),
+.editor-area :is(#slide-tools,#slide-stepper) button:hover:not(:disabled),
 #slide-layout-label:hover, #slide-edit-map:hover { background: #e7e4ff; color: #432bb8; }
 .editor-area .editor-views button[aria-pressed=true] {
-  background: white; color: var(--chrome-violet); box-shadow: 0 1px 5px #23225124;
+  box-shadow: 0 1px 5px #23225124;
 }
 .editor-area .canvas-authoring, #slide-tools {
   position: absolute; z-index: 3; top: 8px; right: 10px; left: auto; transform: none;
@@ -113,4 +113,118 @@ body[data-editor-view=slides] #world .frame:not(.free-layer) {
   #slide-preview-label { max-width: 24cqw; font-size: 11px; }
   #slide-preview .board-screen { width: min(46cqw, 165cqh); }
   #slide-edit-map { margin-bottom: 48px; }
+}
+
+/* The active workspace gets an accent. Keep player surfaces and slide
+   contents independent of the editor palette. */
+body[data-editor-view=map] :is(.app-header,.app-toolbar,.story-panel,.inspector-panel,.editor-views,.canvas-authoring,.path-controls) {
+  --chrome-violet: #00746b;
+  --chrome-faint: #e0f5f0;
+  --accent: #00746b;
+}
+body[data-editor-view=map] .app-header .brand-icon,
+body[data-editor-view] .app-header #present,
+.editor-area .editor-views :is(#view-map,#view-slides)[aria-pressed=true],
+.editor-area .canvas-authoring #draw-view, #slide-first,
+body[data-editor-view=slides] #new-frame {
+  background: var(--chrome-violet); border-color: var(--chrome-violet); color: white;
+}
+body[data-editor-view] #present:enabled:hover,
+.editor-area .canvas-authoring #draw-view:hover, #slide-first:hover,
+body[data-editor-view=slides] #new-frame:hover { filter: brightness(.9); }
+.editor-area .editor-views :is(#view-map,#view-slides,#view-storyboard):hover:not([aria-pressed=true]) {
+  color: var(--chrome-violet); background: white;
+}
+body[data-editor-view=map] .story-thumb.overview-thumb,
+body[data-editor-view=map] :is(#new-frame,#open-layers,#manage-routes),
+body[data-editor-view=map] .app-toolbar button:hover:not(:disabled) {
+  color: #00665e; background: #e0f5f0; border-color: #b2dfd8;
+}
+body[data-editor-view=map] #viewport .frame.selected { outline-color: #00746b; }
+body[data-editor-view=map] #viewport .frame.selected .frame-index { background: #00746b; border-color: #00746b; }
+body[data-editor-view=map] #viewport .route-lines :is(path,line) { stroke: #00746b; }
+.editor-area .editor-views #view-storyboard { margin-left: 4px; }
+.editor-area .canvas-authoring #add-stop { color: #295a58; background: transparent; }
+.editor-area .canvas-authoring #add-stop:hover { color: #00554d; background: #e0f5f0; }
+body[data-editor-view=map] .story-row.selected { background: #e6f7f3; border-color: #b2dfd8; }
+body[data-editor-view=map] .story-row.selected > .icon { color: #00746b; }
+.editor-area .canvas-authoring :is(#group-tool,#connect-tool):disabled { display: none; }
+.slide-preview-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+#slide-first:not([hidden]) {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 610;
+  padding: 5px 10px; min-height: 30px; border: 0; border-radius: 7px; cursor: pointer;
+}
+#slide-first .icon { width: 15px; height: 15px; }
+@container canvas (min-width:566px) and (max-width:950px) {
+  .editor-area .canvas-authoring :is(#group-tool,#connect-tool) > span { display: none; }
+  .editor-area .canvas-authoring :is(#group-tool,#connect-tool)::after { content: none; }
+  .editor-area .canvas-authoring :is(#group-tool,#connect-tool) { min-width: 32px; justify-content: center; }
+}
+@container canvas (min-width:566px) and (max-width:720px) {
+  #view-storyboard span { display: none; }
+  .editor-area .editor-views #view-storyboard .icon { display: block; }
+}
+@container canvas (max-width:380px) {
+  .editor-area .canvas-authoring #draw-view::after { content: attr(data-touch-label); }
+  .editor-area .canvas-authoring #add-stop span { display: none; }
+  .editor-area .canvas-authoring #add-stop { min-width: 32px; }
+}
+@media (max-height:410px) {
+  .slide-preview-actions { margin-bottom: 48px; }
+  #slide-edit-map { margin-bottom: 0; }
+}
+
+/* New projects start empty. The illustrations are examples, not templates. */
+#new-project-dialog {
+  box-sizing: border-box; width: min(912px, 96vw); max-width: none; max-height: 94dvh;
+  border: 1px solid #e0e2ef; border-radius: 24px; padding: 36px;
+  color: #222640; background: #f9faff; box-shadow: 0 24px 96px #14193542;
+  text-align: center; overscroll-behavior: contain;
+}
+#new-project-dialog::backdrop { background: #161c3c6b; backdrop-filter: blur(4px); }
+#cancel-new-project {
+  position: absolute; right: 12px; top: 12px; display: grid; place-items: center;
+  width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: #555d77; cursor: pointer;
+}
+#cancel-new-project:hover { background: #e9ebf6; }
+#new-project-title { margin: 4px 12px 10px; font-size: clamp(24px, 3.2vw, 36px); letter-spacing: -.04em; line-height: 1.15; }
+#new-project-description { margin: 0 auto 28px; color: #565d78; line-height: 1.5; font-size: 15px; }
+.new-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+#start-canvas { --choice: #00746b; --tint: #e1f6f1; }
+#start-slides { --choice: #543cda; --tint: #edeaff; }
+.new-choice {
+  display: flex; flex-direction: column; padding: 0; min-width: 0; overflow: hidden;
+  border-radius: 18px; border: 1px solid #dfe1ee; background: white; color: inherit;
+  font: inherit; text-align: left; cursor: pointer; white-space: normal; box-shadow: 0 4px 12px #242b5010;
+}
+.new-choice:is(:hover,:focus-visible) { border-color: var(--choice); box-shadow: 0 0 0 2px var(--choice); outline: none; }
+.new-choice .new-art { display: block; width: 100%; background: var(--tint); }
+.new-copy { display: flex; flex-direction: column; flex: 1; align-items: stretch; padding: 22px 24px 24px; gap: 12px; }
+.new-label,.new-action,.new-icon { display: flex; align-items: center; gap: 12px; }
+.new-label strong { font-size: 23px; letter-spacing: -.035em; }
+.new-icon { padding: 8px; color: var(--choice); background: var(--tint); border-radius: 10px; }
+.new-icon .icon { width: 21px; height: 21px; }
+.new-hint { flex: 1; color: #555d77; font-size: 15px; line-height: 1.5; }
+.new-action { margin-top: 8px; font-size: 14px; font-weight: 660; color: var(--choice); }
+.new-action .icon { width: 17px; height: 17px; }
+@media (max-width: 730px), (max-height: 620px) {
+  #new-project-dialog { padding: 24px 16px 16px; }
+  #new-project-title { margin: 4px 24px 10px; }
+  #new-project-description { font-size: 14px; margin-bottom: 18px; }
+  .new-choices { gap: 12px; }
+  .new-copy { padding: 14px; gap: 8px; }
+  .new-label strong { font-size: 19px; }
+  .new-hint, .new-action { font-size: 14px; margin: 0; }
+  .new-choice .new-art { max-height: 140px; }
+}
+@media (max-width: 580px) {
+  .new-choices { grid-template-columns: 1fr; }
+  .new-choice .new-art { height: min(14dvh, 110px); }
+  .new-icon { padding: 6px; }
+  .new-icon .icon { width: 18px; height: 18px; }
+  .new-label { gap: 8px; }
+}
+@media (max-height: 725px) and (max-width: 580px), (max-height: 470px) {
+  .new-choice .new-art { display: none; }
+  .new-choice { border-left: 4px solid var(--choice); }
 }

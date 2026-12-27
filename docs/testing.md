@@ -139,6 +139,7 @@ python3 tests/browser/presenter.py http://127.0.0.1:3000/
 python3 tests/browser/recap.py http://127.0.0.1:3000/
 python3 tests/browser/disclosures.py http://127.0.0.1:3000/
 python3 tests/browser/free_canvas.py http://127.0.0.1:3000/
+python3 tests/browser/editor_modes.py http://127.0.0.1:3000/
 python3 tests/browser/studio.py http://127.0.0.1:3000/
 python3 tests/browser/movie.py http://127.0.0.1:3000/
 python3 tests/browser/video_show.py http://127.0.0.1:3000/

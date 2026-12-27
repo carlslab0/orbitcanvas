@@ -211,6 +211,7 @@ def run(browser, url, work):
     print('PASS Original static PPTX and PDF remain available')
     page.click('#file-toggle')
     page.click('#new-deck')
+    page.click('#start-canvas')
     expect(page.locator('#viewport .frame')).to_have_count(0)
     page.set_input_files('#ppt-file', str(editable))
     page.fill('#ppt-range', '1')

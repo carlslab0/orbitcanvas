@@ -68,6 +68,7 @@ def layout(page, temp):
     assert 'private-collection-marker' not in stored and 'jumpId' not in stored
     page.click('#collection-close')
     choose(page, 'new-deck')
+    page.click('#start-canvas')
     expect(page.locator('#blank-guide')).to_be_visible()
     page.reload()
     choose(page, 'collection')
@@ -151,6 +152,7 @@ def chart(page):
 
 def grouped_selection(page):
     choose(page, 'new-deck')
+    page.click('#start-canvas')
     canvas = page.locator('#viewport')
     canvas.dblclick(position={'x': 170, 'y': 240})
     page.fill('#inline-text', 'Plan a trip')
@@ -167,6 +169,7 @@ def grouped_selection(page):
     save(page, 'Trip marker')
     page.click('#collection-close')
     choose(page, 'new-deck')
+    page.click('#start-canvas')
     expect(group).to_have_count(0)
     choose(page, 'collection')
     page.click('#collection-use')
