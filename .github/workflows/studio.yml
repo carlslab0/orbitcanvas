@@ -20,14 +20,19 @@ jobs:
       - run: node --test tests/js/*.mjs
       - run: python3 -m unittest discover -s tests -v
       - run: python3 -m pip install playwright==1.62.0
-      - run: python3 -m playwright install --with-deps --only-shell chromium webkit
-      - name: Check both editor formats and exported HTML in WebKit
+      - run: python3 -m playwright install --with-deps --only-shell chromium firefox webkit
+      - name: Check local AI availability in Firefox and both editor formats in WebKit
         run: |
           python3 tools/portable.py "$RUNNER_TEMP/Orbit.html"
           python3 serve.py > "$RUNNER_TEMP/orbit-server.log" 2>&1 &
           server=$!
           trap 'kill "$server"' EXIT
           curl --silent --show-error --fail --retry 5 --retry-connrefused http://127.0.0.1:3000/ -o /dev/null
+          if ! python3 -u tests/browser/ai_compatibility.py http://127.0.0.1:3000/ --browser firefox 2> "$RUNNER_TEMP/firefox.log"; then
+            cat "$RUNNER_TEMP/firefox.log" >&2
+            echo "::error file=tests/browser/ai_compatibility.py::$(tail -c 2400 "$RUNNER_TEMP/firefox.log" | tr '\n' ' ')"
+            exit 1
+          fi
           if ! python3 -u tests/browser/languages.py http://127.0.0.1:3000/ "$RUNNER_TEMP/Orbit.html" webkit 2> "$RUNNER_TEMP/webkit.log"; then
             cat "$RUNNER_TEMP/webkit.log" >&2
             echo "::error file=tests/browser/languages.py::$(tail -c 2400 "$RUNNER_TEMP/webkit.log" | tr '\n' ' ')"
