@@ -105,3 +105,5 @@ python3 tests/browser/offline_upgrade.py ../previous-release.zip
 ```
 
 This checks that an open presentation survives the update, that the next launch works offline and that private notes stay out of the exported player.
+
+For 0.50.0, the [packaging workflow](../.github/workflows/release.yml) runs only on a push of the exact release tag. It attaches both editor formats, the editable examples and checksums to an existing draft targeting that commit. It never publishes the draft or replaces existing files. Download and verify the assets before publishing. The site archive carries file timestamps and the water cycle example generates fresh object IDs, so compare extracted content and imported projects when checking a rebuild.
