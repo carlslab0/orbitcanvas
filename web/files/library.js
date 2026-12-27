@@ -1,6 +1,6 @@
 import { bindMarkup, t, language } from '../i18n/index.js';
 import { listVersions, reclaimAutomatic, versionData, removeProjectVersions, removeVersion, versionStore } from './revisions.js';
-import { createBlankDeck, parseDeck } from '../core/model.js';
+import { createBlankDeck, parseDeck, STORAGE_KEY } from '../core/model.js';
 
 function request(operation) {
   return new Promise((resolve, reject) => {
@@ -125,6 +125,13 @@ function libraryDialog() {
       <button id="library-recover" class="lib-primary">Save as copy</button>
       <button id="library-download">Download unsaved deck</button>
     </div>
+    <div id="library-fallback" hidden>
+      <p class="library-recovery">Saved while the library was unavailable: <strong></strong></p>
+      <div class="library-recovery">
+        <button id="fallback-recover" class="lib-primary">Save as separate deck</button>
+        <button id="fallback-download">Download backup</button>
+      </div>
+    </div>
     <div id="library-list"></div>
     <p class="library-note"><span id="library-space"></span>Decks and versions stay in this browser. Save a copy (.orbit) before changing devices. Backups include private notes.</p>`;
   dialog.querySelector('.icon-button').onclick = () => dialog.close();
@@ -133,7 +140,7 @@ function libraryDialog() {
   return dialog;
 }
 
-export async function setupLibrary({ initialDeck, replaceLocal, notify, onError, onDelete, download }) {
+export async function setupLibrary({ initialDeck, fallbackId, replaceLocal, notify, onError, onDelete, download }) {
   const db = await database();
   // A refresh can interrupt the final asynchronous transaction. Only journal
   // in-flight work, in this tab, and never overwrite a newer revision.
@@ -155,7 +162,7 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     } catch { /* Unavailable storage */ }
   }
   let unsaved, saveFailure, recoveryTarget;
-  let recovered = false, firstProject = false, libraryId;
+  let recovered = false, firstProject = false, hasFallback = false, libraryId;
   // Scope bookmarks and interrupted edits to the database, outside deck JSON.
   // A new library can reuse the same numeric row IDs and revision numbers.
   const projectKey = id => libraryId + '/' + id;
@@ -169,8 +176,10 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
     const id = await request(settings.get('active'));
     if (id === undefined) {
       firstProject = true;
+      if (fallbackId) await request(settings.put(fallbackId, 'restoredFallback'));
       return activate(await write(initialDeck));
     }
+    hasFallback = fallbackId && fallbackId !== await request(settings.get('restoredFallback'));
     const current = await read(id);
     if (!interrupted || (interrupted.libraryId && interrupted.libraryId !== libraryId)) return current;
     const row = await request(projects.get(interrupted.id));
@@ -646,6 +655,31 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
   dialog.querySelector('#library-download').onclick = () => {
     if (unsaved) download(unsaved, 'orbit-unsaved.orbit');
   };
+  if (hasFallback) {
+    const panel = dialog.querySelector('#library-fallback');
+    panel.hidden = false;
+    const title = panel.querySelector('strong');
+    title.textContent = title.title = deckName(initialDeck);
+    panel.querySelector('#fallback-download').onclick = () => {
+      download(JSON.stringify(initialDeck), 'orbit-recovery.orbit');
+    };
+    panel.querySelector('#fallback-recover').onclick = () => queue(async () => {
+      requireSaved();
+      const entry = await transaction(db, async ({ settings, write, activate }) => {
+        // Claim and copy in one transaction. Two tabs can offer the same
+        // fallback, and a later outage may have replaced it in the meantime.
+        if (await request(settings.get('restoredFallback')) === fallbackId) return;
+        if (JSON.parse(localStorage.getItem(STORAGE_KEY))?.fallbackId !== fallbackId) {
+          throw new Error(t('The backup changed in another tab. Reload to see the latest version.'));
+        }
+        await request(settings.put(fallbackId, 'restoredFallback'));
+        return activate(await write(initialDeck));
+      });
+      panel.hidden = true;
+      if (entry) switchTo(entry);
+      else await refresh();
+    }, { panelOnly: true });
+  }
   for (const tab of views) tab.onclick = () => {
     view = tab.dataset.view;
     resetFilters();
@@ -744,5 +778,5 @@ export async function setupLibrary({ initialDeck, replaceLocal, notify, onError,
       switchTo(entry);
     }),
   };
-  return { open, save, current, newProject, versions, firstProject, projectId: () => projectKey(active.id) };
+  return { open, save, current, newProject, versions, firstProject, hasFallback, projectId: () => projectKey(active.id) };
 }

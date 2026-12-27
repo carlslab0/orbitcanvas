@@ -88,6 +88,7 @@
 .library-note, .library-message { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .library-message:empty { display: none; }
 .library-recovery { display: flex; flex-wrap: wrap; gap: 6px; }
+#library-fallback strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #library-space.low { color: #a9354c; font-weight: 650; }
 #save-status #save-rescue {
   min-height: 22px; padding: 1px 5px;

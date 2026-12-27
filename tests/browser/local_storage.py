@@ -176,6 +176,64 @@ def trashed_draft(context, url, permanent_delete=False):
     print('PASS Keep a conflicting edit across reload and save it separately from the trashed original')
 
 
+def fallback_copy(context, url):
+    page = boot(context, url)
+    rename(page, 'Library original')
+    original = stores(page)['projects'][0]
+    page.close()
+
+    def fallback():
+        tab = context.new_page()
+        tab.add_init_script("Object.defineProperty(window, 'indexedDB', {value: null})")
+        tab.goto(url)
+        expect(tab.locator('#deck-name')).to_be_enabled()
+        expect(tab.locator('#open-library')).to_be_hidden()
+        return tab
+
+    offline = fallback()
+    offline.fill('#frame-title', 'Work during outage')
+    offline.press('#frame-title', 'Tab')
+    rename(offline, 'Temporary deck')
+    stored = offline.evaluate("localStorage.getItem('orbit.deck.v8')")
+    offline.close()
+    page = boot(context, url)
+    expect(page.locator('#deck-name')).to_have_value('Library original')
+    expect(page.locator('#library-fallback')).to_contain_text('Temporary deck')
+    page.keyboard.press('Escape')
+    assert stores(page)['projects'] == [original]
+    assert page.evaluate("localStorage.getItem('orbit.deck.v8')") == stored
+    open_library(page)
+    with page.expect_download() as downloaded:
+        page.click('#fallback-download')
+    data = json.loads(downloaded.value.path().read_bytes())
+    downloaded.value.delete()
+    assert data['title'] == 'Temporary deck' and data['frames'][0]['title'] == 'Work during outage'
+    assert 'fallbackId' not in data
+    page.close()
+    page = boot(context, url)
+    other = boot(context, url)
+    expect(other.locator('#fallback-recover')).to_be_visible()
+    page.click('#fallback-recover')
+    expect(page.locator('#deck-name')).to_have_value('Temporary deck')
+    expect(page.locator('#frame-title')).to_have_value('Work during outage')
+    other.click('#fallback-recover')
+    expect(other.locator('#library-fallback')).to_be_hidden()
+    other.close()
+    page.reload()
+    expect(page.locator('#deck-name')).to_have_value('Temporary deck')
+    expect(page.locator('#library-dialog')).to_be_hidden()
+    projects = stores(page)['projects']
+    assert len(projects) == 2 and projects[0] == original
+    # Merely opening the same fallback again must not generate a fresh offer.
+    fallback().close()
+    page.reload()
+    expect(page.locator('#deck-name')).to_have_value('Temporary deck')
+    open_library(page)
+    expect(page.locator('#library-fallback')).to_be_hidden()
+    assert stores(page)['projects'] == projects
+    print('PASS Recover fallback edits once after a storage outage, cancellation and competing tabs')
+
+
 def full_storage(context, url, conflict=False):
     page = context.new_page()
     page.add_init_script("""
@@ -238,7 +296,7 @@ def wrong_library(context, url):
 
 
 def exercise(browser, url):
-    for test in (permanent, stale_delete, wrong_library, trashed_draft,
+    for test in (permanent, stale_delete, wrong_library, trashed_draft, fallback_copy,
                  lambda ctx, url: trashed_draft(ctx, url, permanent_delete=True), full_storage,
                  lambda ctx, url: full_storage(ctx, url, conflict=True)):
         with browser.new_context(reduced_motion='reduce', locale='en-US') as context:

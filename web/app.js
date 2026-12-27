@@ -106,6 +106,9 @@ window.addEventListener('hashchange', checkLink);
 await checkLink();
 let library, pendingSave, saveNumber = 0;
 let savedDeck = demo ? {} : loadDeck();
+// This marker belongs to single-deck storage only. parseDeck drops it when
+// loading the editable document, so copies and exports never inherit it.
+const fallbackId = savedDeck.deck && savedDeck.snapshot ? JSON.parse(savedDeck.snapshot).fallbackId : undefined;
 let saveConflict = false;
 let deck = demo ? blankPresentation() : savedDeck.deck ?? createSampleDeck();
 let selectedFrameId = deck.frames[0]?.id;
@@ -719,7 +722,7 @@ function saveStatus(message, failed = false) {
   draftStatus(draftInput);
 }
 
-function persist(snapshot = deck, draft) {
+function persist(snapshot = deck, draft, opening = false) {
   if (!draft) refreshBookmark();
   if (demo) return;
   checkpointed = Boolean(draft);
@@ -739,7 +742,11 @@ function persist(snapshot = deck, draft) {
     return;
   }
   const status = byId('save-status');
-  const result = savedDeck.error || saveConflict ? {} : saveDeck(snapshot, savedDeck.snapshot);
+  // Store the marker atomically with the edit. Merely opening a legacy deck
+  // or returning to single-deck mode must not produce another recovery offer.
+  const result = savedDeck.error || saveConflict ? {} : saveDeck({
+    ...snapshot, fallbackId: opening ? fallbackId : makeId('fallback'),
+  }, savedDeck.snapshot);
   if (result.snapshot !== undefined) savedDeck.snapshot = result.snapshot;
   if (result.conflict) saveConflict = true;
   const message = savedDeck.error ? 'Autosave paused · saved deck needs recovery'
@@ -4759,7 +4766,7 @@ if (demo) {
     document.body.inert = true;
     try {
       library = await setupLibrary({
-        initialDeck: deck, replaceLocal: loadProject, notify, download: downloadFile,
+        initialDeck: deck, fallbackId, replaceLocal: loadProject, notify, download: downloadFile,
         onDelete: bookmarks.forget,
         onError(message, name) {
           const reason = name === 'QuotaExceededError' ? 'Storage full'
@@ -4803,9 +4810,10 @@ if (demo) {
       byId('deck-name').focus();
     };
   }
-  persist();
+  persist(deck, undefined, true);
   render();
   fitCanvas();
+  if (library?.hasFallback && !location.search && !location.hash) library.open();
   if (!savedDeck.error) {
     const url = new URL(location.href);
     const template = url.searchParams.get('template');

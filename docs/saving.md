@@ -28,9 +28,9 @@ The offline cache contains the app, Help, presenter window and export tools. The
 **Editing…** marks a text draft. **Draft saved locally** means the browser saved the current text while the field was still focused. Leave the field to finish the edit. Press Escape in inline canvas text to restore the previous value. Wait for **Saved locally** before closing the editor. A crash can lose text entered after the last checkpoint.
 
 - After a reload, Orbit tries to restore an interrupted save in the original library. If it finds a newer edit, look for a separate recovered copy in **Deck library**.
-- If two tabs edit the same project, a stale tab may show **Tab conflict**. Choose **Recover → Save as copy** to keep both versions.
+- If two tabs edit the same project, a stale tab may show **Tab conflict**. Choose **Recover → Save as copy** to keep both versions. If another tab moved the project to Trash, this keeps your edits separate and leaves the original in Trash. Recover your draft before permanently deleting the original.
 - If you see **Storage full**, download the unsaved deck under **Recover** or choose **Download backup** before reloading.
-- The library uses IndexedDB. If unavailable, Orbit falls back to one deck in local storage when possible. Always download a backup before replacing that deck.
+- The library uses IndexedDB. If unavailable, Orbit falls back to one deck in local storage when possible. Always download a backup before replacing that deck. When the library returns, choose **Save as separate deck** to keep the fallback edits alongside your existing projects. If you close the offer, reopen **File → Deck library** to find it again.
 
 ## Reopen an earlier version
 
