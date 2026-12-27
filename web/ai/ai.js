@@ -830,6 +830,13 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
       }
       const send = (prompt,schema) => {
         const controls = {signal,onProgress,onStatus,language:request.language,schema};
+        if (device && engine().kind === 'cpu') {
+          if (task === 'rewrite') controls.rewriteLength = request.text.length;
+          controls.onWrite = count => {
+            el('progress').removeAttribute('value');
+            onStatus(t('Writing on this device · {0} characters',count));
+          };
+        }
         return mode === 'custom' ? customGenerate(prompt,{...controls,...providers.connection()}) :
           mode === 'cloud' ? cloudGenerate(prompt,{...controls,model:request.model || providers.model()}) :
           gpu ? localRun.send(prompt,controls) : deviceGenerate(prompt,controls);

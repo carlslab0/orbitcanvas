@@ -3,7 +3,7 @@
 const prefix = 'orbit-static-' + self.registration.scope;
 // Keep each stable release separate from earlier versions and beta caches.
 const version = prefix + '0.51.0-beta.1';
-const cacheName = version + '-r3';
+const cacheName = version + '-r4';
 const assets = [
   './',
   // Editor and companion pages

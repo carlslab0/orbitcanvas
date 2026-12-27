@@ -44,7 +44,8 @@ beforeEach(() => {
     },
     async createChatCompletion(message) {
       messages.push(message);
-      return {choices:[{finish_reason:'stop',message:{content:'Offline'}}]};
+      message.onData({choices:[{delta:{content:'Off'}}]});
+      message.onData({choices:[{delta:{content:'line'},finish_reason:'stop'}]});
     }
   };
   globalThis.Worker = class {
@@ -165,5 +166,22 @@ test('a model error never includes prompt or library exception text',async()=>{
   await cpu.cpuDownload();
   engine.createChatCompletion = async () => { throw Error('private data'); };
   await assert.rejects(cpu.cpuRun(model).send('private'),e=>/Local generation failed/.test(e.message) && !/private/.test(e.message));
+  assert.equal(stops,1);
+});
+
+test('short rewrites report progress without partial text and reject truncated answers',async()=>{
+  await cpu.cpuDownload();
+  const updates = [], run = cpu.cpuRun(model);
+  const controls = {rewriteLength:24,onWrite:value=>updates.push(value)};
+  assert.equal(await run.send('private',controls),'Offline');
+  assert.equal(messages[0].max_tokens,96);
+  assert.equal(messages[0].temperature,0);
+  assert.deepEqual(updates,[3]);
+  engine.createChatCompletion = async message => {
+    message.onData({choices:[{delta:{content:'unfinished'}}]});
+    message.onData({choices:[{finish_reason:'length'}]});
+    message.onData({choices:[]});
+  };
+  await assert.rejects(run.send('private',controls),/cut short/);
   assert.equal(stops,1);
 });

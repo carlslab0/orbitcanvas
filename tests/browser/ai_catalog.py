@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeout, expect, sync_playwright
 
 from studio_suite import serve
 
@@ -53,8 +53,11 @@ def check_model(context, url, model):
     seen.clear()
     context.set_offline(True)
     page.click('#ai-next')
-    page.wait_for_function("""() => document.querySelector('#ai-error').textContent ||
-        document.querySelector('#ai-result').value.trim()""", timeout=150000)
+    try:
+        page.wait_for_function("""() => document.querySelector('#ai-error').textContent ||
+            document.querySelector('#ai-result').value.trim()""", timeout=150000)
+    except PlaywrightTimeout as exc:
+        raise AssertionError((model, page.locator('#ai-status').inner_text())) from exc
     assert not error.inner_text(), (model, error.inner_text())
     expect(page.locator('#ai-result')).to_be_visible()
     page.click('#ai-back')

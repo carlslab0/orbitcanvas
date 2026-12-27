@@ -2620,6 +2620,7 @@ export default {
   'Workspace': 'Arbeitsbereich',
   'Write here': 'Hier schreiben',
   'Write one slide title per line. Indent details beneath it.': 'Schreibe einen Folientitel pro Zeile. Eindrückende Details darunter.',
+  'Writing on this device · {0} characters': 'Lokale Texterstellung · {0} Zeichen',
   'Writing on this device…': 'Schreiben auf diesem Gerät…',
   'Yellow': 'Gelb',
   'You can pin up to 10 prompts. Unpin one to add another.': 'Sie können bis zu 10 Eingabeaufforderungen anheften, eine aufheben, um eine andere hinzuzufügen.',

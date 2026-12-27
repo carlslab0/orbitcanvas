@@ -159,13 +159,26 @@ function cpuWorker() {
         self.postMessage({ready:true});
         return;
       }
-      const result = await engine.createChatCompletion({
-        messages:[{role:'user',content:data.prompt}],temperature:0.25,cache_prompt:false,
-        chat_template_kwargs:{enable_thinking:false},max_tokens:data.schema ? 1200 : 650,
+      // Bound short rewrites on slow CPUs. Keep partial text inside the
+      // worker so only a completed answer can enter the editor or preview.
+      const limit = data.rewriteLength ? Math.max(96,Math.min(650,data.rewriteLength * 2)) : 650;
+      let text = '', truncated = false, reported = 0;
+      await engine.createChatCompletion({
+        messages:[{role:'user',content:data.prompt}],temperature:data.rewriteLength ? 0 : 0.25,cache_prompt:false,
+        chat_template_kwargs:{enable_thinking:false},max_tokens:data.schema ? 1200 : limit,
+        stream:true,
+        onData(chunk) {
+          const choice = chunk.choices?.[0];
+          if (choice?.finish_reason === 'length') truncated = true;
+          text += choice?.delta?.content || '';
+          if (text.length && (!reported || text.length >= reported + 32)) {
+            reported = text.length;
+            self.postMessage({characters:reported});
+          }
+        },
         ...(data.schema ? {response_format:{type:'json_schema',json_schema:{name:'orbit',strict:true,schema:data.schema}}} : {})
       });
-      const choice = result.choices[0];
-      self.postMessage(choice.finish_reason === 'length' ? {tooLong:true} : {text:choice.message.content});
+      self.postMessage(truncated ? {tooLong:true} : {text});
     } catch { self.postMessage({failed:true}); }
   };
 }
@@ -190,7 +203,7 @@ export function cpuRun(file) {
   }
   return {
     close,
-    async send(prompt,{signal,onProgress,schema} = {}) {
+    async send(prompt,{signal,onProgress,onWrite,schema,rewriteLength} = {}) {
       signal?.throwIfAborted();
       if (closed) throw new DOMException('Canceled','AbortError');
       if (typeof prompt !== 'string' || !prompt.trim()) throw Error('Enter a request before drafting.');
@@ -210,11 +223,12 @@ export function cpuRun(file) {
           const write = () => {
             writing = true;
             onProgress?.(1);
-            worker?.postMessage({prompt,schema});
+            worker?.postMessage({prompt,schema,rewriteLength});
           };
           worker.onerror = worker.onmessageerror = () => reject(Error(writing ? generationError : loadError));
           worker.onmessage = ({data}) => {
             if (data.ready && !writing) write();
+            else if (writing && data.characters) onWrite?.(data.characters);
             else if (data.tooLong) reject(Error(tooLong));
             else if (writing && typeof data.text === 'string' && data.text.trim()) resolve(data.text);
             else reject(Error(writing ? generationError : loadError));
