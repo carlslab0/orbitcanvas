@@ -122,6 +122,7 @@ def exercise(browser, path):
         expect(page.locator('#ai-key-budget:visible').filter(has_text='$0.75')).to_have_count(0)
         expect(page.locator('#ai-text')).to_have_value('PRIVATE TOPIC')
 
+        page.click('#ai-model-options > summary')
         page.fill('#ai-router-model', 'test/other')
         page.click('#ai-use-key')
         expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter · API key')

@@ -1,3 +1,11 @@
+# Orbit 0.41.0-alpha.2 · Review and rehearse a draft
+
+- Start from **Design offline** on the welcome bar or in **File**. Expand **Text model** in Orbit AI for OpenRouter model selection.
+- Reorder slides in a chapter with their photos and notes. Identical titles across different chapters now use the chapter name during matching.
+- [Check the draft](ai.md#check-and-edit-a-draft), jump to text suggestions, compare estimated speaking time with your budget and download the current outline as UTF-8 text.
+
+Project format 8 is unchanged. The cache uses `0.41.0-alpha.2`. Close all Orbit tabs and reopen after an update.
+
 # Orbit 0.41.0-alpha.1 · Experimental slide design
 
 [Orbit AI guide](ai.md) · [Try the sample without credits](ai.md#create-slides)

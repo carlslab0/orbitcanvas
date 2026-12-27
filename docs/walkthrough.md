@@ -89,7 +89,7 @@ Choose **Pause saving** before entering sensitive text. Pause keeps previous ent
 | Destination | What recipients receive |
 |---|---|
 | On this device | The first use may download model files. Prompts stay in your browser. Edits you apply to a shared deck sync normally. |
-| OpenRouter | **Browse models** requests the public catalog. During generation, OpenRouter and its selected provider receive task instructions and the relevant inputs. These can include **Create slides** chart data, checked talk titles, the Help reference or checked revision fields, including any private notes you select. |
+| OpenRouter | **Text model → Browse models** requests the public catalog. During generation, OpenRouter and its selected provider receive task instructions and the relevant inputs. These can include **Create slides** chart data, checked talk titles, the Help reference or checked revision fields, including any private notes you select. |
 | Visual | The model receives your brief, visual type and language. Chart cells stay in the editor during generation. Values you type into the brief are part of the prompt. Inserted visuals follow normal deck sharing rules. |
 | Animate existing slides | The model receives your directions, selected stop positions and types, frame titles for full-frame stops, object counts and a description of relative camera travel. |
 | Image generation | OpenRouter and its provider receive each image prompt and fixed drawing instructions. Suggested prompts can include a slide title or details from your brief. Use **Review suggestions** to check them before sending. |

@@ -17,6 +17,7 @@ export const outlinePanel = `
       ${creativeSelect('theme','Color theme','offline-theme')}
     </div>
     <p>Designed on this device. No AI requests, credits or prompt history.</p>
+    <p id="ai-cache-advice">To reopen without internet, wait for “Ready offline” in File before disconnecting.</p>
   </section>`;
 
 // A separate editor keeps local content out of the brief even after Back.
@@ -56,6 +57,8 @@ export function setupOutline(el,show,refresh,creative,dialog) {
       el('offline-theme').value = el('create-theme').value;
     }
     syncLook = false;
+    const status = document.getElementById('offline-state');
+    el('cache-advice').hidden = !status || status.hidden || !!document.getElementById('portable-styles');
     show('outline');
     update();
     source.focus({preventScroll:true});

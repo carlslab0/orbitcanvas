@@ -1,3 +1,4 @@
+import { draftChecks } from './ai-draft-checks.js';
 import { readPhoto } from '../canvas/photo-source.js';
 import { outlinePanel, setupOutline } from './ai-outline-ui.js';
 import { exampleBrief } from './ai-examples.js';
@@ -40,7 +41,7 @@ const modes = {
 // the author switches between tasks and reopens the dialog in this tab.
 let preferredMode = 'cloud', preferredManual = false;
 
-export function openAIStudio({ icon, shared, library, deck, initialText, canInsert, canPlace, renderFrame, renderScene, selectedStopId, slides, rewrite, route, selection, revise, checkProject, insertImage, insertVisual, animate }) {
+export function openAIStudio({ icon, shared, library, deck, initialText, startWithOutline, canInsert, canPlace, renderFrame, renderScene, selectedStopId, slides, rewrite, route, selection, revise, checkProject, insertImage, insertVisual, animate }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog';
   dialog.id = 'orbit-ai';
@@ -81,12 +82,11 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
         </div>
         ${customPanel}
         <div id="ai-cloud" hidden>
-          <div class="ai-line" id="ai-key-options">
-            <strong>One-hour connection</strong>
+          <div id="ai-cloud-settings">
+            ${modelPicker}
             <button class="ai-link" id="ai-use-key">Use existing API key</button>
           </div>
           <p id="ai-key-budget"></p>
-          ${modelPicker}
           <p id="ai-billing">${t('Up to ${0} in OpenRouter credits per hour-long key. Linked providers may also charge.', CLOUD_LIMIT)}
             <a href="https://openrouter.ai/settings/keys" rel="noopener noreferrer" target="_blank">Manage keys</a></p>
         </div>
@@ -150,9 +150,12 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
         </div>
         ${animateReview}
         ${pictureReview}
-        <div id="ai-workbench"><div>
+        <div id="ai-workbench">${draftChecks}<div>
         ${deckStyle}
-        <label id="ai-outline-label" for="ai-result">Slide outline</label>
+        <div id="ai-outline-label">
+          <label for="ai-result">Slide outline</label>
+          <button type="button" class="ai-link" id="ai-save-outline" title="Only the outline text, without speaker notes or images">Download outline (.txt)</button>
+        </div>
         <textarea id="ai-result" dir="auto" aria-label="Edit result" rows="10" spellcheck="false"></textarea>
         <div id="ai-route"><label for="ai-name">Route name</label><input type="text" id="ai-name" dir="auto" maxlength="80"><ol></ol></div>
         <label id="ai-target" hidden>Destination<select id="ai-destination"><option value="new">New deck</option><option value="current">Add to this deck</option></select></label>
@@ -190,7 +193,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   if (Array.from(el('language').options).some(option => option.value === uiLanguage)) el('language').value = uiLanguage;
   const frames = routeSource(deck);
   const input = { draft:'', rewrite:initialText, route:'', ask:'', revise:'', image:'', animate:'', visual:'' };
-  let task = initialText ? 'rewrite' : 'draft', mode = preferredMode, stage = 'compose', request, stops, controller;
+  let task = initialText && !startWithOutline ? 'rewrite' : 'draft', mode = preferredMode, stage = 'compose', request, stops, controller;
   let local = {}, probeId = 0, preferredEngine;
   const providers = setupProviders(el, dialog, refresh, error);
   const prompts = setupHistory(dialog,el,{restore,show,error,refresh});
@@ -266,8 +269,8 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     el('custom').hidden = !custom;
     el('tasks').hidden = configure;
     dialog.classList.toggle('ai-creating',task === 'draft' && stage === 'compose' && !configure);
-    el('picker').hidden = manual() || drawing;
-    el('cloud').hidden = !cloud;
+    el('model-options').hidden = drawing;
+    el('cloud').hidden = !cloud || manual();
     el('engine-row').hidden = !canRun(local.native) || !canRun(local.gpu);
     el('support').textContent = status ? t(status.message) + (canRun(status) ? '' : (' ' + t('Or choose another provider.'))) : t('Checking this browser…');
     if (revising && device && canRun(status) && el('engine').value === 'gpu') {
@@ -282,7 +285,6 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     el('connect').hidden = !connected;
     el('switch-panel').hidden = stage !== 'switch';
     el('switch-panel').inert = busy;
-    el('key-options').hidden = connected || manual();
     el('use-key').hidden = connected || !!providers.connection();
     el('key-budget').textContent = budget && !manual() ?
       t('Key at last check · {0} of ${1} remaining · Expires {2}',
@@ -317,6 +319,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
       (!connect && !configure && (task === 'route' ? !selected().length :
         revising ? action === 'custom' && !el('text').value.trim() : !el('text').value.trim())));
     if (stage === 'outline') {
+      if (startWithOutline && !busy) el('back').textContent = t('Orbit AI');
       next.textContent = t('Preview offline');
       next.disabled = !el('source').value.trim();
     } else if (stage === 'compose' && switchImage && !configure) {
@@ -639,7 +642,10 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     revision.current().state = changes.snapshot();
     show('compose');
     if (manual()) el('manual').focus();
-    else if (mode === 'cloud') el('router-model').focus();
+    else if (mode === 'cloud') {
+      el('model-options').open = true;
+      el('router-model').focus();
+    }
     else provider(mode).focus();
   }
   el('another').onclick = changeModel;
@@ -960,7 +966,8 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
     }
     if (stage === 'outline') {
       show('compose');
-      el('from-outline').focus();
+      if (mode === 'device' && !engine()) checkModels();
+      (el('tasks').hidden ? el('service') : el('from-outline')).focus();
       return;
     }
     if (task === 'revise' && stage === 'review') return changeModel();
@@ -1001,6 +1008,7 @@ export function openAIStudio({ icon, shared, library, deck, initialText, canInse
   document.body.append(dialog);
   showTask();
   dialog.showModal();
+  if (startWithOutline) return outline.open();
   if (mode === 'device') checkModels();
   if (!matchMedia('(pointer:coarse)').matches) el('text').focus({preventScroll:true});
 }

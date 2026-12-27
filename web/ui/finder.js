@@ -5,6 +5,7 @@ import { storySteps } from '../core/story.js';
 // projects expose only the tools already available in their own menus.
 const commands = [
   ['menu-ai','Orbit AI','spark','generate draft slides presentation rewrite shorten talk Ask Orbit OpenAI ChatGPT OpenRouter custom provider Ollama LM Studio private on device Qwen Gemini'],
+  ['menu-design','Design offline','palette','paste outline slides style Gliederung einfügen Entwurf'],
   ['add-text','Text','text','write type label','T'],
   ['add-frame','Frame','frame','slide page','F'],
   ['shapes-tool','Shapes','shape','gallery polygon star triangle','S'],

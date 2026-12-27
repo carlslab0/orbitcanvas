@@ -64,6 +64,10 @@ def exercise(browser, url):
     expect(page.locator('#ai-router-model')).to_have_value('openai/gpt-4.1-mini')
     assert not router.requests and not router.auth and not calls
     router.mode = 'catalog_fail'
+    expect(page.locator('#ai-router-model')).to_be_hidden()
+    expect(page.locator('#ai-billing')).to_be_visible()
+    page.locator('#ai-model-options > summary').press('Enter')
+    expect(page.locator('#ai-router-model')).to_be_visible()
     page.click('#ai-browse')
     expect(page.locator('#ai-model-status')).to_contain_text('unavailable')
     page.click('#ai-browse')
@@ -75,6 +79,7 @@ def exercise(browser, url):
     expect(page.locator('#ai-model-list button')).to_have_count(1)
     page.click('#ai-model-list button')
     expect(page.locator('#ai-router-model')).to_have_value('test/other')
+    expect(page.locator('#ai-model-name')).to_have_text('test/other')
     expect(page.locator('#ai-price')).to_contain_text('$0.4')
     connect(page)
     router.answer = REPLY

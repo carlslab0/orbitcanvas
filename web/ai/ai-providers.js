@@ -14,18 +14,21 @@ const presets = {
   other: ['', ''],
 };
 export const modelPicker = `
-  <div id="ai-picker">
-    <div class="ai-line">
-      <label for="ai-router-model">Model ID</label>
-      <button id="ai-browse" class="ai-link" aria-expanded="false" aria-controls="ai-catalogue">Browse models</button>
+  <details id="ai-model-options">
+    <summary>Text model <span id="ai-model-name" dir="auto"></span></summary>
+    <div id="ai-picker">
+      <div class="ai-line">
+        <label for="ai-router-model">Model ID</label>
+        <button id="ai-browse" class="ai-link" aria-expanded="false" aria-controls="ai-catalogue">Browse models</button>
+      </div>
+      <input id="ai-router-model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="160" placeholder="provider/model">
+      <p id="ai-price"></p>
+      <div id="ai-catalogue" hidden>
+        <input id="ai-search" type="search" aria-label="Search OpenRouter models" placeholder="Search by model or provider" autocomplete="off">
+        <p role="status" id="ai-model-status"></p><div id="ai-model-list"></div>
+      </div>
     </div>
-    <input id="ai-router-model" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="160" placeholder="provider/model">
-    <p id="ai-price"></p>
-    <div id="ai-catalogue" hidden>
-      <input id="ai-search" type="search" aria-label="Search OpenRouter models" placeholder="Search by model or provider" autocomplete="off">
-      <p role="status" id="ai-model-status"></p><div id="ai-model-list"></div>
-    </div>
-  </div>`;
+  </details>`;
 export const customPanel = `
   <div id="ai-custom" hidden>
     <div id="ai-custom-form">
@@ -52,6 +55,7 @@ export function setupProviders(el, dialog, refresh, error) {
   field.value = selected;
   let controller;
   function showPrice() {
+    el('model-name').textContent = field.value.trim() || t('Choose a model');
     const found = catalogue?.find(item => item.id === field.value.trim());
     el('price').textContent = found ? found.price : t('Enter a model ID or browse the public list. Only text models that allow private routing can respond.');
   }
@@ -64,6 +68,9 @@ export function setupProviders(el, dialog, refresh, error) {
     el('catalogue').hidden = true;
     el('model-list').replaceChildren();
   }
+  el('model-options').ontoggle = () => {
+    if (!el('model-options').open) hideList();
+  };
   function showList() {
     const q = el('search').value.toLowerCase().trim();
     const matches = (catalogue || []).filter(item => (item.name + ' ' + item.id).toLowerCase().includes(q));
@@ -176,7 +183,10 @@ export function setupProviders(el, dialog, refresh, error) {
     },
     model() {
       const model = field.value.trim();
-      if (!model || /\s/.test(model)) throw Error(t('Enter an OpenRouter model ID or choose one from the list.'));
+      if (!model || /\s/.test(model)) {
+        el('model-options').open = true;
+        throw Error(t('Enter an OpenRouter model ID or choose one from the list.'));
+      }
       return selected = model;
     },
   };

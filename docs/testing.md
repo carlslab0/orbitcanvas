@@ -2,6 +2,16 @@
 
 # Test Orbit
 
+## Studio regression suite
+
+The [Studio workflow](../.github/workflows/studio.yml) runs the core checks and a Chromium suite on pushes and pull requests. After the browser setup below, run this from the checkout root. No running server or provider account is required.
+
+```sh
+python3 -u tests/browser/studio_suite.py
+```
+
+With a compatible system Chromium, append `--chromium /usr/bin/chromium`. The suite builds a fresh static ZIP and an isolated standalone HTML file in a temporary directory. It serves each on an ephemeral loopback port and disconnects the browser after the editor loads for the offline edit checks. A separate check waits for the service worker cache, closes the tab and reopens the editor offline. The provider scenarios intercept requests. The standalone run uses HTTP and leaves direct file URL checks to the release suite.
+
 ## Language checks
 
 Start the local server and install the browser engines as described below. Run both editor formats in each engine.

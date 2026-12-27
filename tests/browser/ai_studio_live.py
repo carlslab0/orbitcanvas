@@ -62,6 +62,7 @@ def exercise(browser, path, key, case, model):
         original = save(page)
         page.click('#open-ai')
         expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter')
+        page.click('#ai-model-options > summary')
         page.fill('#ai-router-model',model)
         page.click('#ai-use-key')
         expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter · API key')

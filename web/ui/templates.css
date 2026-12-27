@@ -147,15 +147,15 @@ body:has(> #welcome:not([hidden])) {
 #welcome #welcome-dismiss { border:none; background:none; padding:6px; }
 #welcome button:hover { filter:brightness(.94); box-shadow:0 1px 5px #1e12531a; }
 #welcome #welcome-dismiss:hover { background:#e2dfff; }
-@media (max-width:660px) {
+@media (max-width:860px) {
   #welcome { gap:5px; padding:4px; }
   #welcome strong, #welcome-import span { display:none; }
   #welcome button { min-height:38px; font-size:12px; padding-inline:9px; }
 }
-@media (max-width:420px) {
-  #welcome { gap:3px; }
+@media (max-width:600px) {
+  #welcome { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
   #welcome #welcome-tour .icon { display:none; }
-  #welcome button { font-size:11px; padding-inline:5px; }
+  #welcome button { padding:3px; line-height:1.15; white-space:normal; }
 }
 @media (max-height:500px) {
   #welcome { padding-block:2px; }

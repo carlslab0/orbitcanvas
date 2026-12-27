@@ -3184,6 +3184,9 @@ byId('check-now').onclick = byId('open-checks').onclick = () => {
 function findTools() {
   openMenu(false);
   if (viewerOnly || drag || document.querySelector('dialog[open]')) return;
+  // A shortcut can open the finder without a focused control. Give the
+  // next dialog a visible return target when the finder removes itself.
+  if (document.activeElement === document.body) byId('find-tools').focus({preventScroll:true});
   openFinder({deck, icon, insert:addItem, title:storyTitle, labels:itemLabels,
     visit({frame, item, stop}) {
       const field = !item ? 'frame-title' : ['text','image','audio','video'].includes(item.type) ? 'item-text' : 'elements-tab';
@@ -3610,7 +3613,9 @@ function planChapters({ fresh = false, existing = false, pages, title, design } 
     notify(reason.message);
   }
 }
-byId('open-ai').onclick = byId('menu-ai').onclick = () => {
+byId('open-ai').onclick = byId('menu-ai').onclick = () => openStudio(false);
+byId('welcome-design').onclick = byId('menu-design').onclick = () => openStudio(true);
+function openStudio(startWithOutline) {
   openMenu(false);
   if (viewerOnly || drag || document.querySelector('dialog[open]')) return;
   drawing.cancel();
@@ -3638,7 +3643,7 @@ byId('open-ai').onclick = byId('menu-ai').onclick = () => {
     render();
   }
   openAIStudio({
-    icon, deck, shared: remotePage, library: !!library, initialText: replaceable ? original : '',
+    icon, deck, startWithOutline, shared: remotePage, library: !!library, initialText: replaceable ? original : '',
     canInsert: !editorViews.previewing, canPlace:canPlace(),
     renderFrame:previewFrame, checkProject, selectedStopId:selectedStoryId ?? (frameSet.size ? undefined : slideVisit),
     renderScene() {
@@ -3718,7 +3723,7 @@ byId('open-ai').onclick = byId('menu-ai').onclick = () => {
       applyRoutePatch(patch, 'empty');
     },
   });
-};
+}
 byId('paste-outline').onclick = event => planChapters({ fresh: event.detail?.fresh });
 byId('organize-chapters').onclick = () => planChapters({ existing: true });
 

@@ -111,6 +111,7 @@ def exercise(browser, url):
     assert len(mock.prompts) == 1 and 'SecretCrop' in mock.prompts[0]
     sent = mock.requests.copy()
     page.click('#ai-back')
+    page.click('#ai-model-options > summary')
     page.fill('#ai-router-model', 'test/other')
     page.fill('#ai-text', 'Unsaved brief')
     page.select_option('#ai-count', '8')

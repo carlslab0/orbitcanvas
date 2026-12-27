@@ -347,11 +347,21 @@ export function storyboard(reply, request) {
   return {outline,specs,table:tab,...plan};
 }
 
-// Pair the strongest matches first so inserting or moving a slide cannot
-// transfer the original slide's speaker notes to an unrelated one.
+// In the outline only a chapter's first slide carries its heading. Keep
+// the enclosing chapter on every row during matching, including cut rows.
+function reviewRows(outline) {
+  let section = '';
+  return outlineSource(outline).map(row => {
+    if (row.chapter) section = row.chapter;
+    return {...row, section};
+  });
+}
+
+// Match the entire outline at each priority before considering weaker
+// matches. A new "Summary" in chapter one must not steal chapter two's.
 export function alignSpecs(outline, plan) {
   if (outline === plan.outline) return plan;
-  const rows = outlineSource(outline), before = outlineSource(plan.outline);
+  const rows = reviewRows(outline), before = reviewRows(plan.outline);
   if (rows.length > 12) throw Error(t('Use up to 12 slides in one AI draft.'));
   const specs = rows.map(() => ({})), used = new Set(), matched = new Set();
   const detail = row => row.frame.items[0]?.text;
@@ -360,17 +370,19 @@ export function alignSpecs(outline, plan) {
   // or Undo in this review only. Never infer a match to deleted notes by title.
   const removed = [...(plan.removed || [])];
   const exact = (a,b) => a.title === b.title && detail(a) === detail(b);
+  const title = (a,b) => a.title === b.title;
+  const body = (a,b) => detail(a) && detail(a) === detail(b);
+  const inSection = matches => (a,b) => a.section === b.section && matches(a,b);
+  const sameSlide = inSection(exact);
   for (const match of [
-    exact,
-    (a,b) => a.title === b.title,
-    (a,b) => detail(a) && detail(a) === detail(b),
+    sameSlide, exact, inSection(title), inSection(body), title, body,
   ]) {
     rows.forEach((row,i) => {
       if (matched.has(i)) return;
       const j = before.findIndex((other,k) => !used.has(k) && match(row,other));
       if (j === -1) {
-        if (match === exact) {
-          const prior = removed.findIndex(entry=>exact(row,entry.row));
+        if (match === sameSlide || match === exact) {
+          const prior = removed.findIndex(entry=>match(row,entry.row));
           if (prior !== -1) {
             specs[i] = removed.splice(prior,1)[0].spec;
             matched.add(i);

@@ -30,6 +30,7 @@ const controls = {
   'Insert PowerPoint slides': 'import-pptx welcome-import welcome-file ppt-cancel ppt-range ppt-review-button ppt-chapters ppt-add ppt-file',
   'Editable PowerPoint': 'ppt-report export-pptx export-pptx-editable',
   'Paste outline': 'paste-outline welcome-outline',
+  'Paste outline · Offline': 'welcome-design menu-design',
   'Deck library': 'open-library local-decks',
   'Version history': 'history-open',
   'My collection': 'collection',
@@ -98,7 +99,7 @@ test('Help sections, indexed help questions and Finder commands stay covered', (
   }
   const commands = [...read('ui/finder.js').matchAll(/^\s*\['[^']+','([^']+)','[^']+','[^']+'/gm)].map(m => m[1]);
   assert.ok(commands.length >= 40);
-  const related = { Arrow: 'Shapes', Rectangle: 'Shapes', Circle: 'Shapes', 'Zoom out to several frames': 'Zoom-out step' };
+  const related = { 'Design offline': 'Paste outline · Offline', Arrow: 'Shapes', Rectangle: 'Shapes', Circle: 'Shapes', 'Zoom out to several frames': 'Zoom-out step' };
   for (const command of commands) assert.equal(top(command), related[command] || command, command);
 });
 

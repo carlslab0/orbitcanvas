@@ -121,6 +121,7 @@
           <section aria-label="Create &amp; import"><h2>Create &amp; import</h2>
             <button id="new-deck"><svg class="icon"><use href="#i-plus"/></svg>New presentation</button>
             <button id="menu-ai" aria-haspopup="dialog"><svg class="icon"><use href="#i-spark"/></svg>Orbit AI</button>
+            <button id="menu-design" aria-haspopup="dialog" title="Design slides from an outline without signing in"><svg class="icon"><use href="#i-palette"/></svg>Design offline</button>
             <button id="open-sample"><svg class="icon"><use href="#i-orbit"/></svg>Open sample deck</button>
             <button id="import-deck"><svg class="icon"><use href="#i-upload"/></svg>Import .orbit</button>
             <button id="import-pptx"><svg class="icon"><use href="#i-upload"/></svg>Insert PowerPoint slides</button>
@@ -169,6 +170,7 @@
   <section id="welcome" aria-label="Start a presentation" hidden>
     <strong>New to Orbit?</strong>
     <button id="welcome-tour"><svg class="icon"><use href="#i-play"/></svg>Try a talk</button>
+    <button id="welcome-design" aria-haspopup="dialog" title="Design slides from an outline without signing in">Design offline</button>
     <button id="welcome-blank">Blank slides</button>
     <button id="welcome-outline" hidden>Paste outline</button>
     <button id="welcome-import" title="Start a new deck from PowerPoint" aria-label="Import PowerPoint">Import<span> PPTX</span></button>
@@ -299,7 +301,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.41.0-alpha.1</span>
+    <span class="build-version">v0.41.0-alpha.2</span>
     <span id="mobile-save" role="status"></span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>

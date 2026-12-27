@@ -1,0 +1,24 @@
+name: Orbit Studio
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node --test tests/js/*.mjs
+      - run: python3 -m unittest discover -s tests -v
+      - run: python3 -m pip install playwright==1.62.0
+      - run: python3 -m playwright install --with-deps --only-shell chromium
+      - run: python3 -u tests/browser/studio_suite.py

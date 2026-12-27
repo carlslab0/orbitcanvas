@@ -1,5 +1,7 @@
+import { setupDraftChecks } from './ai-draft-checks.js';
 import { prepareChapters } from '../story/chapters.js';
 import { outlinePlan } from './ai-outline.js';
+import { outlineRanges, canMove, moveSlide } from './ai-order.js';
 import { cameraTour, setupTour } from './ai-tour.js';
 import { lookControls, setupLooks } from './ai-looks.js';
 import { t, bindMarkup } from '../i18n/index.js';
@@ -36,6 +38,11 @@ export const slidePreview = `
     <p id="ai-draft-progress" hidden></p>
     <div id="ai-draft-settings">
     <div id="ai-filmstrip" hidden></div>
+    <div id="ai-slide-order" role="group" aria-labelledby="ai-order-label">
+      <span id="ai-order-label"></span>
+      <button type="button" class="secondary-button" id="ai-move-up"><span aria-hidden="true">↑</span> Move slide up</button>
+      <button type="button" class="secondary-button" id="ai-move-down"><span aria-hidden="true">↓</span> Move slide down</button>
+    </div>
     <div class="ai-provider-row">
       <label>Slide layout<select id="ai-layout"></select></label>
       <label>Artwork<select id="ai-art">${options(visuals)}</select></label>
@@ -68,6 +75,7 @@ export const slidePreview = `
     <p id="ai-layout-tip"></p>
     <details id="ai-notes-panel"><summary>Speaker notes &amp; camera</summary>
       <textarea id="ai-notes" dir="auto" rows="3" aria-label="Speaker notes" maxlength="1200" spellcheck="false"></textarea>
+      <button type="button" class="ai-link" id="ai-notes-time" aria-controls="ai-draft-checks"></button>
       <label>Camera move<select id="ai-move">${options(transitions)}</select></label>
     </details>
     </div>
@@ -87,6 +95,35 @@ export const deckStyle = `<div id="ai-deck-options" hidden>
 export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illustrate,importPhoto}) {
   let index = 0, plan, timer, slidePreview, cursor = 0;
   const pictures = setupPictureReview(el, {render,generate:illustrate,showSlide(i) { index = i; render(); el('prev').parentElement.scrollIntoView({block:'center'}); }});
+  const outline = el('result');
+  // Export only what the author can inspect in this field, even when the
+  // outline is unfinished. The review plan also contains private notes.
+  const download = el('save-outline');
+  download.onclick = () => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([outline.value], {type:'text/plain;charset=utf-8'}));
+    link.download = 'Orbit-' + t('outline') + '.txt';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),1000);
+  };
+  let titleEdit;
+  function editedTitle(text) {
+    if (!titleEdit || !text.startsWith(titleEdit.prefix) || !text.endsWith(titleEdit.suffix)) return;
+    const end = text.length - titleEdit.suffix.length;
+    if (end >= titleEdit.prefix.length) return text.slice(titleEdit.prefix.length,end);
+  }
+  const checks = setupDraftChecks(el, hint => {
+    index = hint.index;
+    if (!render()) return;
+    const {start,end} = outlineRanges(outline.value)[index];
+    const titleEnd = start + outline.value.slice(start,end).split('\n',1)[0].length;
+    const details = hint.kind === 'detail';
+    if (!details) titleEdit = {prefix:outline.value.slice(0,start), suffix:outline.value.slice(titleEnd)};
+    outline.focus();
+    const from = details ? titleEnd + outline.value.slice(titleEnd,end).search(/\S/) : start;
+    outline.setSelectionRange(from, details ? end : titleEnd);
+    outline.scrollIntoView({block:'center'});
+  });
   const tour = setupTour(el,render);
   const looks = setupLooks(dialog,el,renderFrame,{render,goTo(i) { index = i; render(); }});
   const preview = el('preview');
@@ -100,16 +137,38 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
   dialog.addEventListener('close', () => { observer.disconnect(); clearTimeout(timer); });
   function render(strict = false) {
     clearTimeout(timer);
+    timer = undefined;
     player.stop();
     try {
       if (plan.outline !== el('result').value) pictures.report('');
-      plan = alignSpecs(el('result').value, plan);
-      const rows = designInput(plan.outline,plan);
+      // A targeted rename can replace a duplicate title entirely. Keep the
+      // selected slide's identity only while that one title line is edited.
+      const text = outline.value;
+      const title = editedTitle(text);
+      // A pause between Delete and typing is not a request to remove the
+      // slide. Reconcile a real deletion when the outline loses focus.
+      if (title?.trim() === '' && document.activeElement === outline && !strict) return;
+      let aligned;
+      if (title && /^\S[^\n]*$/.test(title) && !/^#\s/.test(title)) {
+        aligned = {...plan, outline:text};
+      } else {
+        aligned = alignSpecs(text,plan);
+        titleEdit = undefined;
+      }
+      const rows = designInput(text,aligned);
+      plan = aligned;
       index = Math.min(index,rows.length-1);
+      const ranges = outlineRanges(plan.outline);
+      const section = rows.slice(0,index+1).findLast(row=>row.chapter)?.chapter;
+      el('slide-order').hidden = rows.length === 1;
+      el('move-up').disabled = !canMove(ranges,index,-1);
+      el('move-down').disabled = !canMove(ranges,index,1);
+      el('order-label').textContent = section ? t('Within chapter “{0}”',section) : t('Slide order');
       const presentationStyle = el('delivery').value;
       const defaults = styleDesign(presentationStyle,plan);
       // The chapter dialog can infer breaks in a pasted outline. Plan
       // these before the preview so motion and suggested close-ups agree.
+      checks.update(rows);
       prepareChapters(rows,presentationStyle);
       rows.forEach((row,i)=>{
         const spec = plan.specs[i];
@@ -214,6 +273,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       error('');
       return {slides, theme, motion, presentationStyle, tour:visits, palette:designPalette(theme), arrangement};
     } catch (reason) {
+      checks.invalidate();
       preview.replaceChildren();
       pictures.invalidate();
       looks.invalidate(plan);
@@ -221,6 +281,7 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
       el('play').disabled = el('play-draft').disabled = el('image-generate').disabled = true;
       // The cause may be an overlong key point. Keep editing possible.
       el('prev').disabled = el('forward').disabled = true;
+      el('move-up').disabled = el('move-down').disabled = true;
       if (strict) throw reason;
       error(t(reason.message));
     }
@@ -237,6 +298,28 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
   };
   el('prev').onclick = () => { if (index) index--; render(); };
   el('forward').onclick = () => { index++; render(); };
+  function reorder(delta) {
+    if (el('result').value !== plan.outline) return;
+    const previous = plan;
+    plan = moveSlide(plan,index,delta);
+    if (plan === previous) return;
+    el('result').value = plan.outline;
+    index += delta;
+    pictures.report('');
+    try { render(true); }
+    catch (reason) {
+      plan = previous;
+      el('result').value = plan.outline;
+      index -= delta;
+      render();
+      error(t(reason.message));
+    }
+    // At a chapter boundary keep keyboard focus on the reverse action.
+    const button = el(delta === 1 ? 'move-down' : 'move-up');
+    (button.disabled ? el(delta === 1 ? 'move-up' : 'move-down') : button).focus();
+  }
+  el('move-up').onclick = () => reorder(-1);
+  el('move-down').onclick = () => reorder(1);
   el('layout').onchange = event => change('layout',event.target.value);
   el('metric').onchange = event => change('metricIndex',event.target.value === '' ? undefined : Number(event.target.value));
   el('move').onchange = event => change('cameraOverride',event.target.value);
@@ -306,26 +389,39 @@ export function setupReview(dialog, el, renderFrame, error, {canIllustrate,illus
   };
   el('art').onchange = event => change('visual',event.target.value);
   el('points').oninput = event => change('points',event.target.value.split('\n').map(s=>s.trim()).filter(Boolean));
-  el('notes').oninput = event => { (plan.specs[index] ??= {}).notes = event.target.value; };
-  el('result').oninput = () => {
+  el('notes').oninput = event => {
+    const spec = plan.specs[index];
+    if (!spec) return;
+    spec.notes = event.target.value;
+    if (slidePreview) checks.updateNotes(index,spec.notes);
+  };
+  function syncOutline() {
+    clearTimeout(timer);
+    // Validation can scroll an error into view. Avoid moving the button
+    // between pointer down and click when downloading unfinished text.
+    if (download.matches(':active')) {
+      timer = setTimeout(syncOutline,220);
+      return;
+    }
+    if (!el('slide-review').hidden && (timer !== undefined || plan?.outline !== outline.value)) render();
+    if (document.activeElement !== outline) titleEdit = undefined;
+  }
+  outline.oninput = () => {
     if (el('slide-review').hidden) return;
     pictures.invalidate();
     looks.invalidate(plan);
     clearTimeout(timer);
-    timer = setTimeout(() => render(),220);
+    timer = setTimeout(syncOutline,220);
   };
-  el('result').onblur = () => {
-    if (!el('slide-review').hidden && plan?.outline !== el('result').value) render();
-  };
+  outline.onblur = syncOutline;
   // Follow the outline cursor on explicit navigation, without jumping as
   // someone types or pastes a new outline. A chapter points to its first slide.
   function followLine() {
-    const field = el('result');
-    if (el('slide-review').hidden || field.selectionStart !== field.selectionEnd) return;
-    const line = field.value.slice(0,field.selectionStart).split('\n').length - 1;
-    const lines = field.value.split('\n').slice(0,line+1);
-    const titles = lines.filter(value => /^\S/.test(value) && !/^#\s/.test(value)).length;
-    const target = Math.max(0, titles - (/^#\s/.test(lines[line]) ? 0 : 1));
+    if (el('slide-review').hidden || outline.selectionStart !== outline.selectionEnd) return;
+    const ranges = outlineRanges(outline.value);
+    if (!ranges.length) return;
+    const next = ranges.findIndex(range => outline.selectionStart <= range.end);
+    const target = next === -1 ? ranges.length - 1 : next;
     if (index !== target) { index = target; render(); }
   }
   el('result').onclick = followLine;
