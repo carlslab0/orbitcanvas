@@ -7,6 +7,7 @@ on:
       - web/ai/ai-cpu.js
       - web/ai/ai-model-files.js
       - tests/browser/ai_cpu.py
+      - tests/browser/ai_catalog.py
       - .github/workflows/local-ai.yml
 permissions:
   contents: read
@@ -14,7 +15,7 @@ permissions:
 jobs:
   offline:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -36,6 +37,16 @@ jobs:
             exit 1
           fi
           cat "$RUNNER_TEMP/cpu.log"
+
+      - name: Confirm downloads, run offline and remove both public models in Firefox
+        if: matrix.browser == 'firefox' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[check-models]'))
+        run: |
+          if ! timeout 680 python3 -u tests/browser/ai_catalog.py --download > "$RUNNER_TEMP/models.log" 2>&1; then
+            cat "$RUNNER_TEMP/models.log" >&2
+            echo "::error file=tests/browser/ai_catalog.py::$(tail -c 2300 "$RUNNER_TEMP/models.log" | tr '\n' ' ')"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/models.log"
 
   catalog:
     runs-on: ubuntu-latest

@@ -4,14 +4,14 @@
 
 [Local models](#local-models) · [Storage](#manage-model-storage) · [Try the sample](#create-slides) · [Connect](#openrouter-sign-in) · [Draft with AI](#draft-with-ai) · [Compare looks](#compare-looks) · [Visuals](#visual) · [Images](#image) · [Animation](#animate) · [Revise](#revise-deck) · [History](#prompt-history)
 
-Choose **AI** in the top bar or **File → Orbit AI**. On a phone, tap the arrow beside the deck name to open **File**. Each fresh page starts with **On this device**. Your prompts and presentation content stay in the browser during local generation. Orbit never switches to a remote provider automatically. On a shared computer, check [History](#prompt-history) before entering private text.
+Choose **AI** in the top bar or **File → Orbit AI**. On a phone, tap the arrow beside the deck name to open **File**. After each page load, Orbit starts with **On this device**. Your prompts and presentation content stay in the browser during local generation. Orbit never switches to a remote provider automatically. On a shared computer, check [History](#prompt-history) before entering private text.
 
-Seven tasks can run locally. **Image** and slide illustration requests require OpenRouter. To start without a model, download or account, try **File → Design offline → Load sample**.
+Seven tasks can run locally. **Image** and slide illustration requests require OpenRouter. To try a sample without downloading a model or creating an account, choose **File → Design offline → Load sample**.
 
 ## Local models
 
 1. Open **AI → Create slides** and choose a **Local model**. Orbit checks what your browser can run and prefers a model that is ready to use.
-2. For CPU or WebGPU, choose **Download model** if prompted. Review the size and file sources before confirming. The hosts can see your IP address and the requested files. Orbit sends no prompt with the download.
+2. For a CPU or WebGPU model, choose **Download model** if prompted. Review the size and file sources before confirming. The hosts can see your IP address and the requested files. Orbit sends no prompt with the download.
 3. Choose **Try example** or write a short brief. Review the model and language, then generate. Check names, numbers and facts before applying the draft.
 
 | Local model | When to try it | Approximate download |
@@ -21,7 +21,7 @@ Seven tasks can run locally. **Image** and slide illustration requests require O
 | Qwen2.5 0.5B · WebGPU | GPU acceleration on a compatible device | 297 MB |
 | Gemini Nano · Chrome | Eligible devices with [Chrome’s Prompt API](https://developer.chrome.com/docs/ai/prompt-api) and support for the selected language | Browser-managed, potentially several GB |
 
-The CPU models come from Hugging Face and share a [wllama](https://github.com/ngxson/wllama) runtime from jsDelivr (about 10 or 17 MB depending on the browser). The WebGPU version of Qwen uses [WebLLM](https://webllm.mlc.ai/) and downloads separate files from jsDelivr, GitHub and Hugging Face. Orbit verifies these downloads before use. Running a model can require substantially more memory than its download size.
+The two listed CPU models come from Hugging Face and share a [wllama](https://github.com/ngxson/wllama) runtime from jsDelivr (about 10 or 17 MB depending on the browser). The WebGPU version of Qwen uses [WebLLM](https://webllm.mlc.ai/) and downloads separate files from jsDelivr, GitHub and Hugging Face. Orbit verifies these downloads before use. Running a model can require substantially more memory than its download size.
 
 **Use your own GGUF.** Under **Models & storage**, choose **Open GGUF file** and pick one trusted, compatible chat model up to 2 GiB. Start with a small quantized instruction model. Orbit reads the file locally. By default, reopen it after reloading the page. To save a copy for later, check **Keep a copy in this browser** before choosing the file. If prompted, choose **Download runtime** to get the shared CPU runtime.
 

@@ -3,6 +3,7 @@ from jsDelivr (about 10–17 MB) with --download, or supply both files with
 --runtime-dir. The miniature GGUF is generated locally. Inference is offline.
 """
 import argparse
+import re
 from hashlib import sha256
 from pathlib import Path
 from struct import pack
@@ -85,8 +86,9 @@ def exercise(browser, *, download=False, runtime_dir=None, compat=False):
             page.add_init_script('Object.defineProperty(WebAssembly, "Suspending", {value:undefined})')
         with serve(root) as origin:
             page.goto(origin)
-            page.set_input_files('input', dict(name='fixture.gguf', mimeType='application/octet-stream',
-                                               buffer=tiny_model()))
+            fixture = root / 'fixture.gguf'
+            fixture.write_bytes(tiny_model())
+            page.set_input_files('input', fixture)
             assets = page.evaluate("""async () => {
                 window.cpu = await import('./ai-cpu.js');
                 if (!cpu.cpuSupported()) throw Error('CPU runtime unsupported');
@@ -113,10 +115,23 @@ def exercise(browser, *, download=False, runtime_dir=None, compat=False):
                 else:
                     route.abort()
 
-            context.route('**/*', intercept)
+            context.route(re.compile('^https?://'), intercept)
             assert page.evaluate('async () => { await cpu.cpuDownload(); return cpu.cpuCached() }')
             assert requests == list(files)
-            context.set_offline(True)
+            # WebKit's offline emulation also denies local File/Blob reads.
+            # Block every network request and socket and fail on any attempt.
+            def deny(route):
+                requests.append(route.request.url)
+                route.abort()
+
+            def reject_socket(socket):
+                requests.append(socket.url)
+                socket.close()
+
+            context.route(re.compile('^https?://'), deny)
+            context.route_web_socket('**/*', reject_socket)
+            if browser.browser_type.name != 'webkit':
+                context.set_offline(True)
             page.evaluate("""async () => {
                 const runner = cpu.cpuRun(document.querySelector('input').files[0]);
                 try {

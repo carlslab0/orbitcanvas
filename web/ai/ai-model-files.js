@@ -156,21 +156,20 @@ export async function installModel(id,{signal,onProgress}={}) {
     const result = await fetch(meta.url,options);
     if (!result.ok || !result.body) throw Error(downloadFailed);
     let received = 0;
-    const reader = result.body.getReader();
-    const chunks = [];
-    while (true) {
-      const {done,value} = await reader.read();
-      if (done) break;
-      received += value.byteLength;
-      if (received > meta.size) {
-        await reader.cancel();
-        throw Error(corrupt);
+    // Let the browser spool large weights to a Blob instead of holding a
+    // second full copy as an array of JS chunks during checksum verification.
+    const stream = result.body.pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        signal?.throwIfAborted();
+        received += chunk.byteLength;
+        if (received > meta.size) throw Error(corrupt);
+        onProgress?.(0.9 * received / meta.size);
+        controller.enqueue(chunk);
       }
-      chunks.push(value);
-      onProgress?.(0.9 * received / meta.size);
-    }
-    if (received !== meta.size) throw Error(corrupt);
-    file = new File(chunks,meta.filename,{type:'application/octet-stream'});
+    }));
+    const blob = await new Response(stream).blob();
+    if (blob.size !== meta.size) throw Error(corrupt);
+    file = new File([blob],meta.filename,{type:'application/octet-stream'});
   } catch (e) {
     signal?.throwIfAborted();
     throw Error([full,corrupt].includes(e.message) ? e.message : downloadFailed);
