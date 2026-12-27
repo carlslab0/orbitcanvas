@@ -6,7 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 
 from ai_cloud import KEY, mock_openrouter
 from ai_editor import load
-from ai_editor_cloud import OUTLINE, TOPIC, connect, select
+from ai_editor_cloud import OUTLINE, TOPIC, choose_manual, connect, select
 from chapters import save
 from publish import SECRET, fixture
 
@@ -102,8 +102,7 @@ def exercise(browser, url):
     original = save(page)
     page.click('#open-ai')
     expect(page.locator('#ai-history-hint')).to_contain_text('off')
-    page.click('#ai-providers > summary')
-    page.check('#ai-manual')
+    choose_manual(page)
     prepare_manually(page, 'Do not store this first prompt')
     assert page.evaluate("localStorage.getItem('orbit.ai.history')") is None
     if page.locator('#ai-providers:not([open])').count():
@@ -155,9 +154,7 @@ def exercise(browser, url):
     page.click('#open-ai')
     expect(page.locator('#ai-text')).to_have_value('Reveal 0')
     expect(page.locator('#ai-history-hint')).to_contain_text('Selected text')
-    if page.locator('#ai-providers:not([open])').count():
-        page.click('#ai-providers > summary')
-    page.check('#ai-manual')
+    choose_manual(page)
     page.click('#ai-next')
     expect(page.locator('#ai-handoff')).to_be_visible()
     assert len(history(page)) == 1
@@ -206,11 +203,13 @@ def exercise(browser, url):
     reuse(page, TOPIC)
     expect(page.locator('#ai-language')).to_have_value('fr')
     expect(page.locator('#ai-tone')).to_have_value('Persuasive')
+    # Reusing a stored remote brief after reload keeps the local provider.
+    expect(page.locator('input[name=ai-mode][value=device]')).to_be_checked()
+    expect(page.locator('#ai-cloud')).to_be_hidden()
+    select(page, 'mode', 'cloud')
     expect(page.locator('#ai-next')).to_have_text('Connect OpenRouter')
     before = history(page)
-    if page.locator('#ai-providers:not([open])').count():
-        page.click('#ai-providers > summary')
-    page.check('#ai-manual')
+    choose_manual(page)
     prepare_manually(page, 'Do not store this topic')
     assert history(page) == before
     page.click('#ai-history')

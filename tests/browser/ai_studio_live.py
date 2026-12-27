@@ -61,6 +61,7 @@ def exercise(browser, path, key, case, model):
         page.locator('#world .frame').first.click(position=dict(x=16,y=16))
         original = save(page)
         page.click('#open-ai')
+        select(page, 'mode', 'cloud')
         expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter')
         page.click('#ai-model-options > summary')
         page.fill('#ai-router-model',model)

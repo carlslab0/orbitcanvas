@@ -58,6 +58,7 @@ def image_replies(page, mock):
 
 def review_plan(page, mock):
     page.click('#open-ai')
+    select(page, 'mode', 'cloud')
     enable_history(page)
     expect(page.locator('#ai-task-list')).to_have_value('draft')
     expect(page.locator('#ai-formats')).to_have_value('auto')

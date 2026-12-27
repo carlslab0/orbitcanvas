@@ -2,6 +2,8 @@
 import json
 from playwright.sync_api import expect
 
+from ai_editor_cloud import choose_manual
+
 
 def exercise(browser, url):
     brief = ('Pilotprojekt Schulweg: Im April kamen 18 von 30 Kindern zu Fuß, im Mai 24 von 30. '
@@ -19,8 +21,7 @@ def exercise(browser, url):
         page.goto(url)
         page.click('#open-ai')
         context.set_offline(True)
-        page.click('#ai-providers > summary')
-        page.check('#ai-manual')
+        choose_manual(page)
         page.fill('#ai-text', brief)
         page.get_by_role('checkbox', name='Nur meine Angaben').check()
         expect(page.locator('#ai-excerpt-help')).to_contain_text('Originalsprache')

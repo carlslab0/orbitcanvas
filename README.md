@@ -40,7 +40,7 @@ Give the room a two-minute overview, then take a workshop group through the clos
 
 Orbit saves projects in this browser. Before changing devices, choose **File → Save a copy (.orbit)**. Keep that [editable backup](docs/saving.md) private. It includes every route, your notes and original media. Use **Export** for your audience.
 
-[Linked pictures](docs/editing.md#linked-pictures) are blocked by default. [Orbit AI](docs/ai.md) is optional. Remote generation sends the relevant inputs to your chosen provider.
+[Linked pictures](docs/editing.md#linked-pictures) are blocked by default. [Orbit AI](docs/ai.md) is optional. In the beta, AI starts **On this device**. Choose a CPU model without WebGPU or open your own GGUF file. [Models & storage](docs/ai.md#manage-model-storage) shows downloads and lets you remove them. Remote generation sends the relevant inputs to your chosen provider.
 
 ---
 

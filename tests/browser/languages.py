@@ -6,6 +6,8 @@ import tempfile
 
 from playwright.sync_api import expect, sync_playwright
 
+from ai_editor_cloud import select
+
 
 def export_status(page, count, german):
     page.click('#open-export')
@@ -95,6 +97,9 @@ def exercise(browser, url, portable):
     by_id('open-ai').click()
     expect(by_id('ai-language')).to_have_value('de')
     expect(by_id('ai-tone')).to_have_value('Professional')
+    expect(by_id('ai-provider-name')).to_have_text('Auf diesem Gerät')
+    expect(by_id('ai-cloud')).to_be_hidden()
+    select(page, 'mode', 'cloud')
     expect(by_id('ai-next')).to_have_text('Mit OpenRouter verbinden')
     by_id('ai-history').click()
     expect(by_id('ai-history-title')).to_have_text('Promptverlauf')

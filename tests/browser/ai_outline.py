@@ -6,7 +6,7 @@ from playwright.sync_api import expect, sync_playwright
 from ai_draft_exit import discard
 from ai_cloud import mock_openrouter
 from ai_editor import load
-from ai_editor_cloud import OUTLINE, TOPIC
+from ai_editor_cloud import OUTLINE, TOPIC, choose_manual, select
 from ai_history import enable_history, history
 from chapters import save
 from publish import fixture
@@ -23,9 +23,9 @@ Land"""
 
 def sample(page, german):
     if german:
-        page.click('#ai-providers > summary')
-        page.check('#ai-manual')
+        choose_manual(page)
     else:
+        select(page, 'mode', 'cloud')
         expect(page.locator('#ai-next')).to_have_text('Connect OpenRouter')
         expect(page.locator('#ai-account')).to_have_text('Disconnected')
     page.fill('#ai-text', TOPIC)

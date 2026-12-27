@@ -113,7 +113,7 @@ test('layout names, templates and AI choices match editor terminology', () => {
   const styles = choices('formats');
   assert.deepEqual(tasks.sort(), ['Animate', 'Ask Orbit', 'Create slides', 'Image', 'Revise deck', 'Rewrite', 'Shorter talk', 'Visual']);
   assert.deepEqual(styles, ['Auto', 'Zoom map', 'Classic slides']);
-  assert.deepEqual(providers, ['OpenRouter', 'On this device', 'Custom provider']);
+  assert.deepEqual(providers, ['On this device', 'OpenRouter', 'Custom provider']);
   assert.ok(templates.length >= 9);
   for (const name of [...Object.values(FRAME_LAYOUTS), ...Object.values(DRAW_SHAPES), ...templates, ...tasks, ...providers]) {
     assert.ok(guide.includes(name), name);
@@ -254,7 +254,8 @@ test('creative controls have searchable English and German instructions', () => 
 test('compact help retains provider choices, local chart data, image costs, motion scope and style differences', () => {
   const local = query => featureGuide(query, {compact:true});
   const provider = local('How do I change provider?');
-  assert.match(provider, /Reloading resets it to OpenRouter/);
+  assert.match(provider, /Reloading resets it to On this device/);
+  assert.match(local('Models & storage'), /Clean up clears unused and incomplete files/);
   assert.match(provider, /Use ChatGPT by copy and paste instead/);
   const visual = local('How do I create an editable visual with chart data?');
   assert.match(visual, /Chart cells stay local during generation/);

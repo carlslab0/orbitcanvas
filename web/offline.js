@@ -2,8 +2,8 @@
 // Never store user files, provider requests or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
 // Keep each stable release separate from earlier versions and beta caches.
-const version = prefix + '0.50.1';
-const cacheName = version + '-r2';
+const version = prefix + '0.51.0-beta.1';
+const cacheName = version;
 const assets = [
   './',
   // Editor and companion pages
@@ -25,6 +25,7 @@ const assets = [
   './ai/ai-closeups.js',
   './ai/ai-cloud.js',
   './ai/ai-compositions.js',
+  './ai/ai-cpu.js',
   './ai/ai-create.css',
   './ai/ai-creative-settings.js',
   './ai/ai-creative-ui.js',
@@ -48,6 +49,8 @@ const assets = [
   './ai/ai-look-shelf.js',
   './ai/ai-looks.js',
   './ai/ai-metric.js',
+  './ai/ai-model-files.js',
+  './ai/ai-models.js',
   './ai/ai-motion-styles.js',
   './ai/ai-order.js',
   './ai/ai-outline.js',

@@ -5,6 +5,8 @@ from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
+from ai_editor_cloud import select
+
 
 # Keep CORS and live accounts out of the fixture. The real file, dialog, fetch
 # arguments, response reader, abort signal and expiry timer are still exercised.
@@ -62,6 +64,7 @@ def exercise(browser, path):
         if page.is_visible('#welcome'):
             page.click('#welcome-dismiss')
         page.click('#open-ai')
+        select(page, 'mode', 'cloud')
         expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter')
         page.fill('#ai-text', 'PRIVATE TOPIC')
         primary = page.locator('#ai-next')

@@ -8,8 +8,11 @@ import { t, language as uiLanguage, bindMarkup } from '../i18n/index.js';
 import { localPlan } from './ai-structured.js';
 import { buildPrompt, draftSource, readDraft } from './ai-drafts.js';
 import { routeSource, routePrompt, readRoute, routePatch } from './ai-route.js';
-import { deviceAvailability, deviceGenerate } from './ai-device.js';
-import { gpuAvailability, gpuRun } from './ai-webgpu.js';
+import { deviceGenerate } from './ai-device.js';
+import { gpuRun } from './ai-webgpu.js';
+import { cpuRun } from './ai-cpu.js';
+import { getModel, exclusiveModel } from './ai-model-files.js';
+import { localPanel, setupModels } from './ai-models.js';
 import { cloudConnected, cloudKeyBudget, cloudConnect, cloudDisconnect, cloudGenerate, CLOUD_LIMIT } from './ai-cloud.js';
 import { customGenerate } from './ai-custom.js';
 import { setupProviders, modelPicker, customPanel } from './ai-providers.js';
@@ -37,9 +40,9 @@ const modes = {
   visual: ['What should the visual explain?', 'Show a seed’s journey from planting and watering to sprouting and harvest.', 'Create visual'],
   animate: ['How should the story move?', 'Reveal each step on click. Bend the camera upward over 1.2 seconds, then cut to the final stop.', 'Plan animation'],
 };
-// Start each page on OpenRouter. Keep an explicit provider choice while
+// Start each page on this device. Keep an explicit provider choice while
 // the author switches between tasks and reopens the dialog in this tab.
-let preferredMode = 'cloud', preferredManual = false;
+let preferredMode = 'device', preferredManual = false;
 
 export function openAIStudio({ icon, library, deck, initialText, startWithOutline, canInsert, canPlace, renderFrame, renderScene, selectedStopId, slides, rewrite, route, selection, revise, checkProject, insertImage, insertVisual, animate }) {
   const dialog = document.createElement('dialog');
@@ -68,26 +71,14 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
             <summary><span id="ai-provider-symbol" aria-hidden="true"></span><strong id="ai-provider-name"></strong>
               <span>Change provider ${icon('chevron-down')}</span></summary>
             <fieldset class="ai-options"><legend>Where should AI run?</legend>
-              <label><input type="radio" name="ai-mode" value="cloud"><span>${cloudIcon}<b>OpenRouter</b><small>Cloud · Credits</small></span></label>
               <label><input type="radio" name="ai-mode" value="device"><span>${deviceIcon}<b>On this device</b><small>Private · No credits</small></span></label>
+              <label><input type="radio" name="ai-mode" value="cloud"><span>${cloudIcon}<b>OpenRouter</b><small>Cloud · Credits</small></span></label>
               <label><input type="radio" name="ai-mode" value="custom"><span>${icon('sliders')}<b>Custom provider</b><small>API key or server</small></span></label>
             </fieldset>
             <label id="ai-manual-choice"><input type="checkbox" id="ai-manual"> Use ChatGPT by copy and paste instead</label>
           </details>
         </div>
-        <div id="ai-device">
-          <div class="ai-line" id="ai-engine-row" hidden><label for="ai-engine">Local model</label>
-            <select id="ai-engine"><option value="gpu">Qwen · WebGPU</option><option value="native">Gemini Nano · Chrome</option></select></div>
-          <p id="ai-support" role="status">Checking this browser…</p>
-          <div id="ai-local-help" hidden>
-            <p>In Create slides, choose “Paste outline · Offline” to work without an account.</p>
-            <details>
-              <summary>Local model requirements</summary>
-              <p><strong>Gemini Nano · Chrome</strong> <span id="ai-native-reason"></span></p>
-              <p><strong>Qwen · WebGPU</strong> <span id="ai-gpu-reason"></span></p>
-            </details>
-          </div>
-        </div>
+        ${localPanel}
         ${customPanel}
         <div id="ai-tasks">
         <div id="ai-brief">
@@ -224,7 +215,8 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
   el('name').oninput = () => { customRouteName = !!el('name').value.trim(); };
   const input = { draft:'', rewrite:initialText, route:'', ask:'', revise:'', image:'', animate:'', visual:'' };
   let task = initialText && !startWithOutline ? 'rewrite' : 'draft', mode = preferredMode, stage = 'compose', request, stops, controller;
-  let local = {}, probeId = 0, preferredEngine, localHelp;
+  let localHelp, managing = false;
+  const models = setupModels(el,{refresh,manage:manageModel,recheck:checkModels});
   const providers = setupProviders(el, dialog, refresh, error);
   const prompts = setupHistory(dialog,el,{restore,show,error,refresh});
   const revision = setupRevision(el,{deck,checkProject,refresh});
@@ -259,7 +251,8 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
   });
   const selected = () => frames.filter((_,i) => checks[i].checked);
   const manual = () => mode === 'cloud' && el('manual').checked;
-  const engine = () => local[el('engine').value];
+  const engine = models.selected;
+  const needsDownload = status => status?.state === 'download' && status.kind !== 'native';
   const canRun = model => !!model && model.state !== 'unavailable';
   function refresh() {
     const busy = !!controller || saving, cloud = mode === 'cloud', budget = cloudKeyBudget(), connected = !!budget;
@@ -297,30 +290,13 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     }
     el('manual-choice').hidden = !cloud;
     el('task-list').hidden = configure;
-    el('device').hidden = !device;
     el('custom').hidden = !custom;
     el('tasks').hidden = configure;
     dialog.classList.toggle('ai-creating',task === 'draft' && stage === 'compose' && !configure);
     el('model-options').hidden = drawing;
     el('cloud').hidden = !cloud || manual();
-    const unavailable = local.native?.state === 'unavailable' && local.gpu?.state === 'unavailable';
-    const both = canRun(local.native) && canRun(local.gpu);
-    el('engine-row').hidden = !both;
-    el('local-help').hidden = !unavailable;
-    let support = t('Checking this browser…');
-    if (unavailable) {
-      support = t('Local AI is unavailable in this browser on this device.');
-      el('native-reason').textContent = t(local.native.message);
-      el('gpu-reason').textContent = t(local.gpu.message);
-    } else if (status) {
-      support = (both ? '' : el('engine').selectedOptions[0].textContent + ' · ') + t(status.message);
-    }
-    if (revising && device && canRun(status) && el('engine').value === 'gpu') {
-      support += (' ' + t('Qwen 0.5B revises one field at a time.') + ' ') +
-        (action === 'translate' ? t('Translation is experimental. This small model can change facts and dates. Try a stronger model for translation.') :
-          t('Check each suggestion for missing or changed facts.'));
-    }
-    if (el('support').textContent !== support) el('support').textContent = support;
+    const unavailable = status?.state === 'unavailable';
+    el('device').hidden = !device || drawing;
     el('account-bar').hidden = offlineReview() || !cloud || manual() || !['compose','confirm','review'].includes(stage);
     el('account').textContent = connected ? t('Connected') : t('Disconnected');
     el('account').classList.toggle('connected',connected);
@@ -342,7 +318,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
       task === 'draft' && el('table').value.trim() ? t('your brief and chart data') :
       task === 'ask' ? t('your question and the Orbit guide') : t('your text');
     const destination = cloud ? t('OpenRouter and your selected provider') : providers.connection()?.baseURL;
-    el('scope').hidden = device && unavailable && !localHelp;
+    el('scope').hidden = device && (unavailable || drawing) && !localHelp;
     el('scope').textContent = (manual() ? t('Review the prompt before you copy it. No API connection needed.') :
       device ? t('Runs locally. No prompt or deck data is sent to a provider.') :
       configure ? t('Confirm the endpoint first. No request until you generate.') :
@@ -356,7 +332,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     const next = el('next');
     next.hidden = busy || stage === 'history' || stage === 'switch';
     el('close').disabled = el('back').disabled = saving;
-    el('back').textContent = importingPhoto ? t('Stop import') : busy ? t('Stop generation') : stage === 'compose' ? t('Cancel') : t('Back');
+    el('back').textContent = importingPhoto ? t('Stop import') : managing ? t('Cancel') : busy ? t('Stop generation') : stage === 'compose' ? t('Cancel') : t('Back');
     const connect = cloud && !connected && !manual();
     next.disabled = stage === 'compose' && ((device && !canRun(status)) ||
       (!connect && !configure && (task === 'route' ? !selected().length :
@@ -372,6 +348,9 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     } else if (stage === 'compose' && switchImage && !configure) {
       next.disabled = false;
       next.textContent = t('Use OpenRouter');
+    } else if (stage === 'compose' && device && needsDownload(status)) {
+      next.disabled = false;
+      next.textContent = t(status.file ? 'Download runtime' : 'Download model');
     } else if (stage === 'compose' && moving && !configure && !connect) {
       next.disabled ||= !movement.enabled();
       next.textContent = manual() ? t('Prepare prompt') : t('Plan animation');
@@ -410,18 +389,43 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     const target = el('target-language').value;
     return ({English:'en',Spanish:'es',German:'de',French:'fr',Japanese:'ja'})[target];
   }
-  async function checkModels() {
-    const id = ++probeId;
-    local = {};
-    refresh();
+  function checkModels() {
     const language = task === 'revise' ? revisionLanguage() : el('language').value;
-    const [native,gpu] = await Promise.all([language ? deviceAvailability(language) :
-      {state:'unavailable',message:t('Choose another model for this language.')}, gpuAvailability()]);
-    if (!dialog.open || id !== probeId) return;
-    local = {native,gpu};
-    el('engine').value = canRun(local[preferredEngine]) ? preferredEngine :
-      native.state === 'ready' || (!canRun(gpu) && canRun(native)) ? 'native' : 'gpu';
+    return models.check(language).catch(reason => error(t(reason.message)));
+  }
+  async function manageModel(operation,success) {
+    if (controller || saving || mode !== 'device' || stage !== 'compose') return;
+    const job = controller = new AbortController();
+    const {signal} = job;
+    managing = true;
+    error('');
+    el('progress').hidden = false;
+    el('progress').removeAttribute('value');
+    el('status').textContent = t('Updating local models…');
+    el('progress').scrollIntoView({block:'nearest'});
     refresh();
+    try {
+      await exclusiveModel(() => operation({signal,onProgress:value=>{
+        if (!signal.aborted) {
+          el('progress').value = value;
+          el('status').textContent = t('Updating local models…') + ' ' + Math.floor(value * 100) + '%';
+        }
+      }}));
+      if (!signal.aborted) el('status').textContent = t(success);
+    } catch (reason) {
+      if (!signal.aborted) {
+        el('status').textContent = '';
+        error(t(reason.message));
+      }
+    } finally {
+      if (controller === job) {
+        controller = null;
+        managing = false;
+        el('progress').hidden = true;
+        await checkModels();
+        if (dialog.open) el('engine').focus();
+      } else if (!controller && dialog.open && mode === 'device') checkModels();
+    }
   }
   function matches() {
     const region = el('help-matches');
@@ -507,7 +511,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     if (key && (job.text.includes(key) || job.target?.includes(key))) return;
     prompts.save({ ...(job.task === 'draft' ? savedSettings(job) : {}), task:job.task, text:job.text, count:job.count, style:job.style, language:job.language, visualKind:el('visual-kind').value,
       sourceOnly:job.sourceOnly, minutes:job.minutes, action:job.action, target:job.target, presentationStyle:job.presentationStyle, provider:manual() ? 'manual' : mode,
-      model:job.task === 'image' ? el('image-model').value : manual() ? 'ChatGPT' : mode === 'device' ? (el('engine').value === 'gpu' ? 'Qwen' : 'Gemini') :
+      model:job.task === 'image' ? el('image-model').value : manual() ? 'ChatGPT' : mode === 'device' ? (engine()?.kind === 'native' ? 'Gemini' : engine()?.kind === 'gpu' ? 'Qwen' : 'GGUF') :
         mode === 'cloud' ? el('router-model').value.trim() : providers.connection()?.model });
   }
   function error(message) {
@@ -553,7 +557,6 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     if (field.matches('textarea, input:not([type=radio]):not([type=checkbox])')) return;
     error('');
     el('status').textContent = '';
-    if (field === el('engine')) preferredEngine = field.value;
     if (field.name === 'ai-mode') {
       pictures.reset();
       providers.clearForm();
@@ -621,8 +624,8 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     } else if (ask) {
       if (typeof answer !== 'string' || !answer.trim() || answer.length > 12000) throw Error(t('Try a shorter question.'));
       el('result-title').textContent = t('Ask Orbit');
-      el('check').textContent = mode === 'device' && el('engine').value === 'gpu' ?
-        t('From Orbit Help · Qwen selected instructions from the English editor guide.') :
+      el('check').textContent = mode === 'device' && request.structured ?
+        t('From Orbit Help · A local model selected instructions from the English editor guide.') :
         t('AI guidance · Check the matching help topics for exact steps.');
       el('answer').textContent = answer.trim().replace(/\*\*([^*\n]+)\*\*/g, '$1');
       el('answer').after(el('help-matches'));
@@ -661,8 +664,8 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     show('review');
   }
   function prepareRevision() {
-    const options = reviseOptions.read(), device = mode === 'device', gpu = device && el('engine').value === 'gpu';
-    const model = manual() ? 'ChatGPT' : device ? gpu ? 'Qwen' : 'Gemini Nano' :
+    const options = reviseOptions.read(), device = mode === 'device', gpu = device && engine()?.kind !== 'native';
+    const model = manual() ? 'ChatGPT' : device ? engine().name :
       mode === 'cloud' ? providers.model() : providers.connection().model;
     const destination = device ? model : (mode === 'cloud' ? 'OpenRouter' : providers.connection().baseURL) + ' · ' + model;
     const translating = options.action === 'translate';
@@ -681,7 +684,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     el('facts').hidden = el('revision-review').hidden = el('versions').hidden = false;
     el('result-title').textContent = t('Review revisions');
     el('check').textContent = result.options.gpu ?
-      t('Qwen can change facts or omit details. Check each suggestion and select the ones you want.') :
+      t('Local models can change facts or omit details. Check each suggestion and select the ones you want.') :
       t('Choose changes and edit the replacements. Unchecked text stays as it is.');
     if (result.skipped) el('check').textContent += (' ' + t('Skipped') + ' ') + result.skipped +
       (result.skipped === 1 ? (' ' + t('invalid response.')) : (' ' + t('invalid responses.'))) + (' ' + t('Original wording kept.'));
@@ -777,11 +780,26 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
   }
   async function run(connect) {
     if (controller) return;
+    if (mode === 'device' && !connect && engine()?.kind !== 'native') {
+      const current = engine();
+      if (current?.state !== 'ready') return;
+      try {
+        return await exclusiveModel(() => {
+          if (mode === 'device' && current === engine() && dialog.open) return runJob(false);
+        });
+      } catch (reason) { error(t(reason.message)); }
+      return;
+    }
+    // Browser-managed models may require the original user activation.
+    return runJob(connect);
+  }
+  async function runJob(connect) {
+    if (controller) return;
     connecting = connect;
     const job = controller = new AbortController();
     const signal = job.signal;
-    const device = mode === 'device', gpu = device && el('engine').value === 'gpu';
-    const localRun = gpu ? gpuRun() : null;
+    const device = mode === 'device', gpu = device && engine()?.kind !== 'native';
+    let localRun;
     let prefix = '';
     const onStatus = msg => {
       if (signal.aborted) return;
@@ -805,6 +823,11 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
         onStatus(t('Connected. No prompt sent. Review your inputs before generating.'));
         return;
       }
+      if (gpu) {
+        localRun = engine().kind === 'gpu' ? gpuRun({offlineOnly:true}) :
+          cpuRun(await getModel(el('engine').value));
+        signal.throwIfAborted();
+      }
       const send = (prompt,schema) => {
         const controls = {signal,onProgress,onStatus,language:request.language,schema};
         return mode === 'custom' ? customGenerate(prompt,{...controls,...providers.connection()}) :
@@ -823,11 +846,10 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
           onStatus(t('Revising…'));
         });
         signal.throwIfAborted();
-        if (device) checkModels();
         displayRevision(result);
         return;
       }
-      request = {task, text:el('text').value.trim(), count:Number(el('count').value),
+      request = {task, structured:gpu, text:el('text').value.trim(), count:Number(el('count').value),
         style:el(task === 'rewrite' ? 'style' : 'tone').value, language:el('language').value};
       if (task === 'route') Object.assign(request, {minutes:Number(el('time').value), frames:selected()});
       if (task === 'image') {
@@ -868,7 +890,6 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
         {prompt, schema:task === 'animate' ? motion.schema : task === 'visual' ? visualRequest.schema : undefined, decode:value => value};
       const answer = await send(plan.prompt,plan.schema);
       signal.throwIfAborted();
-      if (device) checkModels();
       review(plan.decode(answer));
       if (request.autoImages) {
         const jobs = reviewSlides.automatic(request.autoImages);
@@ -890,6 +911,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
         controller = null;
         connecting = false;
         el('progress').hidden = true;
+        if (device && stage !== 'confirm') checkModels();
         refresh();
         if (stage === 'review' && !connect && !el('error').textContent) el('result-title').focus();
         if (stage === 'handoff') el('copy').focus();
@@ -904,7 +926,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
     el('progress').hidden = true;
     el('status').textContent = importingPhoto ? t('Photo import stopped.') : connecting ? t('Sign-in stopped. No prompt was sent.') :
       mode !== 'device' ? t('Stopped. A submitted request may still use credits.') : t('Stopped. No edits applied.');
-    importingPhoto = connecting = false;
+    importingPhoto = connecting = managing = false;
     refresh();
   }
   async function copy(field) {
@@ -963,6 +985,7 @@ export function openAIStudio({ icon, library, deck, initialText, startWithOutlin
         return;
       }
       if ((stage === 'compose' || stage === 'confirm') && mode === 'cloud' && !manual() && !cloudConnected()) return run(true);
+      if (stage === 'compose' && mode === 'device' && needsDownload(engine())) return models.download();
       if (stage === 'compose' && task === 'revise') return prepareRevision();
       if (stage === 'compose' || stage === 'confirm') return run(false);
       if (task === 'revise') {

@@ -2,24 +2,59 @@
 
 # Orbit AI
 
-[Try the sample](#create-slides) · [Connect](#openrouter-sign-in) · [Draft with AI](#draft-with-ai) · [Compare looks](#compare-looks) · [Visuals](#visual) · [Images](#image) · [Animation](#animate) · [Revise](#revise-deck) · [History](#prompt-history)
+[Local models](#local-models) · [Storage](#manage-model-storage) · [Try the sample](#create-slides) · [Connect](#openrouter-sign-in) · [Draft with AI](#draft-with-ai) · [Compare looks](#compare-looks) · [Visuals](#visual) · [Images](#image) · [Animation](#animate) · [Revise](#revise-deck) · [History](#prompt-history)
 
-Choose **AI** in the top bar or **File → Orbit AI**. On a phone, tap the arrow beside the deck name to open **File**. Each fresh page starts with **OpenRouter**. Open **Change provider** to choose **On this device** or **Custom provider**. Orbit remembers the provider when you reopen AI on the same page. Reloading resets it to OpenRouter. Opening the dialog or switching providers sends no prompt.
+Choose **AI** in the top bar or **File → Orbit AI**. On a phone, tap the arrow beside the deck name to open **File**. Each fresh page starts with **On this device**. Your prompts and presentation content stay in the browser during local generation. Orbit never switches to a remote provider automatically. On a shared computer, check [History](#prompt-history) before entering private text.
 
-Seven tasks can run locally. **Image** and slide illustration requests require OpenRouter. To use ChatGPT manually, open **Change provider** with **OpenRouter** selected and check **Use ChatGPT by copy and paste instead**. Choose **Prepare prompt**, review what to copy into ChatGPT, paste the reply and choose **Review response**. This works without an API connection. On a shared computer, check [History](#prompt-history) before entering private text.
+Seven tasks can run locally. **Image** and slide illustration requests require OpenRouter. To start without a model, download or account, try **File → Design offline → Load sample**.
 
-On-device prompts stay in the browser. During remote generation, OpenRouter and its selected provider, or your confirmed custom server, receive task instructions and the relevant inputs described below. Stopping a request may still incur charges.
+## Local models
 
-- **On this device** runs a model in the browser. When both engines are available, choose one under **Local model**. On an Apple Silicon Mac use current Chrome on HTTPS or localhost. Qwen2.5 0.5B uses [WebLLM](https://webllm.mlc.ai/) in a worker. The explicit first download verifies about 297 MB of pinned files from jsDelivr, GitHub and Hugging Face, then caches them separately from the editor. It needs WebGPU with shader-f16, sufficient storage and GPU memory. [Chrome's Prompt API](https://developer.chrome.com/docs/ai/prompt-api) offers Gemini Nano on eligible devices. Hardware, language and browser policy determine availability. The editor’s **Ready offline** status does not guarantee that a model is cached. Test generation offline before relying on it.
-- If local generation is unavailable, check the message under **On this device**. Firefox and other browsers may lack a compatible WebGPU adapter or a built-in model. Choose **File → Design offline** to preview a pasted outline without a download, account or model. Orbit never switches to a remote provider automatically.
+1. Open **AI → Create slides** and choose a **Local model**. Orbit checks what your browser can run and prefers a model that is ready to use.
+2. For CPU or WebGPU, choose **Download model** if prompted. Review the size and file sources before confirming. The hosts can see your IP address and the requested files. Orbit sends no prompt with the download.
+3. Choose **Try example** or write a short brief. Review the model and language, then generate. Check names, numbers and facts before applying the draft.
+
+| Local model | When to try it | Approximate download |
+|---|---|---|
+| SmolLM2 135M · CPU | Short English text or limited memory | 110 MB |
+| Qwen2.5 0.5B · CPU | Multilingual text, including German, without WebGPU | 400 MB |
+| Qwen2.5 0.5B · WebGPU | GPU acceleration on a compatible device | 297 MB |
+| Gemini Nano · Chrome | Eligible devices with [Chrome’s Prompt API](https://developer.chrome.com/docs/ai/prompt-api) and support for the selected language | Browser-managed, potentially several GB |
+
+The CPU models come from Hugging Face and share a [wllama](https://github.com/ngxson/wllama) runtime from jsDelivr (about 10 or 17 MB depending on the browser). The WebGPU version of Qwen uses [WebLLM](https://webllm.mlc.ai/) and downloads separate files from jsDelivr, GitHub and Hugging Face. Orbit verifies these downloads before use. Running a model can require substantially more memory than its download size.
+
+**Use your own GGUF.** Under **Models & storage**, choose **Open GGUF file** and pick one trusted, compatible chat model up to 2 GiB. Start with a small quantized instruction model. Orbit reads the file locally. By default, reopen it after reloading the page. To save a copy for later, check **Keep a copy in this browser** before choosing the file. If prompted, choose **Download runtime** to get the shared CPU runtime.
+
+### Why WebGPU can be unavailable in Firefox
+
+Open **Models & storage → Local model requirements**. Firefox and other browsers can expose WebGPU while the selected adapter lacks a feature or limit required by Qwen. Orbit shows the reported values alongside the minimums. For example, **Storage buffers 8 / 10** means the adapter offers eight buffers per shader stage and this runtime needs ten.
+
+- Use HTTPS or localhost. Update your browser, check hardware acceleration and allow site storage. Browser policy and graphics drivers can affect which adapter is available.
+- Qwen’s WebGPU build needs `shader-f16`, 32 KiB of workgroup storage, 10 storage buffers per shader stage, 256 MiB buffers and 128 MiB storage buffer bindings. Even with those limits, a busy GPU can run out of memory.
+- Choose a **CPU** model to run locally without WebGPU. This requires WebAssembly SIMD, exception handling and workers. If memory is tight, try SmolLM2 with a short English brief. If no model is available, choose **Paste outline · Offline** in **Create slides**.
+
+## Manage model storage
+
+Open **AI → On this device → Models & storage** to check the space used by Orbit AI, the estimated space available to this site and individual download states. The available estimate depends on your browser’s quota. Chrome manages Gemini Nano separately, so Orbit cannot report its size or remove it.
+
+- Choose **Remove** to forget a model or delete its saved copy. Removing the shared CPU runtime means downloading it again before any GGUF model can run.
+- Choose **Clean up** when offered to reclaim space from incomplete downloads, recognized obsolete files and unused runtime files. This works even if WebGPU is no longer available. Presentations, prompt history and original GGUF files stay intact.
+- Before going offline, check both the editor and model, then test generation without a connection. Browser storage is specific to the site and profile. Private windows and standalone files can have storage restrictions, and browsers may evict cached files. Back up your presentations before clearing site data.
+
+## Optional providers
+
+Choose **Change provider** to use **OpenRouter** or **Custom provider**. Orbit remembers your choice until reload. Switching sends no prompt. During remote generation, OpenRouter and its selected provider, or your confirmed custom server, receive task instructions and the relevant inputs described below. Stopping a request may still incur charges.
+
+To use ChatGPT manually, open **Change provider** with **OpenRouter** selected and check **Use ChatGPT by copy and paste instead**. Choose **Prepare prompt**, review what to copy into ChatGPT, paste the reply and choose **Review response**. This works without an API connection.
+
 - Under **OpenRouter**, expand **Text model** to enter a model ID or choose **Browse models** to search the public catalog and compare token prices. GPT-4.1 mini is the default. Choose a text Chat Completions model with a provider that allows private routing. Connect through [OpenRouter OAuth with PKCE](https://openrouter.ai/docs/guides/overview/auth/oauth). In a standalone file, paste the single-use authorization code back into Orbit when prompted. Generation uses your OpenRouter credits. A [linked provider](https://openrouter.ai/docs/guides/overview/auth/byok) may charge separately. A one-hour key with a nonrenewing limit of at most $1 stays in tab memory until disconnect, expiration or page exit. Disconnect removes the local session. Revoke issued keys at [OpenRouter settings](https://openrouter.ai/settings/keys). No Orbit API key is required.
 - **Custom provider** sends requests directly to a trusted OpenAI-compatible Chat Completions endpoint. Choose OpenAI, OpenRouter, Ollama, LM Studio or Other compatible API. Check the base URL including the API version (e.g. `https://example.com/v1`), its model ID and any required key. For text tasks Orbit appends `/chat/completions`. Choose **Use for this tab** to confirm the destination. Only generation sends the request. The server must allow the editor origin through CORS and accept non-streaming JSON responses. For local servers use a loopback address, allow the specific Orbit origin and grant browser local network access if requested. Remote servers require HTTPS. Model features and context limits vary.
 - **Credentials** stay in page memory. Local prompt history can include provider and model names. Use a short-lived, restricted personal credential only on a trusted installation. Anyone controlling scripts on the page could access it. Use a controlled gateway for shared or production credentials. Clear the custom session with **Forget connection** or reload. Orbit’s temporary key limit applies only to its built-in OpenRouter connection.
-- **Hosting** requires the full static bundle, including `ai-cloud.html` at the same path level as the editor. Allow its OAuth callback query parameters. Exclude these query strings from access logs and analytics. Serve the editor without third-party scripts. A restrictive CSP must allow the model file hosts, blob workers and WebAssembly for Qwen, and connections to openrouter.ai for cloud generation. Allow specific trusted custom providers in connect-src as needed. Neither model files nor cloud credentials are bundled into an Orbit export.
+- **Hosting** requires the full static bundle, including `ai-cloud.html` at the same path level as the editor. Allow its OAuth callback query parameters. Exclude these query strings from access logs and analytics. Serve the editor without third-party scripts. A restrictive CSP must allow the model file hosts, blob workers and WebAssembly for CPU and WebGPU models, and connections to openrouter.ai for cloud generation. Allow specific trusted custom providers in connect-src as needed. Neither model files nor cloud credentials are bundled into an Orbit export.
 
 ## OpenRouter sign-in
 
-The standalone HTML file can edit offline. **OpenRouter requires internet access.** In **AI → OpenRouter**, choose a model, click **Connect OpenRouter**, follow the link and approve a one-hour key with a positive, nonrenewing limit of at most $1. Paste the fresh authorization code into the same tab where you started. Signing in sends no presentation content.
+The standalone HTML file can edit offline. **OpenRouter requires internet access.** In **AI → Change provider → OpenRouter**, choose a model, click **Connect OpenRouter**, follow the link and approve a one-hour key with a positive, nonrenewing limit of at most $1. Paste the fresh authorization code into the same tab where you started. Signing in sends no presentation content.
 
 **Wrong account?** Once connected, choose **Switch account** at the bottom of the Orbit AI dialog. This clears the temporary key from this tab. Open the dashboard link, then use the [OpenRouter account menu](https://learn.openrouter.ai/courses/what-is-openrouter/create-an-account) to choose the funded account or organization. For a different login, sign out on OpenRouter and sign back in there. Return to Orbit, choose **Reconnect OpenRouter** and authorize a fresh key. Check your prompt and model before generating. Reconnecting never resends a request.
 
@@ -67,7 +102,7 @@ Use **Story approach** to pitch an idea, explain a concept, tell a story, invest
 
 For **Bar**, **Line**, **Donut**, **Table** or **Metric**, paste 2–10 label and number pairs under **Add chart data**. Separate columns with commas or tabs. Donut needs nonnegative values and at least one positive value. Otherwise Orbit uses Bar. Remote drafts send these values to the model. To keep chart cells local during generation, use [Visual](#visual).
 
-Local models draft an outline. Qwen can also suggest built-in artwork. Compatible remote models can propose layouts, themes, key points, speaker cues and motion in the same request.
+Local models draft an outline. CPU and WebGPU models can also suggest built-in artwork. Compatible remote models can propose layouts, themes, key points, speaker cues and motion in the same request.
 
 ### Slide images and cost
 
@@ -141,7 +176,7 @@ Choose **Create visual**. In the preview, adjust **Layout**, **Accent color**, t
 
 ## Image
 
-Choose **AI → Image**, pick an **Image model**, describe the picture and choose **Generate image**. Review it and enter an **Image description**. Under **Insert into**, Orbit selects **Current frame or canvas** when available. Choose **New frame in this story** for a separate slide. Orbit defaults to that option if you select a locked frame or a story stop such as a wide shot. Choose **Insert image** to embed a JPEG you can move, crop or replace. Undo removes the insertion.
+Choose **AI → Image**, select **Use OpenRouter** if prompted, pick an **Image model**, describe the picture and choose **Generate image**. Review it and enter an **Image description**. Under **Insert into**, Orbit selects **Current frame or canvas** when available. Choose **New frame in this story** for a separate slide. Orbit defaults to that option if you select a locked frame or a story stop such as a wide shot. Choose **Insert image** to embed a JPEG you can move, crop or replace. Undo removes the insertion.
 
 In OpenRouter drafts with image suggestions enabled, Hero, Section, Editorial and Closing layouts accept generated pictures. To work on one slide, open **Generate image**, edit the prompt or choose **Use slide title**, then generate. Check each **Image description** against the picture or choose **Restore built-in artwork**.
 
@@ -161,7 +196,7 @@ Use the built-in OpenRouter connection or choose **Change provider → Custom pr
 
 ## Revise deck
 
-1. Choose **AI → Revise deck**. Pick **Improve wording**, **Shorten**, **Translate** or **Custom instructions**. Add up to 2,000 characters of direction. For translation choose a target or enter a language or region under **Other language…**. Orbit limits Gemini Nano targets to English, French, German, Japanese and Spanish, subject to browser support. Qwen 0.5B processes one field per request and leaves its suggestions unchecked. Its experimental translations can change names, dates or facts. For important translations select a stronger model and review every field. Try a single frame first.
+1. Choose **AI → Revise deck**. Pick **Improve wording**, **Shorten**, **Translate** or **Custom instructions**. Add up to 2,000 characters of direction. For translation choose a target or enter a language or region under **Other language…**. Orbit limits Gemini Nano targets to English, French, German, Japanese and Spanish, subject to browser support. CPU and WebGPU models process one field per request and leave suggestions unchecked. Their experimental translations can change names, dates or facts. For important translations select a stronger model and review every field. Try a single frame first.
 2. Select **Whole deck**, the current frame selection or **Choose frames…**. Orbit looks for editable headings, text, image descriptions and media labels. It skips locked content and charts. Whole-deck revisions can also include the deck title, connection labels and active story titles. **Private speaker notes** is off by default and covers the active story only.
 3. Choose **Review included text**. Check the destination and request count. Deselect any fields to exclude, then choose **Generate revisions** or **Translate**. The model receives instructions and checked text in batches with temporary field numbers. Media files stay in the editor. If a single field is too long, exclude it or shorten it before trying again. Each remote request may incur charges. For manual ChatGPT use, copy and review one prompt and response at a time.
 4. Use **Preview frames** to compare eligible frames with the selected changes. Review warnings about numbers and longer text. Edit the wording or uncheck changes. A filter leaves hidden selections intact. Review numbers, names and line breaks even when no warning appears. Use **Try another model** to run another revision after checking the inputs again. **Compare drafts** lets you switch among the last four results while this dialog is open.
@@ -181,6 +216,6 @@ Choose **Pause saving** before entering sensitive material. Delete an entry or c
 
 **Shorter talk** uses your brief and up to 60 checked frame titles. Choose 1, 3, 5 or 10 minutes, then review the proposed order and speaker cues. Orbit suggests a route name in your interface language. You can edit it before choosing **Add route**. This makes the new route active and keeps the original. Suggested speaking times do not control playback.
 
-**Ask Orbit** searches a built-in feature guide as you type. For questions about sharing presentations with private notes, Orbit displays the local export rules and a link to **Export**. The editable project includes notes. PDF and PowerPoint omit them automatically. Expand suggestions or open the suggested editor tools without a model. Generation sends a question and reference text to the selected model. Local models use a shorter set of matching entries. Qwen chooses an existing topic and displays its exact English instructions. The guide contains no project data. Update `ai-features.js` alongside Help and Finder when adding features. Run `tests/js/ai_features.mjs` with Node to check coverage. Ask Orbit answers questions without editing your deck.
+**Ask Orbit** searches a built-in feature guide as you type. For questions about sharing presentations with private notes, Orbit displays the local export rules and a link to **Export**. The editable project includes notes. PDF and PowerPoint omit them automatically. Expand suggestions or open the suggested editor tools without a model. Generation sends a question and reference text to the selected model. Local models use a shorter set of matching entries. CPU and WebGPU models choose an existing topic and display its exact English instructions. The guide contains no project data. Update `ai-features.js` alongside Help and Finder when adding features. Run `tests/js/ai_features.mjs` with Node to check coverage. Ask Orbit answers questions without editing your deck.
 
 See [Verify](testing.md) for simulated provider tests and optional live checks.

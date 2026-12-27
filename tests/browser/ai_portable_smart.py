@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright, expect
 from ai_cloud import KEY, mock_openrouter
 from ai_create import DEFAULT_IMAGE, mock_images, verify_image_request
 from ai_editor import load
-from ai_editor_cloud import TOPIC
+from ai_editor_cloud import TOPIC, select
 from ai_smart_draft import SLIDES
 from chapters import save
 from publish import fixture
@@ -37,6 +37,7 @@ def exercise(browser, path):
         }""")
         mock.answer = json.dumps(dict(theme='Botanical', arrangement='map', slides=SLIDES))
         page.click('#open-ai')
+        select(page, 'mode', 'cloud')
         page.click('#ai-use-key')
         page.fill('#ai-key', KEY)
         page.click('#ai-next')
