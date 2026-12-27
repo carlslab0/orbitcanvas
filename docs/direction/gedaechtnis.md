@@ -23,3 +23,7 @@ Chromium trennte „Wasserkreislauf“ mitten im Wort. Die gemessene Schrift pas
 ## 05 · Ein bearbeitbares Wettermotiv
 
 Für Unterricht über Regen und Wasserkreislauf fehlte ein passendes Bild. Zwei Varianten mit Sonne, Wolke, Regen und Wellen bestehen vollständig aus lokalen Formen. Seitlich bleibt Platz für eine eigene Markierung. Die Worterkennung lässt „Rainbow trout“ unberührt. Für Verdunstung allein wäre eine andere Szene treffender. Eine ganze Beispielgeschichte kann die Auswahl im Zusammenhang prüfen.
+
+## 06 · Drei verschiedene Probegeschichten
+
+Ein einzelner Erzählstil reichte als Testfläche nicht aus. Zum Tram-Abenteuer kommen eine Erklärung und eine Entscheidung. Ein Wechsel ändert zunächst nur den Platzhalter. Eigener Text blendet die Beispielauswahl aus. Der Browser prüft beide neuen Themen offline bei 375 und 1280 px. Die simulierte Sorge um eigene Eingaben spricht für eine spätere getrennte Leseansicht.

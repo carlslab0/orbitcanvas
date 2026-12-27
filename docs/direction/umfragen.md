@@ -56,3 +56,14 @@ Eine Grundschullehrerin wählt für eine Folie zum Wasserkreislauf eines der bei
 **Simulierte Antwort** „Die Kinder können den Tropfen von der Wolke bis zum See folgen. Für den Rückweg fehlt mir ein Hinweis. Ich würde neben der Sonne Platz für einen Pfeil nach oben lassen.“
 
 **Folgerung** Bei beiden Varianten prüfen, wo sich zwischen Wellen und Wolke ein eigener Pfeil einfügen lässt.
+
+## 06 · Ein Offline-Beispiel auswählen
+
+Eine Bibliotheksleiterin hat bereits eigene Stichpunkte eingegeben. Offline möchte sie den Aufbau des Beispiels zu den Öffnungszeiten prüfen.
+
+1. Was erfährst du aus der Vorschau über den Aufbau des Beispiels?
+2. Wie würdest du mit deinen Stichpunkten weiterarbeiten, wenn du das Beispiel ausprobieren möchtest?
+
+**Simulierte Antwort** „Der Vergleich von Sonntag und Feierabend passt zu unserer Sitzung. Ich würde meine Notizen zur Sicherheit kopieren. Beim gesperrten Knopf frage ich mich, ob mir die Internetverbindung fehlt.“
+
+**Folgerung** Direkt beim Ladeknopf erklären, welche Eingaben das Laden verhindern und wie sie sich sichern lassen.

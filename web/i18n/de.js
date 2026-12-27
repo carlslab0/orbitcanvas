@@ -1,5 +1,9 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  "The last tram": "Die letzte Tram",
+  "Water cycle": "Wasserkreislauf",
+  "Library hours": "Öffnungszeiten der Bibliothek",
+  "Sample outline": "Beispielgliederung",
   "Suggested visual": "Bildvorschlag",
   "Name a specific subject in your brief.": "Ein bestimmtes Motiv kannst du im Auftrag nennen.",
   "Start with an observable effect. Isolate the part that explains it, then revisit the effect.": "Zeige zuerst eine Beobachtung, dann das entscheidende Detail. Kehre am Ende zur Beobachtung zurück.",

@@ -25,6 +25,8 @@
 .ai-creative-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:14px 0 0; }
 .ai-creative-grid label { min-width:0; }
 #orbit-ai #ai-creative p { line-height:1.45; }
+#orbit-ai #ai-samples { gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+#orbit-ai #ai-sample { flex:1 1 145px; width:auto; min-width:0; margin:0; }
 #ai-story-outline, #ai-creative-details { margin-top:12px; border-top:1px solid #dedef0; padding-top:9px; }
 #orbit-ai :is(#ai-story-outline,#ai-creative-details) summary { color:var(--accent-dark); }
 #ai-creative-actions { margin-top:10px; }

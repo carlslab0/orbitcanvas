@@ -1,0 +1,29 @@
+"""Exercise sample selection without a model or network."""
+from playwright.sync_api import expect
+
+
+def exercise(browser, url):
+    for locale, width, subject, name, motif in [
+        ('de-DE', 375, 'water', 'Wasserkreislauf', 'rain'),
+        ('en-US', 1280, 'library', 'Library hours', 'architecture')
+    ]:
+        with browser.new_context(locale=locale, service_workers='block',
+                                 viewport=dict(width=width, height=800)) as context:
+            page = context.new_page()
+            page.set_default_timeout(5000)
+            page.goto(url)
+            page.click('#welcome-design')
+            context.set_offline(True)
+            page.select_option('#ai-sample', subject)
+            expect(page.locator('#ai-sample option:checked')).to_have_text(name)
+            source = page.locator('#ai-source')
+            preview = source.get_attribute('placeholder')
+            expect(source).to_have_value('')
+            assert page.locator('#ai-scroll').evaluate('e => e.scrollWidth <= e.clientWidth+1')
+            page.locator('#ai-load-sample').press('Enter')
+            expect(source).to_have_value(preview)
+            expect(page.locator('#ai-samples')).to_be_hidden()
+            page.click('#ai-next')
+            expect(page.locator('#ai-art')).to_have_value(motif)
+            expect(page.locator('#ai-preview .frame')).to_be_visible()
+            print('PASS', locale, subject, motif)

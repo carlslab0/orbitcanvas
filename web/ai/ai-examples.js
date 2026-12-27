@@ -57,6 +57,69 @@ Einsteigen, bitte!
   Die Tram klingelt. Die Dachse drängeln sich rein.`,
 };
 
-export function sampleOutline(language) {
-  return language === 'de' ? outlines.de : outlines.en;
+const lessons = {
+  en: `# Water cycle
+Where did the puddle go?
+  Yesterday it reflected the whole sky. This morning the pavement is dry.
+Water takes to the air
+  Even below boiling point, water can leave the surface as invisible vapour.
+# A cloud takes shape
+A visible clue
+  When moist air cools, water can form tiny droplets around particles.
+The weight of a drop
+  Droplets merge. Once heavy enough, they fall as rain.
+# Back on the ground
+Two paths home
+  Water runs downhill or seeps into the soil.
+The next puddle
+  Where would you look for signs of evaporation after the next shower?`,
+  de: `# Wasserkreislauf
+Wo ist die Pfütze geblieben?
+  Gestern spiegelte sich der Himmel darin. Heute ist der Gehweg trocken.
+Wasser steigt in die Luft
+  Auch ohne zu kochen kann Wasser als unsichtbarer Dampf entweichen.
+# Eine Wolke entsteht
+Eine sichtbare Spur
+  Kühlt feuchte Luft ab, können sich um kleine Teilchen Wassertröpfchen bilden.
+Das Gewicht eines Tropfens
+  Tröpfchen verbinden sich. Sind sie schwer genug, fallen sie als Regen.
+# Zurück am Boden
+Zwei Wege ins Tal
+  Wasser fließt bergab oder versickert im Boden.
+Die nächste Pfütze
+  Wo würdest du nach dem nächsten Schauer nach Spuren der Verdunstung suchen?`
+};
+
+const proposals = {
+  en: `# A city library
+A locked door at dusk
+  The last commuter train arrives as the reading room closes.
+# Two opening schedules
+A later weekday
+  Which visitors could stay after work?
+A Sunday trial
+  Which families could visit together?
+# The decision
+Compare equal staffing hours
+  Track visits and ask who still cannot come.
+Before changing the schedule
+  Agree on what would justify extending the trial.`,
+  de: `# Eine Stadtbibliothek
+Eine verschlossene Tür
+  Der letzte Pendlerzug kommt an, als der Lesesaal schließt.
+# Zwei Öffnungsmodelle
+Ein längerer Werktag
+  Wer könnte nach Feierabend noch bleiben?
+Ein Sonntag auf Probe
+  Welche Familien könnten gemeinsam kommen?
+# Die Entscheidung
+Gleiche Personalstunden vergleichen
+  Erfasst Besuche und fragt nach, wer weiterhin nicht kommen kann.
+Vor der Umstellung
+  Legt fest, was eine Verlängerung des Versuchs rechtfertigt.`
+};
+
+export function sampleOutline(language,subject) {
+  const sample = subject === 'water' ? lessons : subject === 'library' ? proposals : outlines;
+  return language === 'de' ? sample.de : sample.en;
 }

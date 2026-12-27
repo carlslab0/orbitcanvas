@@ -6,6 +6,13 @@ export const outlinePanel = `
   <section id="ai-outline" hidden>
     <div class="ai-line">
       <h3>Design an outline</h3>
+    </div>
+    <div id="ai-samples" class="ai-line">
+      <select id="ai-sample" aria-label="Sample outline">
+        <option value="tram">The last tram</option>
+        <option value="water">Water cycle</option>
+        <option value="library">Library hours</option>
+      </select>
       <button type="button" class="ai-link" id="ai-load-sample">Load sample</button>
     </div>
     <p id="ai-outline-help">Use one title per line, up to 12 slides. Indent details and start chapters with # and a space.</p>
@@ -34,13 +41,15 @@ export function setupOutline(el,show,refresh,creative,dialog) {
       if (/^#\s/.test(line)) underSlide = false;
       else if (!underSlide || /^\S/.test(line)) { n++; underSlide = true; }
     }
-    el('load-sample').hidden = !!source.value.trim();
+    el('samples').hidden = !!source.value.trim();
     el('source-count').textContent = t(n === 1 ? '{0} slide' : '{0} slides',n);
     refresh();
   }
   source.oninput = update;
+  el('sample').onchange = () => { source.placeholder = sampleOutline(language,el('sample').value); };
   el('load-sample').onclick = () => {
-    source.value = sampleOutline(language);
+    if (source.value.trim()) return;
+    source.value = sampleOutline(language,el('sample').value);
     update();
     source.focus();
     source.setSelectionRange(0,0);
