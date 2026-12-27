@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { previewAlternatives } from '../../web/ai/ai-alternatives.js';
 import { designSlides } from '../../web/ai/ai-design.js';
-import { directions, themes, validVariation } from '../../web/ai/ai-direction.js';
+import { directions, themes, validVariation, visuals } from '../../web/ai/ai-direction.js';
 
 const options = {direction:'gallery',theme:'Studio',variation:65535};
 const image = {w:400,h:900,text:'The last tram',
@@ -113,4 +113,21 @@ test('returning to a portrait layout restores the original background and captio
   // An explicit choice still takes priority over a matching deck layout.
   const local = alternatives([{...rows[0],variation:1}]);
   assert.equal(local.find(card=>card.chosen).value,1);
+});
+
+test('artwork cards match the edited slide and cannot overwrite a photo or diagram',()=>{
+  const rows = draft({layout:'editorial',visual:'rain'});
+  const show = rows=>previewAlternatives('visual',{index:1,rows,options,slides:designSlides(rows,options)});
+  const before = structuredClone(rows);
+  const cards = show(rows);
+  assert.deepEqual(cards.map(card=>card.value),visuals);
+  assert.deepEqual(cards.filter(card=>card.chosen).map(card=>card.value),['rain']);
+  for (const {value,frame} of cards) {
+    const copy = structuredClone(rows);
+    copy[1].visual = value;
+    assert.deepEqual(appearance(frame),appearance(designSlides(copy,options)[1].frame));
+  }
+  assert.deepEqual(rows,before);
+  assert.deepEqual(show(draft({layout:'editorial',image})),[]);
+  assert.deepEqual(show(draft({layout:'process',points})),[]);
 });

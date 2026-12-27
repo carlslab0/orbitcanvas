@@ -187,6 +187,7 @@
 
 #orbit-ai #ai-compare-mode { margin:12px 0 0; padding:3px; border-radius:8px; background:#eeeff6; }
 #ai-compare-mode span {
+  overflow-wrap:anywhere;
   display:flex; text-align:center; justify-content:center; padding:6px 3px; height:100%; align-items:center;
   color:#414860; font-weight:650; border-radius:6px; font-size:12px;
 }

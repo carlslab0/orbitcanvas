@@ -73,3 +73,7 @@ In der zentrierten Variante der Wasserlektion stand „trocken.“ allein. Die B
 ## 17 · Farben vor der Gestaltung vergleichen
 
 Die zuvor rein namentliche Auswahl zeigt acht Miniaturen mit den tatsächlichen Farben. In Auftrag und Offline-Dialog synchronisieren sich Galerie und Auswahlfeld. Nach dem Umfragehinweis hat auch die Automatik eine eigene Schaltfläche. Browserprüfungen decken Fokus, Auswahl, Rücksetzen und Übernahme ab. Das konkrete Ergebnis mit eigenem Text lässt sich erst in der Entwurfsprüfung beurteilen.
+
+## 18 · Motive auf der eigenen Folie ansehen
+
+Die Auswahl über Namen zeigte die Wirkung erst nach dem Wechsel. Unter „Looks vergleichen“ erscheinen nun die editierbaren Grafiken auf der aktuellen Folie. Der Hinweis nennt die betroffene Foliennummer. Eine Auswahl lässt sich zurücknehmen. Tests prüfen Vorschaugleichheit, Fokus, Rücknahme und den Schutz von Fotos und Diagrammen. Eine stärkere Wahlfreiheit ist auch bei den Erzählperspektiven sinnvoll.

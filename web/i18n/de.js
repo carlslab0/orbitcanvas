@@ -1,5 +1,7 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  "Artwork changed on slide {0}.": "Grafik auf Folie {0} geändert.",
+  "Choose editable artwork for slide {0} only.": "Wähle eine bearbeitbare Grafik nur für Folie {0}.",
   "Compare color themes": "Farbwelten vergleichen",
   '{0} s of camera travel': '{0} s Kamerafahrt',
   '{0} pullback': '{0} Rückfahrt',

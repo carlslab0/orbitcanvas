@@ -1,6 +1,6 @@
 import { savedLooks, setupShelf } from './ai-look-shelf.js';
 import { t } from '../i18n/index.js';
-import { comparisonPanel, previewAlternatives } from './ai-alternatives.js';
+import { canCompareArtwork, comparisonPanel, previewAlternatives } from './ai-alternatives.js';
 import { creativeChoices, advanceVariation } from './ai-creative-settings.js';
 import { arrange, creativeSelect } from './ai-creative-ui.js';
 
@@ -128,7 +128,12 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     if (!current) return;
     if (mode === 'direction') return change(value);
     remember();
-    if (mode === 'theme') {
+    if (mode === 'visual') {
+      const spec = current.plan.specs[current.index];
+      history.at(-1).art = new WeakMap([[spec,{before:spec.visual,after:value}]]);
+      spec.visual = value;
+      el('look-status').textContent = t('Artwork changed on slide {0}.',current.index+1);
+    } else if (mode === 'theme') {
       history.at(-1).settings = {theme:el('theme').value};
       el('theme').value = value;
       el('look-status').textContent = t('{0} applied to the deck.',t(value));
@@ -154,8 +159,12 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     clear(list);
     clear(film);
     if (!panel.hidden) {
+      const art = modes.querySelector('[value=visual]');
+      art.disabled = art.parentElement.hidden = !canCompareArtwork(rows[index]);
+      if (art.disabled && art.checked) modes.querySelector('[value=slide]').checked = true;
       const mode = modes.querySelector(':checked').value;
-      el('compare-hint').textContent = mode === 'slide' ? t('Choose an arrangement for slide {0} only.',index+1)
+      el('compare-hint').textContent = mode === 'visual' ? t('Choose editable artwork for slide {0} only.',index+1)
+        : mode === 'slide' ? t('Choose an arrangement for slide {0} only.',index+1)
         : t('Pick a look for the whole deck. Text, notes and pictures stay the same.');
       for (const {frame,name,value,chosen} of previewAlternatives(mode,current)) {
         thumbnail(list,frame,name,chosen,()=>{ if (!chosen) choose(mode,value); });
@@ -206,7 +215,11 @@ export function setupLooks(dialog,el,renderFrame,{render,goTo}) {
     plan.direction = el('look').value = before.direction;
     plan.variation = before.variation;
     if (before.settings) applyFields(before.settings);
-    for (const spec of plan.specs) if (before.slides.has(spec)) spec.variation = before.slides.get(spec);
+    for (const spec of plan.specs) {
+      if (before.slides.has(spec)) spec.variation = before.slides.get(spec);
+      const artwork = before.art?.get(spec);
+      if (artwork && spec.visual === artwork.after) spec.visual = artwork.before;
+    }
     el('look-status').textContent = t('Previous look restored.');
     render();
   };

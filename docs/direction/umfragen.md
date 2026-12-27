@@ -188,3 +188,14 @@ Eine Kuratorin vergleicht für einen Vortrag über Nachtfotografie die Farbminia
 **Simulierte Antwort** „Ich schaue auf die hellen Akzente vor dem dunklen Hintergrund. Zurück zur Automatik würde ich zuerst in der Galerie suchen. Dass ich dafür ins Auswahlfeld wechseln kann, fällt mir erst später auf.“
 
 **Folgerung** In der Galerie auf die automatische Farbwahl im Auswahlfeld hinweisen.
+
+## 18 · Das Motiv einer einzelnen Folie wechseln
+
+Eine Umweltredakteurin vergleicht auf der Titelfolie eines Wetterberichts die Motive Regen und Verdunstung. Das Foto und das Diagramm auf den Folgefolien sollen erhalten bleiben.
+
+1. Wie entscheidest du anhand der Vorschau, welches Motiv du übernimmst?
+2. Was erwartest du, wenn du deine Wahl rückgängig machst?
+
+**Simulierte Antwort** „Unter der langen Überschrift erkenne ich die Regentropfen besser als die Pfeile. Beim Zurücknehmen möchte ich genau die vorige Zeichnung sehen. Die Meldung zum vorherigen Look lässt offen, welche Grafik jetzt wieder aktiv ist.“
+
+**Folgerung** Beim Rückgängigmachen der Motivwahl den Namen der wiederhergestellten Grafik und die Foliennummer melden.
