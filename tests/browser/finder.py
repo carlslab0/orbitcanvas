@@ -8,9 +8,45 @@ from frame_sets import download
 from navigator import fixture,SECRET,HIDDEN
 
 
+def localized_commands(browser, url):
+    for locale, menu, name in [('de-DE', 'Kopie speichern', 'Bearbeitbare Datei speichern'),
+                               ('en-US', 'Save a copy', 'Save editable file')]:
+        with browser.new_context(locale=locale, reduced_motion='reduce') as context:
+            page = context.new_page()
+            page.goto(url)
+            expect(page.locator('#file-toggle')).to_be_enabled()
+            original = download(page)
+            query = page.locator('#editor-search-query')
+            results = page.locator('#editor-search-list strong')
+            for term in (menu, name):
+                page.click('#find-tools')
+                query.fill(term)
+                expect(results).to_have_text([name])
+                with page.expect_download() as save:
+                    if term == menu:
+                        query.press('Enter')
+                    else:
+                        results.click()
+                assert json.loads(save.value.path().read_bytes()) == original
+            page.click('#find-tools')
+            query.fill('Folie' if locale == 'de-DE' else 'Slide')
+            frame = 'Rahmen' if locale == 'de-DE' else 'Frame'
+            expect(page.locator('#editor-search-list').get_by_text(frame, exact=True)).to_have_count(1)
+            query.press('Escape')
+            for flag in ('hidden', 'disabled'):
+                button = page.locator('#export-deck')
+                button.evaluate('(button, flag) => button[flag] = true', flag)
+                page.click('#find-tools')
+                query.fill(menu)
+                expect(results).to_have_count(0)
+                query.press('Escape')
+                button.evaluate('(button, flag) => button[flag] = false', flag)
+            print('PASS Localized menu labels, synonyms and available commands', locale)
+
+
 def run(browser, url, work, mobile, screenshots):
     width,height=(320,680) if mobile else (1360,820)
-    with browser.new_context(viewport=dict(width=width,height=height),has_touch=mobile,
+    with browser.new_context(locale='en-US',viewport=dict(width=width,height=height),has_touch=mobile,
                              reduced_motion='reduce') as context:
         errors=[]
         context.on('weberror',lambda e: errors.append(str(e.error)[:140]))
@@ -95,6 +131,7 @@ if __name__=='__main__':
         browser=getattr(pw,args.engine).launch()
         if args.screens:
             args.screens.mkdir(exist_ok=True,parents=True)
+        localized_commands(browser,args.url)
         for mobile in (False,True):
             run(browser,args.url,Path(work),mobile,args.screens)
         browser.close()

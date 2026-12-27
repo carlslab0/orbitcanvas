@@ -49,10 +49,6 @@ const commands = [
 
 const fold = text => text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const byId = id => document.getElementById(id);
-const available = id => {
-  const button = byId(id);
-  return button && !button.hidden && !button.disabled;
-};
 
 export function openFinder({ deck, icon, insert, visit, title, labels }) {
   const dialog = document.createElement('dialog');
@@ -80,8 +76,14 @@ export function openFinder({ deck, icon, insert, visit, title, labels }) {
   }
   for (const [id,name,symbol,keywords,key] of commands) {
     const direct = id==='circle' || id==='line';
-    if (!available(direct ? 'add-shape' : id)) continue;
-    add(t(name),t('Tool'),symbol,'',()=>direct ? insert(id) : byId(id)?.click(),name+' '+keywords,key);
+    const button = byId(direct ? 'add-shape' : id);
+    if (!button || button.hidden || button.disabled) continue;
+    // Index the actual translated control, including labels in closed menus.
+    // Circle and line share the rectangle button only for availability.
+    const aliases = [name, keywords];
+    if (!direct) aliases.push(button.textContent, button.title, button.getAttribute('aria-label'), button.dataset.touchLabel);
+    if (id === 'add-frame') aliases.push(t('Slide'));
+    add(t(name),t('Tool'),symbol,'',()=>direct ? insert(id) : byId(id)?.click(),aliases.join(' '),key);
   }
   for (const frame of deck.frames) {
     const name = frame.free ? t('Free canvas') : (frame.title || t('Untitled frame'));
