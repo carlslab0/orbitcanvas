@@ -1,0 +1,89 @@
+name: Publish Orbit Pages
+on:
+  workflow_run:
+    workflows: ['Orbit Studio', 'Local AI']
+    branches: [main, beta, infinitezoom]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: orbit-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_repository.full_name == github.repository &&
+         github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Check the exact branch tips and build the public files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/public" origin/gh-pages
+          manifest="$RUNNER_TEMP/public/versions.json"
+          # Reconcile all three tips even if GitHub coalesced queued events.
+          keep=()
+          for channel in main beta infinitezoom; do
+            sha=$(git rev-parse "refs/remotes/origin/$channel")
+            previous=$(jq -er --arg key "$channel" '.[$key].sha | select(test("^[a-f0-9]{40}$"))' "$manifest")
+            if [[ "$previous" == "$sha" ]]; then continue; fi
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs?event=push&branch=$channel&head_sha=$sha&per_page=100" > "$RUNNER_TEMP/checks.json"
+            if ! jq -e --arg sha "$sha" --arg branch "$channel" --arg repo "$GITHUB_REPOSITORY" '
+              [.workflow_runs[] | select(.head_sha == $sha and .head_branch == $branch and
+                .head_repository.full_name == $repo and .event == "push") |
+                select(.path == ".github/workflows/studio.yml" or .path == ".github/workflows/local-ai.yml")] |
+              any(.path == ".github/workflows/studio.yml") and
+              all(.status == "completed" and .conclusion == "success")
+            ' "$RUNNER_TEMP/checks.json" >/dev/null; then
+              echo "Keeping $channel at $previous until $sha has passed its tests"
+              keep+=("$channel")
+              # Only use a tested main builder. Development branches are read as data.
+              if [[ "$channel" == main ]]; then git checkout --detach "$previous"; fi
+            fi
+          done
+          python3 tools/build_pages.py "$RUNNER_TEMP/site" --previous "$RUNNER_TEMP/public" --keep "${keep[@]}"
+
+      - name: Publish to gh-pages and check the live revision manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/public"
+          rsync -a --delete --exclude=.git "$RUNNER_TEMP/site/" ./
+          git add --all
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Publish tested Orbit channels'
+            git push origin HEAD:refs/heads/gh-pages
+          elif [[ "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+            echo 'No new tested version'
+            exit 0
+          fi
+          # Pushes with GITHUB_TOKEN do not trigger the legacy Pages build.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+          url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url)
+          for attempt in {1..36}; do
+            sleep 10
+            if curl -fsS --max-time 10 "${url%/}/versions.json?run=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$attempt" | cmp -s versions.json -; then
+              echo "Verified $url"
+              exit 0
+            fi
+          done
+          echo '::error::The public revision manifest did not update'
+          exit 1
