@@ -2,6 +2,13 @@
   position: absolute; z-index: 8; pointer-events: none; transform-origin: center;
 }
 .transform-controls.collective { outline: calc(1.5px * var(--handle-scale)) dashed #6854eb; }
+/* The photo mask clips the picture. Include the 2px gap and 3px selection
+   outline in the hit area, even when the picture is rotated. */
+#viewport .item-image.selected { overflow: visible; }
+#viewport .item-image.selected::before { content: ""; position: absolute; inset: -5px; }
+/* Behind the editable pieces, above the slide background. */
+#viewport .diagram-grip { position: absolute; z-index: 1; pointer-events: auto; cursor: move; }
+#viewport.pan-mode .diagram-grip { cursor: grab; }
 #viewport .transform-controls .item-resize { left: 100%; top: 100%; pointer-events: auto; }
 #viewport .transform-controls .rotate-handle {
   display: grid; position: absolute; top: 0; left: 50%; width: 25px; height: 25px; pointer-events: auto;

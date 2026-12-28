@@ -39,7 +39,7 @@ import { selectedFrames, moveFrames, frameBounds, arrangeFrames, duplicateFrames
 import { setupMedia, mediaMarkup, bindMediaInspector, syncMedia } from './canvas/media.js';
 import {
   beginTransform, commandMenu, suggestPlacement, duplicateItems, groupMembers, groupSelection, moveLayer, guideMarkup,
-  selectionHandles, snapMove, snapTargets,
+  diagramGrip, selectionHandles, snapMove, snapTargets,
 } from './canvas/creative.js';
 import { setupLibrary } from './files/library.js';
 import { mediaDisclosure } from './export/disclosure.js';
@@ -1119,6 +1119,7 @@ function renderWorld(target, editing) {
   target.innerHTML = route + renderConnections(editing) + deck.frames.map((frame) => {
     const selected = editing && !selectedStoryId && !selectedConnectionId && (frame.id === selectedFrameId || frameSet.has(frame.id));
     const item = selected ? selectedItem() : undefined;
+    const handles = item && ['select', 'multi'].includes(tool) ? selection() : undefined;
     const picked = editing && (tool === 'path'
       ? pathPicked.includes(frameStop(deck, frame.id)?.id) : builder?.frameIds.includes(frame.id));
     const overviewMember = selectedView && selectedView.frameIds.includes(frame.id);
@@ -1132,9 +1133,10 @@ function renderWorld(target, editing) {
         ${artMarkup(!frame.backdrop && frame.illustration)}
         ${headingMarkup(frame, escapeHtml, selected ? selectedItemId : undefined)}
         ${frame.items.map((item) => itemMarkup(item, editing)).join('')}
+        ${handles ? diagramGrip(handles) : ''}
       </div>
       ${selected && !frame.free && !selectedItemId && !frameSet.size && tool === 'select' ? '<span class="resize-handle" data-resize aria-hidden="true"></span>' : ''}
-      ${item && ['select', 'multi'].includes(tool) ? selectionHandles(selection(), camera.scale) : ''}
+      ${handles ? selectionHandles(handles, camera.scale) : ''}
       ${!editing ? `<button class="frame-jump" aria-label="${position ? `Go to frame ${position}` : t('View frame')}: ${escapeHtml(frame.title || t('Untitled frame'))}"></button>` : ''}
     </article>`;
   }).join('') + handle + (editing ? guideMarkup(drag?.guides, camera.scale) : '');
@@ -1909,6 +1911,7 @@ function appendInk(item) {
   content.querySelectorAll('.frame-item.selected').forEach(node => node.classList.remove('selected'));
   content.insertAdjacentHTML('beforeend', itemMarkup(item, true));
   frame.querySelector('.transform-controls')?.remove();
+  frame.querySelector('.diagram-grip')?.remove();
   frame.insertAdjacentHTML('beforeend', selectionHandles([item], camera.scale));
   world.querySelector('.route-lines').innerHTML = pathMarkup();
   return true;
@@ -1931,7 +1934,10 @@ function paintTranslation(frame, items) {
     node.style.top = px(item.y);
   }
   article.querySelector('.transform-controls')?.remove();
-  article.insertAdjacentHTML('beforeend', selectionHandles(selection(), camera.scale));
+  const selected = selection();
+  const grip = article.querySelector('.diagram-grip');
+  if (grip) grip.outerHTML = diagramGrip(selected);
+  article.insertAdjacentHTML('beforeend', selectionHandles(selected, camera.scale));
   if (drag) {
     article.querySelector('.frame-content').classList.add('moving-items');
     world.querySelectorAll('.snap-guide').forEach(node => node.remove());
@@ -4177,7 +4183,8 @@ byId('snap-tool').onclick = () => {
 viewport.tabIndex = 0;
 viewport.addEventListener('wheel', (event) => {
   event.preventDefault();
-  if (drag?.region) return;
+  // Keep the coordinate system fixed for both frame and object edits.
+  if (drag && !drag.pan) return;
   const { left, top } = viewport.getBoundingClientRect();
   const delta = event.deltaY * (event.deltaMode ? 22 : 1);
   zoomTo(camera.scale * Math.exp(-delta * 0.0015), event.clientX - left, event.clientY - top);
@@ -4238,7 +4245,8 @@ viewport.addEventListener('pointerdown', (event) => {
   const frameId = event.target.closest('.frame')?.dataset.frameId;
   const connectionId = event.target.closest('[data-connection-id]')?.dataset.connectionId;
   const controls = event.target.closest('.transform-controls');
-  const itemId = controls ? selectedItemId : event.target.closest('[data-item-id]')?.dataset.itemId;
+  const grip = event.target.matches('.diagram-grip');
+  const itemId = controls || grip ? selectedItemId : event.target.closest('[data-item-id]')?.dataset.itemId;
   const rotating = Boolean(event.target.closest('[data-rotate]'));
   const resize = Boolean(event.target.closest('[data-resize]'));
   const bending = Boolean(event.target.closest('[data-bend]'));
@@ -4289,7 +4297,7 @@ viewport.addEventListener('pointerdown', (event) => {
   const layer = deck.frames.find(f => f.id === frameId);
   const extend = !pan && !bending && !controls && itemId && frameId === selectedFrameId &&
     (event.shiftKey || tool === 'multi');
-  const individual = itemId && !controls && (event.altKey || (lastTextTap?.id === itemId && event.timeStamp - lastTextTap.time < 400));
+  const individual = itemId && !controls && !grip && (event.altKey || (lastTextTap?.id === itemId && event.timeStamp - lastTextTap.time < 400));
   const targets = layer && itemId ? groupMembers(layer, itemId, individual) : [];
   const member = !pan && !bending && selectedIds.has(itemId);
   if (!pan && !bending && !controls && itemId && targets.length && (!member || individual && !extend)) {
@@ -4314,9 +4322,9 @@ viewport.addEventListener('pointerdown', (event) => {
       moving.length === selection().length && (event.ctrlKey || event.metaKey),
     heading: !pan && !itemId && !controls && !resize && tool === 'select'
       ? event.target.closest('[data-heading]')?.dataset.heading : undefined,
-    moving, toggle: extend && member ? targets : undefined, rotating, itemId,
+    moving, toggle: extend && member ? targets : undefined, rotating, itemId: grip ? undefined : itemId,
     blocked: !pan && !bending && ((editorViews.slides && !itemId) || selectedFrame()?.items.find(item => item.id === itemId)?.locked),
-    id: event.pointerId, pan, resize, target, moved: false,
+    id: event.pointerId, pointerType: event.pointerType, pan, resize, target, moved: false,
     startX: event.clientX, startY: event.clientY,
     x: target.x, y: target.y, w: target.w, h: target.h,
   };
@@ -4402,22 +4410,7 @@ viewport.addEventListener('pointermove', (event) => {
     updateCamera();
     return;
   }
-  const item = selectedItem();
-  const frame = selectedFrame();
-  let moveX = Math.round(dx / camera.scale), moveY = Math.round(dy / camera.scale);
-  drag.guides = [];
-  if (drag.targets && snapping && !event.altKey) {
-    const adjusted = snapMove(drag.bounds, drag.targets, moveX, moveY, camera.scale);
-    moveX = adjusted.dx;
-    moveY = adjusted.dy;
-    drag.guides = adjusted.guides;
-  }
-  if (drag.frames) {
-    moveFrames(drag.frames, moveX, moveY, drag.origins);
-  } else if (drag.transform) {
-    if (drag.rotating) drag.transform.turn(worldPoint(event), event.shiftKey);
-    else drag.transform.resize(worldPoint(event), event.shiftKey);
-  } else if (drag.normal) {
+  if (drag.normal) {
     const displacement = (dx * drag.normal.x + dy * drag.normal.y) / camera.scale;
     if (drag.connection) {
       const bend = Math.round(clamp(drag.bend + displacement * 100 / drag.length, -100, 100));
@@ -4425,23 +4418,52 @@ viewport.addEventListener('pointermove', (event) => {
       else delete drag.connection.bend;
       if (byId('connection-bend')) byId('connection-bend').value = bend;
     } else drag.target.transition.bend = Math.round(clamp(drag.bend + displacement, -2000, 2000));
-  } else if (drag.resize) {
+  } else {
+    applyGeometry(event);
+    if (drag.moving.length && !drag.transform &&
+        paintTranslation(selectedFrame(), drag.moving.map(entry => entry.item))) return;
+  }
+  renderWorld(world, true);
+});
+
+// Preview and release both use the same pointerdown geometry. This also
+// handles a release that arrives ahead of the final pointermove.
+function applyGeometry(event) {
+  drag.lastX = event.clientX;
+  drag.lastY = event.clientY;
+  if (drag.transform) {
+    if (drag.rotating) drag.transform.turn(worldPoint(event), event.shiftKey);
+    else drag.transform.resize(worldPoint(event), event.shiftKey);
+    return;
+  }
+  const dx = event.clientX - drag.startX;
+  const dy = event.clientY - drag.startY;
+  if (drag.resize) {
+    const item = selectedItem();
+    const frame = selectedFrame();
     drag.target.w = Math.round(clamp(drag.w + dx / camera.scale, item ? 1 : 48,
       item && !frame.free ? Math.max(1, frame.w - item.x) : 100000));
     drag.target.h = Math.round(clamp(drag.h + dy / camera.scale, item ? 1 : 48,
       item && !frame.free ? Math.max(1, frame.h - item.y) : 100000));
+    return;
+  }
+  const x = Math.round(dx / camera.scale), y = Math.round(dy / camera.scale);
+  const offset = drag.targets && snapping && !event.altKey
+    ? snapMove(drag.bounds, drag.targets, x, y, camera.scale)
+    : { dx: x, dy: y, guides: [] };
+  drag.guides = offset.guides;
+  if (drag.frames) {
+    moveFrames(drag.frames, offset.dx, offset.dy, drag.origins);
   } else if (drag.moving.length) {
     for (const entry of drag.moving) {
-      entry.item.x = entry.x + moveX;
-      entry.item.y = entry.y + moveY;
+      entry.item.x = entry.x + offset.dx;
+      entry.item.y = entry.y + offset.dy;
     }
-    if (paintTranslation(frame, drag.moving.map(entry => entry.item))) return;
   } else {
-    drag.target.x = clamp(drag.x + moveX, -10000000, 10000000);
-    drag.target.y = clamp(drag.y + moveY, -10000000, 10000000);
+    drag.target.x = clamp(drag.x + offset.dx, -10000000, 10000000);
+    drag.target.y = clamp(drag.y + offset.dy, -10000000, 10000000);
   }
-  renderWorld(world, true);
-});
+}
 
 function finishDrag(event) {
   if (event.pointerId !== drag?.id) return;
@@ -4543,7 +4565,14 @@ function finishDrag(event) {
     return;
   }
   if (!drag.pan && drag.moved) {
-    if (event.type === 'pointerup') {
+    const mouseEdit = drag.pointerType === 'mouse' && !drag.normal;
+    // Capture loss and pointercancel can carry unrelated coordinates. Keep
+    // the last visible mouse edit. Escape and pinch explicitly send 'cancel'.
+    const interrupted = event.type === 'lostpointercapture' || event.type === 'pointercancel';
+    if (event.type === 'pointerup' || (mouseEdit && interrupted)) {
+      if (mouseEdit && !interrupted && (event.clientX !== drag.lastX || event.clientY !== drag.lastY)) {
+        applyGeometry(event);
+      }
       if (drag.moving.length && !drag.transform) finishPlacement(drag.moving);
       history.record(drag.before);
       persist();

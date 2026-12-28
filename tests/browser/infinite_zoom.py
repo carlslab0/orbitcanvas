@@ -28,8 +28,166 @@ def pick(page, term, key):
     card.click()
 
 
+def resize_motif(page):
+    bee = page.locator('#world .item-image.selected')
+    page.click('#zoom-level')
+    bee.hover()
+    page.mouse.wheel(0, 375)
+    expect(page.locator('#zoom-level')).not_to_have_text('100%')
+    start = bee.bounding_box()
+    slide = page.locator('#world .frame.selected')
+    fixed = slide.bounding_box()
+    grip = page.locator('#world .item-resize').bounding_box()
+    x, y = grip['x'] + grip['width']/2, grip['y'] + grip['height']/2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    # Reverse direction without releasing the handle, as in a real resize.
+    for dx, dy in [(90, 30), (210, 100), (-45, -90), (-158, -125), (60, 42)]:
+        page.mouse.move(x + dx, y + dy, steps=8)
+        box = bee.bounding_box()
+        assert slide.bounding_box() == fixed
+        assert abs(box['x'] - start['x']) < 1 and abs(box['y'] - start['y']) < 1
+        assert abs(box['width'] - start['width'] - dx) < 1
+        assert abs(box['height'] - start['height'] - dy) < 1
+    page.mouse.up()
+    assert bee.bounding_box() == box
+    page.click('#undo')
+    assert bee.bounding_box() == start
+
+
+def check_drop(page, target, dx, dy, *, handle=None, wheel=False):
+    """The preview is the drop, even if mouse capture ends before pointerup."""
+    viewport = page.locator('#viewport')
+    world = page.locator('#world')
+    camera = world.evaluate('n => n.style.transform')
+    start = target.bounding_box()
+    grip = (handle or target).bounding_box()
+    x, y = round(grip['x'] + grip['width']/2), round(grip['y'] + grip['height']/2)
+    for ending in ['release', 'capture', 'cancel', 'last move', 'escape']:
+        viewport.evaluate("""v => v.addEventListener('gotpointercapture',
+            e => v.dataset.pointer = e.pointerId, {once:true})""")
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + dx, y + dy, steps=8)
+        preview = target.bounding_box()
+        delta = (0, 0, dx, dy) if handle else (dx, dy, 0, 0)
+        for key, amount in zip(('x','y','width','height'), delta):
+            assert abs(preview[key] - start[key] - amount) <= (5 if amount else 1), (start, preview)
+        if ending == 'capture':
+            # Generate a real lostpointercapture before the browser delivers pointerup.
+            viewport.evaluate('v => v.releasePointerCapture(+v.dataset.pointer)')
+        elif ending == 'cancel':
+            viewport.evaluate("""v => v.dispatchEvent(new PointerEvent('pointercancel',
+                {pointerId:+v.dataset.pointer, pointerType:'mouse', bubbles:true}))""")
+        elif ending == 'last move':
+            # The last move was stale, but the mouse is released at the preview.
+            viewport.evaluate("""(v, [x,y]) => v.dispatchEvent(new PointerEvent('pointermove',
+                {pointerId:+v.dataset.pointer, pointerType:'mouse', clientX:x, clientY:y, buttons:1}))""", [x,y])
+        elif ending == 'escape':
+            page.keyboard.press('Escape')
+        elif wheel:
+            page.mouse.wheel(0, 120)
+            page.mouse.move(x + dx, y + dy)
+        page.mouse.up()
+        assert world.evaluate('n => n.style.transform') == camera
+        expect(page.locator('#world .snap-guide')).to_have_count(0)
+        if ending != 'escape':
+            assert target.bounding_box() == preview, (ending, start, preview, target.bounding_box())
+            page.click('#undo')
+        assert target.bounding_box() == start
+
+
+def drop_motif(page):
+    page.click('#illustrations')
+    pick(page, 'Biene', '05-a05-10')
+    expect(page.locator('#snap-tool')).to_have_attribute('aria-pressed', 'true')
+    bee = page.locator('#world .item-image')
+    frame = page.locator('#world .frame').first
+    expect(bee).to_have_count(1)
+    for key, value in [('w',140), ('h',96), ('x',105), ('y',80)]:
+        page.fill('#field-' + key, str(value))
+        page.press('#field-' + key, 'Tab')
+
+    def zoom(delta, expected):
+        page.click('#zoom-level')
+        box = frame.bounding_box()
+        page.mouse.move(box['x'] + box['width']/2, box['y'] + box['height']/2)
+        page.mouse.wheel(0, delta)
+        expect(page.locator('#zoom-level')).to_have_text(expected)
+
+    zoom(900, '26%')
+    check_drop(page, frame, 78, -52, wheel=True)
+    zoom(-330, '164%')
+    bee.click()
+    fixed = frame.bounding_box()
+    check_drop(page, bee, -115, -80, handle=page.locator('#world .item-resize'))
+    assert frame.bounding_box() == fixed
+    zoom(365, '58%')
+    fixed = frame.bounding_box()
+    check_drop(page, bee, 0, 120)
+    assert frame.bounding_box() == fixed
+    page.click('#redo')
+    position = bee.evaluate('n => [n.style.left, n.style.top]')
+    page.reload()
+    expect(bee).to_have_count(1)
+    assert bee.evaluate('n => [n.style.left, n.style.top]') == position
+    print('PASS frame move at 26%, image resize at 164%, move at 58%, capture loss, Esc, undo and reload')
+
+
+def drag_motif(page):
+    page.click('#file-toggle')
+    page.click('#new-deck')
+    expect(page.locator('#blank-guide')).to_be_visible()
+    world = page.locator('#world')
+
+    def drag(target, *, edge=False, wheel=False, neighbor=None):
+        expect(page.locator('#zoom-level')).to_have_text('100%')
+        camera = world.evaluate('el => el.style.transform')
+        start = target.bounding_box()
+        fixed = neighbor.bounding_box() if neighbor else None
+        x = start['x'] + start['width']/2
+        y = start['y'] + (-3 if edge else start['height']/2)
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x - 60, y + 30, steps=4)
+        if wheel:
+            page.mouse.wheel(0, 120)
+        page.mouse.move(x - 100, y + 55, steps=4)
+        assert world.evaluate('el => el.style.transform') == camera
+        page.mouse.up()
+        assert world.evaluate('el => el.style.transform') == camera
+        if neighbor:
+            assert neighbor.bounding_box() == fixed
+        end = target.bounding_box()
+        assert abs(end['x'] - start['x'] + 100) < 1 and abs(end['y'] - start['y'] - 55) < 1
+        page.click('#undo')
+        assert target.bounding_box() == start
+
+    # The center lies in the gap between the four quadrants.
+    page.click('#illustrations')
+    page.click('[data-category=diagrams]')
+    page.click('[data-art-key=diagram-priorities]')
+    drag(world.locator('.transform-controls.collective'))
+    page.click('#undo')
+    expect(page.locator('#blank-guide')).to_be_visible()
+    for term, key in [('Biene', '05-a05-10'), ('Erde', '01-a01-23')]:
+        page.click('#illustrations')
+        pick(page, term, key)
+    images = page.locator('#world .item-image')
+    expect(images).to_have_count(2)
+    bee, earth = images.all()
+    drag(earth, edge=True, neighbor=bee)
+    drag(earth, wheel=True, neighbor=bee)
+    earth.hover()
+    page.mouse.wheel(0, 120)
+    expect(page.locator('#zoom-level')).not_to_have_text('100%')
+
+
 def exercise(browser, url, directory):
     errors = []
+    drops = editor(browser, url, errors)
+    drop_motif(drops)
+    drops.context.close()
     page = editor(browser, url, errors)
     page.click('#templates')
     expect(page.locator('.tpl-use')).to_have_count(10)
@@ -54,10 +212,13 @@ def exercise(browser, url, directory):
     page.click('#illustrations')
     page.click('[data-category=favorites]')
     page.click('.iz-motif')
+    expect(page.locator('#edit-illustration')).to_be_visible()
+    resize_motif(page)
     page.click('#zoom-from-image')
     expect(page.locator('#zb-title')).to_have_value('Biene')
     page.click('#zb-close')
 
+    drag_motif(page)
     page.click('#infinite-zoom')
     page.locator('.tpl-use').first.click()
     expect(page.locator('#story-count')).to_have_text('8')

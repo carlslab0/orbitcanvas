@@ -68,6 +68,16 @@ function selectionBox(items) {
   return items.length === 1 ? items[0] : boundsForFrames(items);
 }
 
+// A selected library diagram can be grabbed between its pieces. Leave gaps
+// in an arbitrary multi-selection open for picking and panning.
+export function diagramGrip(items) {
+  const group = items[0]?.groupId;
+  if (items.length < 2 || !group?.startsWith('diagram-') ||
+      items.some(item => item.locked || item.groupId !== group)) return '';
+  const {x, y, w, h} = boundsForFrames(items);
+  return `<span class="diagram-grip" aria-hidden="true" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px"></span>`;
+}
+
 export function selectionHandles(items, scale) {
   if (!items.length || items.some(item => item.locked)) return '';
   const rect = selectionBox(items);
@@ -83,7 +93,9 @@ export function selectionHandles(items, scale) {
 }
 
 export function beginTransform(items, pointer, frame) {
-  const box = selectionBox(items);
+  // For a single selection the box is the live item. Every pointer move
+  // must use the geometry at pointerdown, including after a direction change.
+  const box = { ...selectionBox(items) };
   const origin = center(box);
   const degree = box.rotation || 0;
   const anchor = rotate({ x: box.x, y: box.y }, origin, degree);
