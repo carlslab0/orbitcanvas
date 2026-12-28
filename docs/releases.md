@@ -1,6 +1,22 @@
-# Orbit 0.50.1 · Local editor
+# Orbit 0.51.0 · Long presentations and local AI
 
 [Quick start](start.md) · [Saving and recovery](saving.md) · [Export guide](export.md) · [Build instructions](development.md#build-and-check-a-release)
+
+- **Correct a repeated figure.** Choose [File → Find and replace](editing.md#correct-a-value-throughout-the-project) to review titles, text, notes and chart cells across routes. Select the matches to change and undo them together. The preview can show private notes. Check calculations separately.
+- **Keep camera stops in order.** Select the stop that should come before the new view. Pan, edit free objects and use [Draw view](presenting.md) to insert at that position. A deleted canvas overview stays off that route.
+- **Move a whole chapter.** Open [Sections](presenting.md), select a range of visits and move them together with their notes and effects. New frames and slides can join the selected section.
+- **Number slides by chapter.** When pasting an outline, choose a [small heading](editing.md#number-slides-by-chapter) and continue numbering or start again. Apply a new rule to a chapter while keeping imported and manually edited headings.
+- **Run AI without WebGPU.** Orbit starts with [On this device](ai.md#local-models). Download a supported CPU model or open a compatible GGUF file. Review downloads and remove local copies in [Models & storage](ai.md#manage-model-storage). The first setup can require an internet connection. You can still design an outline offline without downloading a model.
+
+## Upgrading
+
+Orbit reads project versions 1–8 and writes version 8. In your previous editor, choose **File → Save a copy (.orbit)**. Keep this backup private. Open `Orbit-0.51.0.html` and choose **File → Import .orbit**. Keep the backup if you plan to use an older editor that may discard new settings.
+
+For a static site, replace the previous files together at the same address. Close all Orbit tabs and reopen the editor to activate the 0.51.0 cache.
+
+## Earlier releases
+
+### [0.50.1](https://github.com/carlslab0/orbitcanvas/releases/tag/v0.50.1) · Local editor
 
 - **Keep your work.** Press **Esc** during draft playback to return to the slides. Orbit asks before discarding edited drafts. Dates such as “14. Mai” and ordinal titles survive import and saving.
 - **Recover a presentation.** Confirm large, trusted backups over 25 MiB before import. Keep edits from a tab conflict or a browser storage outage in a separate project. See [Saving and recovery](saving.md).
@@ -8,16 +24,6 @@
 - **Review a data brief.** With [Only use my information](ai.md#draft-with-ai), Orbit checks for excerpts in your source and offers a shorter draft when needed. Compare the input and draft to check context and conclusions.
 - **Find tools and share safely.** Search for **Save a copy** or **Kopie speichern**. Ask Orbit shows local guidance on which files contain presenter notes. Navigate long pasted answers with the keyboard. German review labels, route names and export counts follow the interface language.
 - **Edit on a phone.** Choose between Orbit and PowerPoint on import. Rename the deck, drag a selection and reach library actions even on narrow screens.
-
-## Upgrading
-
-Orbit still writes version 8 JSON and reads versions 1–8. Save a private `.orbit` copy in the previous editor before switching. For a standalone upgrade, open the new HTML file and import your backup. You may need to select your last presentation stop again. The earlier standalone editor did not always associate this bookmark with a unique library.
-
-For a static site, replace the previous files together. Keep the same site address for access to the browser library. Close all Orbit tabs and reopen the editor to activate the 0.50.1 cache.
-
-The `collaborative` branch preserves 0.41.0-alpha.3. To bring a presentation into the local library, download its editable file with the earlier editor and choose **File → Import .orbit** in 0.50.1.
-
-## Earlier releases
 
 ### [0.50.0](https://github.com/carlslab0/orbitcanvas/releases/tag/v0.50.0) · Local editor
 

@@ -2,7 +2,7 @@
 // Never store user files, provider requests or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
 // Keep each stable release separate from earlier versions and beta caches.
-const version = prefix + '0.51.0-beta.1';
+const version = prefix + '0.51.0';
 const cacheName = version + '-r6';
 const assets = [
   './',
