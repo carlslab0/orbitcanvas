@@ -2,6 +2,7 @@ import { photoEffects } from '../canvas/photo.js';
 import { normalizeRuns } from '../canvas/richtext.js';
 import { normalizeDrawing } from '../canvas/drawing.js';
 import { DEFAULT_MOVE } from './story.js';
+import { normalizeHeadingRule } from '../story/chapter-headings.js';
 import { EFFECT_LABELS, headingObjects } from './animation.js';
 export { headingObjects, headingId } from './animation.js';
 
@@ -164,6 +165,9 @@ export function newFrame(properties = {}) {
   if (properties.free === true) Object.assign(frame, { free: true, x: 0, y: 0, w: 560, h: 320 });
   if (ILLUSTRATIONS.includes(illustration)) frame.illustration = illustration;
   if (typeof eyebrow === 'string') frame.eyebrow = eyebrow;
+  if (!properties.free && properties.chapterOverview === true) frame.chapterOverview = true;
+  if (!properties.free && typeof properties.generatedEyebrow === 'string' &&
+      properties.generatedEyebrow === (frame.eyebrow ?? '')) frame.generatedEyebrow = properties.generatedEyebrow;
   if (!properties.free && typeof properties.layout?.id === 'string' && Object.hasOwn(FRAME_LAYOUTS, properties.layout.id)) {
     const { id, fontFamily, color } = properties.layout;
     frame.layout = { id };
@@ -445,6 +449,7 @@ export function parseDeck(text) {
     }
   });
   const result = { version: DECK_VERSION, title: stringOr(document.title, 'Untitled presentation'), frames, story, connections };
+  if (!document.routes && document.omitCanvasOverview === true) result.omitCanvasOverview = true;
   // Optional v8 extension. Ordinary projects keep their original shape until
   // the author names or copies a route. Never accept two active stories.
   if (document.routes !== undefined || document.activeRouteId !== undefined) {
@@ -458,6 +463,7 @@ export function parseDeck(text) {
       ids.add(route.id);
       names.add(name.toLowerCase());
       const entry = { id: route.id, name };
+      if (route.omitCanvasOverview === true) entry.omitCanvasOverview = true;
       if (route.id === document.activeRouteId) {
         if (route.story !== undefined || route.jumps !== undefined) invalid();
         result.activeRouteId = route.id;
@@ -543,6 +549,8 @@ function normalizeStory(nodes, ids, depth = 0) {
     let node;
     if (source.type === 'section') {
       node = newSection(title);
+      const rule = normalizeHeadingRule(source.headingRule);
+      if (rule) node.headingRule = rule;
       node.id = reserveId(source.id, node.id, ids);
       node.children = normalizeStory(source.children, ids, depth + 1);
     } else if (source.type === 'stop') {

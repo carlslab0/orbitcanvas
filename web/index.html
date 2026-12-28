@@ -22,11 +22,13 @@
   <link rel="stylesheet" href="./files/collection.css">
   <link rel="stylesheet" href="./canvas/stylesets.css">
   <link rel="stylesheet" href="./ui/finder.css">
+  <link rel="stylesheet" href="./ui/replace.css">
   <link rel="stylesheet" href="./ui/checks.css">
   <link rel="stylesheet" href="./story/trail.css">
   <link rel="stylesheet" href="./story/visits.css">
   <link rel="stylesheet" href="./story/storyboard.css">
   <link rel="stylesheet" href="./story/routes.css">
+  <link rel="stylesheet" href="./story/sections.css">
   <link rel="stylesheet" href="./story/views.css">
   <link rel="stylesheet" href="./canvas/photo.css">
   <link rel="stylesheet" href="./canvas/headings.css">
@@ -142,6 +144,7 @@
             <button id="open-layers"><svg class="icon"><use href="#i-layers"/></svg>Object layers</button>
             <button id="resume-menu" hidden aria-keyshortcuts="Shift+P"></button>
             <button id="open-checks"><svg class="icon"><use href="#i-check"/></svg>Check presentation</button>
+            <button id="menu-replace" aria-haspopup="dialog"><svg class="icon"><use href="#i-search"/></svg>Find and replace</button>
           </section>
           <section aria-label="Export"><h2>Export</h2>
             <button id="export-options"><svg class="icon"><use href="#i-download"/></svg>Export options…</button>
@@ -227,10 +230,14 @@
       <div id="route-bar">
         <select id="active-route" aria-label="Active route"></select>
         <button id="manage-routes" aria-haspopup="dialog" title="Copy, rename or print a route">Routes</button>
+        <button id="manage-sections" aria-haspopup="dialog" title="Assign stops to sections" aria-label="Sections"><svg class="icon"><use href="#i-folder"/></svg><span>Sections</span></button>
       </div>
       <button id="resume-show" hidden aria-keyshortcuts="Shift+P"></button>
       <div id="story-list" class="story-list"></div>
-      <div class="story-footer"><button id="new-frame" class="secondary-button"><svg class="icon"><use href="#i-plus"/></svg> Add frame</button></div>
+      <div class="story-footer">
+        <label id="frame-section-label" hidden><span>New frames and slides in</span><select id="frame-section"></select></label>
+        <button id="new-frame" class="secondary-button"><svg class="icon"><use href="#i-plus"/></svg> Add frame</button>
+      </div>
     </aside>
 
     <section class="editor-area" aria-label="Canvas editor">
@@ -285,7 +292,7 @@
         <button id="cancel-builder" class="secondary-button">Cancel</button>
       </div>
       <div id="region-controls" class="path-controls" hidden>
-        <span>Drag to draw a region.</span>
+        <span><span>Drag to draw a region.</span><strong id="region-position" hidden></strong></span>
         <button id="use-current-region" class="secondary-button">Use view</button>
         <button id="save-region" class="secondary-button">Save region</button>
         <button id="cancel-region" class="icon-button" aria-label="Cancel region"><svg class="icon"><use href="#i-close"/></svg></button>

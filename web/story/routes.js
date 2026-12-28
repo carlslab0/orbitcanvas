@@ -9,6 +9,15 @@ export function activeRoute(deck) {
   return deck.routes?.find(route => route.id === deck.activeRouteId) ?? {id:'', name:t('Briefing')};
 }
 
+// Until the first named route, the deck itself owns the route preferences.
+export function overviewPolicy(deck) {
+  return deck.routes ? activeRoute(deck) : deck;
+}
+
+function overviewSetting(route) {
+  return route.omitCanvasOverview ? {omitCanvasOverview:true} : {};
+}
+
 export function allRouteEntries(deck) {
   return storyEntries(deck).concat((deck.routes ?? []).filter(r => r.story).flatMap(storyEntries));
 }
@@ -32,14 +41,14 @@ function copyRoute(deck, name) {
     for (const effect of node.effects ?? []) effect.id = makeId('effect');
   }
   const jumps = internalLinks(deck).map(({itemId, stopId}) => ({itemId, stopId:ids.get(stopId) ?? stopId}));
-  return {id:makeId('route'), name, story, jumps};
+  return {id:makeId('route'), name, story, jumps, ...overviewSetting(overviewPolicy(deck))};
 }
 
 // Build a candidate before recording history, so a failed size check can't
 // mutate the live story. Share the frames unless a local jump needs changing.
 export function planRoute(deck, action, value) {
   const current = deck.activeRouteId || makeId('route');
-  let routes = deck.routes ?? [{id:current, name:activeRoute(deck).name}];
+  let routes = deck.routes ?? [{id:current, name:activeRoute(deck).name, ...overviewSetting(deck)}];
   if (action !== 'switch' && action !== 'delete') {
     value = value.trim();
     if (!value || value.length > 80) throw Error(t('Enter a route name of up to 80 characters.'));
@@ -60,7 +69,7 @@ export function planRoute(deck, action, value) {
   } else if (action === 'switch') next = routes.find(r => r.id === value);
   if (!next?.story) throw Error(t('Choose another route.'));
   routes = routes.map(route => {
-    if (route === next) return {id:route.id, name:route.name};
+    if (route === next) return {id:route.id, name:route.name, ...overviewSetting(route)};
     if (route.id !== current) return route;
     const jumps = internalLinks(deck);
     return {...route, story:deck.story, ...(jumps.length ? {jumps} : {})};

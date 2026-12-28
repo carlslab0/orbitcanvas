@@ -16,6 +16,20 @@
 - Preview nine editable templates, sketch directly on the canvas or create a branching **Topic** map. Each topic includes a map stop, cards with links and a return path.
 - Group, rotate, resize, snap, nudge and align objects within a layer. Alt-click selects a single group member. Change typography, opacity and image orientation. Link objects to a stop or a web page.
 
+## Correct a value throughout the project
+
+Open **File → Find and replace** or press **Ctrl/Cmd + K**, enter a phrase and choose **Replace**. Search for `12 000` to match both `12000` and spaced thousands. The match has to fit in one field. Station numbers in the interface are separate from project text.
+
+1. Choose **Title**, **Text**, **Note** or **Chart cell** to narrow the results. Private notes appear here, including notes on other routes. Use the ordinary finder if you are sharing your screen.
+2. Enter the new value and check the preview. Select individual matches or **Select all** in the current filter. Changing the query or filter clears the selection.
+3. Choose **Replace selected**. One **Undo** restores the whole change. A shared chart cell updates its linked views together. Check calculations, alternative text and line breaks separately.
+
+## Number slides by chapter
+
+When pasting an outline, preview the chapters. Choose **Small heading** for each chapter. Use an English or German label, hide the line, or set a template such as `{chapter} / {n}`. Numbering can continue across chapters and appended outlines or start again at 01. The position includes overview stops. Content numbers count each slide once.
+
+Select the section in the story path to change its rule. Check the number of automatic headings and choose **Apply to chapter**. Editing a heading yourself makes it an exception. Imported headings and existing headings without an automatic rule keep their wording. One **Undo** restores the previous rule and its headings.
+
 ## Layout and typography
 
 - Double-click or double-tap a built-in title, subtitle or small heading to edit on the canvas. Select once to change its font, size, weight, color or alignment, or choose Animate to reveal it on this visit. Choose Move and style headings in the Inspector to drag words in the preview or enter percentages.
