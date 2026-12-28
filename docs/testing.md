@@ -2,6 +2,10 @@
 
 # Test Orbit
 
+## Long presentations
+
+Start the local server with `python3 serve.py`. In a second terminal run `python3 tests/browser/long_stories.py` with Playwright installed. You can pass a different editor URL and `--chromium /usr/bin/chromium`. The test uses a fresh German profile to create camera views, reload after deleting the overview, move stops, append outlines, update headings, replace selected numbers and compare saved projects after Undo.
+
 ## Studio regression suite
 
 The [Studio workflow](../.github/workflows/studio.yml) runs the core checks, local AI availability in Firefox, the WebKit language checks and a Chromium suite on pushes and pull requests. After the browser setup below, run this from the checkout root. The suite starts its own static file preview. No provider account is required.

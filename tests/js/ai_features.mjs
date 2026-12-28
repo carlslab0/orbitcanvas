@@ -22,6 +22,8 @@ const top = text => featureMatches(text, 1)[0]?.title;
 const controls = {
   'Get started': 'deck-name file-toggle ui-language new-deck open-sample welcome-tour welcome-blank welcome-dismiss',
   'Find tools and content': 'menu-search find-tools',
+  'Find and replace': 'menu-replace',
+  'Assign stops to sections': 'manage-sections frame-section',
   'Orbit AI': 'menu-ai open-ai',
   'Templates': 'templates',
   'Save editable file': 'export-deck',

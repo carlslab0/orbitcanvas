@@ -3,7 +3,7 @@
 const prefix = 'orbit-static-' + self.registration.scope;
 // Keep each stable release separate from earlier versions and beta caches.
 const version = prefix + '0.51.0-beta.1';
-const cacheName = version + '-r5';
+const cacheName = version + '-r6';
 const assets = [
   './',
   // Editor and companion pages
@@ -112,6 +112,7 @@ const assets = [
   // core
   './core/animation.js',
   './core/model.js',
+  './core/replace.js',
   './core/story.js',
   // export
   './export/disclosure.js',
@@ -148,6 +149,8 @@ const assets = [
   './present/resume.js',
   // story
   './story/camera-stops.js',
+  './story/chapter-heading-ui.js',
+  './story/chapter-headings.js',
   './story/chapters.css',
   './story/chapters.js',
   './story/flightpath.js',
@@ -158,6 +161,8 @@ const assets = [
   './story/radial-layout.js',
   './story/routes.css',
   './story/routes.js',
+  './story/sections.css',
+  './story/sections.js',
   './story/storyboard.css',
   './story/storyboard.js',
   './story/trail.css',
@@ -173,6 +178,8 @@ const assets = [
   './ui/checks.js',
   './ui/finder.css',
   './ui/finder.js',
+  './ui/replace.css',
+  './ui/replace.js',
   './ui/polish.css',
   './ui/templates.css',
   './ui/templates.js',

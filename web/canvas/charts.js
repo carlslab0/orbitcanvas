@@ -48,8 +48,9 @@ function validateRows(rows, series) {
     const numbers = values.map(numeric);
     const bad = numbers.indexOf(null);
     if (bad !== -1) {
-      const field = series ? ' for ' + series[bad] : '';
-      throw new Error('Enter a number on row ' + (i + 1) + field + (' ' + t('with up to 9 digits and 4 decimal places.')));
+      throw new Error(series ?
+        t('Enter a number on row {0} for {1} with up to 9 digits and 4 decimal places.', i + 1, series[bad]) :
+        t('Enter a number on row {0} with up to 9 digits and 4 decimal places.', i + 1));
     }
     return { label, value: series ? numbers : numbers[0] };
   });
@@ -432,6 +433,17 @@ function linkedCards(deck, card) {
     item.id.startsWith('plot-card-') && (item.dataId || item.id) === id).map(item => ({ frame, item })));
 }
 
+// Regenerate a whole view from its source cells, preserving the local design,
+// table header preference and existing object identities on every route.
+export function redrawChart(deck, previous, data) {
+  const current = chartSpec(previous);
+  const card = previous.find(item => item.id.startsWith('plot-card-'));
+  const items = chartItems({ ...current, ...sourceSpec(data), header: card.chartData?.header }, previous);
+  checkReferences(deck, previous, items);
+  for (const route of deck.routes ?? []) if (route.story) checkReferences(route, previous, items);
+  return items;
+}
+
 // Plan all redraws before changing the deck. A locked group, an incompatible
 // donut or a disappearing animation target must leave every view intact.
 export function linkedUpdates(deck, card, data) {
@@ -441,9 +453,7 @@ export function linkedUpdates(deck, card, data) {
     const previous = frame.items.filter(part => part.groupId === groupId);
     if (previous.some(part => part.locked)) throw new Error(t('Unlock the linked view or unlink the data first.'));
     try {
-      const current = chartSpec(previous);
-      const items = chartItems({ ...current, ...sourceSpec(data), header: current.header }, previous);
-      checkReferences(deck, previous, items);
+      const items = redrawChart(deck, previous, data);
       return { frame, groupId, items };
     } catch (error) {
       throw new Error((t('Linked view needs attention.') + ' ') + error.message);

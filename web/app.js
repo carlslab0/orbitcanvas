@@ -6,9 +6,11 @@ import { openVersions } from './files/versions.js';
 import { editVisit, visitTiming } from './story/visits.js';
 import { editTrail } from './story/trail.js';
 import { openFinder } from './ui/finder.js';
+import { openReplace } from './ui/replace.js';
 import { openChecks, overflows } from './ui/checks.js';
 import { openStoryboard } from './story/storyboard.js';
-import { activeRoute, allRouteEntries, allRouteStops, manageRoutes, planRoute, routeChoices } from './story/routes.js';
+import { frameDestination, openSectionAssignment, sectionCounts, sectionOptions, stopCount } from './story/sections.js';
+import { activeRoute, allRouteEntries, allRouteStops, manageRoutes, overviewPolicy, planRoute, routeChoices } from './story/routes.js';
 import { setupEditorViews } from './story/views.js';
 import { linkedPictureMenu, resetLinkedPictures } from './canvas/linked-pictures.js';
 import { editPhoto, photoMarkup } from './canvas/photo.js';
@@ -23,6 +25,8 @@ import { setupCharts } from './canvas/charts.js';
 import { bindRichText, textMarkup } from './canvas/richtext.js';
 import { setupTopics } from './canvas/topics.js';
 import { openChapters } from './story/chapters.js';
+import { inheritChapterHeading, refreshChapterHeadings } from './story/chapter-headings.js';
+import { sectionHeadingEditor } from './story/chapter-heading-ui.js';
 import { setupDrawing, bindDrawingInspector, drawingMarkup } from './canvas/drawing.js';
 import { playbackBookmarks, bookmark, locateBookmark } from './present/resume.js';
 import { setupNavigator } from './story/navigator.js';
@@ -121,6 +125,13 @@ let copiedStyle, clipboardItems;
 let snapping = true;
 
 let selectedStoryId;
+// A free object has a canvas overview for playback, but selecting the object
+// must not select that overview as the destination of the next visit.
+let insertAfter;
+function insertionAnchor() {
+  return selectedStoryId ?? (!selectedFrame()?.free && !selectedConnectionId ? activeStop()?.id : undefined)
+    ?? (insertAfter && storyEntry(insertAfter)?.node.id);
+}
 let selectedConnectionId;
 let builder;
 let tool = 'select';
@@ -136,6 +147,7 @@ let currentPresentationView;
 let regionDraft;
 let editingStop;
 const collapsedSections = new Set();
+let frameSectionChoice;
 let toastTimer;
 let presentationIndex = -1;
 let presentationSteps = [];
@@ -223,7 +235,7 @@ function ensureCanvas() {
     layer = newFrame({ title: t('Free canvas'), free: true });
     deck.frames.push(layer);
   }
-  if (!frameStop(deck, layer.id)) {
+  if (!overviewPolicy(deck).omitCanvasOverview && !frameStop(deck, layer.id)) {
     deck.story.push(newStop({ type: 'canvas' }, { title: t('Overview'), automatic: true }));
   }
   return layer;
@@ -305,9 +317,7 @@ function wrapSelection(source, items) {
   const box = boundsForFrames(items);
   const frame = newFrame({ title: '', x: box.x - 32, y: box.y - 32, w: box.w + 64, h: box.h + 64 });
   deck.frames.push(frame);
-  deck.story.push(newStop({ type: 'frame', frameId: frame.id }, {
-    title: items.find(item => item.text)?.text.slice(0, 60) || t('New frame'), automatic: true,
-  }));
+  appendFrameStop(frame, items.find(item => item.text)?.text.slice(0, 60) || t('New frame'));
   transferItems(source, frame, items);
 }
 
@@ -763,6 +773,7 @@ function persist(snapshot = deck, draft, opening = false) {
 function mutate(update, inspect = true, patch) {
   history.record(deck);
   update();
+  refreshChapterHeadings(deck);
   persist();
   render(inspect, patch);
 }
@@ -780,6 +791,7 @@ function stepHistory(action) {
   if (!selectedConnection()) selectedConnectionId = undefined;
   persist();
   render();
+  if (selectedStory()?.type === 'section') revealSection(selectedStoryId);
   if (lostSelection) fitCanvas();
 }
 
@@ -823,7 +835,25 @@ function renderStory() {
   const entries = storyEntries(deck);
   const steps = entries.filter(({ node }) => node.type === 'stop');
   const positions = new Map(steps.map(({ node }, index) => [node.id, index + 1]));
-  const active = selectedStoryId ?? (!selectedConnectionId ? activeStop()?.id : undefined);
+  const counts = sectionCounts(entries);
+  const target = byId('frame-section');
+  byId('frame-section-label').hidden = !counts.size;
+  sectionOptions(target, entries, storyTitle);
+  target.value = nextFrameDestination(entries).section?.id ?? '';
+  target.title = target.selectedOptions[0].textContent;
+  byId('manage-sections').disabled = !steps.length;
+  const active = insertAfter = insertionAnchor();
+  const placing = regionDraft && !regionDraft.stop;
+  const reference = placing && entries.find(row => row.node.id === regionDraft.anchor);
+  const hint = byId('region-position');
+  hint.hidden = !placing;
+  if (placing) {
+    hint.textContent = !reference ? t('At end of route')
+      : reference.node.type === 'section' && reference.depth < 11 ? t('In section · {0}', storyTitle(reference.node))
+      : reference.node.type === 'section' ? t('After section · {0}', storyTitle(reference.node))
+      : t('After stop {0}', positions.get(reference.node.id));
+    hint.title = hint.textContent;
+  }
   byId('story-count').textContent = steps.length;
   byId('status-frames').textContent = t(count === 1 ? '{0} frame on canvas' : '{0} frames on canvas', count);
   // One background per frame, even when its story stop is repeated.
@@ -847,7 +877,8 @@ function renderStory() {
       if (node.type === 'section') {
         return `<div ${common}><button class="section-toggle icon-button" data-section-toggle="${node.id}"
           aria-label="${t('Toggle {0}', title)}" aria-expanded="${!collapsedSections.has(node.id)}">${icon('chevron-right')}</button>
-          <button class="story-select"${current ? ' aria-current="true"' : ''}><strong>${title}</strong></button>
+          <button class="story-select" aria-description="${stopCount(counts.get(node.id))}"${current ? ' aria-current="true"' : ''}><strong>${title}</strong>
+            <span class="section-size" aria-hidden="true" title="${stopCount(counts.get(node.id))}">${counts.get(node.id)}</span></button>
           ${icon('grip')}</div>`;
       }
       const frame = node.target.type === 'frame' ? deck.frames.find(({ id }) => id === node.target.frameId) : undefined;
@@ -1259,6 +1290,7 @@ function bindStoryOrder(node, prefix) {
 
 function renderStoryInspector(node) {
   const section = node.type === 'section';
+  const members = section && storySteps({story: node.children});
   const wide = node.target?.type === 'wide';
   const view = !section && viewForStop(deck, node);
   const titleField = wide ? 'overview-title' : 'stop-title';
@@ -1289,12 +1321,16 @@ function renderStoryInspector(node) {
         ${actionButton('preview-overview', 'play', t('Preview stop'), !view)}
         ${wide ? actionButton('edit-overview', 'layout', t('Choose frames')) : ''}
       </div>`
-      : actionButton('add-child-stop', 'plus', t('Add stop inside'))}
+      : `<strong class="section-count">${stopCount(members.length)}</strong>
+        <ol class="section-members">${members.map(stop => `<li>${escapeHtml(storyTitle(stop))}</li>`).join('')}</ol>
+        ${actionButton('assign-to-section', 'folder', t('Assign stops'), storyEntry(node.id).depth >= 11 || !storySteps(deck).length)}
+        ${actionButton('add-child-stop', 'plus', t('Add stop inside'))}`}
     </div>
     ${node.target?.type === 'region' ? `<div class="field-group"><h3>${t('Region bounds')}</h3>${geometryFields(node.target.rect, 1)}</div>` : ''}
     ${!section ? `<div class="field-group"><label class="field-label"><span>${t('Presenter notes · private')}</span>
       <textarea id="stop-notes" maxlength="10000" rows="4" placeholder="${t('What do you want to say?')}">${escapeHtml(node.notes)}</textarea>
     </label></div>${motionFields(node)}` : ''}
+    ${section ? '<div class="field-group" id="section-headings"></div>' : ''}
     ${storyOrderFields(node, 'stop')}
     <div class="field-group">
       ${!section ? `<h3>${t('Duplicate stop')}</h3>
@@ -1308,6 +1344,9 @@ function renderStoryInspector(node) {
   bindStoryOrder(node, 'stop');
   byId('delete-overview').onclick = deleteSelection;
   if (section) {
+    const previewRule = sectionHeadingEditor(byId('section-headings'), deck, node, mutate);
+    byId(titleField).addEventListener('change', previewRule);
+    byId('assign-to-section').onclick = () => assignStops(node.id);
     byId('add-child-stop').onclick = () => openStopDialog();
     return;
   }
@@ -1642,6 +1681,7 @@ function renderFrameSelection() {
     '<button class="secondary-button" data-frame-arrange="' + key + '">' + text + '</button>').join('');
   inspector.innerHTML = `<div class="field-group">
     <h3>${frames.length} ${t('frames selected')}</h3>
+    ${actionButton('assign-frame-stops', 'folder', t('Assign stops'), !storySteps(deck).length)}
     ${actionButton('frame-wide', 'plus', t('Add zoom-out stop'))}
     ${actionButton('frame-copy-set', 'copy', t('Duplicate with story'))}
     ${actionButton('frame-set-focus', 'fit', t('Fit selection'))}
@@ -1656,6 +1696,7 @@ function renderFrameSelection() {
   });
   byId('frame-background').onclick = () => editBackdrop('frames');
   byId('frame-set-clear').onclick = () => setSelection();
+  byId('assign-frame-stops').onclick = () => assignStops();
   byId('change-layout').onclick = () => layoutGallery(false);
   byId('frame-set-focus').onclick = () => focusFrame(frameBounds(frames));
   byId('frame-copy-set').onclick = duplicateFrameSet;
@@ -2054,10 +2095,26 @@ function addFrame(layout) {
   placeFrame(planLayout(frame,defaults).frame);
 }
 
+function nextFrameDestination(entries) {
+  const anchor = insertionAnchor();
+  if (frameSectionChoice?.story !== deck.story || frameSectionChoice?.anchor !== anchor) frameSectionChoice = undefined;
+  return frameDestination(deck, anchor, frameSectionChoice?.id, entries);
+}
+
+function appendFrameStop(frame, title) {
+  const destination = nextFrameDestination();
+  const stop = newStop({ type: 'frame', frameId: frame.id }, { automatic: true, title });
+  destination.siblings.push(stop);
+  inheritChapterHeading(frame, destination.section);
+  destination.expand.forEach(id => collapsedSections.delete(id));
+  return stop;
+}
+
 function placeFrame(frame) {
+  let stop;
   mutate(() => {
     deck.frames.push(frame);
-    deck.story.push(newStop({ type: 'frame', frameId: frame.id }, { automatic: true }));
+    stop = appendFrameStop(frame);
     selectedStoryId = undefined;
     selectedConnectionId = undefined;
     selectedFrameId = frame.id;
@@ -2066,6 +2123,7 @@ function placeFrame(frame) {
   });
   focusFrame(frame, 1);
   viewport.focus();
+  storyList.querySelector(`[data-id="${stop.id}"]`)?.scrollIntoView({block: 'nearest'});
 }
 
 function frameObstacles(frame) {
@@ -2241,6 +2299,7 @@ function deleteSelection() {
   if (story || connection) {
     mutate(() => {
       if (story) {
+        if (story.node.target?.type === 'canvas') overviewPolicy(deck).omitCanvasOverview = true;
         const children = story.node.type === 'section' ? story.node.children : [];
         story.siblings.splice(story.index, 1, ...children);
       }
@@ -2293,6 +2352,10 @@ function canMoveTo(entry, section) {
   return section.depth + 1 + relativeDepth <= 11;
 }
 
+function revealSection(id) {
+  storyList.querySelector(`[data-id="${id}"]`)?.scrollIntoView({block: 'start'});
+}
+
 function moveStoryBy(id, delta) {
   const entry = storyEntry(id);
   const destination = entry.index + delta;
@@ -2302,6 +2365,30 @@ function moveStoryBy(id, delta) {
     entry.siblings.splice(destination, 0, entry.node);
   });
   restoreStoryFocus(id);
+  if (entry.node.type === 'section') revealSection(id);
+}
+
+function assignStops(destination) {
+  if (demo || drag || document.querySelector('dialog[open]')) return;
+  const source = deck;
+  const before = JSON.stringify(deck.story);
+  openSectionAssignment({
+    deck, title: storyTitle, icon, labels: targetLabels, frameSet, destination,
+    commit(plan) {
+      if (source !== deck || JSON.stringify(deck.story) !== before) return false;
+      drawing.cancel();
+      if (tool !== 'select') setTool('select');
+      mutate(() => {
+        plan.apply();
+        plan.expand.forEach(id => collapsedSections.delete(id));
+        frameSectionChoice = selectedItemId = selectedConnectionId = undefined;
+        selectedStoryId = plan.section?.id ?? plan.nodes[0].id;
+        inspectorTab = 'stop';
+      });
+      revealSection(selectedStoryId);
+      return true;
+    },
+  });
 }
 
 function moveToSection(id, sectionId) {
@@ -2319,7 +2406,7 @@ function moveToSection(id, sectionId) {
   });
 }
 
-function insertStop(stop, beside = selectedStoryId ?? activeStop()?.id) {
+function insertStop(stop, beside = insertionAnchor()) {
   const anchor = storyEntry(beside);
   mutate(() => {
     if (anchor?.node.type === 'section' && anchor.depth < 11) {
@@ -2327,10 +2414,12 @@ function insertStop(stop, beside = selectedStoryId ?? activeStop()?.id) {
       collapsedSections.delete(anchor.node.id);
     } else if (anchor) anchor.siblings.splice(anchor.index + 1, 0, stop);
     else deck.story.push(stop);
+    anchor?.ancestors.forEach(id => collapsedSections.delete(id));
     selectedStoryId = stop.id;
     selectedItemId = undefined;
     selectedConnectionId = undefined;
   });
+  storyList.querySelector(`[data-id="${stop.id}"]`)?.scrollIntoView({block:'nearest'});
   revealInspector();
 }
 
@@ -2402,7 +2491,7 @@ function setTool(value) {
 
 function beginBuilder(mode, stop, fromDialog = false) {
   if (regularFrames().length < 2) return;
-  const anchor = selectedStoryId ?? activeStop()?.id;
+  const anchor = insertionAnchor();
   setTool(mode);
   builder = {
     stop,
@@ -2893,7 +2982,7 @@ byId('free-canvas').onclick = () => {
 };
 byId('draw-view').onclick = () => {
   if (tool === 'region') return setTool('select');
-  const anchor = selectedStoryId ?? activeStop()?.id;
+  const anchor = insertionAnchor();
   setTool('region');
   regionDraft = { anchor, rect: null };
   render();
@@ -2906,7 +2995,7 @@ byId('stop-form').onsubmit = (event) => {
   const type = byId('stop-type').value;
   const [frameId, itemId] = byId('stop-target').value.split(':');
   const stop = editingStop;
-  const anchor = selectedStoryId ?? activeStop()?.id;
+  const anchor = insertionAnchor();
   byId('stop-dialog').close();
   setTool('select');
   if (type === 'region') {
@@ -3018,7 +3107,7 @@ byId('menu-search').onclick = findTools;
 
 function loadProject(nextDeck) {
   // Imported and reopened decks can reuse IDs. Never pair taps across loads.
-  lastTextTap = lastHeadingTap = undefined;
+  lastTextTap = lastHeadingTap = insertAfter = undefined;
   resetLinkedPictures();
   clearConversion();
   editorViews.reset();
@@ -3060,7 +3149,7 @@ function replaceDeck(nextDeck) {
   collapsedSections.clear();
   mutate(() => {
     deck = nextDeck;
-    selectedStoryId = undefined;
+    selectedStoryId = insertAfter = undefined;
     selectedConnectionId = undefined;
     selectedFrameId = deck.frames[0]?.id;
     selectedItemId = undefined;
@@ -3245,13 +3334,29 @@ function findTools() {
   // A shortcut can open the finder without a focused control. Give the
   // next dialog a visible return target when the finder removes itself.
   if (document.activeElement === document.body) byId('find-tools').focus({preventScroll:true});
-  openFinder({deck, icon, insert:addItem, title:storyTitle, labels:itemLabels,
+  openFinder({deck, icon, insert:addItem, title:storyTitle, labels:itemLabels, replace:findAndReplace,
     visit({frame, item, stop}) {
       const field = !item ? 'frame-title' : ['text','image','audio','video'].includes(item.type) ? 'item-text' : 'elements-tab';
       inspectResult({frame, item, stop, field});
     }});
 }
 byId('find-tools').onclick = findTools;
+
+function findAndReplace(query = '') {
+  openMenu(false);
+  if (demo || drag || document.querySelector('dialog[open]')) return;
+  const project = deck;
+  openReplace({deck, icon, query, apply(next, count) {
+    if (deck !== project) throw Error(t('The content changed. Check again.'));
+    const bytes = projectFile(next).size;
+    if (bytes > largeProject && bytes > projectFile(deck).size) {
+      throw Error(t('These changes would exceed the 25 MB project limit.'));
+    }
+    mutate(() => { deck = next; });
+    notify(t('Replaced {0}. Undo restores all changes.', count));
+  }});
+}
+byId('menu-replace').onclick = () => findAndReplace();
 
 function changeRoute(action, value) {
   if (demo || drag || presentation.open) return t('Finish the current operation before changing routes.');
@@ -3271,7 +3376,9 @@ function applyRoutePatch(patch, action) {
   mutate(() => {
     if (!deck.routes && patch.routes) bookmarks.nameFirstRoute(library?.projectId(), patch.routes[0].id);
     Object.assign(deck, patch);
+    if (deck.routes) delete deck.omitCanvasOverview;
     if (action === 'rename') return;
+    insertAfter = undefined;
     pathPicked = [];
     selectedItemId = selectedConnectionId = slideVisit = undefined;
     frameSet.clear();
@@ -3289,6 +3396,11 @@ function openRoutes() {
     () => exportOptions('pdf'));
 }
 byId('manage-routes').onclick = openRoutes;
+byId('manage-sections').onclick = () => assignStops();
+byId('frame-section').onchange = ({target}) => {
+  frameSectionChoice = { story: deck.story, anchor: insertionAnchor(), id: target.value };
+  target.title = target.selectedOptions[0].textContent;
+};
 byId('active-route').onchange = e => {
   const error = changeRoute('switch', e.target.value);
   if (error) { routeChoices(e.target, deck); notify(error); }
@@ -3541,7 +3653,10 @@ storyList.addEventListener('click', (event) => {
   if (picking()) {
     if (node.target?.type === 'frame') chooseBuilderFrame(node.target.frameId);
   } else if (tool === 'path' && node.type === 'stop') choosePathStop(node);
-  else selectStory(node);
+  else {
+    if (regionDraft && !regionDraft.stop) regionDraft.anchor = node.id;
+    selectStory(node);
+  }
   restoreStoryFocus(node.id);
 });
 storyList.addEventListener('dblclick', (event) => {
@@ -3642,6 +3757,7 @@ function eraseInk(ids) {
 function planChapters({ fresh = false, existing = false, pages, title, design } = {}) {
   openMenu(false);
   drawing.cancel();
+  if (existing && !regularFrames().length && storySteps(deck).length) return assignStops();
   const project = deck;
   const target = fresh ? blankPresentation() : project;
   if (fresh && title) target.title = title;

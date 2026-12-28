@@ -4,6 +4,8 @@ Hier sammeln wir technische Entscheidungen, überprüfbare Befunde und offene Fr
 
 ## Aktueller Stand
 
+[Große Präsentationen · ORB-01 bis ORB-04](orb-01-04.md) dokumentiert Sammelkorrekturen, Einfügeorte, Abschnittszuordnung und Kapitelnummern mit gemessenen Bedienaktionen.
+
 [0.50.0 · Lokaler Editor](0.50.0.md) dokumentiert den Ausgangsstand, den Umgang mit vorhandenen Projekten, die Grenzen des Datenschutzes und die Tests für diese Version.
 
 ## Abgeschlossene Entwicklungszyklen
