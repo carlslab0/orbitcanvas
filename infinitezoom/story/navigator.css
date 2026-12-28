@@ -1,0 +1,86 @@
+.presentation .stop-finder {
+  display: flex; align-items: center; justify-content: center; gap: 2px;
+  min-height: 32px; padding: 2px 6px; border: 0; border-radius: 6px;
+  color: #cdc8ff; background: #ffffff0f; cursor: pointer;
+}
+.presentation .stop-finder:hover { background: #ffffff24; }
+#stop-finder {
+  width: min(860px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px);
+  padding: 0; border: 1px solid #474466; border-radius: 19px; color: #f7f6ff;
+  background: #201d38; box-shadow: 0 25px 80px #08051db0; margin: auto;
+  font: 14px/1.35 system-ui, sans-serif; color-scheme: dark; overscroll-behavior: contain;
+}
+#stop-finder::backdrop { background: #09091ea8; backdrop-filter: blur(7px); }
+#stop-finder button, #stop-finder input, #stop-finder select {
+  color: inherit; background: #353250; border: 1px solid #4d496c; border-radius: 10px;
+  font: inherit; padding: 9px 13px; min-height: 40px;
+}
+#stop-finder button:hover:enabled { background: #4a4668; }
+#stop-finder :is(button,input,select):focus-visible { outline: 2px solid #baaaff; outline-offset: 1px; }
+.finder-bar, .finder-foot, .finder-caption {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+.finder-bar, .finder-foot { padding: 13px 20px; }
+#finder-heading { font-size: 17px; margin: 0; letter-spacing: -.025em; }
+#stop-finder #finder-close { background: transparent; padding: 0; font-size: 25px; width: 40px; border: 0; }
+.finder-body { display: grid; grid-template-columns: minmax(230px, 35%) minmax(0, 1fr); background: #18162d; }
+.finder-choices { padding: 15px; border-right: 1px solid #363251; }
+#stop-finder #finder-query { width: 100%; background: #121126; }
+#finder-query::placeholder { color: #aaa5c9; }
+#finder-list { max-height: min(332px, 43dvh); overflow: auto; margin: 12px -4px 0; overscroll-behavior: contain; }
+#finder-empty { padding: 22px 4px; color: #bbc0d7; }
+#finder-list [role=option] {
+  display: grid; grid-template-columns: 35px minmax(0,1fr); margin: 3px 4px; padding: 9px 11px 9px 5px;
+  gap: 1px 5px; cursor: pointer; border-radius: 10px; align-items: center; font-weight: 580;
+}
+#finder-list [role=option]:hover { background: #ffffff13; }
+#finder-list [role=option][aria-selected=true] { background: #403775; box-shadow: inset 0 0 0 1px #8a7ae2; }
+#finder-list b { grid-row: span 2; justify-self: center; color: #c4b8ff; font-size: 12px; }
+#finder-list [aria-current] b { color: #84ffe0; }
+#finder-list small { font-size: 12px; color: #bbb6d6; font-weight: 450; }
+#finder-list :is(span,small), #finder-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.finder-result { display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 24px; }
+#finder-preview {
+  width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: 12px;
+  position: relative; isolation: isolate; box-shadow: 0 10px 24px #09071d4d;
+}
+#finder-preview .presentation { position: absolute; width: 1280px; height: 720px; transform-origin: 0 0; }
+#finder-preview * { transition: none !important; animation: none !important; }
+#finder-moment { min-width: 108px; }
+#stop-finder #finder-go { margin-left: auto; font-weight: 650; color: #191138; background: #b7aaff; border: 0; }
+#stop-finder #finder-go:enabled:hover { background: #cec3ff; }
+#stop-finder #finder-go:disabled { opacity: .46; }
+@media (max-width: 650px) {
+  #stop-finder { width: calc(100vw - 18px); max-height: calc(100dvh - 18px); font-size: 13px; }
+  .finder-bar, .finder-foot { padding: 8px 12px; }
+  .finder-body { display: flex; flex-direction: column; }
+  .finder-result { padding: 12px 14px 5px; flex-direction: column; gap: 6px; order: -1; }
+  .finder-choices { padding: 8px 14px; border: 0; }
+  #finder-list { max-height: min(26dvh, 220px); margin-top: 5px; }
+  #finder-preview { max-width: min(100%, 41dvh); margin: 0 auto; }
+  #stop-finder #finder-query { font-size: 16px; }
+  .finder-caption { min-height: 40px; }
+  #stop-finder button { padding: 7px; }
+  .presentation .stop-finder { gap: 0; padding: 0; }
+  .presentation .stop-finder svg { width: 9px; }
+}
+@media (max-height: 495px) {
+  #finder-preview { display: none; }
+  #finder-list { max-height: 30dvh; }
+  .finder-result { padding-block: 4px; }
+}
+
+/* The explorer already has a single "Back to story" control. While
+   exploring, leave older detours on the stack behind that action. */
+.presentation.exploring .story-return, .presentation .story-return[hidden] { display: none; }
+.presentation .story-return {
+  flex: none; min-height: 32px; border: 0; border-radius: 6px; padding: 0 10px;
+  background: #d3cbff; color: #281e54; cursor: pointer; white-space: nowrap;
+  font: 600 12px/1.2 system-ui, sans-serif;
+}
+.presentation .story-return::before { content: '↩ '; }
+.presentation .story-return:hover { background: #f0edff; }
+.presentation .story-return:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 550px) {
+  .presentation .story-return { position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); }
+}

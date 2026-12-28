@@ -1,0 +1,31 @@
+#ai-visual-options { margin-bottom:14px; }
+#orbit-ai #ai-visual-kind { width:auto; margin:0; max-width:100%; }
+#ai-visual-source { margin-top:12px; }
+#orbit-ai:has(#ai-review:not([hidden]) #ai-visual-review:not([hidden])) { width:min(95vw,940px); }
+#ai-visual-review {
+  display:grid; grid-template-columns:minmax(0,1.9fr) minmax(238px,1fr);
+  gap:20px; margin-top:16px; align-items:start;
+}
+#ai-visual-preview {
+  position:relative; aspect-ratio:16/9; width:100%; overflow:hidden;
+  background:var(--chrome); border-radius:10px; outline:1px solid var(--rule);
+}
+#ai-visual-preview .frame { top:0; left:0; transform-origin:0 0; box-shadow:none; border:none; border-radius:0; }
+#ai-visual-edit { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+#orbit-ai #ai-visual-labels,#orbit-ai #ai-visual-values { padding:8px 10px; }
+#orbit-ai #ai-visual-colors { gap:8px; align-items:center; flex-wrap:wrap; }
+#ai-visual-colors legend { margin-bottom:7px; }
+#orbit-ai #ai-visual-colors label { flex:none; }
+#ai-visual-colors span { display:grid; place-items:center; border-radius:50%; width:30px; height:30px; }
+#ai-visual-colors label:hover span { box-shadow:0 0 0 2px var(--rule); }
+#ai-visual-colors input:checked + span::before {
+  content:""; width:6px; height:12px; border:solid white; border-width:0 2px 2px 0;
+  transform:translateY(-1px) rotate(45deg);
+}
+#orbit-ai #ai-visual-problem { color:#a2203e; margin:0; }
+#ai-visual-result > label { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:14px; }
+#orbit-ai #ai-visual-destination { width:auto; max-width:100%; margin-top:0; }
+@media (max-width:740px) {
+  #ai-visual-review { grid-template-columns:minmax(0,1fr); gap:14px; }
+  #orbit-ai #ai-visual-destination { flex:auto; }
+}

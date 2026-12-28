@@ -1,0 +1,72 @@
+.inspector-panel .effect-actions .effect-path {
+  margin-right:auto; font-size:11px; font-weight:650; color:var(--accent-dark);
+  background:#efedff; gap:4px; padding:3px 6px; min-height:28px; min-width:0;
+}
+#trail-dialog {
+  width:min(920px,96vw); max-width:none; max-height:94dvh;
+  padding:0; border-radius:18px; overflow:hidden; font-size:13px;
+}
+#trail-dialog[open] { display:flex; flex-direction:column; }
+#trail-dialog .dialog-heading { padding:13px 18px; flex:none; }
+#trail-title { display:flex; align-items:center; gap:9px; font-size:17px; }
+#trail-title .icon { color:var(--accent); }
+.trail-body { display:grid; overflow:auto; gap:12px; padding:14px 18px; overscroll-behavior:contain; }
+.trail-tip { text-align:center; font-size:13px; color:#46506a; }
+#trail-stage {
+  width:min(100%, 88dvh); justify-self:center; aspect-ratio:16/9;
+  contain:strict; position:relative; border-radius:12px; overflow:hidden;
+}
+#trail-stage .presentation {
+  position:absolute; width:1280px; height:720px; transform-origin:0 0;
+  font-size:14px; pointer-events:none;
+}
+#trail-stage .presentation * { transition:none !important; }
+#trail-surface { display:block; position:absolute; width:100%; height:100%; inset:0; touch-action:none; cursor:crosshair; }
+#trail-anchor { fill:white; stroke:#5844ed; stroke-width:6; }
+#trail-end { fill:#ffda69; stroke:#4a3275; stroke-width:4; }
+#trail-outline,#trail-line { fill:none; stroke-linecap:round; stroke-linejoin:round; }
+#trail-outline { stroke:#251e53; stroke-width:9; opacity:.72; }
+#trail-line { stroke:#ffda69; stroke-width:5; stroke-dasharray:12 12; }
+#trail-arrow { stroke:#332b55; stroke-width:3; stroke-linejoin:round; fill:white; }
+#trail-stage:not(.is-playing) .trail-highlight { outline:3px dashed #ffda69; outline-offset:3px; }
+#trail-stage.is-playing #trail-surface { opacity:0; }
+.trail-presets,.trail-values,.trail-foot { display:flex; gap:8px; align-items:end; justify-content:center; flex-wrap:wrap; }
+#trail-dialog button:not(.icon-button),.trail-values input {
+  display:flex; gap:6px; align-items:center; justify-content:center;
+  min-height:34px; font-size:12px; font-weight:600; padding:6px 12px;
+  color:var(--ink); background:white; border:1px solid #dfe0ed; border-radius:8px;
+}
+#trail-dialog button:not(.icon-button):hover:not(:disabled) { border-color:#9e90ea; }
+.trail-values label { font-size:12px; font-weight:600; width:100px; }
+.trail-values input { width:100%; margin-top:4px; background:#f7f8ff; }
+#trail-dialog #trail-play { background:var(--accent-soft); color:var(--accent-dark); }
+#trail-report { font-size:12px; color:#535975; text-align:center; }
+.trail-foot { padding:12px 18px; border-top:1px solid var(--rule); justify-content:flex-end; }
+#trail-reset { margin-right:auto; }
+#trail-dialog #trail-save { color:white; background:var(--accent); min-width:80px; border-color:transparent; }
+#trail-dialog #trail-save:hover { background:var(--accent-dark); }
+@media (max-width:640px) {
+  #trail-dialog .dialog-heading { padding:8px 12px; }
+  .trail-body { padding:12px 8px; gap:10px; }
+  #trail-dialog button:not(.icon-button), .trail-values input { padding:5px 7px; }
+  .trail-presets { gap:3px; }
+  .trail-presets button { flex:1; }
+  .trail-presets .icon { display:none; }
+  .trail-values label { flex:1; min-width:0; }
+  .trail-values input { font-size:16px; }
+  #trail-play { width:100%; }
+  .trail-tip { font-size:12px; }
+  .trail-foot { padding:8px; }
+}
+
+.trail-edit,#trail-controls:not([hidden]) { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; align-items:center; }
+#trail-index { font-size:12px; font-variant-numeric:tabular-nums; min-width:46px; text-align:center; }
+#trail-dialog #trail-mode[aria-pressed=true] { border-color:var(--accent); color:var(--accent-dark); background:var(--accent-soft); }
+#trail-controls button:disabled { opacity:.48; }
+#trail-points circle { cursor:move; fill:white; stroke:#362576; stroke-width:3px; }
+#trail-points .current { fill:#ffda69; stroke:#31216b; stroke-width:5px; }
+#trail-surface:focus-visible { outline:3px solid var(--accent); outline-offset:-3px; }
+@media (max-width:640px) {
+  #trail-controls { gap:3px; }
+  #trail-dialog #trail-controls button { padding:5px; min-width:32px; }
+}

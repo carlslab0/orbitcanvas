@@ -1,0 +1,189 @@
+#presenter-panel .speaker-heading #elapsed {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+#presenter-panel .speaker-heading #elapsed::before {
+  margin-right: 5px;
+  color: #d7ceec;
+  font-size: 10px;
+  font-weight: 580;
+  content: attr(aria-label);
+}
+
+#pace-panel {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid #aea0ee35;
+  border-radius: 10px;
+  background: linear-gradient(155deg, #313055, #282544 74%);
+  color: #f7f4ff;
+  font: 550 12px/1.35 system-ui, sans-serif;
+}
+
+#pace-panel .pace-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 8px;
+}
+
+#presenter-panel #pace-heading {
+  margin: 0;
+  color: #f0e9ff;
+  font-size: 12px;
+  font-weight: 740;
+}
+
+.pace-plan {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #dbd3f0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+#pace-panel #pace-minutes {
+  width: 52px;
+  min-height: 31px;
+  padding: 3px 4px;
+  border: 1px solid #b6a8ff63;
+  border-radius: 6px;
+  color: #fff;
+  background: #1d1935;
+  color-scheme: dark;
+  text-align: center;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.pace-clock {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  margin-top: 3px;
+}
+
+.pace-clock-reading { display: grid; min-width: 0; gap: 1px; }
+#pace-remaining-label { color: #d6cbef; font-size: 10px; }
+#pace-remaining {
+  color: #9af4e4;
+  font-size: clamp(24px, 3.8vw, 29px);
+  font-weight: 730;
+  line-height: 1;
+  letter-spacing: -.06em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pace-actions, .pace-runs, .pace-report-toolbar { display: flex; align-items: center; gap: 4px; }
+
+#pace-panel button {
+  min-height: 32px;
+  padding: 4px 7px;
+  border: 1px solid #b4a9ea43;
+  border-radius: 6px;
+  background: #ffffff10;
+  color: #f0eaff;
+  font: 650 11px/1.3 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+#pace-panel button:hover { border-color: #b4a9ea88; background: #ffffff20; }
+#pace-panel #pace-pause { min-width: 54px; }
+#pace-panel :is(button, input, summary):focus-visible {
+  outline: 2px solid #b3a5ff;
+  outline-offset: 2px;
+}
+
+#pace-progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 99px;
+  color: #7de8d5;
+  background: #ffffff24;
+  appearance: none;
+}
+
+#pace-progress::-webkit-progress-bar { background: #ffffff24; }
+#pace-progress::-webkit-progress-value { border-radius: 99px; background: #7de8d5; }
+#pace-progress::-moz-progress-bar { border-radius: 99px; background: #7de8d5; }
+#pace-panel[data-pace-status="paused"] #pace-remaining { color: #dad0f6; }
+#pace-panel[data-pace-status="over"] #pace-remaining { color: #ffd190; }
+#pace-panel[data-pace-status="over"] #pace-progress { color: #ffc77e; }
+#pace-panel[data-pace-status="over"] #pace-progress::-webkit-progress-value { background: #ffc77e; }
+#pace-panel[data-pace-status="over"] #pace-progress::-moz-progress-bar { background: #ffc77e; }
+
+#pace-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#pace-report {
+  margin-top: 8px;
+  border-top: 1px solid #c9bdf230;
+}
+
+#pace-report summary {
+  padding: 7px 2px 0;
+  color: #e3dcff;
+  font-size: 11px;
+  font-weight: 710;
+  cursor: pointer;
+}
+
+#pace-report[open] summary { padding-bottom: 5px; }
+.pace-runs { gap: 6px; margin-bottom: 5px; }
+#pace-panel .pace-runs button[aria-pressed="true"] { border-color: #a895f2; background: #5b4794; }
+.pace-report-toolbar { justify-content: space-between; gap: 6px; color: #dbd3f0; font-size: 10px; }
+#pace-report-total { font-variant-numeric: tabular-nums; }
+
+#pace-stop-list {
+  display: grid;
+  gap: 2px;
+  max-height: 180px;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  list-style: none;
+}
+
+#pace-stop-list li {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 5px;
+  padding: 5px 4px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-size: 11px;
+  line-height: 1.24;
+}
+
+#pace-stop-list li[aria-current="step"] { border-color: #9884e65c; background: #52417965; }
+#pace-stop-list strong, #pace-stop-list small { display: block; min-width: 0; overflow-wrap: anywhere; }
+#pace-stop-list small { margin-top: 2px; color: #d0c6e7; font-size: 10px; }
+.pace-stop-number { color: #c3b4ea; font-size: 10px; }
+.pace-stop-time { color: #eee8ff; }
+.pace-stop-time, .pace-stop-number { font-variant-numeric: tabular-nums; }
+#pace-stop-list li[aria-current="step"] .pace-stop-time { color: #a5f4e3; }
+
+@media (max-width: 500px), (pointer: coarse) {
+  #pace-panel #pace-minutes, #pace-panel button { min-height: 37px; }
+  #pace-report summary { min-height: 34px; padding-top: 9px; }
+  #pace-stop-list { max-height: 155px; }
+}

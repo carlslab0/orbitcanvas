@@ -1,0 +1,8 @@
+#export-audience { font-size:12px; overflow-wrap:anywhere; }
+#export-clip-options { margin:0; border:1px solid #dcddeb; border-radius:9px; padding:10px; min-width:0; }
+#export-clip-options legend { font-weight:650; }
+#export-clips input { flex:none; }
+#export-repair { padding:12px; background:#fff3da; border-radius:9px; }
+#export-repair p { color:#75420c; }
+#export-omit { margin:8px 0; border:1px solid #d1ad73; background:white; padding:7px 10px; border-radius:8px; }
+#export-repair label { grid-template-columns:minmax(0,1fr); }

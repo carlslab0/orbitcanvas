@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f7f7fc">
+  <meta name="description" content="Öffne Orbit im Browser. Wähle die stabile Version, Beta oder Infinite Zoom.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%235749e9'/%3E%3Cellipse cx='16' cy='16' rx='11' ry='5' transform='rotate(-40 16 16)' fill='none' stroke='white' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='white'/%3E%3C/svg%3E">
+  <title>Orbit · Version wählen</title>
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; color:#1e1d38; font:16px/1.5 system-ui,sans-serif;
+      background:radial-gradient(ellipse at 65% 0%,#eceafd,transparent 58%),#f7f7fc; min-height:100vh }
+    main { max-width:1180px; margin:auto; padding:clamp(28px,6vh,76px) 36px }
+    header,footer,.title,.meta,.brand { display:flex; align-items:center; justify-content:space-between; gap:12px }
+    .brand { letter-spacing:-.05em; font-weight:750; font-size:25px }
+    header a { color:#494670; font-size:14px; font-weight:600; text-decoration:none }
+    header a:hover { text-decoration:underline }
+    h1 { font-size:clamp(34px,4vw,54px); line-height:1.1; letter-spacing:-.052em;
+      margin:clamp(34px,8vh,84px) 0 12px; font-weight:720 }
+    p { margin:0; color:#545470 }
+    nav { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:22px; margin:34px 0 26px }
+    nav a { display:flex; flex-direction:column; color:inherit; text-decoration:none;
+      border-radius:21px; box-shadow:0 6px 26px #1a17400b,0 1px 3px #1a17400d;
+      border:1px solid #e1e1ed; overflow:hidden; background:white }
+    a:focus-visible { outline:3px solid #5841dd; outline-offset:5px }
+    nav a:hover,nav a:focus-visible { border-color:var(--ink); box-shadow:0 8px 36px #27204519 }
+    .art { width:100%; display:block }
+    .title { margin:22px 22px 10px; font-size:25px; font-weight:720; letter-spacing:-.04em }
+    .arrow { flex:none; width:34px; height:34px; border-radius:50%; display:grid; place-items:center;
+      background:var(--light); color:var(--ink); font-size:21px; font-weight:500; line-height:1 }
+    nav a:is(:hover,:focus-visible) .arrow { color:white; background:var(--ink) }
+    .desc { margin:0 22px 24px; font-size:15px; color:#51516b }
+    .meta { margin:auto 22px 0; padding:16px 0 18px; border-top:1px solid #ececf4;
+      font-size:12px; font-weight:620; color:var(--ink); flex-wrap:wrap; gap:6px }
+    code { color:#66677f; font:12px ui-monospace,monospace }
+    footer { justify-content:flex-start; font-size:14px; color:#575472 }
+    footer svg { flex:none }
+    @media (max-width:970px) {
+      main { padding-inline:22px } nav {gap:12px}
+      .title,.desc,.meta {margin-inline:15px} .title {font-size:21px}
+    }
+    @media (max-width:800px) {
+      main { max-width:620px; padding:22px 16px 30px }
+      h1 {margin-top:30px}
+      nav { grid-template-columns:1fr; margin:24px 0 20px }
+      nav a { display:grid; grid-template-columns:27% 1fr; border-radius:16px }
+      .art {grid-row:1/4; height:100%; min-height:110px; object-fit:cover}
+      .title {margin:14px 14px 5px; gap:4px; font-size:20px}
+      .arrow {width:26px;height:26px;font-size:17px}
+      .desc {margin:0 14px 10px; font-size:14px; line-height:1.4}
+      .meta {padding:8px 0 11px;margin-inline:14px;font-size:11px}
+      .meta code {font-size:11px}
+      footer {align-items:flex-start}
+    }
+    @media (max-width:390px) {
+      nav a {grid-template-columns:22% 1fr}
+      .title {font-size:18px}
+      .meta code {font-size:10px}
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <span class="brand">
+        <svg width="37" height="37" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="9" fill="#5749e9"/>
+          <ellipse cx="16" cy="16" rx="11" ry="5" transform="rotate(-40 16 16)" fill="none" stroke="white" stroke-width="2"/>
+          <circle cx="16" cy="16" r="3" fill="white"/>
+        </svg>Orbit
+      </span>
+      <a href="https://github.com/carlslab0/orbitcanvas">Quellcode auf GitHub</a>
+    </header>
+    <h1>Welche Version möchtest du öffnen?</h1>
+    <p>Wähle eine Version und starte direkt im Browser.</p>
+    <nav aria-label="Orbit-Versionen">
+      <a href="./main/" style="--ink:#513aca;--light:#eeeaff">
+        <svg class="art" viewBox="0 0 360 172" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="sky" x2="1" y2="1"><stop stop-color="#29235b"/><stop offset="1" stop-color="#6950cb"/></linearGradient>
+            <radialGradient id="planet" cx=".28" cy=".2" r=".79"><stop stop-color="#fff5cb"/><stop offset=".34" stop-color="#ffb38e"/><stop offset=".7" stop-color="#ec7d92"/><stop offset="1" stop-color="#672261"/></radialGradient>
+            <pattern id="stars" width="93" height="67" patternUnits="userSpaceOnUse"><path d="M12 19h2M42 54h1M74 12h1M84 46h1" stroke="#fff" opacity=".65"/></pattern>
+          </defs>
+          <path fill="url(#sky)" d="M0 0h360v172H0z"/>
+          <path fill="url(#stars)" d="M0 0h360v172H0z"/>
+          <g transform="translate(180 86) rotate(-23)">
+            <g stroke="#c3bbff" fill="none">
+              <ellipse rx="168" ry="54" opacity=".48"/>
+              <ellipse rx="133" ry="41" stroke-dasharray="2 6"/>
+              <ellipse rx="99" ry="24" stroke-width="7" opacity=".64"/>
+            </g>
+            <circle r="53" fill="url(#planet)"/>
+            <path d="M-99 0a99 24 0 0 0 198 0" fill="none" stroke="#e1d5ff" stroke-width="7"/>
+            <path d="M-108 0a108 30 0 0 0 216 0" fill="none" stroke="#fff4e1"/>
+            <circle cx="-113" cy="-40" r="7" fill="#ffe4ae"/>
+            <circle cx="115" cy="20" r="4" fill="white"/>
+          </g>
+        </svg>
+        <span class="title">Main <span class="arrow" aria-hidden="true">→</span></span>
+        <span class="desc">Die stabile Version für deine Präsentationen und Vorträge.</span>
+        <span class="meta">v0.51.0 <code>023e161</code></span>
+      </a>
+      <a href="./beta/" style="--ink:#066a6b;--light:#ddf7ef">
+        <svg class="art" viewBox="0 0 360 172" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="sea" x2="1" y2="1"><stop stop-color="#103248"/><stop offset="1" stop-color="#13888a"/></linearGradient>
+            <linearGradient id="tile" x2=".95" y2=".5"><stop stop-color="#a3ffeb"/><stop offset="1" stop-color="#30cbb2"/></linearGradient>
+            <pattern id="grid" width="60" height="30" patternUnits="userSpaceOnUse"><path d="M0 0l60 30M0 30L60 0" stroke="#9bf9f1" opacity=".12" fill="none"/></pattern>
+          </defs>
+          <path fill="url(#sea)" d="M0 0h360v172H0z"/>
+          <path fill="url(#grid)" d="M0 0h360v172H0z"/>
+          <g fill="none" stroke="#a5ffed" stroke-linejoin="round">
+            <path d="M-8 43L180 137 365 44M0 141l180-90 180 90" stroke-dasharray="4 5"/>
+            <path d="M103 115l77-38 77 38-77 38z" fill="#167a85"/>
+            <path d="M103 86l77-38 77 38-77 38z" fill="#4dd8c2"/>
+            <path d="M103 57l77-38 77 38-77 38z" fill="url(#tile)"/>
+            <path d="M103 57v58m77-20v58m77-96v58" stroke-dasharray="2 3"/>
+            <circle cx="180" cy="57" r="23" transform="translate(0 28.5) scale(1 .5)" stroke="#0a736b"/>
+          </g>
+          <g fill="#ffdd91"><circle cx="180" cy="57" r="9"/><circle cx="60" cy="77" r="5"/><circle cx="300" cy="77" r="5"/></g>
+        </svg>
+        <span class="title">Beta <span class="arrow" aria-hidden="true">→</span></span>
+        <span class="desc">Probiere neue Funktionen vor ihrer Veröffentlichung aus.</span>
+        <span class="meta">v0.51.0-beta.1 <code>3236e28</code></span>
+      </a>
+      <a href="./infinitezoom/" style="--ink:#a33754;--light:#ffe9ef">
+        <svg class="art" viewBox="0 0 360 172" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <radialGradient id="space"><stop stop-color="#9a4569"/><stop offset="1" stop-color="#381d40"/></radialGradient>
+            <linearGradient id="loop"><stop stop-color="#f89cad"/><stop offset=".5" stop-color="#ffdd9e"/><stop offset="1" stop-color="#fff3c6"/></linearGradient>
+          </defs>
+          <path fill="url(#space)" d="M0 0h360v172H0z"/>
+          <path fill="url(#stars)" d="M0 0h360v172H0z"/>
+          <g transform="translate(180 86) rotate(-16)" fill="none" stroke="url(#loop)">
+            <path id="orbit-loop" d="M0 0C-34-62-86-52-86 0S-34 62 0 0 86-52 86 0 34 62 0 0Z" stroke-width="6"/>
+            <use href="#orbit-loop" transform="scale(1.38)" opacity=".32" stroke-dasharray=".7 4"/>
+            <use href="#orbit-loop" transform="scale(1.85)" opacity=".14"/>
+            <use href="#orbit-loop" transform="scale(.56)" opacity=".42"/>
+            <circle cx="-49" r="9" fill="#ffa4b6"/><circle cx="49" r="6" fill="#ffedbd"/>
+            <circle cx="0" r="4" fill="white"/>
+          </g>
+        </svg>
+        <span class="title">Infinite Zoom <span class="arrow" aria-hidden="true">→</span></span>
+        <span class="desc">Erzähle mit Kamerafahrten, Vorlagen und bearbeitbaren Motiven eine Zoomgeschichte.</span>
+        <span class="meta">v0.51.0-infinitezoom.1 <code>d7158c7</code></span>
+      </a>
+    </nav>
+    <footer>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+        <rect x="2" y="4" width="20" height="14" rx="3"/><path d="M7 21h10M12 18v3M9 10l2 2 4-4"/>
+      </svg>
+      <span>Jede Version speichert Projekte getrennt in diesem Browser. Zum Wechseln speichere eine <b>.orbit</b>-Kopie und importiere sie in der anderen Version.</span>
+    </footer>
+  </main>
+</body>
+</html>

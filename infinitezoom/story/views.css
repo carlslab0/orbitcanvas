@@ -1,0 +1,116 @@
+/* Dock the view selector and authoring tools above the interactive surface.
+   The viewport remains the coordinate origin for drawing and hit testing. */
+.editor-area { --view-height: 48px; }
+#toast:empty, #toast:not(:has(button,a)) { pointer-events: none; }
+body[data-editor-view=slides] #toast { bottom: calc(var(--status-height) + 60px); }
+.editor-area::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: var(--view-height);
+  background: #fff; border-bottom: 1px solid var(--chrome-border); box-sizing: border-box;
+}
+.editor-area > #viewport { top: var(--view-height); }
+.editor-area :is(.editor-views,#slide-tools,#slide-type,#slide-stepper):not([hidden]) {
+  display: flex; align-items: center; gap: 2px;
+}
+.editor-views {
+  position: absolute; z-index: 3; left: 10px; top: 6px; border-radius: 10px;
+  padding: 3px; background: #f0f1f8;
+}
+.editor-area :is(.editor-views,#slide-tools,#slide-stepper) button,
+#slide-edit-map, #slide-layout-label {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  background: transparent; padding: 4px 9px; border: 0; border-radius: 7px; color: #50546e;
+  min-height: 30px; font-size: 12px; font-weight: 610; white-space: nowrap; cursor: pointer;
+}
+.editor-area :is(.editor-views,#slide-tools,#slide-stepper) .icon { width: 15px; height: 15px; }
+.editor-area :is(.editor-views,#slide-tools,#slide-stepper) button:disabled { opacity: .42; cursor: default; }
+.editor-area :is(.editor-views,#slide-tools,#slide-stepper) button:hover:not(:disabled),
+#slide-layout-label:hover, #slide-edit-map:hover { background: #e7e4ff; color: #432bb8; }
+.editor-area .editor-views button[aria-pressed=true] {
+  background: white; color: var(--chrome-violet); box-shadow: 0 1px 5px #23225124;
+}
+.editor-area .canvas-authoring, #slide-tools {
+  position: absolute; z-index: 3; top: 8px; right: 10px; left: auto; transform: none;
+  padding: 0; box-shadow: none; border: 0;
+}
+.editor-area :is(#region-controls,#path-controls,#builder-controls) { top: calc(var(--view-height) + 8px); }
+#slide-tools #slide-type { border-left: 1px solid var(--rule); padding-left: 4px; }
+#slide-tools #slide-type button { min-width: 32px; padding-inline: 5px; font-size: 14px; }
+#slide-tools #slide-type button[aria-pressed=true], #slide-layout-label {
+  color: var(--chrome-violet); background: var(--chrome-faint);
+}
+#slide-layout-label { position: relative; }
+#slide-layout { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+#slide-layout-label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+#slide-stepper {
+  position: absolute; right: 12px; bottom: 12px; z-index: 3; padding: 4px;
+  border: 1px solid var(--chrome-border); box-shadow: var(--chrome-float);
+  background: white; border-radius: 12px; font-size: 12px; font-weight: 640;
+  color: var(--chrome-soft); font-variant-numeric: tabular-nums;
+}
+#slide-position { text-align: center; min-width: 40px; }
+#slide-preview:not([hidden]) {
+  position: absolute; inset: calc(var(--view-height) + 6px) 12px 60px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; color: var(--chrome-soft); font-size: 13px; font-weight: 630;
+  container-type: size; text-align: center;
+}
+#slide-preview .board-screen {
+  width: min(94cqw, calc((100cqh - 72px) * 16 / 9)); box-shadow: 0 6px 26px #201c4b26;
+}
+#slide-preview .board-screen:empty { display: none; }
+#slide-edit-map { background: #fff; color: var(--chrome-violet); box-shadow: var(--chrome-float); }
+body[data-editor-view=slides] :is(#minimap,.canvas-authoring,#free-canvas,#topics-tool,#path-tool),
+body[data-editor-view=slides] #viewport > .canvas-surface,
+body[data-editor-view=slides] #world > :is(.route-lines,.connection-layer,.region-outline,.frame:not(.slide-focus)),
+body[data-editor-view=slides] #world > .frame > :is(.frame-index,.resize-handle),
+body[data-editor-view=slides] #blank-guide,
+.editor-area:has(#slide-preview:not([hidden])) .canvas-tools { display: none; }
+.editor-area:has(#slide-preview:not([hidden])) #viewport { visibility: hidden; }
+body[data-editor-view=slides] #viewport { background: #eff0f7; }
+body[data-editor-view=slides] #viewport:not(.pan-mode,.multi-mode) .frame { cursor: default; }
+body[data-editor-view=slides] #world .frame:not(.free-layer) {
+  outline: 1px solid #7366b445; box-shadow: 0 6px 32px #211b4d21;
+}
+.editor-area:has(#drawing-controls:not([hidden])) :is(.editor-views,#slide-tools,#slide-stepper) { display: none; }
+.editor-area:has(#drawing-controls:not([hidden])) { --view-height: 0px; }
+@container canvas (max-width: 810px) {
+  .editor-area .canvas-authoring :is(#draw-view,#group-tool,#connect-tool) > span { display: none; }
+  .editor-area .canvas-authoring :is(#draw-view,#group-tool,#connect-tool)::after { content: attr(data-touch-label); }
+  .editor-area .canvas-authoring .secondary-button { font-size: 11px; padding-inline: 6px; }
+  .editor-area .editor-views button, .editor-area #slide-tools button { padding-inline: 7px; }
+}
+@container canvas (max-width: 660px) {
+  .editor-views .icon, #slide-tools .icon { display: none; }
+}
+@container canvas (max-width: 565px) {
+  .editor-views { left: 50%; transform: translateX(-50%); top: 4px; }
+  .editor-area .editor-views button { padding-inline: 10px; }
+  .editor-area .canvas-authoring, #slide-tools {
+    top: 47px; right: auto; left: 50%; transform: translateX(-50%); width: max-content;
+    border-radius: 11px; padding: 3px; background: white; box-shadow: var(--chrome-float);
+  }
+  .editor-area .canvas-authoring :is(#draw-view,#group-tool,#connect-tool) { min-width: 32px; }
+  .editor-area .canvas-authoring #add-stop { min-width: 75px; }
+  .editor-area :is(#region-controls,#path-controls,#builder-controls) { top: 92px; }
+  .editor-area:has(#slide-preview:not([hidden])) #slide-preview { top: 90px; }
+  #slide-tools #slide-type button { min-width: 28px; }
+  #slide-stepper { right: 8px; bottom: 10px; }
+}
+@container canvas (max-width: 380px) {
+  .editor-area .canvas-authoring :is(#draw-view,#group-tool,#connect-tool)::after { content: none; }
+  #slide-tools:has(#slide-type:not([hidden])) #slide-headings { display: none; }
+  #slide-stepper button { padding-inline: 5px; }
+  body[data-editor-view=slides] .editor-area .canvas-tools { left: 5px; }
+  body[data-editor-view=slides] .editor-area .canvas-tools button { min-width: 27px; padding-inline: 3px; }
+}
+@media (max-height: 500px) {
+  #slide-preview:not([hidden]) { gap: 3px; bottom: 51px; }
+  #slide-preview .board-screen { width: min(86cqw, calc((100cqh - 52px) * 16 / 9)); }
+  #slide-stepper { bottom: 6px; }
+}
+@media (max-height: 410px) {
+  #slide-preview:not([hidden]) { flex-direction: row; bottom: 6px; justify-content: space-between; }
+  #slide-preview-label { max-width: 24cqw; font-size: 11px; }
+  #slide-preview .board-screen { width: min(46cqw, 165cqh); }
+  #slide-edit-map { margin-bottom: 48px; }
+}

@@ -1,0 +1,14 @@
+{
+  "main": {
+    "sha": "023e1618ae508b3d3d5b80f56412c620e4809119",
+    "version": "v0.51.0"
+  },
+  "beta": {
+    "sha": "3236e2847912d34bf0fb8f97286754c82834b4cb",
+    "version": "v0.51.0-beta.1"
+  },
+  "infinitezoom": {
+    "sha": "d7158c74dc88d8ce1934b23a6d2b53786b8fc19e",
+    "version": "v0.51.0-infinitezoom.1"
+  }
+}

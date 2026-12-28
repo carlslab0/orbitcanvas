@@ -1,0 +1,28 @@
+#ppt-import, #ppt-results { width: min(94vw, 560px); max-height: 90dvh; }
+#ppt-import form { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+#ppt-import #ppt-review-button, .ppt-replace button {
+  padding: 8px 12px; background: var(--accent-soft); color: var(--accent-dark);
+  border-radius: 7px; font-weight: 650;
+}
+#ppt-import #ppt-review-button:disabled { opacity: .6; }
+.ppt-review { font-size: 13px; overflow-wrap: anywhere; }
+#ppt-results .ppt-review { padding: 16px; }
+#ppt-review { max-height: 38dvh; overflow-y: auto; }
+.ppt-review > strong { display: block; margin-bottom: 8px; }
+.ppt-review details { border-top: 1px solid var(--rule); }
+.ppt-review summary { font-weight: 600; cursor: pointer; color: var(--accent-dark); padding: 9px 3px; }
+.ppt-review ol { margin: 0; padding: 0; }
+.ppt-review li {
+  list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline; gap: 2px 8px; padding: 7px; border-radius: 5px;
+}
+.ppt-review li:nth-child(odd) { background: #f6f7fc; }
+.ppt-review li strong { font-size: 11px; }
+.ppt-review li small { grid-column: 1 / -1; color: #515977; font-size: 12px; }
+.ppt-review .ppt-editable { color: #13734c; }
+.ppt-review .ppt-font, .ppt-review .ppt-fixed { color: #855219; }
+.ppt-review .ppt-omitted { color: #a42b31; }
+.ppt-replace { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 8px; }
+.ppt-replace label { display: grid; gap: 4px; font-size: 12px; max-width: 100%; }
+.ppt-replace img { width: 90px; max-height: 80px; object-fit: contain; }
+.ppt-replace input { width: 100%; min-width: 0; }
