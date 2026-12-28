@@ -1,3 +1,4 @@
+import { setupZoom, zoomScenes } from './zoom/actions.js';
 import { t, setupLanguage, language, bindMarkup } from './i18n/index.js';
 import { offlineStatus } from './files/offline-status.js';
 import { openAIStudio } from './ai/ai.js';
@@ -1137,6 +1138,16 @@ function renderWorld(target, editing) {
       ${!editing ? `<button class="frame-jump" aria-label="${position ? `Go to frame ${position}` : t('View frame')}: ${escapeHtml(frame.title || t('Untitled frame'))}"></button>` : ''}
     </article>`;
   }).join('') + handle + (editing ? guideMarkup(drag?.guides, camera.scale) : '');
+  // A selected zoom region shows its visit, including the caption for that
+  // stop. Returning to object editing restores the unposed canvas.
+  if (editing && selectedView && stop.target.type === 'region' && stop.poses?.length &&
+      deck.frames.length === 1 && deck.frames[0].free) {
+    const {poses, initial} = timelineForStop(deck, stop);
+    paintPoses(target, poses, initial, []);
+    for (const element of target.querySelectorAll('.frame-item')) {
+      if (element.style.getPropertyValue('--item-opacity') === '0') element.style.pointerEvents = 'none';
+    }
+  }
   if (editing && editorViews.slides) world.querySelector('[data-frame-id="' + selectedFrameId + '"]')?.classList.add('slide-focus');
 }
 
@@ -1340,6 +1351,7 @@ function renderStoryInspector(node) {
           '<p class="inspector-hint">' + t('Copy the frame and its objects to edit them separately.') + '</p>' : ''}` : ''}
       ${actionButton('delete-overview', 'trash', section ? t('Remove section') : t('Delete stop'))}
     </div>`;
+  if (!section && !demo) zoom.sceneButton();
   bindField(titleField, node, 'title');
   bindStoryOrder(node, 'stop');
   byId('delete-overview').onclick = deleteSelection;
@@ -1749,6 +1761,7 @@ function renderInspector() {
     if (selectedIds.size > 1 || item.locked) {
       inspector.replaceChildren();
       addArrangeControls(frame);
+      if (!demo) zoom.diagramButton(selection());
       return;
     }
     const shapeTypes = ['shape', 'circle', 'line', 'arrow'];
@@ -1805,6 +1818,7 @@ function renderInspector() {
     if (['video', 'audio'].includes(item.type)) bindMediaInspector(item, inspector, mutate);
     if (item.type === 'drawing') bindDrawingInspector(item, inspector, mutate);
     addArrangeControls(frame);
+    if (!demo && item.type === 'image') zoom.imageButtons(item);
     byId('delete-element').onclick = deleteSelection;
     return;
   }
@@ -1814,6 +1828,7 @@ function renderInspector() {
       ${frame.items.map((element) => `<button class="secondary-button element-row" data-element-id="${element.id}">${escapeHtml(element.text || t(itemLabels[element.type]))}</button>`).join('')
         || '<p class="inspector-hint">' + t('Use the toolbar to add text, shapes, or images.') + '</p>'}
     </div>`;
+    if (!demo && frame.free) zoom.sceneButton();
     inspector.querySelectorAll('[data-element-id]').forEach((button) => {
       button.onclick = () => {
         setSelection(frame.id, button.dataset.elementId);
@@ -1948,6 +1963,7 @@ function render(inspect = true, { appendedInk, translation } = {}) {
     if (selectedItem()?.type === 'text') updateTextFit();
     return;
   }
+  byId('story-scenes').hidden = !!demo || !zoomScenes(deck);
   byId('present').disabled = !storySteps(deck).some((stop) => viewForStop(deck, stop));
   byId('path-tool').disabled = storySteps(deck).length < 2 && tool !== 'path';
   byId('blank-guide').hidden = deck.frames.length > 0 || tool !== 'select';
@@ -3105,6 +3121,15 @@ document.addEventListener('focusin', event => {
 });
 byId('menu-search').onclick = findTools;
 
+function focusProject() {
+  const opening = deck.omitCanvasOverview && zoomScenes(deck) && storySteps(deck)[0];
+  if (!opening?.poses?.length || opening.target.type !== 'region') return fitCanvas();
+  selectedStoryId = opening.id;
+  inspectorTab = 'stop';
+  render();
+  focusFrame(opening.target.rect, viewForStop(deck, opening).maxScale);
+}
+
 function loadProject(nextDeck) {
   // Imported and reopened decks can reuse IDs. Never pair taps across loads.
   lastTextTap = lastHeadingTap = insertAfter = undefined;
@@ -3128,7 +3153,7 @@ function loadProject(nextDeck) {
   setTool('select');
   render();
   layers.hide();
-  fitCanvas();
+  focusProject();
   saveStatus('Saved locally');
   openMenu(false);
 }
@@ -3155,7 +3180,7 @@ function replaceDeck(nextDeck) {
     selectedItemId = undefined;
     inspectorTab = 'frame';
   });
-  fitCanvas();
+  focusProject();
   openMenu(false);
 }
 
@@ -4080,13 +4105,61 @@ byId('topics-tool').onclick = setupTopics({
     if (view) focusFrame(view.rect, view.maxScale);
   },
 });
+function placeIllustration(art) {
+  if (editorViews.previewing) return notify(t('Choose a slide or switch to Map to add content.'));
+  drawing.cancel();
+  setTool('select');
+  const frame = selectedFrame();
+  const free = !frame || frame.free;
+  const scale = free ? Math.min(1, viewport.clientWidth * .78 / art.w,
+    viewport.clientHeight * .74 / art.h) / camera.scale :
+    Math.min(frame.w * .8 / art.w, frame.h * .76 / art.h);
+  const x = (free ? insertionPoint?.x ?? (viewport.clientWidth / 2 - camera.x) / camera.scale :
+    frame.w / 2) - art.w * scale / 2;
+  const y = (free ? insertionPoint?.y ?? (viewport.clientHeight / 2 - camera.y) / camera.scale :
+    frame.h / 2) - art.h * scale / 2;
+  const groupId = art.items && makeId('diagram');
+  const items = (art.items ?? [art]).map(piece => newItem(piece.type, {
+    ...piece, groupId, x:x + (piece.x ?? 0) * scale, y:y + (piece.y ?? 0) * scale,
+    w:piece.w * scale, h:piece.h * scale, fontSize:piece.fontSize && piece.fontSize * scale,
+  }));
+  insertionPoint = undefined;
+  mutate(() => {
+    const layer = free ? ensureCanvas() : frame;
+    layer.items.push(...items);
+    selectedFrameId = layer.id;
+    selectedConnectionId = selectedStoryId = undefined;
+    chooseItems(items);
+  });
+  revealInspector();
+  inspector.scrollTop = 0;
+  if (!free && !editorViews.slides) focusFrame(frame, 1);
+}
+
+const zoom = !demo && setupZoom({
+  getDeck: () => deck, current: () => selectedStoryId, createProject: replaceDeck, place:placeIllustration,
+  renderFrame:previewFrame, itemMarkup, renderConnections, inspector, actionButton, mutate, notify, showTemplates,
+  saveScenes(next, id) {
+    frameSet.clear();
+    mutate(() => {
+      deck = next;
+      selectedStoryId = id;
+      selectedFrameId = deck.frames[0].id;
+      selectedConnectionId = selectedItemId = undefined;
+      inspectorTab = 'stop';
+    });
+    const view = viewForStop(deck, selectedStory());
+    if (!editorViews.slides) focusFrame(view.rect, view.maxScale);
+  },
+});
+if (!demo) byId('story-scenes').onclick = zoom.scenes;
 let openTemplates;
 async function showTemplates(name) {
   openMenu(false);
   drawing.cancel();
   try {
     const { setupTemplates } = await import('./ui/templates.js');
-    openTemplates ??= setupTemplates({ createProject: replaceDeck, notify, itemMarkup, renderConnections, renderFrame:previewFrame,
+    openTemplates ??= setupTemplates({ createProject: replaceDeck, startZoom: () => zoom.start(), notify, itemMarkup, renderConnections, renderFrame:previewFrame,
       startDrawing() { drawing.open('draw'); fitCanvas(); } });
     openTemplates(name);
   } catch (error) {
@@ -4937,7 +5010,7 @@ if (demo) {
   }
   persist(deck, undefined, true);
   render();
-  fitCanvas();
+  focusProject();
   if (library?.hasFallback && !location.search && !location.hash) library.open();
   if (!savedDeck.error) {
     const url = new URL(location.href);

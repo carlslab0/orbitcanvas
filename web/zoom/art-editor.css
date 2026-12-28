@@ -1,0 +1,124 @@
+#art-editor {
+  width:min(1024px,96vw); max-width:none; max-height:94dvh;
+  border-radius:17px; overflow:hidden; font-size:13px;
+}
+#art-editor[open] { display:flex; flex-direction:column; }
+#art-editor .dialog-heading { flex:none; padding:12px 16px; }
+#art-title { display:flex; align-items:center; gap:9px; font-size:16px; }
+#art-title .icon { color:var(--accent); }
+#art-name { flex:1; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; color:var(--muted); font-size:12px; }
+.art-body {
+  display:grid; grid-template-columns:minmax(0,1fr) 336px;
+  height:min(62dvh,620px); min-height:0;
+}
+.art-view {
+  --art-base:#151d32; --art-dots:#ffffff12; --art-text:#dfe3ed;
+  display:flex; flex-direction:column; min-height:0;
+  background:var(--art-base); color:var(--art-text);
+}
+.art-view.light { --art-base:#f4f4fc; --art-dots:#3f387e19; --art-text:#3b4160; }
+.art-toolbar { display:flex; align-items:center; gap:4px; padding:9px 14px; }
+.art-toolbar button { min-height:32px; border:0; border-radius:7px; color:inherit; background:none; }
+#art-editor .art-toolbar button:hover:not(:disabled) { background:#9188e53d; color:inherit; }
+#art-bg { margin-left:auto; margin-right:12px; display:grid; place-items:center; width:32px; }
+#art-bg::before {
+  content:""; width:17px; height:17px; border:1px solid currentColor; border-radius:50%;
+  background:linear-gradient(90deg, #fff 50%, #1b2037 50%);
+}
+#art-fit { min-width:54px; font-variant-numeric:tabular-nums; }
+#art-pad {
+  position:relative; flex:1; min-height:0; overflow:hidden; touch-action:none;
+  background:radial-gradient(var(--art-dots) .8px, transparent .95px) center / 14px 14px;
+}
+#art-pad:focus-visible { outline-offset:-2px; }
+#art-host { position:absolute; }
+#art-outline {
+  position:absolute; border:1.5px solid #8da7ff; pointer-events:none; border-radius:3px;
+  box-shadow:inset 0 0 0 1px #0f173787,0 0 0 1px #fff9;
+}
+#art-outline.is-hover { box-shadow:none; border:1px dashed #92afff; }
+#art-help { margin:0; padding:12px 16px 16px; text-align:center; font-size:12px; }
+.art-inspector {
+  overflow:auto; overscroll-behavior:contain; min-height:0;
+  border-left:1px solid var(--rule); padding:0 18px;
+}
+.art-inspector section { padding:16px 0; }
+.art-inspector section + section { border-top:1px solid var(--rule); }
+.art-inspector h3 { margin:0; font-size:13px; font-weight:690; }
+.art-inspector p { margin:6px 0 0; color:var(--muted); font-size:12px; }
+.art-heading { display:flex; align-items:center; gap:5px; }
+#art-part { flex:1; }
+.art-inspector .art-heading button { background:var(--chrome); border:1px solid var(--rule); }
+.art-inspector button:not(.icon-button),.art-footer button {
+  display:flex; justify-content:center; align-items:center; gap:6px;
+  padding:6px 10px; min-height:34px;
+  border-radius:8px; border:1px solid #dfe0ed; font-size:12px; font-weight:580; background:white;
+}
+.art-inspector button:not(.icon-button):hover:not(:disabled), .art-footer button:hover:not(:disabled) {
+  color:var(--accent-dark); border-color:#c5c6e1; background:var(--chrome);
+}
+.art-actions { display:flex; gap:6px; margin-top:9px; }
+.art-actions button { flex:auto; }
+#art-restore { width:100%; margin-top:9px; }
+#art-part-tools label { display:grid; grid-template-columns:66px 1fr 40px; align-items:center; gap:7px; margin-top:7px; font-size:12px; }
+#art-part-tools output { text-align:right; font-variant-numeric:tabular-nums; color:var(--accent-dark); }
+#art-part-tools input[type=range] { width:100%; height:24px; margin:0; accent-color:var(--accent); }
+.art-swatches { display:flex; flex-wrap:wrap; gap:7px; margin:8px -3px -3px; padding:3px; max-height:108px; overflow:auto; }
+.art-swatches:empty { display:none; }
+.art-swatches input[type=color] {
+  width:29px; height:29px; border:0; cursor:pointer; padding:0; border-radius:8px;
+  box-shadow:inset 0 0 0 1px #18245124;
+}
+.art-swatches input::-webkit-color-swatch-wrapper { padding:0; }
+.art-swatches input::-webkit-color-swatch { border:0; border-radius:8px; }
+.art-swatches input::-moz-color-swatch { border:0; border-radius:8px; }
+.art-swatches input:hover { outline:2px solid #9c92ff; outline-offset:1px; }
+.art-styles { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
+.art-inspector .art-styles button { flex-direction:column; padding:7px 7px 6px; }
+.art-styles span { display:flex; border-radius:4px; overflow:hidden; width:100%; }
+.art-styles i { flex:1; height:19px; }
+.art-footer { display:flex; justify-content:flex-end; padding:12px 16px; gap:8px; border-top:1px solid var(--rule); }
+#art-reset { margin-right:auto; }
+#art-apply { color:white; background:var(--accent); border-color:transparent; min-width:82px; }
+#art-apply:hover:not(:disabled) { color:white; background:var(--accent-dark); }
+/* The help text changes on pointer down. Leave room for it to wrap so the
+   illustration stays under the pointer as a drag begins. */
+@media (min-width:741px) and (max-width:920px) {
+  #art-help { min-height:calc(2lh + 28px); }
+}
+@media (max-width:740px) {
+  #art-editor .dialog-heading { padding:6px 10px; }
+  #art-title { font-size:14px; }
+  #art-name { visibility:hidden; }
+  .art-body { display:flex; flex-direction:column; height:80dvh; }
+  .art-view { flex:none; height:36dvh; }
+  .art-toolbar { gap:3px; padding:4px 10px; }
+  #art-help { padding:5px 8px; font-size:11px; }
+  .art-inspector { padding:0 12px; border:none; }
+  .art-inspector section { padding:10px 0; }
+  .art-footer { padding:8px; gap:5px; }
+  .art-footer button { padding:5px 7px; font-size:11px; }
+  #art-apply { flex:none; min-width:0; }
+}
+@media (max-width:500px) {
+  #art-help { min-height:calc(2lh + 10px); }
+  #art-cancel { flex:none; }
+}
+@media (max-height:490px) {
+  .art-body { height:72dvh; overflow:auto; }
+  .art-view { min-height:245px; }
+  .art-inspector { min-height:205px; }
+  #art-help { padding:6px; }
+  #art-editor .dialog-heading, .art-footer { padding:5px 9px; }
+}
+#art-layers > div {
+  display:flex; gap:5px; padding:4px; margin:4px -4px -4px;
+  overflow:auto; overscroll-behavior:contain;
+}
+#art-layers button {
+  flex:none; width:51px; height:45px; background:#1b2339; padding:3px;
+  border:1px solid transparent;
+}
+#art-layers img { width:100%; height:100%; object-fit:contain; pointer-events:none; }
+#art-layers button:hover:not(:disabled) { background:#303858; }
+#art-layers button[aria-pressed=true] { border-color:white; box-shadow:0 0 0 2px var(--accent); }

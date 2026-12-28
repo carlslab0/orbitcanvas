@@ -184,3 +184,39 @@ body:has(> #welcome:not([hidden])) {
 @media (max-width:520px) {
   #template-dialog #template-map { font-size:11px; left:5px; bottom:5px; min-height:30px; padding:5px 7px; }
 }
+
+/* The original gallery and the continuous zoom stories are separate collections. */
+.tpl-collections {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px;
+  margin:2px 28px 14px;
+}
+.tpl-collections [role=group] {
+  display:flex;
+  padding:4px;
+  gap:4px;
+  background:var(--accent-soft);
+  border-radius:13px;
+}
+#template-dialog .tpl-collections button {
+  font-size:14px;
+  font-weight:650;
+  padding-inline:14px;
+}
+#template-dialog .tpl-collections button[aria-pressed=true] {
+  background:var(--surface);
+  color:var(--accent-dark);
+  box-shadow:0 1px 5px #23165021;
+}
+#template-dialog .tpl-collections button[aria-pressed=false]:hover { color:var(--accent-dark); }
+#template-dialog #template-start-zoom { background:var(--accent); color:#fff; }
+#template-dialog #template-start-zoom:hover { background:var(--accent-dark); }
+#template-dialog:has(#template-infinitezoom[aria-pressed=true]) .tpl-screen { background:#151c35; }
+@media (max-width:610px) {
+  .tpl-collections { margin-inline:16px; }
+  #template-dialog .tpl-collections button { font-size:13px; padding-inline:10px; }
+  .tpl-collections [role=group] { flex-wrap:wrap; }
+}

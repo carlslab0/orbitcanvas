@@ -1,4 +1,7 @@
 import { t } from '../i18n/index.js';
+import { zoomRecipes } from '../zoom/recipes.js';
+import { timelineForStop } from '../core/animation.js';
+import { paintPoses } from '../present/playback.js';
 import { waterCycle } from './water-cycle.js';
 import { bloom } from './bloom.js';
 import { firstFlight } from '../story/flightpath.js';
@@ -401,9 +404,21 @@ const designs = [
   { recipe: waterCycle, category: 'Water cycle', description: 'Follow a puddle from evaporation to rainfall. Pause on the arrows and raindrops, then return to the opening question.' },
 ];
 
+// Keep the original public template names and button indices stable.
+const originalCount = designs.length;
+const subjects = ['Universe', 'Internet', 'Consciousness', 'Desert', 'Ecosystems',
+  'Space station', 'City life', 'Global economy', 'Rainfall'];
+for (const [index, { id, make, title }] of zoomRecipes.entries()) {
+  designs.push({ recipe: make, category: subjects[index], slug: 'infinitezoom-' + id, title });
+}
+
+function templateIndex(name) {
+  return designs.findIndex(entry => (entry.slug ?? entry.category.toLowerCase().replaceAll(' ', '-')) === name);
+}
+
 // Return a fresh editable deck for the requested template.
 export function starterDeck(name) {
-  const design = designs.find(entry => entry.category.toLowerCase().replaceAll(' ', '-') === name);
+  const design = designs[templateIndex(name)];
   if (!design) throw new Error('Unknown template.');
   return design.recipe();
 }
@@ -414,7 +429,14 @@ function icon(name) {
 
 // The preview uses the same item renderer and camera targets as the editor.
 // It stays inert, including jump links, and never modifies the open project.
-function preview(container, deck, itemMarkup, renderConnections, renderFrame) {
+export function preview(container, deck, itemMarkup, renderConnections, renderFrame, cover = false) {
+  const steps = storySteps(deck);
+  const posed = steps.some(step => step.poses?.length);
+  // Only decode images visible on the first stop of a gallery card. The
+  // detailed tour uses all objects and the same pose transitions as Present.
+  const first = cover ? new Map(steps[0].poses.map(pose => [pose.itemId, pose.opacity])) : null;
+  const onCover = item => !first || (first.get(item.id) ?? item.opacity ?? 100) > 0;
+
   const stage = document.createElement('span');
   stage.className = 'tpl-stage';
   stage.inert = true;
@@ -422,46 +444,63 @@ function preview(container, deck, itemMarkup, renderConnections, renderFrame) {
   for (const frame of deck.frames) {
     const layer = document.createElement('span');
     layer.className = frame.free ? 'tpl-layer' : 'tpl-layer tpl-card-frame';
+    if (posed && frame.free) {
+      layer.classList.add('frame', 'free-layer', 'is-current');
+      layer.dataset.frameId = frame.id;
+    }
     Object.assign(layer.style, { left: frame.x + 'px', top: frame.y + 'px',
       width: frame.w + 'px', height: frame.h + 'px' });
     layer.innerHTML = frame.backdrop && renderFrame ? renderFrame(frame) :
-      frame.items.map(item => itemMarkup(item, false)).join('');
+      frame.items.filter(onCover).map(item => itemMarkup(item, false)).join('');
     stage.append(layer);
   }
   if (deck.backdrop) container.style.background = backdropFill(deck.backdrop);
   if (deck.connections.length) stage.insertAdjacentHTML('afterbegin',renderConnections(false,deck));
   container.append(stage);
-  const steps = storySteps(deck);
   let current = 0, flight;
   function show(index, animate = true) {
+    if (!steps[index]) return;
+    const previous = current;
+    current = index;
     const width = container.clientWidth;
     const height = container.clientHeight;
     if (!width || !height) return;
-    const previous = current;
-    current = index;
     const target = viewForStop(deck, steps[index]).rect;
-    const fit = rect => Math.min(width / rect.w, height / rect.h);
+    // Scale Orbit's usual presentation margin with the small preview, so
+    // lettering near the camera boundary remains inside the composition.
+    const fit = rect => Math.min(width / rect.w, height / rect.h) * (posed ? .88 : 1);
     const transform = (x, y, scale) =>
       `translate(${width / 2 - x * scale}px,${height / 2 - y * scale}px) scale(${scale})`;
     const destination = fit(target);
     const initial = new DOMMatrixReadOnly(getComputedStyle(stage).transform);
     flight?.cancel();
     stage.style.transform = transform(target.x + target.w / 2, target.y + target.h / 2, destination);
-    if (!animate || index === previous || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const source = viewForStop(deck, steps[previous]).rect;
+    let timing;
+    const source = viewForStop(deck, steps[previous]);
     const reverse = previous > index;
     const transition = steps[reverse ? previous : index].transition;
-    if (transition.travel !== 'cut') {
-      flight = stage.animate(...cameraFlight(source,target,initial,destination,width,height,transition,reverse));
+    if (animate && index !== previous && transition.travel !== 'cut' &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const [path, options] = cameraFlight(source.rect, target, initial, destination, width, height, transition, reverse);
+      timing = options;
+      flight = stage.animate(path, timing);
+    }
+    if (posed) {
+      const { poses, initial } = timelineForStop(deck, steps[index]);
+      paintPoses(stage, poses, initial, source.frameIds, timing);
     }
   }
   const resize = new ResizeObserver(() => show(current, false));
   resize.observe(container);
   show(0, false);
-  return { show, close() { resize.disconnect(); flight?.cancel(); } };
+  return { show, close() {
+    resize.disconnect();
+    for (const animation of stage.getAnimations({ subtree: true })) animation.cancel();
+    stage.remove();
+  } };
 }
 
-export function setupTemplates({ createProject, notify, itemMarkup, renderConnections, renderFrame, startDrawing }) {
+export function setupTemplates({ createProject, notify, itemMarkup, renderConnections, renderFrame, startDrawing, startZoom }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog';
   dialog.id = 'template-dialog';
@@ -513,14 +552,38 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
   function gallery(focusIndex = 0) {
     reset();
     header(t('Choose a template'));
+    const zoom = focusIndex >= originalCount;
+    const collections = document.createElement('div');
+    collections.className = 'tpl-collections';
+    collections.innerHTML = `<div role="group" aria-label="${t('Template collections')}">
+      <button id="template-originals" aria-pressed="${!zoom}">${icon('template')} ${t('Originals')}</button>
+      <button id="template-infinitezoom" aria-pressed="${zoom}">${icon('fit')} ${t('Infinite Zoom')}</button>
+    </div>`;
+    dialog.append(collections);
+    find('template-originals').onclick = () => { if (zoom) gallery(); };
+    find('template-infinitezoom').onclick = () => { if (!zoom) gallery(originalCount); };
+    if (startZoom && zoom) {
+      const button = document.createElement('button');
+      button.id = 'template-start-zoom';
+      button.innerHTML = icon('plus') + t('Create a zoom story');
+      button.onclick = () => { dialog.close(); startZoom(); };
+      collections.append(button);
+    }
     const intro = document.createElement('p');
     intro.className = 'tpl-intro';
-    intro.textContent = t('Preview a story path, then customize the text, artwork and camera moves.');
+    intro.textContent = zoom
+      ? t('See how a detail becomes a whole scene in eight steps. Each example includes German text and notes.')
+      : t('Preview a story path, then customize the text, artwork and camera moves.');
     const grid = document.createElement('div');
     grid.className = 'tpl-grid';
     dialog.append(intro, grid);
-    designs.forEach(({ recipe, category }, i) => {
-      const deck = recipe();
+    // Draw the nine detailed covers incrementally; buttons already work
+    // while the vector illustrations are being prepared.
+    const pending = [];
+    designs.forEach(({ recipe, category, title }, i) => {
+      if ((i >= originalCount) !== zoom) return;
+      const deck = zoom ? null : recipe();
+      const label = title ?? deck.title;
       const card = document.createElement('article');
       card.className = 'tpl-card';
       card.innerHTML = `<button class="tpl-preview" data-preview-template="${i}">
@@ -531,22 +594,41 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
           <button class="tpl-use" data-use-template="${i}">${t('Use')}</button>
         </div>`;
       const button = card.querySelector('.tpl-preview');
-      button.setAttribute('aria-label', (t('Preview') + ' ') + deck.title);
-      button.onclick = () => tour(i, deck);
-      card.querySelector('h3').textContent = deck.title;
-      card.querySelector('.tpl-caption span').textContent = t(category) + ' · ' + t('{0} stops', storySteps(deck).length);
+      button.setAttribute('aria-label', (t('Preview') + ' ') + label);
+      button.onclick = () => tour(i, deck ?? recipe());
+      card.querySelector('h3').textContent = label;
+      const subtitle = card.querySelector('.tpl-caption span');
+      subtitle.textContent = t(category);
       const use = card.querySelector('.tpl-use');
-      use.setAttribute('aria-label', (t('Use') + ' ') + deck.title);
+      use.setAttribute('aria-label', (t('Use') + ' ') + label);
       use.onclick = () => create(i);
       grid.append(card);
-      previews.push(preview(card.querySelector('.tpl-screen'), deck, itemMarkup, renderConnections, renderFrame));
+      const draw = project => {
+        subtitle.textContent = t(category) + ' · ' + t('{0} stops', storySteps(project).length);
+        previews.push(preview(card.querySelector('.tpl-screen'), project, itemMarkup, renderConnections, renderFrame, zoom));
+      };
+      if (zoom) pending.push(() => draw(recipe()));
+      else draw(deck);
     });
-    const covers = grid.querySelectorAll('.tpl-preview');
-    covers[focusIndex].focus();
+    const covers = Array.from(grid.querySelectorAll('.tpl-preview'));
+    const index = zoom ? focusIndex - originalCount : focusIndex;
+    covers[index].focus();
+    if (zoom) {
+      // Render the focused card first when returning from the tour.
+      pending.unshift(...pending.splice(index, 1));
+      let request;
+      const drawNext = () => {
+        if (!dialog.open || !grid.isConnected) return;
+        pending.shift()();
+        if (pending.length) request = requestAnimationFrame(drawNext);
+      };
+      request = requestAnimationFrame(drawNext);
+      previews.push({ close: () => cancelAnimationFrame(request) });
+    }
     navigate = delta => {
       const card = document.activeElement?.closest('.tpl-card');
-      const current = Number(card?.querySelector('.tpl-preview').dataset.previewTemplate ?? 0);
-      const next = Math.min(designs.length - 1, Math.max(0, current + delta));
+      const current = covers.indexOf(card?.querySelector('.tpl-preview'));
+      const next = Math.min(covers.length - 1, Math.max(0, current + delta));
       covers[next].focus();
     };
   }
@@ -565,7 +647,8 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
       <div class="tpl-footer">
         <p></p><button id="template-use" class="tpl-use">${t('Use this template')} ${icon('arrow-right')}</button>
       </div>`;
-    content.querySelector('p').textContent = t(designs[i].description);
+    content.querySelector('p').textContent = i >= originalCount
+      ? deck.frames[0].title : t(designs[i].description);
     dialog.append(content);
     const player = preview(content.querySelector('.tpl-screen'), deck, itemMarkup, renderConnections, renderFrame);
     previews.push(player);
@@ -655,8 +738,8 @@ export function setupTemplates({ createProject, notify, itemMarkup, renderConnec
   return function openTemplates(name) {
     if (dialog.open || busy) return;
     dialog.showModal();
-    const index = designs.findIndex(entry => entry.category.toLowerCase().replaceAll(' ', '-') === name);
+    const index = templateIndex(name);
     if (index >= 0) tour(index, designs[index].recipe());
-    else gallery();
+    else gallery(name === 'infinitezoom' ? originalCount : 0);
   };
 }

@@ -50,6 +50,11 @@
   <link rel="stylesheet" href="./ai/ai-create.css">
   <link rel="stylesheet" href="./ai/ai-creative.css">
   <link rel="stylesheet" href="./ai/ai-visual.css">
+  <link rel="stylesheet" href="./zoom/art-editor.css">
+  <link rel="stylesheet" href="./zoom/builder.css">
+  <link rel="stylesheet" href="./zoom/diagram-editor.css">
+  <link rel="stylesheet" href="./zoom/library.css">
+  <link rel="stylesheet" href="./zoom/scene.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -57,6 +62,7 @@
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M10 3c1.4 7.3 2.7 8.6 9 10-6.3 1.4-7.6 2.7-9 9-1.4-6.3-2.7-7.6-9-9 6.3-1.4 7.6-2.7 9-10Z"/><path d="M19 1v7m-3.5-3.5h7"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="3" width="4" height="18" rx="1"/><rect x="17" y="8" width="4" height="13" rx="1"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 19V5a1 1 0 0 1 1-1h5l3 3h8a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM3 10h18"/></symbol>
+    <symbol id="i-infinity" viewBox="0 0 24 24"><path d="M12 12C9.2 8.6 8.3 7 6 7a5 5 0 0 0 0 10c2.3 0 3.2-1.6 6-5s3.7-5 6-5a5 5 0 0 1 0 10c-2.3 0-3.2-1.6-6-5Z"/></symbol>
     <symbol id="i-template" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="10" rx="1"/><rect x="14" y="3" width="7" height="6" rx="1"/><rect x="3" y="16" width="8" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/></symbol>
     <symbol id="i-draw" viewBox="0 0 24 24"><path d="m3 17 13-13a3 3 0 0 1 4 4L7 21l-5 1zM14 6l4 4M3 17l4 4"/></symbol>
     <symbol id="i-media" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m10 9 5 3-5 3z"/></symbol>
@@ -160,6 +166,7 @@
     <div class="header-actions">
       <span class="save-status" id="save-status" role="status"><svg class="icon"><use href="#i-check"/></svg><span>Opening…</span></span>
       <button id="open-ai" aria-label="Orbit AI" title="Orbit AI · Create slides, rewrite, shorten a talk or ask for help" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-spark"/></svg>AI</button>
+      <button id="infinite-zoom" class="templates-button" aria-haspopup="dialog" aria-label="Infinite Zoom" title="Infinite Zoom"><svg class="icon"><use href="#i-infinity"/></svg><span>Infinite Zoom</span></button>
       <button id="templates" class="templates-button" aria-haspopup="dialog" aria-label="Templates" title="Browse templates"><svg class="icon"><use href="#i-template"/></svg><span>Templates</span></button>
       <a id="open-help" class="help-link" href="./help.html" rel="noopener" aria-label="Help" title="Help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg><span>Help</span></a>
       <button id="open-export" aria-label="Export presentation" title="Export presentation"><svg class="icon"><use href="#i-download"/></svg><span>Export</span></button>
@@ -208,6 +215,7 @@
       <button id="shapes-tool" class="toolbar-button" title="More shapes" aria-label="More shapes"><svg class="icon"><use href="#i-chevron-down"/></svg></button>
       <button id="add-arrow" class="toolbar-button" aria-label="Add arrow" title="Add arrow"><svg class="icon"><use href="#i-arrow-right"/></svg><span>Arrow</span></button>
       <button id="draw-tool" class="toolbar-button" title="Draw with a pen, finger or mouse (D)" aria-label="Draw"><svg class="icon"><use href="#i-draw"/></svg><span>Draw</span></button>
+      <button id="illustrations" class="toolbar-button" aria-haspopup="dialog" title="Illustrations" aria-label="Illustrations"><svg class="icon"><use href="#i-layers"/></svg><span>Illustrations</span></button>
       <button id="add-image" class="toolbar-button" title="Add image"><svg class="icon"><use href="#i-image"/></svg><span>Image</span></button>
       <button id="chart-tool" class="toolbar-button" title="Insert an editable chart or table" aria-label="Chart or table"><svg class="icon"><use href="#i-chart"/></svg><span>Chart</span></button>
       <button id="media-tool" class="toolbar-button" title="Insert video, audio or PDF" aria-label="Media"><svg class="icon"><use href="#i-media"/></svg><span>Media</span></button>
@@ -232,6 +240,7 @@
         <button id="manage-routes" aria-haspopup="dialog" title="Copy, rename or print a route">Routes</button>
         <button id="manage-sections" aria-haspopup="dialog" title="Assign stops to sections" aria-label="Sections"><svg class="icon"><use href="#i-folder"/></svg><span>Sections</span></button>
       </div>
+      <button id="story-scenes" class="secondary-button" hidden aria-haspopup="dialog"><svg class="icon"><use href="#i-infinity"/></svg> Edit zoom scenes</button>
       <button id="resume-show" hidden aria-keyshortcuts="Shift+P"></button>
       <div id="story-list" class="story-list"></div>
       <div class="story-footer">
@@ -317,7 +326,7 @@
 
   <footer class="status-bar">
     <span><span class="status-dot"></span><span id="status-frames"></span></span>
-    <span class="build-version">v0.51.0</span>
+    <span class="build-version">v0.51.0-infinitezoom.1</span>
     <span id="mobile-save" role="status"></span>
     <button id="show-shortcuts" class="shortcuts-button"><svg class="icon"><use href="#i-keyboard"/></svg> Keyboard shortcuts</button>
   </footer>

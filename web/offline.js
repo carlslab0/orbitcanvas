@@ -2,7 +2,7 @@
 // Never store user files, provider requests or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
 // Keep each stable release separate from earlier versions and beta caches.
-const version = prefix + '0.51.0';
+const version = prefix + '0.51.0-infinitezoom.1';
 const cacheName = version + '-r6';
 const assets = [
   './',
@@ -13,6 +13,33 @@ const assets = [
   './help.html',
   './index.html',
   './styles.css',
+  // Infinite Zoom
+  './zoom/actions.js',
+  './zoom/art-editor.css',
+  './zoom/art-editor.js',
+  './zoom/art-kit.js',
+  './zoom/builder-deck.js',
+  './zoom/builder.css',
+  './zoom/builder.js',
+  './zoom/catalog.js',
+  './zoom/city.js',
+  './zoom/coffee.js',
+  './zoom/desert.js',
+  './zoom/diagram-editor.css',
+  './zoom/diagram-editor.js',
+  './zoom/diagrams.js',
+  './zoom/ecosystem.js',
+  './zoom/internet.js',
+  './zoom/iss.js',
+  './zoom/library.css',
+  './zoom/library.js',
+  './zoom/mind.js',
+  './zoom/motifs.js',
+  './zoom/rain.js',
+  './zoom/recipes.js',
+  './zoom/scene.css',
+  './zoom/scene.js',
+  './zoom/universe.js',
   // Languages
   './i18n/index.js',
   './i18n/de.js',

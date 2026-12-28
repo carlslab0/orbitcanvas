@@ -11,6 +11,12 @@
   <a href="docs/start.md">Quick start</a>
 </p>
 
+## Infinite Zoom branch preview
+
+Run `python3 serve.py` from this branch and open [Orbit locally](http://127.0.0.1:3000/). The release links above still point to the stable version. For a single-file preview, run `python3 tools/portable.py Orbit-InfiniteZoom.html`.
+
+Choose **Infinite Zoom** to explore nine German stories or create a new journey. **Templates → Originals** keeps the ten original examples. **Illustrations** adds 163 vector motifs and 16 editable diagrams to the canvas or a slide. [Anleitung auf Deutsch](docs/infinite-zoom.md)
+
 ## How many fruits are on a strawberry?
 
 Follow a bee to a flower. Zoom in on a single golden dot. Pull back to see how the whole garden fits together. *Bloom* tells the story in six camera stops across [four illustrated frames](docs/images/bloom.png).

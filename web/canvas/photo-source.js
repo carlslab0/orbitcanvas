@@ -2,7 +2,7 @@ import { t } from '../i18n/index.js';
 
 // Sniff the actual bytes and assign a raster MIME before handing the blob to
 // the image decoder. The original bytes and metadata never enter a deck.
-export async function readPhoto(file,{maxEdge=2048,maxLength=4200000}={}) {
+export async function readPhoto(file,{maxEdge=2048,maxLength=4200000,preserveAlpha=false}={}) {
   if (file.size > 25 * 1024 * 1024) throw Error(t('Choose a photo under 25 MB.'));
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const starts = (...signature) => signature.every((n, i) => bytes[i] === n);
@@ -24,14 +24,19 @@ export async function readPhoto(file,{maxEdge=2048,maxLength=4200000}={}) {
     const ratio = Math.min(1, maxEdge / Math.max(w, h));
     canvas.width = Math.max(1, Math.round(w * ratio));
     canvas.height = Math.max(1, Math.round(h * ratio));
-    const context = canvas.getContext('2d', { alpha: false });
+    const alpha = preserveAlpha && mime !== 'image/jpeg';
+    const context = canvas.getContext('2d', { alpha });
     if (!context) throw Error(t('Could not resize the photo. Try a smaller file.'));
-    context.fillStyle = '#fff';
-    context.fillRect(0, 0, canvas.width, canvas.height);
+    if (!alpha) {
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+    }
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     for (const quality of [.86, .7, .52]) {
-      const data = canvas.toDataURL('image/jpeg', quality);
-      if (data.startsWith('data:image/jpeg;base64,') && data.length < maxLength)
+      // Browsers without WebP encoding return PNG. Both preserve cutouts.
+      const data = canvas.toDataURL(alpha ? 'image/webp' : 'image/jpeg', quality);
+      const valid = alpha ? /^data:image\/(webp|png);base64,/.test(data) : data.startsWith('data:image/jpeg;base64,');
+      if (valid && data.length < maxLength)
         return {src:data,w:canvas.width,h:canvas.height};
     }
     throw Error(t('Could not fit that photo in the deck. Try a smaller image.'));

@@ -12,7 +12,7 @@ export function duplicateItems(items, dx = 0, dy = 0) {
     if (item.groupId) {
       const chart = item.groupId.startsWith('chart-');
       if (chart && item.id.startsWith('plot-')) copy.id = makeId(item.id.split('-').slice(0, 2).join('-'));
-      if (!groups.has(item.groupId)) groups.set(item.groupId, makeId(chart ? 'chart' : 'group'));
+      if (!groups.has(item.groupId)) groups.set(item.groupId, makeId(chart ? 'chart' : item.groupId.startsWith('diagram-') ? 'diagram' : 'group'));
       copy.groupId = groups.get(item.groupId);
     }
     return copy;
