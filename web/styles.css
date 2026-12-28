@@ -1313,6 +1313,8 @@ body > .presentation > .viewport > .world { will-change: transform; }
 .stop-dialog select { width: 100%; padding: 7px; color: #352b51; border: 1px solid #ddd6ed; border-radius: 6px; background: #fff; }
 .stop-dialog-actions { display: flex; justify-content: flex-end; gap: 7px; }
 #region-controls button { min-height: 32px; touch-action: manipulation; }
+#region-controls > span { min-width: 0; overflow-wrap: anywhere; }
+#region-position { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #5641af; }
 [hidden] { display: none !important; }
 .build-version { font-size: 10px; white-space: nowrap; }
 

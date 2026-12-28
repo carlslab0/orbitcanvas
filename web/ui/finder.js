@@ -1,5 +1,6 @@
 import { t } from '../i18n/index.js';
 import { storySteps } from '../core/story.js';
+import { isPositionItem, phraseMatches, phrasePattern } from '../core/replace.js';
 
 // Commands reuse the current editor actions so the static and standalone editors
 // expose only the tools already available in their own menus.
@@ -36,6 +37,8 @@ const commands = [
   ['free-canvas','Free canvas','orbit','canvas objects'],
   ['fit','Fit canvas','fit','zoom reset','0'],
   ['open-checks','Check presentation','check','audit broken issues offline'],
+  ['menu-replace','Find and replace','search','search replace text number Suchen Ersetzen Zahlen'],
+  ['manage-sections','Assign stops to sections','folder','sections assign group Kapitel Abschnitte Stationen zuweisen'],
   ['present','Present','play','rehearse play slideshow','P'],
   ['open-export','Export','download','video webm movie powerpoint pptx pdf png html slides'],
   ['export-deck','Save editable file','download','export .orbit json backup'],
@@ -50,7 +53,7 @@ const commands = [
 const fold = text => text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 const byId = id => document.getElementById(id);
 
-export function openFinder({ deck, icon, insert, visit, title, labels }) {
+export function openFinder({ deck, icon, insert, visit, title, labels, replace }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'utility-dialog';
   dialog.id = 'finder';
@@ -60,6 +63,7 @@ export function openFinder({ deck, icon, insert, visit, title, labels }) {
       <input id="editor-search-query" type="text" autocomplete="off" spellcheck="false" autofocus
         placeholder="${t('Find tools and content')}" aria-label="${t('Find tools and content')}"
         role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="editor-search-list" aria-expanded="true">
+      <button id="finder-replace" aria-haspopup="dialog">${t('Replace')}</button>
       <button class="icon-button" aria-label="${t('Close')}">${icon('close')}</button>
     </div>
     <div class="editor-search-filters" role="group" aria-label="${t('Search in')}">
@@ -69,10 +73,10 @@ export function openFinder({ deck, icon, insert, visit, title, labels }) {
     <div id="editor-search-list" role="listbox" aria-label="${t('Results')}"></div>
     <div class="editor-search-footer">${t('↑ ↓ to browse · Enter to choose · Esc to close')}</div>`;
   const entries = [];
-  function add(name, group, symbol, hint, run, keywords='', key='') {
+  function add(name, group, symbol, hint, run, keywords='', key='', fields) {
     const value = name.trim() || group;
     entries.push({name:value, group, symbol, hint, run, key, start:fold(value),
-      words:fold(group+' '+value+' '+hint+' '+keywords)});
+      fields:fields?.filter(Boolean).map(fold), words:fold(group+' '+value+' '+hint+' '+keywords)});
   }
   for (const [id,name,symbol,keywords,key] of commands) {
     const direct = id==='circle' || id==='line';
@@ -87,17 +91,21 @@ export function openFinder({ deck, icon, insert, visit, title, labels }) {
   }
   for (const frame of deck.frames) {
     const name = frame.free ? t('Free canvas') : (frame.title || t('Untitled frame'));
-    if (!frame.free) add(name,t('Frame'),'frame',frame.subtitle || frame.eyebrow || '',()=>visit({frame}),frame.eyebrow || '');
+    if (!frame.free) add(name,t('Frame'),'frame',frame.subtitle || frame.eyebrow || '',()=>visit({frame}), '', '',
+      [frame.title,frame.subtitle,frame.eyebrow !== frame.generatedEyebrow && frame.eyebrow]);
     for (const item of frame.items) {
+      if (item.groupId?.startsWith('chart-') && !/^plot-(?:title|label|heading|series|value)/.test(item.id)) continue;
+      if (isPositionItem(frame, item)) continue;
       const type = t(labels[item.type]) || t('Object');
       const hint = item.layerName && item.text ? name+' · '+item.layerName : name;
       add(item.text || item.layerName || type, type, item.type==='text' ? 'text' : 'layers',
-        hint,()=>visit({frame,item}));
+        hint,()=>visit({frame,item}), '', '', [item.text,item.layerName,type]);
     }
   }
   storySteps(deck).forEach((stop,i)=>{
     const label = title(stop);
-    add(label,t('Stop'),'route',(t('Stop') + ' ')+(i+1),()=>visit({stop}));
+    const hint = t('Stop') + ' ' + (i+1);
+    add(label,t('Stop'),'route',hint,()=>visit({stop}), '', '', [label]);
   });
 
   document.body.append(dialog);
@@ -135,8 +143,17 @@ export function openFinder({ deck, icon, insert, visit, title, labels }) {
   function render() {
     const query = fold(input.value.trim());
     const words = query.split(/\s+/u);
-    results = entries.filter(entry => (!filter || (entry.group===t('Tool'))===(filter===1)) &&
-      words.every(word=>entry.words.includes(word)));
+    const pattern = phrasePattern(query);
+    // Keep multi-keyword aliases for commands. Project content matches one
+    // phrase in a single authored field, never an adjacent title or stop index.
+    results = entries.filter(entry => {
+      if (filter && (entry.group===t('Tool')) !== (filter===1)) return false;
+      if (!query) return true;
+      if (!entry.fields) return words.every(word=>entry.words.includes(word));
+      // An explicit "Stop 53" still jumps there. A bare 53 only finds content.
+      if (entry.group === t('Stop') && query === fold(entry.hint)) return true;
+      return entry.fields.some(text => !phraseMatches(text, pattern).next().done);
+    });
     if (query) {
       const rank = entry => entry.start===query ? 0 : entry.start.startsWith(query) ? 1 :
         entry.start.includes(query) ? 2 : 3;
@@ -186,6 +203,10 @@ export function openFinder({ deck, icon, insert, visit, title, labels }) {
     if (row) choose(+row.dataset.index);
   };
   dialog.querySelector('.icon-button').onclick = () => dialog.close();
+  byId('finder-replace').onclick = () => {
+    dialog.close();
+    replace(input.value.trim());
+  };
   // A soft keyboard can cover the lower part of a fixed dialog even
   // though the layout viewport and CSS viewport units are unchanged.
   const viewport = window.visualViewport;

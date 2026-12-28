@@ -6,9 +6,11 @@ Orbit keeps a presentation in the browser. A **frame** holds artwork. A **stop**
 
 ## Create slides with Orbit AI
 
-Choose **AI** in the top bar or **File → Orbit AI**. A fresh page starts with **OpenRouter**. Open **Change provider** to choose **On this device** or **Custom provider**. Orbit remembers your choice while this page stays open. After a reload, check the provider again. Opening the menu or changing providers sends no prompt.
+Choose **AI** in the top bar or **File → Orbit AI**. A fresh page starts with **On this device**. Open **Change provider** to choose **OpenRouter** or **Custom provider**. Orbit remembers your choice while this page stays open. After a reload, check the provider again. Opening the menu or changing providers sends no prompt.
 
-For local generation, choose Qwen or Gemini Nano under **Local model** if both are available. For manual use, open **Change provider** with **OpenRouter** selected and check **Use ChatGPT by copy and paste instead**. Choose **Prepare prompt**, review the text, copy it into ChatGPT, paste the reply and choose **Review response**. On a shared computer, check [prompt history](#reuse-a-prompt) before you start.
+Under **Local model**, choose a compatible model. In **Models & storage** you can download a model, open a trusted GGUF file or remove unused downloads. The CPU option works without WebGPU. Open **Local model requirements** to check this device. Review your input after installation and start generation when ready.
+
+For manual use, open **Change provider** with **OpenRouter** selected and check **Use ChatGPT by copy and paste instead**. Choose **Prepare prompt**, review the text, copy it into ChatGPT, paste the reply and choose **Review response**. On a shared computer, check [prompt history](#reuse-a-prompt) before you start.
 
 The standalone editor can open offline. For cloud generation, get online and follow [OpenRouter sign-in](ai.md#openrouter-sign-in). Orbit shows the spending allowance of the temporary key. If you have a restricted API key, **Use existing API key** keeps your chosen model and uses the limits you set on that key.
 
@@ -21,7 +23,7 @@ The standalone editor can open offline. For cloud generation, get online and fol
 
 **Want pictures in the first draft?** Choose **Slide images → Generate automatically** and an image model. Review the extra cost estimate on the draft button. Starting the draft authorizes Orbit to send suggested prompts before you review them. The limit is 1 picture for 3 slides, 2 for 5 slides or 3 for 8 slides. This permission applies once. Adding chart data disables automatic generation.
 
-Use **Rewrite** for a selected heading or text box and **Shorter talk** to propose a route from chosen frame titles. **Ask Orbit** suggests matching Help topics offline as you type. You can open a suggestion without generating a response. Qwen uses the English Help text. Other models can explain the steps in the selected language. Check [provider setup and requirements](ai.md#orbit-ai) before connecting.
+Use **Rewrite** for a selected heading or text box and **Shorter talk** to propose a route from chosen frame titles. **Ask Orbit** suggests matching Help topics offline as you type. You can open a suggestion without generating a response. CPU and WebGPU models select English Help text. Other models can explain the steps in the selected language. Check [provider setup and requirements](ai.md#orbit-ai) before connecting.
 
 ## Create an editable visual
 
@@ -63,7 +65,7 @@ Choose **MAI Image 2.7 Flash** (default) or **Gemini 3.1 Flash Lite Image**. Eac
 3. Choose **Review included text**. Read the checked text, including any media descriptions. Uncheck fields you want to exclude. Locked objects and charts stay unchanged. Check the destination and request count before choosing **Translate** or **Generate revisions**. Each remote request may cost credits.
 4. Open **Preview frames** to check how the selected edits fit. Compare the original with each replacement. Edit the new wording or uncheck a suggestion. The filter only changes which rows you see. Clear it to review all selections. Check names, numbers and units. For a second opinion choose **Try another model**, select it and review the inputs again. Use **Compare drafts** to switch between up to four results in the open dialog.
 5. For a local deck with a library, choose **New copy → Save new copy** to keep both versions. The copy keeps all notes, even those excluded from the request. **Current deck** applies the checked edits in one undo step. This is the only destination when the local library is unavailable. Frame edits affect every route that uses the frame.
-6. In **Check → Audience preview**, look for clipped text, misplaced emphasis and line breaks. Local Qwen revisions start unchecked. Its experimental translation can change names or dates. Choose a stronger model for important translations. Have someone who reads the language check important translations before sharing.
+6. In **Check → Audience preview**, look for clipped text, misplaced emphasis and line breaks. CPU and WebGPU revisions start unchecked. Experimental translation can change names or dates. Choose a stronger model for important translations. Have someone who reads the language check important translations before sharing.
 
 ## Reuse a prompt
 

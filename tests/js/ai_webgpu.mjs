@@ -13,7 +13,7 @@ const digest = createHash('sha256').update(fixture).digest('hex');
 const source = await readFile(new URL('../../web/ai/ai-webgpu.js', import.meta.url), 'utf8');
 const mock = await import('data:text/javascript;base64,' + Buffer.from(
   source.replaceAll(/[a-f0-9]{64}/g, digest)
-    .replace('const totalBytes = 296639939', 'const totalBytes = ' + 13 * fixture.length)).toString('base64'));
+    .replace('const gpuBytes = 296639939', 'const gpuBytes = ' + 13 * fixture.length)).toString('base64'));
 
 let store, downloads, prompts, terminated, workerURL, workerType, finish, format;
 const originalFetch = globalThis.fetch;
@@ -23,6 +23,7 @@ beforeEach(() => {
   downloads = [];
   prompts = [];
   terminated = 0;
+  workerURL = undefined;
   finish = 'stop';
   globalThis.isSecureContext = true;
   navigator.gpu = { requestAdapter: async () => ({
@@ -30,9 +31,14 @@ beforeEach(() => {
     limits: { maxComputeWorkgroupStorageSize: 32768, maxStorageBuffersPerShaderStage: 10 }
   }) };
   globalThis.caches = {
+    async keys() { return [...new Set([...store.keys()].map(k => k.split('https:')[0]))]; },
     async match(url, { cacheName }) { return store.get(cacheName + url)?.clone(); },
     async open(name) {
       return {
+        async keys() {
+          return [...store.keys()].filter(k => k.startsWith(name + 'https:'))
+            .map(k => ({url:k.slice(name.length)}));
+        },
         async match(url) { return store.get(name + url)?.clone(); },
         async put(url, response) { store.set(name + url, response); },
         async delete(url) { store.delete(name + url); }
@@ -73,6 +79,7 @@ afterEach(() => {
   delete globalThis.Worker;
   delete globalThis.location;
   delete navigator.gpu;
+  delete navigator.storage;
 });
 
 test('probe is entirely local and screens unsupported adapters', async () => {
@@ -82,6 +89,140 @@ test('probe is entirely local and screens unsupported adapters', async () => {
   globalThis.isSecureContext = false;
   await assert.rejects(gpuGenerate('Topic'), /HTTPS/);
   assert.equal(downloads.length, 0);
+});
+
+test('diagnostics distinguish missing WebGPU, adapter, precision and runtime limits', async () => {
+  const adapter = await navigator.gpu.requestAdapter();
+  delete navigator.gpu;
+  assert.match((await gpuAvailability()).message, /WebGPU is not available/);
+  navigator.gpu = {requestAdapter:async () => null};
+  assert.match((await gpuAvailability()).message, /adapter/);
+  navigator.gpu.requestAdapter = async () => adapter;
+  adapter.features.clear();
+  const missingFeature = await gpuAvailability();
+  assert.match(missingFeature.message, /shader-f16/);
+  assert.equal(missingFeature.diagnostics.shaderF16, false);
+  adapter.features.add('shader-f16');
+  for (const [limit,key,required,reason] of [
+    ['maxComputeWorkgroupStorageSize', 'workgroupBytes', 32768, /32 KiB/],
+    ['maxStorageBuffersPerShaderStage', 'storageBuffers', 10, /10 storage buffers/],
+    ['maxBufferSize', 'maxBufferSize', 256 * 1024 ** 2, /256 MiB/],
+    ['maxStorageBufferBindingSize', 'maxStorageBufferBindingSize', 128 * 1024 ** 2, /128 MiB/],
+  ]) {
+    adapter.limits[limit] = required - 1;
+    const status = await gpuAvailability();
+    assert.equal(status.state, 'unavailable');
+    assert.equal(status.diagnostics[key], required - 1);
+    assert.match(status.message, reason);
+    adapter.limits[limit] = required;
+  }
+  assert.equal((await gpuAvailability()).state, 'download');
+  delete globalThis.caches;
+  assert.match((await gpuAvailability()).message, /model cache/);
+  await assert.rejects(mock.gpuStorage(), /model cache/);
+  await assert.rejects(mock.removeGpu(), /could not be removed/);
+  assert.equal(downloads.length, 0);
+});
+
+test('explicit download verifies a complete set without creating a worker and offline use never fetches', async () => {
+  const run = mock.gpuRun({offlineOnly:true});
+  await assert.rejects(run.send('private'), /Download Qwen first/);
+  assert.equal(downloads.length, 0);
+  const progress = [];
+  await mock.gpuDownload({onProgress:n => progress.push(n)});
+  assert.equal(progress[0], 0);
+  assert.equal(progress.at(-1), 1);
+  assert.equal(downloads.length, 13);
+  assert.ok(downloads.every(({opts}) => opts.cache === 'no-store'));
+  assert.equal(workerURL, undefined);
+  assert.deepEqual(await mock.gpuStorage(), {
+    bytes:mock.gpuBytes, count:13, total:13, partial:false, obsoleteBytes:0, obsoleteCount:0,
+  });
+  assert.equal(await run.send('private'), 'Draft');
+  run.close();
+  // Availability sees every file, then the last shard is evicted mid-read.
+  const [name,url] = mock.gpuAssets.at(-1);
+  await assert.rejects(run.send('private', {onProgress:n => {
+    if (n > 0) store.delete(name + url);
+  }}), /Download Qwen first/);
+  assert.equal(downloads.length, 13);
+  assert.deepEqual(structuredClone(prompts), [[{role:'user', content:'private'}]]);
+  assert.equal((await mock.gpuStorage()).partial, true);
+  await mock.gpuDownload();
+  assert.equal(downloads.length, 14);
+  assert.equal(downloads.at(-1).url, url);
+});
+
+test('remove only known cache entries, including earlier revisions, without depending on GPU availability', async () => {
+  const old = mock.gpuAssets.map(([name,url]) =>
+    name + url.replace('0.2.82', '0.2.81').replace(/[a-f0-9]{40}/, 'a'.repeat(40)));
+  const [name,url] = mock.gpuAssets.at(-1);
+  const unrelated = [
+    'other' + url, 'webllm/config' + url, name + url + '?foreign',
+    name + url.replace('Qwen2.5', 'Other'), name + url.replace('params_shard_7.bin', 'other.bin'),
+    name + url.replace('huggingface.co', 'example.com'), 'webllm/wasm' + url,
+    'orbit-webllmhttps://example.com/runtime.js',
+  ];
+  for (const key of [...old,...unrelated]) store.set(key, new Response('123'));
+  // Simulate old response bodies with no Content-Length, including UTF-8.
+  store.set(name + url,new Response('é'));
+  delete navigator.gpu;
+  assert.deepEqual(await mock.gpuStorage(), {
+    bytes:2, count:1, total:13, partial:true, obsoleteBytes:39, obsoleteCount:13,
+  });
+  await mock.removeGpu({obsoleteOnly:true});
+  assert.deepEqual([...store.keys()], [...unrelated, name + url]);
+  await mock.removeGpu();
+  assert.deepEqual([...store.keys()], unrelated);
+  assert.equal((await mock.gpuStorage()).partial, false);
+  assert.equal(downloads.length, 0);
+});
+
+test('quota screening accounts for partial installs and leaves fully cached models usable', async () => {
+  const [name,url] = mock.gpuAssets[0];
+  store.set(name + url, new Response(fixture));
+  let free = mock.gpuBytes - fixture.length - 1;
+  navigator.storage = {estimate:async () => ({quota:mock.gpuBytes, usage:mock.gpuBytes-free})};
+  await assert.rejects(mock.gpuDownload(), /not enough browser storage/);
+  assert.equal(downloads.length, 0);
+  free++;
+  await mock.gpuDownload();
+  assert.equal(downloads.length, 12);
+  free = 0;
+  assert.equal((await mock.gpuAvailability()).state, 'ready');
+  assert.equal(await mock.gpuGenerate('private'), 'Draft');
+});
+
+test('rollback preserves the existing partial set when the next download stops or fails', async () => {
+  const [name,url] = mock.gpuAssets[0];
+  store.set(name + url, new Response(fixture));
+  const abort = new AbortController();
+  await assert.rejects(mock.gpuDownload({
+    signal:abort.signal, onProgress:value => { if (value >= 0.3) abort.abort(); }
+  }), {name:'AbortError'});
+  assert.deepEqual([...store.keys()], [name + url]);
+  const original = globalThis.fetch;
+  globalThis.fetch = (url, opts) => url.endsWith('params_shard_2.bin')
+    ? new Response('untrusted') : original(url, opts);
+  await assert.rejects(mock.gpuDownload(), /integrity/);
+  assert.deepEqual([...store.keys()], [name + url]);
+  assert.equal(prompts.length, 0);
+});
+
+test('a late quota failure rolls back verified writes even without a reliable estimate', async () => {
+  navigator.storage = {estimate:async () => { throw Error('unavailable'); }};
+  const open = caches.open;
+  caches.open = async name => {
+    const cache = await open(name);
+    if (name === 'webllm/model') {
+      cache.put = async () => { throw new DOMException('full', 'QuotaExceededError'); };
+    }
+    return cache;
+  };
+  await assert.rejects(mock.gpuDownload(), /not enough browser storage/);
+  assert.ok(downloads.length > 1);
+  assert.equal(store.size, 0);
+  assert.equal(workerURL, undefined);
 });
 
 test('a tampered WebLLM runtime is never cached or executed', async () => {

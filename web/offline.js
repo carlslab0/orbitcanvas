@@ -2,8 +2,8 @@
 // Never store user files, provider requests or third-party resources here.
 const prefix = 'orbit-static-' + self.registration.scope;
 // Keep each stable release separate from earlier versions and beta caches.
-const version = prefix + '0.50.1';
-const cacheName = version + '-r2';
+const version = prefix + '0.51.0';
+const cacheName = version + '-r6';
 const assets = [
   './',
   // Editor and companion pages
@@ -25,6 +25,7 @@ const assets = [
   './ai/ai-closeups.js',
   './ai/ai-cloud.js',
   './ai/ai-compositions.js',
+  './ai/ai-cpu.js',
   './ai/ai-create.css',
   './ai/ai-creative-settings.js',
   './ai/ai-creative-ui.js',
@@ -48,6 +49,8 @@ const assets = [
   './ai/ai-look-shelf.js',
   './ai/ai-looks.js',
   './ai/ai-metric.js',
+  './ai/ai-model-files.js',
+  './ai/ai-models.js',
   './ai/ai-motion-styles.js',
   './ai/ai-order.js',
   './ai/ai-outline.js',
@@ -109,6 +112,7 @@ const assets = [
   // core
   './core/animation.js',
   './core/model.js',
+  './core/replace.js',
   './core/story.js',
   // export
   './export/disclosure.js',
@@ -145,6 +149,8 @@ const assets = [
   './present/resume.js',
   // story
   './story/camera-stops.js',
+  './story/chapter-heading-ui.js',
+  './story/chapter-headings.js',
   './story/chapters.css',
   './story/chapters.js',
   './story/flightpath.js',
@@ -155,6 +161,8 @@ const assets = [
   './story/radial-layout.js',
   './story/routes.css',
   './story/routes.js',
+  './story/sections.css',
+  './story/sections.js',
   './story/storyboard.css',
   './story/storyboard.js',
   './story/trail.css',
@@ -170,6 +178,8 @@ const assets = [
   './ui/checks.js',
   './ui/finder.css',
   './ui/finder.js',
+  './ui/replace.css',
+  './ui/replace.js',
   './ui/polish.css',
   './ui/templates.css',
   './ui/templates.js',

@@ -7,7 +7,7 @@ from playwright.sync_api import expect, sync_playwright
 from ai_animate import DESKTOP, DIRECTION, deck
 from ai_cloud import mock_openrouter
 from ai_editor import load
-from ai_editor_cloud import select
+from ai_editor_cloud import choose_manual, select
 from ai_history import enable_history, history
 from chapters import save
 
@@ -80,9 +80,7 @@ def camera_only(page, original):
 
 def manual_brief(page, original):
     open_styles(page)
-    if not page.locator('#ai-manual').is_visible():
-        page.click('#ai-providers > summary')
-    page.check('#ai-manual')
+    choose_manual(page)
     page.fill('#ai-text', DIRECTION)
     page.select_option('#ai-motion-style', 'explain')
     page.select_option('#ai-motion-scope', 'objects')

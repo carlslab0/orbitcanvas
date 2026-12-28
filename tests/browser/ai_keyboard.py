@@ -2,7 +2,9 @@
 import argparse
 
 from playwright.sync_api import expect, sync_playwright
+
 from ai_editor import MODEL, open_ai, reply
+from ai_editor_cloud import choose_manual
 
 
 QUESTION = 'How do I export a presentation as PDF?'
@@ -50,8 +52,7 @@ def exercise(browser, url):
             context.set_offline(True)
             page.click('#open-ai')
             page.select_option('#ai-task-list', 'ask')
-            page.click('#ai-providers > summary')
-            page.check('#ai-manual')
+            choose_manual(page)
             page.fill('#ai-text', QUESTION)
             page.click('#ai-next')
             page.fill('#ai-paste', ANSWER)

@@ -31,7 +31,7 @@ export async function deviceAvailability(language) {
       case 'downloading':
         return { state: 'downloading', message: 'Your browser is downloading the model. Draft requests will wait until it’s ready.' };
       default:
-        return { state: 'unavailable', message: 'On-device AI is unavailable. ' + setup };
+        return { state: 'unavailable', message: 'Gemini Nano is unavailable. ' + setup };
     }
   } catch (error) {
     return { state: 'unavailable', message: failureMessage(error, false) };

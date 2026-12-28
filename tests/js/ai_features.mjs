@@ -22,6 +22,8 @@ const top = text => featureMatches(text, 1)[0]?.title;
 const controls = {
   'Get started': 'deck-name file-toggle ui-language new-deck open-sample welcome-tour welcome-blank welcome-dismiss',
   'Find tools and content': 'menu-search find-tools',
+  'Find and replace': 'menu-replace',
+  'Assign stops to sections': 'manage-sections frame-section',
   'Orbit AI': 'menu-ai open-ai',
   'Templates': 'templates',
   'Save editable file': 'export-deck',
@@ -113,7 +115,7 @@ test('layout names, templates and AI choices match editor terminology', () => {
   const styles = choices('formats');
   assert.deepEqual(tasks.sort(), ['Animate', 'Ask Orbit', 'Create slides', 'Image', 'Revise deck', 'Rewrite', 'Shorter talk', 'Visual']);
   assert.deepEqual(styles, ['Auto', 'Zoom map', 'Classic slides']);
-  assert.deepEqual(providers, ['OpenRouter', 'On this device', 'Custom provider']);
+  assert.deepEqual(providers, ['On this device', 'OpenRouter', 'Custom provider']);
   assert.ok(templates.length >= 9);
   for (const name of [...Object.values(FRAME_LAYOUTS), ...Object.values(DRAW_SHAPES), ...templates, ...tasks, ...providers]) {
     assert.ok(guide.includes(name), name);
@@ -254,7 +256,10 @@ test('creative controls have searchable English and German instructions', () => 
 test('compact help retains provider choices, local chart data, image costs, motion scope and style differences', () => {
   const local = query => featureGuide(query, {compact:true});
   const provider = local('How do I change provider?');
-  assert.match(provider, /Reloading resets it to OpenRouter/);
+  assert.match(featureSummary(), /AI starts On this device/);
+  assert.match(local('Ollama'), /Find models/);
+  assert.match(provider, /Reloading resets it to On this device/);
+  assert.match(local('Models & storage'), /Clean up clears unused and incomplete files/);
   assert.match(provider, /Use ChatGPT by copy and paste instead/);
   const visual = local('How do I create an editable visual with chart data?');
   assert.match(visual, /Chart cells stay local during generation/);

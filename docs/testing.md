@@ -2,6 +2,10 @@
 
 # Test Orbit
 
+## Long presentations
+
+Start the local server with `python3 serve.py`. In a second terminal run `python3 tests/browser/long_stories.py` with Playwright installed. You can pass a different editor URL and `--chromium /usr/bin/chromium`. The test uses a fresh German profile to create camera views, reload after deleting the overview, move stops, append outlines, update headings, replace selected numbers and compare saved projects after Undo.
+
 ## Studio regression suite
 
 The [Studio workflow](../.github/workflows/studio.yml) runs the core checks, local AI availability in Firefox, the WebKit language checks and a Chromium suite on pushes and pull requests. After the browser setup below, run this from the checkout root. The suite starts its own static file preview. No provider account is required.
@@ -22,11 +26,10 @@ The suite also compares story angles with the manual handoff and checks color an
 
 ## Language checks
 
-Follow [Browser setup](#browser-setup) and install the other engines with `python3 -m playwright install firefox webkit`. Check local AI availability in Firefox and run both editor formats in Chromium and WebKit.
+Follow [Browser setup](#browser-setup) and install the other engines with `python3 -m playwright install firefox webkit`. Run both editor formats in Chromium and WebKit. See [Local AI checks](#local-ai-checks) for the German and English browser capability messages.
 
 ```sh
 node --test tests/js/languages.mjs
-python3 tests/browser/ai_compatibility.py http://127.0.0.1:3000/ --browser firefox
 python3 tools/portable.py Orbit.html
 python3 tests/browser/languages.py http://127.0.0.1:3000/ Orbit.html chromium
 python3 tests/browser/languages.py http://127.0.0.1:3000/ Orbit.html webkit
@@ -59,7 +62,7 @@ In another terminal, activate the same environment. Start with `python3 tests/br
 
 ## AI checks
 
-With the server running, use the Chromium smoke suite. The suite requires Python Playwright and either system Chromium or Playwright’s Chromium build. Use Node.js for the JavaScript checks. The Orbit AI checks below simulate providers and require no account or model download.
+With the server running, use the Chromium smoke suite. The suite requires Python Playwright and either system Chromium or Playwright’s Chromium build. Use Node.js for the JavaScript checks. The following smoke checks simulate providers and require no account or model download.
 
 ```sh
 node --test tests/js/ai_*.mjs
@@ -72,7 +75,37 @@ python3 tools/portable.py Orbit.html
 python3 tests/browser/ai_portable_smart.py Orbit.html
 ```
 
-For a live local check, generate a sample, wait for the offline indicator, disconnect from the network and reload. Choose **Change provider → On this device** and try the seven local tasks, including Visual, animation planning and a revision on selected frames. The image test uses a simulated OpenRouter reply. Check prompt reuse and paused history. Verify approval, export, reopening and undo. To opt in to a single paid synthetic request, set `OPENROUTER_API_KEY_ORBITTESTING` in the environment and run `node tests/js/ai_cloud_smoke.mjs --live` with an authorized account.
+### Local AI checks
+
+Keep the server running on port 3000. Install the three Playwright browser engines with `python3 -m playwright install chromium firefox webkit`. These checks use temporary profiles, simulated capabilities and local fixtures. They require no model downloads or credentials.
+
+```sh
+for browser in chromium firefox webkit
+do
+  python3 tests/browser/ai_compatibility.py --browser "$browser" || exit 1
+  python3 tests/browser/ai_model_storage.py --browser "$browser" || exit 1
+done
+```
+
+- [Compatibility](../tests/browser/ai_compatibility.py) checks the initial local selection, English and German notices, WebGPU limits, CPU availability and offline outline preview. Opening AI and switching models must leave the network idle.
+- [Storage](../tests/browser/ai_model_storage.py) opens temporary and saved GGUF files, reloads the editor and exercises removal and cleanup with WebGPU disabled. Unrelated caches must survive.
+- [CPU inference](../tests/browser/ai_cpu.py) is an optional runtime test. It builds a tiny GGUF locally, verifies the runtime files and tests plain text and structured output offline. Run `python3 tests/browser/ai_cpu.py --browser firefox --download` to fetch the pinned runtime from jsDelivr. To use matching files already on disk, replace `--download` with `--runtime-dir PATH` containing `index.js` and `wllama.wasm`. Repeat with `--compat` to exercise the compatibility build.
+
+The [Local AI workflow](../.github/workflows/local-ai.yml) checks the public model metadata and runs the small offline inference test in Firefox, Chromium and WebKit on relevant beta changes. The WebKit test blocks HTTP and sockets individually because offline emulation can prevent access to local files.
+
+For a [full model check](../tests/browser/ai_catalog.py), run `python3 tests/browser/ai_catalog.py --download`. This downloads about 630 MB to disposable Firefox profiles. Add `--browser chromium` or `--browser webkit` to test another engine. WebKit runs in Playwright and needs a separate Safari check on macOS. The test starts with empty storage, checks that opening AI sends no external requests, downloads each model after confirmation, reloads the editor and runs a fixed prompt with the network blocked. Finally it removes the model and checks that cleanup returns storage to zero. The Firefox check runs in the workflow on manual dispatch or for a matching beta push with `[check-models]` in the commit message.
+
+In the installed browsers, verify the CPU or GPU label, generate a three-slide preview and try a rewrite in a fresh profile or site origin. Use a disposable GGUF to check **Delete model**. The [provider UI test](../tests/browser/ai_providers.py) intercepts the Ollama management endpoints, including deletion, so the real installation stays intact.
+
+For a live check, open **AI → Models & storage → Local model requirements**. Compare the reported adapter values against the [WebGPU requirements](ai.md#why-webgpu-can-be-unavailable-in-firefox). Record the browser, operating system and first unmet requirement if Qwen’s WebGPU option is unavailable. If only a GPU feature is missing, a compatible CPU model should remain selectable.
+
+1. Choose a CPU model, confirm its download and verify that the prompt remains editable. Generate a short draft. Repeat with WebGPU or Gemini Nano if available.
+2. Wait for the editor and model to be ready offline, disconnect, reload and retry in the same profile. Try all seven local tasks, including Visual, animation planning and a revision on selected frames. Check prompt reuse and paused history. Verify approval, export, reopening and undo.
+3. In a disposable profile, interrupt a download and reopen **Models & storage**. Verify that new partial files are gone or reclaimable. Remove the test models and clean up any unused runtime. Reopen the deck and confirm it is unchanged.
+
+### Optional provider checks
+
+The image smoke test uses a simulated OpenRouter reply. To opt in to a single paid synthetic request, set `OPENROUTER_API_KEY_ORBITTESTING` in the environment and run `node tests/js/ai_cloud_smoke.mjs --live` with an authorized account.
 
 **Optional paid OpenRouter test.** Build a fresh standalone editor with `python3 tools/portable.py Orbit.html`. Set `OPENROUTER_API_KEY` to a restricted key in your environment and run `python3 tests/browser/ai_studio_live.py Orbit.html --live`. The default run requests a flowchart, an animation plan and an image using a sample deck. Each request can cost credits, including a separate charge for the image. Add `--cases process` to request only the flowchart or `--cases illustrated` to test a three-slide draft and its cover picture in two requests.
 

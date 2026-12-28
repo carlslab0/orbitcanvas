@@ -6,6 +6,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
+from ai_editor_cloud import select
+
 
 # Record the account on every request, including the preflight before each rewrite.
 ROUTER = """
@@ -53,6 +55,7 @@ def exercise(browser, path):
         if page.is_visible('#welcome'):
             page.click('#welcome-dismiss')
         page.click('#open-ai')
+        select(page, 'mode', 'cloud')
         expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter')
         page.select_option('#ai-task-list', 'rewrite')
         page.fill('#ai-text', 'PRIVATE TOPIC')

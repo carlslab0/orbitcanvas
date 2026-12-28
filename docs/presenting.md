@@ -7,6 +7,9 @@ A **frame** holds artwork. A **stop** visits a frame, object, region or overview
 ## Plan a route
 
 - Use **Add stop** to visit a frame again, focus on one object, draw a canvas region, or return to the whole canvas. For a region, draw the rectangle or choose **Use view**, then choose **Save region**. Use **Change target** to retarget an existing stop.
+- Select the stop that should precede a new camera view. Panning and editing free objects keep that insertion point. **Draw view** shows where the region will go. Saving makes it the next insertion point. If you delete the canvas overview, adding objects no longer brings it back on that route. Use **Add stop → Whole canvas** to insert one explicitly.
+- Choose **Sections** above the story path. Select individual visits, a group or a range with Shift-click. Check the count, choose the destination and select **Move**. Visits move together in story order with their notes and effects. Undo reverses the whole move.
+- Select a section to see its members. **New frames and slides in** shows the destination of the next slide. Choose **Top level** to add it outside the section.
 - Drag stops in **Story path** or use **Move earlier** and **Move later** in the inspector. Create a **Section** from **Add stop**, select it to add stops inside it, or use the **Section** field to move existing stops and sections. Story order is independent of canvas stacking.
 - Choose **Routes** above **Story path** to copy visits or start an empty route. Routes share artwork and keep separate order, jumps, notes, timing, poses and reveals. Delete a stop to remove just that visit. Deleting its frame affects every route. **Routes → Print / PDF** prints the active talk.
 - Use **Path** to set playback order within a section. Tap frames or story stops and drag the diamond on an incoming line to bend the move. Adjust **Time (ms)** and choose **Preview move** in the inspector to watch it.

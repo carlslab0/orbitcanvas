@@ -30,6 +30,15 @@ def select(page, field, option):
     page.click(f'#orbit-ai label:has(input[name=ai-{field}][value={option}])')
 
 
+def choose_manual(page):
+    # Copy/paste is an explicit choice under OpenRouter, even without an account.
+    select(page, 'mode', 'cloud')
+    if not page.is_checked('#ai-manual'):
+        if page.locator('#ai-providers:not([open])').count():
+            page.click('#ai-providers > summary')
+        page.check('#ai-manual')
+
+
 def connect(page, cancel=False):
     with page.expect_popup() as popup:
         page.click('#ai-next')
@@ -56,10 +65,12 @@ def exercise(browser, url):
     expect(page.locator('#toast')).to_have_text('Presentation imported')
     original = save(page)
     page.click('#open-ai')
-    expect(page.locator('#ai-cloud')).to_be_visible()
-    expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter')
+    expect(page.locator('#ai-provider-name')).to_have_text('On this device')
+    expect(page.locator('#ai-cloud')).to_be_hidden()
     expect(page.locator('#ai-providers .ai-options')).to_be_hidden()
     select(page, 'mode', 'cloud')
+    expect(page.locator('#ai-cloud')).to_be_visible()
+    expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter')
     select(page, 'task', 'draft')
     expect(page.locator('#ai-billing')).to_contain_text('$1')
     expect(page.locator('#ai-scope')).to_contain_text('OpenRouter')
@@ -143,9 +154,7 @@ def exercise(browser, url):
     page.click('#file-toggle')
     page.click('#menu-ai')
     expect(page.locator('#ai-text')).to_have_value('Reveal 0')
-    if page.locator('#ai-providers:not([open])').count():
-        page.click('#ai-providers > summary')
-    page.check('#ai-manual')
+    choose_manual(page)
     expect(page.locator('#ai-next')).to_have_text('Prepare prompt')
     page.click('#ai-next')
     expect(page.locator('#ai-handoff a')).to_have_attribute('href', 'https://chatgpt.com/')

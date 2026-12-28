@@ -81,8 +81,11 @@ def exercise(browser, url, mobile):
     expect(page.locator('#orbit-ai')).to_have_count(0)
     assert download(page) == original
 
-    # The static guide still works when neither local engine is available.
-    page.evaluate("LanguageModel.availability = async () => 'unavailable'")
+    # The static guide still works without the Prompt API, WebGPU or WASM.
+    page.evaluate("""() => {
+        LanguageModel.availability = async () => 'unavailable';
+        WebAssembly.validate = () => false;
+    }""")
     if page.locator('#open-ai').is_visible():
         page.click('#open-ai')
     else:

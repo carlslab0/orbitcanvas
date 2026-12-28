@@ -3,7 +3,9 @@ import argparse
 import json
 
 from playwright.sync_api import expect, sync_playwright
+
 from ai_editor import load
+from ai_editor_cloud import choose_manual
 from chapters import save
 from publish import fixture
 
@@ -11,9 +13,7 @@ from publish import fixture
 def manual(page, task):
     page.click('#open-ai')
     page.select_option('#ai-task-list', task)
-    if not page.is_checked('#ai-manual'):
-        page.click('#ai-providers > summary')
-        page.check('#ai-manual')
+    choose_manual(page)
     page.fill('#ai-text', 'Keep the main point.')
 
 

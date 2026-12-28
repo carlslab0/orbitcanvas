@@ -8,7 +8,7 @@ from ai_draft_exit import discard
 from ai_cloud import mock_openrouter
 from ai_create import mock_images
 from ai_editor import load
-from ai_editor_cloud import connect
+from ai_editor_cloud import choose_manual, connect, select
 from ai_history import enable_history, history, reuse
 from chapters import save
 from publish import SECRET, fixture
@@ -83,9 +83,7 @@ def restore_and_handoff(page, mock, topic):
     assert history(page) == records
 
     page.select_option('#ai-picture-mode', 'auto')
-    if page.locator('#ai-providers:not([open])').count():
-        page.click('#ai-providers > summary')
-    page.check('#ai-manual')
+    choose_manual(page)
     expect(page.locator('#ai-picture-options')).to_be_hidden()
     page.click('#ai-next')
     expect(page.locator('#ai-handoff')).to_be_visible()
@@ -118,6 +116,7 @@ def exercise(browser, url):
         load(page, fixture())
         original = save(page)
         page.click('#open-ai')
+        select(page, 'mode', 'cloud')
         enable_history(page)
         expect(page.locator('#ai-count')).to_have_value('5')
         expect(page.locator('#ai-count option')).to_have_text(['3', '4', '5', '6', '7', '8'])

@@ -113,6 +113,7 @@ def exercise(browser, url):
         load(page, fixture())
         original = save(page)
         page.click('#open-ai')
+        select(page, 'mode', 'cloud')
         enable_history(page)
         page.fill('#ai-text', BRIEF)
         page.click('#ai-customize > summary')

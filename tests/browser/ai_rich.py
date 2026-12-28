@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
+from ai_editor_cloud import choose_manual
 from chapters import save
 from publish import SECRET, fixture
 
@@ -109,10 +110,8 @@ def exercise(browser, url):
     expect(page.locator('#deck-name')).to_have_value('Export options')
     original = save(page)
     page.click('#open-ai')
-    expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter')
-    if page.locator('#ai-providers:not([open])').count():
-        page.click('#ai-providers > summary')
-    page.check('#ai-manual')
+    choose_manual(page)
+    expect(page.locator('#ai-provider-name')).to_contain_text('ChatGPT')
     page.fill('#ai-text', 'Plan a spring garden visit for a class.')
     page.select_option('#ai-count', '5')
     page.click('#ai-data summary')

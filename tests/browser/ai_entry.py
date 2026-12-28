@@ -4,6 +4,8 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
+from ai_editor_cloud import select
+
 
 def create_slides(page, locale):
     german = locale.startswith('de')
@@ -12,8 +14,12 @@ def create_slides(page, locale):
     for width, height in ((1280, 720), (390, 844)):
         page.set_viewport_size(dict(width=width, height=height))
         page.click('#open-ai')
-        expect(page.locator('#ai-switch-account')).to_be_hidden()
-        expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter')
+        expect(page.locator('#ai-provider-name')).to_have_text('Auf diesem Gerät' if german else 'On this device')
+        expect(page.locator('input[name=ai-mode]').first).to_have_value('device')
+        expect(page.locator('input[name=ai-mode]').first).to_be_checked()
+        expect(page.locator('#ai-cloud')).to_be_hidden()
+        expect(page.locator('#ai-generation-notice')).to_be_hidden()
+        expect(page.locator('#ai-device')).to_be_visible()
         expect(page.locator('#ai-count')).to_have_value('5')
         expect(page.locator('#ai-language')).to_have_value('de' if german else 'en')
         expect(local).to_contain_text('ohne Konto' if german else 'without an account')
@@ -21,6 +27,10 @@ def create_slides(page, locale):
         expect(page.locator('#ai-looks')).to_be_hidden()
         for field in ('text', 'count', 'language', 'from-outline'):
             expect(page.locator('#ai-' + field)).to_be_in_viewport(ratio=0.99)
+        # Online generation and its cost disclosure appear only after opting in.
+        select(page, 'mode', 'cloud')
+        expect(page.locator('#ai-provider-name')).to_have_text('OpenRouter')
+        expect(page.locator('#ai-switch-account')).to_be_hidden()
         if width == 390:
             notice = page.locator('#ai-generation-notice')
             expect(notice).to_be_in_viewport(ratio=0.99)
@@ -29,6 +39,7 @@ def create_slides(page, locale):
         else:
             expect(page.locator('#ai-billing')).to_be_in_viewport(ratio=0.99)
             expect(page.locator('#ai-scope')).to_be_in_viewport(ratio=0.99)
+        select(page, 'mode', 'device')
         page.focus('#ai-text')
         for selector in ('#ai-count', '#ai-language', '#ai-source-only', '#ai-data > summary',
                          '#ai-from-outline', '#ai-customize > summary'):
@@ -98,6 +109,9 @@ def exercise(browser, url):
             expect(page.locator('#ai-back')).to_have_text('Orbit KI' if locale == 'de-DE' else 'Orbit AI')
             page.click('#ai-back')
             expect(page.locator('#ai-from-outline')).to_be_focused()
+            expect(page.locator('#ai-provider-name')).to_have_text('Auf diesem Gerät' if locale == 'de-DE' else 'On this device')
+            expect(page.locator('#ai-cloud')).to_be_hidden()
+            select(page, 'mode', 'cloud')
             expect(page.locator('#ai-billing')).to_be_visible()
             expect(page.locator('#ai-router-model')).to_be_hidden()
             options = page.locator('#ai-model-options summary')
@@ -108,6 +122,7 @@ def exercise(browser, url):
             options.press('Enter')
             expect(page.locator('#ai-model-name')).to_contain_text('example/')
             assert page.locator('#ai-scroll').evaluate('e => e.scrollWidth <= e.clientWidth + 1')
+            select(page, 'mode', 'device')
             page.keyboard.press('Escape')
             expect(page.locator('#file-toggle')).to_be_focused()
             page.locator('#file-toggle').blur()
