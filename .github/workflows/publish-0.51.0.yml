@@ -1,0 +1,124 @@
+name: Publish Orbit 0.51.0
+on:
+  push:
+    branches: ['publish/v0.51.0']
+permissions:
+  contents: read
+concurrency: publish-orbit-0.51.0
+jobs:
+  publish:
+    if: github.repository == 'carlslab0/orbitcanvas'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+      actions: read
+    env:
+      TARGET: '023e1618ae508b3d3d5b80f56412c620e4809119'
+      RUN_ID: '52376340641'
+      TAG: v0.51.0
+      TITLE: Orbit 0.51.0 · Long presentations and local AI
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Require the tested main commit and an unused version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(git rev-parse HEAD)" = "$TARGET"
+          test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$TARGET"
+          gh api "$repo/actions/runs/$RUN_ID" | jq -e --arg sha "$TARGET" '
+            .head_sha == $sha and .head_branch == "main" and .event == "push" and
+            .path == ".github/workflows/studio.yml" and .conclusion == "success"'
+          gh api "$repo/git/matching-refs/tags/$TAG" | jq -e --arg ref "refs/tags/$TAG" 'all(.[]; .ref != $ref)'
+          gh api "$repo/releases?per_page=100" | jq -e --arg tag "$TAG" 'all(.[]; .tag_name != $tag)'
+          test "$(gh api "$repo/releases/latest" --jq .tag_name)" = v0.50.1
+      - name: Build the release using the checked-in packaging commands
+        run: |
+          set -euo pipefail
+          mkdir dist
+          python3 tools/portable.py dist/Orbit-0.51.0.html
+          python3 tools/build_site.py dist/Orbit-0.51.0-site.zip
+          node examples/bloom.mjs > dist/Bloom.orbit
+          node examples/water-cycle.mjs > dist/Water-Cycle.orbit
+          cd dist
+          python3 -m zipfile -c Orbit-0.51.0.zip Orbit-0.51.0.html
+          unzip -p Orbit-0.51.0.zip Orbit-0.51.0.html | cmp - Orbit-0.51.0.html
+          sha256sum Orbit-0.51.0.zip Orbit-0.51.0.html Orbit-0.51.0-site.zip Bloom.orbit Water-Cycle.orbit > SHA256SUMS.txt
+          sha256sum -c SHA256SUMS.txt
+          echo 'c993e9ea34f79381e13fb81153ffadb6ac32083ef30365fab6d4b529a3cf6738  Orbit-0.51.0.html' | sha256sum -c -
+          echo 'a92cdbf2d15d345c5bbf3d66bfa85a144c23ef2dda5c07f3c20620390b5cc24e  Bloom.orbit' | sha256sum -c -
+          python3 - <<'PY'
+          import json, pathlib
+          def stops(items):
+              return sum(stops(item['children']) if 'children' in item else 1 for item in items)
+          for name, count in [('Bloom', 6), ('Water-Cycle', 9)]:
+              deck = json.loads(pathlib.Path(name + '.orbit').read_bytes())
+              assert deck['version'] == 8 and stops(deck['story']) == count
+          PY
+      - name: Prepare release notes and links to this revision
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, pathlib, re
+          repo = 'https://github.com/carlslab0/orbitcanvas'
+          docs = repo + '/blob/' + os.environ['TARGET'] + '/docs/'
+          url = repo + '/releases/download/v0.51.0/'
+          text = pathlib.Path('docs/releases.md').read_text().split('## Earlier releases')[0]
+          body = re.sub(r'\]\(([\w.-]+\.md)', '](' + docs + r'\1', text.split('\n\n', 2)[2])
+          pathlib.Path('release-notes.md').write_text(
+              f'**[Download Orbit 0.51.0 (ZIP)]({url}Orbit-0.51.0.zip)** · [Standalone HTML]({url}Orbit-0.51.0.html) · [Quick start]({docs}start.md)\n\n'
+              'Unzip the download and open `Orbit-0.51.0.html` in Chrome or Edge. Try **File → Design offline → Load sample** without an account or model download.\n\n'
+              '## What changed\n\n' + body + '## More downloads\n\n'
+              f'- [Static site]({url}Orbit-0.51.0-site.zip) for localhost or HTTPS\n'
+              f'- Editable examples [Bloom]({url}Bloom.orbit) and [Water Cycle]({url}Water-Cycle.orbit)\n'
+              f'- [SHA-256 checksums]({url}SHA256SUMS.txt)\n\n'
+              f'[Release notes]({docs}releases.md) · [Saving and recovery]({docs}saving.md) · [Full change list]({repo}/compare/v0.50.1...v0.51.0)\n')
+          PY
+      - name: Create an unpublished draft and verify all six uploaded files by downloading them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          gh api "$repo/releases" --method POST -f tag_name="$TAG" -f target_commitish="$TARGET" \
+            -f name="$TITLE" -F body=@release-notes.md -F draft=true -F prerelease=false > draft.json
+          jq -e --arg sha "$TARGET" --arg tag "$TAG" '.draft and .target_commitish == $sha and .tag_name == $tag and (.assets | length == 0)' draft.json
+          id=$(jq -r '.id' draft.json)
+          gh release upload "$TAG" dist/Orbit-0.51.0{.zip,.html,-site.zip} dist/{Bloom.orbit,Water-Cycle.orbit,SHA256SUMS.txt}
+          gh api "$repo/releases/$id" > uploaded.json
+          jq -e --arg sha "$TARGET" '.draft and .target_commitish == $sha and (.assets | length == 6)' uploaded.json
+          mkdir verified
+          for file in dist/*; do
+            name=$(basename "$file")
+            asset=$(jq -er --arg n "$name" '.assets[] | select(.name == $n and .state == "uploaded") | .id' uploaded.json)
+            gh api "$repo/releases/assets/$asset" -H 'Accept: application/octet-stream' > "verified/$name"
+            cmp "$file" "verified/$name"
+          done
+          (cd verified && sha256sum -c SHA256SUMS.txt)
+      - name: Tag the tested main commit and publish the verified draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$TARGET"
+          id=$(jq -r '.id' uploaded.json)
+          gh api "$repo/releases/$id" | jq -e --slurpfile checked uploaded.json '
+            .draft and (.prerelease | not) and .target_commitish == $checked[0].target_commitish and
+            .tag_name == $checked[0].tag_name and .body == $checked[0].body and
+            ([.assets[].id] | sort) == ([$checked[0].assets[].id] | sort)'
+          obj=$(gh api "$repo/git/tags" -f tag="$TAG" -f message="$TITLE" -f object="$TARGET" -f type=commit --jq .sha)
+          gh api "$repo/git/refs" -f ref="refs/tags/$TAG" -f sha="$obj" --jq .ref
+          test "$(gh api "$repo/commits/$TAG" --jq .sha)" = "$TARGET"
+          gh api "$repo/releases/$id" --method PATCH -F draft=false -F prerelease=false -f make_latest=true --jq .html_url
