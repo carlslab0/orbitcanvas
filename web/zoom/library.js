@@ -2,6 +2,8 @@ import { language, t } from '../i18n/index.js';
 import { categories, illustration } from './catalog.js';
 import { readPhoto } from '../canvas/photo-source.js';
 import { diagrams } from './diagrams.js';
+import { acceptDrop, importMotif } from './art-import.js';
+import { openArtStore } from './art-store.js';
 
 const key = 'orbit.art.v1';
 let memory;
@@ -36,7 +38,7 @@ const shortcuts = {
 
 // The same picker is used to add artwork, replace an image, or populate a zoom stop.
 // In image-only contexts it never offers groups which cannot replace one image.
-export function pickArtwork({mode='pick', itemMarkup, notify}) {
+export async function pickArtwork({mode='pick', itemMarkup, notify}) {
   const state = preferences();
   const groups = categories.slice();
   if (mode==='add') groups.unshift({
@@ -44,7 +46,17 @@ export function pickArtwork({mode='pick', itemMarkup, notify}) {
     cards:diagrams.map((diagram,rank)=>({...diagram,rank,group:'diagrams',color:'#f4f3fc',
       search:diagram.en+' '+diagram.de+' Schaubild Diagramm diagram chart Infografik'})),
   });
-  const cards = groups.flatMap(cat=>cat.cards).sort((a,b)=>a.rank-b.rank);
+  const store = await openArtStore(key);
+  if (document.getElementById('art-library')) {store.close?.();return;}
+  const imported = ({id,name}) => ({id,group:'imports',en:name,de:name,search:name,color:'#9fa4bd'});
+  const cards = store.saved.sort((a,b)=>b.created-a.created).map(imported)
+    .concat(groups.flatMap(cat=>cat.cards).sort((a,b)=>a.rank-b.rank));
+  async function artwork(card, image) {
+    if (card.group!=='imports') return illustration(card,language);
+    const data=image ?? await store.read(card.id);
+    if (!data?.src?.startsWith('data:image/svg+xml;base64,')) throw Error('Missing illustration');
+    return {type:'image',src:data.src,w:data.w,h:data.h,text:card[language],layerName:card[language]};
+  }
   const title = mode==='replace' ? t('Replace illustration') : t('Illustrations');
   let category='all', pending=false, visible=0, list=[];
   const dialog=document.createElement('dialog');
@@ -59,7 +71,8 @@ export function pickArtwork({mode='pick', itemMarkup, notify}) {
       <label>${icon('search')}<input type="search" id="iz-search" aria-label="${t('Search illustrations')}"
         autocomplete="off" placeholder="${t('Search illustrations')}"></label>
       <input id="iz-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-      <button class="iz-upload" title="${t('Choose a local picture')}" aria-label="${t('Choose a local picture')}">${icon('upload')}<span>${t('My picture')}</span></button>
+      <button class="iz-start-import" title="${t('Import illustration')}" aria-label="${t('Import illustration')}">${icon('upload')}${t('Import')}</button>
+      <button class="iz-upload" title="${t('Choose a local picture')}" aria-label="${t('Choose a local picture')}">${icon('image')}<span>${t('My picture')}</span></button>
       <button class="iz-contrast" title="${t('Light background')}" aria-label="${t('Light background')}">${icon('palette')}<span>${t('Light background')}</span></button>
     </div>
     <div class="iz-gallery-body"><nav aria-label="${t('Categories')}"></nav>
@@ -84,7 +97,7 @@ export function pickArtwork({mode='pick', itemMarkup, notify}) {
   document.body.append(dialog);
   return new Promise(resolve=>{
     let result=null;
-    dialog.onclose=()=>{resize.disconnect();dialog.remove();resolve(result);};
+    dialog.onclose=()=>{resize.disconnect();store.close?.();dialog.remove();resolve(result);};
     dialog.onkeydown=event=>event.stopPropagation();
     el('.iz-close').onclick=()=>dialog.close();
     const upload=el('#iz-file');
@@ -104,8 +117,28 @@ export function pickArtwork({mode='pick', itemMarkup, notify}) {
         el('header p').textContent=error.message;
       } finally {pending=false;}
     };
+    function choose(card, picked) {
+      if (!dialog.open) return;
+      result=picked;
+      state.recent=[card.id,...state.recent.filter(id=>id!==card.id)].slice(0,20);
+      persist();
+      dialog.close();
+    }
+    function startImport(files) {
+      if (pending) return;
+      importMotif({store,mode,icon,done:async (entry,image,use)=>{
+        const card=imported(entry);
+        cards.unshift(card);
+        if (use) return choose(card,await artwork(card,image));
+        el('[data-category=imports]').click();
+        grid.querySelector('.iz-motif')?.focus();
+      }},files);
+    }
+    el('.iz-start-import').onclick=()=>startImport();
+    acceptDrop(dialog,startImport);
     const labelMap=new Map([
-      ['all',t('All illustrations')], ['favorites',t('Favorites')], ['recent',t('Recently used')],
+      ['all',t('All illustrations')], ['imports',t('My illustrations')],
+      ['favorites',t('Favorites')], ['recent',t('Recently used')],
       ...groups.map(group=>[group.id,group[language]]),
     ]);
     const updateCounts=()=>{
@@ -121,7 +154,7 @@ export function pickArtwork({mode='pick', itemMarkup, notify}) {
       button.dataset.category=id;
       const group=groups.find(cat=>cat.id===id);
       button.innerHTML=(group ? '<i style="background:'+group.color+'"></i>' :
-        id==='favorites'?star:icon(id==='all'?'template':'undo'))+'<span></span><small></small>';
+        id==='favorites'?star:icon(id==='all'?'template':id==='imports'?'folder':'undo'))+'<span></span><small></small>';
       button.querySelector('span').textContent=label;
       button.onclick=()=>{category=id; input.value=''; refresh();};
       nav.append(button);
@@ -129,9 +162,10 @@ export function pickArtwork({mode='pick', itemMarkup, notify}) {
     function append(card) {
       const box=document.createElement('div');
       box.className='iz-card';
-      box.innerHTML=`<button class="iz-motif" data-art-key="${card.id}"><span class="iz-thumb"></span>
+      box.innerHTML=`<button class="iz-motif"><span class="iz-thumb"></span>
         <span class="iz-card-name"></span></button><button class="iz-fav">${star}</button>`;
       const main=box.firstChild, frame=main.firstChild, fav=box.lastChild;
+      main.dataset.artKey=card.id;
       frame.style.setProperty('--swatch',card.color);
       main.lastChild.textContent=card[language];
       main.title=card[language]+' · '+labelMap.get(card.group);
@@ -148,6 +182,28 @@ export function pickArtwork({mode='pick', itemMarkup, notify}) {
         if (category==='favorites') {refresh();el('[data-category="favorites"]').focus();}
       };
       grid.append(box);
+      if (card.group==='imports') {
+        const remove=document.createElement('button');
+        remove.className='iz-remove';
+        remove.title=t('Remove from library');
+        remove.setAttribute('aria-label',remove.title+' · '+card[language]);
+        remove.innerHTML=icon('trash');
+        remove.onclick=async ()=>{
+          if (pending || !confirm(t('Remove “{0}” from the library? Copies in projects stay in place.',card[language]))) return;
+          pending=true;
+          try {
+            await store.remove(card.id);
+            cards.splice(cards.indexOf(card),1);
+            state.favorites=state.favorites.filter(id=>id!==card.id);
+            state.recent=state.recent.filter(id=>id!==card.id);
+            persist();
+            refresh();
+            el('[data-category=imports]').focus();
+          } catch { el('header p').textContent=t('Could not remove this illustration.'); }
+          finally { pending=false; }
+        };
+        box.append(remove);
+      }
       if (card.make) {
         frame.classList.add('iz-diagram');
         const art=document.createElement('span');
@@ -159,7 +215,7 @@ export function pickArtwork({mode='pick', itemMarkup, notify}) {
         const img=new Image();
         img.alt='';
         frame.append(img);
-        illustration(card,language).then(item=>{img.src=item.src;}).catch(()=>{
+        artwork(card).then(item=>{img.src=item.src;}).catch(()=>{
           main.disabled=true;
           frame.textContent=t('Preview unavailable');
         });
@@ -168,12 +224,8 @@ export function pickArtwork({mode='pick', itemMarkup, notify}) {
         if (pending) return;
         pending=true;
         try {
-          const picked=card.make?{items:card.make(),w:480,h:300,layerName:card[language]}:await illustration(card,language);
-          if (!dialog.open) return;
-          result=picked;
-          state.recent=[card.id,...state.recent.filter(id=>id!==card.id)].slice(0,20);
-          persist();
-          dialog.close();
+          const picked=card.make?{items:card.make(),w:480,h:300,layerName:card[language]}:await artwork(card);
+          choose(card,picked);
         } catch { notify(t('Could not insert this illustration.')); }
         finally {pending=false;}
       };
@@ -205,7 +257,8 @@ export function pickArtwork({mode='pick', itemMarkup, notify}) {
       el('[role=status]').textContent=list.length===1?t('1 motif'):t('{0} motifs',list.length);
       if (!list.length) {
         const empty=document.createElement('p');
-        empty.textContent=terms[0]?t('Try a different search.'):category==='favorites'
+        empty.textContent=terms[0]?t('Try a different search.'):category==='imports'
+          ?t('Choose Import or drop a JPG, PNG, WebP or SVG here.'):category==='favorites'
           ?t('Use the star to save illustrations here.'):t('Your last selections will appear here.');
         grid.append(empty);
       }

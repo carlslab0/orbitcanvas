@@ -2,7 +2,7 @@ import { t } from '../i18n/index.js';
 
 // Sniff the actual bytes and assign a raster MIME before handing the blob to
 // the image decoder. The original bytes and metadata never enter a deck.
-export async function readPhoto(file,{maxEdge=2048,maxLength=4200000,preserveAlpha=false}={}) {
+async function decodePhoto(file, maxEdge, preserveAlpha, convert) {
   if (file.size > 25 * 1024 * 1024) throw Error(t('Choose a photo under 25 MB.'));
   const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   const starts = (...signature) => signature.every((n, i) => bytes[i] === n);
@@ -32,6 +32,22 @@ export async function readPhoto(file,{maxEdge=2048,maxLength=4200000,preserveAlp
       context.fillRect(0, 0, canvas.width, canvas.height);
     }
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return convert(canvas, context, alpha);
+  } finally {
+    URL.revokeObjectURL(url);
+    image.removeAttribute('src');
+    canvas.width = canvas.height = 0;
+  }
+}
+
+// Trace the resized pixels directly, without introducing compression artifacts.
+export function readPhotoPixels(file, maxEdge) {
+  return decodePhoto(file, maxEdge, true, (canvas, context) =>
+    context.getImageData(0, 0, canvas.width, canvas.height));
+}
+
+export function readPhoto(file,{maxEdge=2048,maxLength=4200000,preserveAlpha=false}={}) {
+  return decodePhoto(file, maxEdge, preserveAlpha, (canvas, context, alpha) => {
     for (const quality of [.86, .7, .52]) {
       // Browsers without WebP encoding return PNG. Both preserve cutouts.
       const data = canvas.toDataURL(alpha ? 'image/webp' : 'image/jpeg', quality);
@@ -40,9 +56,5 @@ export async function readPhoto(file,{maxEdge=2048,maxLength=4200000,preserveAlp
         return {src:data,w:canvas.width,h:canvas.height};
     }
     throw Error(t('Could not fit that photo in the deck. Try a smaller image.'));
-  } finally {
-    URL.revokeObjectURL(url);
-    image.removeAttribute('src');
-    canvas.width = canvas.height = 0;
-  }
+  });
 }

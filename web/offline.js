@@ -3,7 +3,7 @@
 const prefix = 'orbit-static-' + self.registration.scope;
 // Keep each stable release separate from earlier versions and beta caches.
 const version = prefix + '0.51.0-infinitezoom.1';
-const cacheName = version + '-r12';
+const cacheName = version + '-r15';
 const assets = [
   './',
   // Editor and companion pages
@@ -17,7 +17,9 @@ const assets = [
   './zoom/actions.js',
   './zoom/art-editor.css',
   './zoom/art-editor.js',
+  './zoom/art-import.js',
   './zoom/art-kit.js',
+  './zoom/art-store.js',
   './zoom/builder-deck.js',
   './zoom/builder.css',
   './zoom/builder.js',
@@ -39,6 +41,7 @@ const assets = [
   './zoom/recipes.js',
   './zoom/scene.css',
   './zoom/scene.js',
+  './zoom/trace.js',
   './zoom/universe.js',
   // Languages
   './i18n/index.js',

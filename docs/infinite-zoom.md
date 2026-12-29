@@ -37,9 +37,20 @@ Die Schaltfläche **Motive** öffnet die Bibliothek. Mit dem Stern merkst du dir
 | --- | --- |
 | 163 Vektormotive aus neun Themengebieten | Unter **Illustration bearbeiten** eine Farbpalette wählen, eine Farbe überall ersetzen, einzelne Teile auswählen, verschieben, drehen, skalieren oder ausblenden. Bei zusammengesetzten Motiven helfen die Ebenenvorschauen. |
 | 16 Schaubilder | Unter **Schaubild bearbeiten** eine Beschriftung in der Vorschau anklicken und überschreiben oder alle Vorkommen einer Farbe ersetzen. Die Gruppe besteht aus normalen Orbit-Formen und Texten. |
+| Meine Motive | Eigene JPG-, PNG-, WebP- und SVG-Dateien in bearbeitbare Vektormotive umwandeln, wiederverwenden und als Favoriten markieren. |
 | Eigenes Bild | Ein lokales PNG-, JPEG- oder WebP-Bild verwenden. Orbit unterstützt Bildausschnitt und Bildeffekte. Das Bearbeiten einzelner Vektorformen erfordert ein unterstütztes Vektormotiv. |
 
 Die Schaubilder stehen beim Einfügen zur Verfügung. Beim Ersetzen eines einzelnen Bildes und im Assistenten zeigt die Auswahl die Vektormotive und eigene Bilder. Die Vektormotive bleiben eingebettete SVG-Bildobjekte. Ihre Einzelteile bearbeitest du im Illustrationseditor.
+
+### Ein eigenes Motiv importieren
+
+1. Öffne **Motive → Import** und wähle eine Datei aus. Du kannst sie auch direkt ins Motivfenster ziehen.
+2. Gib dem Motiv einen Namen. Bei JPG, PNG und WebP kannst du in der Vorschau zwischen 2, 4, 8 und 16 Farben wählen. Bei einem Logo auf weißem Papier hilft **Einfarbigen Hintergrund entfernen**. Mit dem Palettensymbol prüfst du helle Konturen auf dunklem Grund.
+3. Wähle **In Bibliothek speichern** oder **Speichern und einfügen**. Öffne danach **Illustration bearbeiten**, um einzelne Flächen zu verschieben oder umzufärben.
+
+Orbit vereinfacht Fotos zu Farbflächen. Feine Details und Farbverläufe können verloren gehen. Für ein Foto in Originaloptik wähle **Eigenes Bild**. SVGs mit einfachen Formen, Pfaden und Farbverläufen bleiben Vektorgrafiken. Wandle Schrift vor dem SVG-Export in Pfade um und entferne Skripte und externe Verweise.
+
+**Meine Motive** speichert die Vorlagen lokal in diesem Browser. Eingefügte Kopien sind Teil des Projekts und bleiben beim Löschen einer Vorlage erhalten.
 
 ## Beispiele und Weitergabe
 

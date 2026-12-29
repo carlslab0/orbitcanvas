@@ -34,6 +34,7 @@ import direction_camera
 import direction_lesson
 import large_backups
 import mobile_layout
+import motif_library
 import smoke
 import welcome
 import local_storage
@@ -93,6 +94,7 @@ def run(browser, work, *, file_urls=True):
         site.extractall(work / 'site')
     with serve(work / 'site') as url:
         reopen_offline(browser, url)
+        motif_library.exercise(browser, url)
         for boundary in (False, True):
             large_backups.exercise(browser, url, work, boundary)
         welcome.import_choices(browser, url)
