@@ -4,7 +4,8 @@ const prefix = 'data:image/svg+xml;base64,';
 const svgNS = 'http://www.w3.org/2000/svg';
 const shapes = 'path,rect,circle,ellipse,polygon,polyline,line';
 const elements = new Set([...shapes.split(','), 'g', 'defs', 'clipPath', 'linearGradient', 'radialGradient', 'stop']);
-const lengths = new Set('width height x y x1 y1 x2 y2 cx cy rx ry r opacity fill-opacity stroke-opacity stroke-width stop-opacity offset'.split(' '));
+const lengths = new Set(('width height x y x1 y1 x2 y2 cx cy rx ry r fx fy fr opacity fill-opacity stroke-opacity ' +
+  'stroke-width stroke-miterlimit stroke-dashoffset stop-opacity offset').split(' '));
 const hex = /^#(?:[\da-f]{3}|[\da-f]{6}|[\da-f]{8})$/i;
 const localPaint = /^url\(#[a-zA-Z_][\w.-]*\)$/;
 const palettes = {
@@ -23,13 +24,19 @@ export function canEditArt(item) {
 function safeValue(key, value) {
   if (lengths.has(key)) return /^[-+.\deE]+%?$/.test(value);
   switch (key) {
-    case 'viewBox': case 'stroke-dasharray': case 'points': return /^[\s+.,\deE-]+$/.test(value);
+    case 'viewBox': case 'points': return /^[\s+.,\deE-]+$/.test(value);
+    case 'stroke-dasharray': return value === 'none' || /^[\s+.,\deE-]+$/.test(value);
+    case 'preserveAspectRatio': return /^(?:none|x(?:Min|Mid|Max)Y(?:Min|Mid|Max)(?:\s+(?:meet|slice))?)$/.test(value);
     case 'id': return /^[a-zA-Z_][\w.-]*$/.test(value);
     case 'd': return /^[aAcChHlLmMqQsStTvVzZ\deE.,+\s-]+$/.test(value);
     case 'stroke-linecap': return ['butt','round','square'].includes(value);
     case 'stroke-linejoin': return ['round','bevel','miter'].includes(value);
+    case 'fill-rule': case 'clip-rule': return ['evenodd','nonzero'].includes(value);
+    case 'gradientUnits': case 'clipPathUnits': return ['userSpaceOnUse','objectBoundingBox'].includes(value);
+    case 'spreadMethod': return ['pad','reflect','repeat'].includes(value);
     case 'display': return value === 'none';
-    case 'transform': return /^(?:(?:matrix|scale|translate|rotate|skewX|skewY)\([\s+.,\deE-]+\)[\s,]*)*$/.test(value);
+    case 'transform': case 'gradientTransform':
+      return /^(?:(?:matrix|scale|translate|rotate|skewX|skewY)\([\s+.,\deE-]+\)[\s,]*)*$/.test(value);
     case 'clip-path': return localPaint.test(value);
     case 'fill': case 'stroke': case 'stop-color':
       return hex.test(value) || localPaint.test(value) || ['none','white','black'].includes(value);
@@ -37,36 +44,143 @@ function safeValue(key, value) {
   }
 }
 
+function unsupported() {
+  throw new Error('Unsupported artwork');
+}
+
+// Use the browser's color parser without attaching any imported CSS to a page.
+// The editor stores only flat hex values and local paint-server references.
+function paint(value, context) {
+  // Inherited paints can repeat across thousands of shapes.
+  if (value.length > 256) unsupported();
+  if (hex.test(value) || localPaint.test(value) || value === 'none') return value;
+  if (/^#[\da-f]{4}$/i.test(value)) return '#' + [...value.slice(1)].map(ch => ch + ch).join('');
+  if (!/^(?:[a-z]+|(?:rgb|hsl)a?\([+\d.,%\s/-]+\))$/i.test(value)) unsupported();
+  context.fillStyle = '#010203';
+  context.fillStyle = value;
+  const color = context.fillStyle;
+  if (color === '#010203') {
+    context.fillStyle = '#ffffff';
+    context.fillStyle = value;
+    if (context.fillStyle !== color) unsupported();
+  }
+  if (hex.test(color)) return color;
+  const rgba = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/.exec(color);
+  if (!rgba) unsupported();
+  return '#' + [rgba[1],rgba[2],rgba[3],Math.round(rgba[4]*255)]
+    .map(n => Number(n).toString(16).padStart(2,'0')).join('');
+}
+
+const styleKeys = new Set(('color fill stroke stop-color fill-rule clip-rule clip-path display opacity fill-opacity ' +
+  'stroke-opacity stop-opacity stroke-width stroke-linecap stroke-linejoin stroke-miterlimit stroke-dasharray stroke-dashoffset').split(' '));
+
+function attributes(node, inherit, context) {
+  const attrs = new Map();
+  for (const attr of node.attributes) {
+    const name = attr.name;
+    if (name === 'xmlns' && attr.value === svgNS) continue;
+    if (inherit && (attr.namespaceURI === 'http://www.w3.org/2000/xmlns/' || name === 'xml:space')) continue;
+    if (attr.namespaceURI) unsupported();
+    if (inherit && /^(?:version|baseProfile|class|style|role|focusable|aria-.+|data-.+)$/.test(name)) continue;
+    // Imported art is sized from its viewBox even if exported in print units.
+    if (inherit && node.localName === 'svg' && node.hasAttribute('viewBox') && ['width','height'].includes(name)) continue;
+    attrs.set(name, attr.value.trim());
+  }
+  if (!inherit) return {attrs};
+  // Flatten inherited paint onto individual shapes so each part has its own
+  // swatches. Convert inline presentation properties, never retain a style string.
+  for (const declaration of (node.getAttribute('style') || '').split(';')) {
+    if (!declaration.trim()) continue;
+    const [key, value] = declaration.split(':').map(s => s.trim());
+    if (!styleKeys.has(key) || !value || declaration.indexOf(':') !== declaration.lastIndexOf(':')) unsupported();
+    attrs.set(key, value);
+  }
+  const inherited = {...inherit};
+  for (let [key, value] of attrs) {
+    if (lengths.has(key)) attrs.set(key,value.replace(/px$/i,''));
+    if (value.startsWith('url(')) value = value.replace(/^url\(\s*(['"]?)(#[\w.-]+)\1\s*\)$/,'url($2)');
+    if (key === 'clip-path') attrs.set(key,value);
+    if (Object.hasOwn(inherited,key)) {
+      if (!/^currentcolor$/i.test(value)) inherited[key] = paint(value, context);
+      else if (key !== 'color') inherited[key] = 'currentColor';
+      attrs.delete(key);
+    }
+  }
+  if (!hex.test(inherited.color)) unsupported();
+  const resolve = value => value === 'currentColor' ? inherited.color : value;
+  if (node.matches(shapes)) {
+    attrs.set('fill', node.localName === 'line' ? 'none' : resolve(inherited.fill));
+    if (inherited.stroke !== 'none') attrs.set('stroke',resolve(inherited.stroke));
+  }
+  if (node.localName === 'stop') {
+    const color = resolve(inherited['stop-color']);
+    if (!hex.test(color)) unsupported();
+    attrs.set('stop-color',color);
+  }
+  return {attrs, inherited};
+}
+
 // Never adopt input markup. Rebuild a small, static geometry vocabulary, with
 // local gradient and clip references only. The shadow tree keeps IDs private.
-function parseArtwork(src) {
-  const fail = () => { throw new Error('Unsupported artwork'); };
-  const xml = atob(src.slice(prefix.length));
-  if (/<!|<\?(?!xml\s)/i.test(xml)) fail();
+function parseArtwork(xml, importing = false) {
+  if (typeof xml !== 'string' || xml.length > 2100000 || /<!(?!--)|<\?(?!xml\s)/i.test(xml) ||
+      (!importing && xml.includes('<!'))) unsupported();
   const root = new DOMParser().parseFromString(xml, 'image/svg+xml').documentElement;
-  if (root.localName !== 'svg' || !root.hasAttribute('viewBox')) fail();
+  if (root.localName !== 'svg' || root.querySelector('parsererror') ||
+      (!importing && !root.hasAttribute('viewBox'))) unsupported();
+  const context = importing && document.createElement('canvas').getContext('2d');
   let count = 0;
-  function rebuild(node, depth) {
-    if (depth > 48 || ++count > 16000 || node.namespaceURI !== svgNS || node.prefix ||
-        (depth && !elements.has(node.localName))) fail();
+  function rebuild(node, depth, inherit) {
+    if (depth > 48 || ++count > 16000 || (!importing && node.prefix) ||
+        (node.namespaceURI !== svgNS && !(importing && !root.namespaceURI && !node.namespaceURI)) ||
+        (depth && !elements.has(node.localName))) unsupported();
     const clean = document.createElementNS(svgNS, node.localName);
-    for (const attr of node.attributes) {
-      if (attr.name === 'xmlns' && attr.value === svgNS) continue;
-      const value = attr.value.trim();
+    const {attrs, inherited} = attributes(node, inherit, context);
+    for (const [key, value] of attrs) {
       // A few older illustrations have a rotation in an opacity field.
       // Ignore it just as the SVG renderer does.
-      if (attr.name === 'opacity' && /^rotate\([\s\d.-]+\)$/.test(value)) continue;
-      if (attr.namespaceURI || /[^\x00-\x7f]/.test(value) || !safeValue(attr.name, value)) fail();
-      clean.setAttribute(attr.name, value);
+      if (!importing && key === 'opacity' && /^rotate\([\s\d.-]+\)$/.test(value)) continue;
+      if (/[^\x00-\x7f]/.test(value) || !safeValue(key, value)) unsupported();
+      clean.setAttribute(key, value);
     }
-    for (const child of node.children) clean.append(rebuild(child, depth + 1));
+    for (const child of node.children) {
+      if (importing && ['metadata','title','desc'].includes(child.localName)) continue;
+      clean.append(rebuild(child, depth + 1, inherited));
+    }
     return clean;
   }
-  const svg = rebuild(root, 0);
+  const svg = rebuild(root, 0, importing && {color:'#000000',fill:'#000000',stroke:'none','stop-color':'#000000'});
+  if (importing && !svg.hasAttribute('viewBox')) {
+    const w = Number(svg.getAttribute('width')), h = Number(svg.getAttribute('height'));
+    if (!(w > 0 && h > 0 && Number.isFinite(w+h))) unsupported();
+    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+  }
   const {width, height} = svg.viewBox.baseVal;
+  const hidden = importing ? 'defs,clipPath,[display="none"]' : 'defs,clipPath';
   if (width <= 0 || height <= 0 || !Number.isFinite(width + height) ||
-      ![...svg.querySelectorAll(shapes)].some(node => !node.closest('defs,clipPath'))) fail();
+      ![...svg.querySelectorAll(shapes)].some(node => !node.closest(hidden))) unsupported();
   return svg;
+}
+
+export function importArtwork(xml) {
+  const svg = parseArtwork(xml, true);
+  const ids = new Map([...svg.querySelectorAll('[id]')].map(node => [node.id,node.localName]));
+  for (const node of [svg, ...svg.querySelectorAll('[clip-path],[fill],[stroke]')]) {
+    for (const key of ['clip-path','fill','stroke']) {
+      const value = node.getAttribute(key);
+      if (!localPaint.test(value)) continue;
+      const targets = key === 'clip-path' ? ['clipPath'] : ['linearGradient','radialGradient'];
+      if (!targets.includes(ids.get(value.slice(5,-1)))) unsupported();
+    }
+  }
+  const {width, height} = svg.viewBox.baseVal;
+  const scale = 320 / Math.max(width,height);
+  const w = Math.max(1,Math.round(width*scale)), h = Math.max(1,Math.round(height*scale));
+  svg.setAttribute('width', w);
+  svg.setAttribute('height', h);
+  const src = prefix + btoa(new XMLSerializer().serializeToString(svg));
+  if (!canEditArt({type:'image',src})) unsupported();
+  return {src,w,h};
 }
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -187,7 +301,7 @@ export function editArt({item, apply, notify}) {
   let svg;
   try {
     if (!canEditArt(item)) throw new Error();
-    svg = parseArtwork(item.src);
+    svg = parseArtwork(atob(item.src.slice(prefix.length)));
   } catch {
     notify(t('This picture uses features the illustration editor cannot open.'));
     return;

@@ -58,16 +58,15 @@ function source(body,x,y,w,h) {
   return 'data:image/svg+xml;base64,'+btoa(svg);
 }
 
-// A small alpha mask locates the ink within a generously padded stage. Only
-// the SVG viewport changes. No bitmap is ever saved in the project.
-async function trim(card) {
-  const {w,h,body} = assemble(layers(card));
+// A small alpha mask locates visible ink, including after clipping. Use only
+// built-in or rebuilt artwork here. No bitmap is saved in the project.
+export async function inkBounds({src,w,h}) {
   const scale = 256 / Math.max(w,h);
   const surface = document.createElement('canvas');
   surface.width = Math.ceil(w*scale);
   surface.height = Math.ceil(h*scale);
   const image = new Image();
-  image.src = source(body,0,0,w,h);
+  image.src = src;
   await image.decode();
   const ctx = surface.getContext('2d');
   ctx.drawImage(image,0,0,w*scale,h*scale);
@@ -79,7 +78,15 @@ async function trim(card) {
     left=Math.min(left,x); top=Math.min(top,y);
     right=Math.max(right,x+1); bottom=Math.max(bottom,y+1);
   }
-  if (right<=left || bottom<=top) throw Error('Empty illustration '+card.id);
+  if (right<=left || bottom<=top) return null;
+  return {left,top,right,bottom,scale};
+}
+
+async function trim(card) {
+  const {w,h,body} = assemble(layers(card));
+  const bounds = await inkBounds({src:source(body,0,0,w,h),w,h});
+  if (!bounds) throw Error('Empty illustration '+card.id);
+  const {left,top,right,bottom,scale} = bounds;
   const width = (right-left+6)/scale, height = (bottom-top+6)/scale;
   const fit = 320/Math.max(width,height);
   return {type:'image', src:source(body,(left-3)/scale,(top-3)/scale,width,height),
