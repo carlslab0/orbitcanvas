@@ -7,6 +7,7 @@ import { openVersions } from './files/versions.js';
 import { editVisit, visitTiming } from './story/visits.js';
 import { editTrail } from './story/trail.js';
 import { openFinder } from './ui/finder.js';
+import { openFeatureMap } from './ui/feature-map.js';
 import { openReplace } from './ui/replace.js';
 import { openChecks, overflows } from './ui/checks.js';
 import { openStoryboard } from './story/storyboard.js';
@@ -3126,6 +3127,12 @@ document.addEventListener('focusin', event => {
   if (!projectMenu.hidden && event.target !== fileToggle && !projectMenu.contains(event.target)) openMenu(false);
 });
 byId('menu-search').onclick = findTools;
+byId('open-feature-map').onclick = () => {
+  openMenu(false);
+  if (demo || drag || document.querySelector('dialog[open]')) return;
+  if (document.activeElement === document.body) fileToggle.focus({preventScroll:true});
+  openFeatureMap(icon);
+};
 
 function focusProject() {
   const opening = deck.omitCanvasOverview && zoomScenes(deck) && storySteps(deck)[0];
@@ -5051,6 +5058,8 @@ if (demo) {
         url.searchParams.delete('template');
         window.history.replaceState(window.history.state, '', url);
       }
+    } else if (url.searchParams.get('tool') === 'feature-map') {
+      byId('open-feature-map').click();
     } else if (url.searchParams.get('tool') === 'draw') {
       drawing.open('draw');
       fitCanvas();

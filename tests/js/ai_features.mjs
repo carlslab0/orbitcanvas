@@ -20,6 +20,7 @@ const top = text => featureMatches(text, 1)[0]?.title;
 // Map public controls to their reference topics. Both missing topics and
 // newly shipped buttons should prompt a review, even for non-navigable tools.
 const controls = {
+  'Feature map': 'open-feature-map',
   'Infinite Zoom': 'infinite-zoom',
   'Illustrations': 'illustrations',
   'Edit zoom scenes': 'story-scenes',
@@ -151,7 +152,7 @@ test('layout names, templates and AI choices match editor terminology', () => {
 });
 
 test('every tool has a bounded local excerpt and optional navigation opens an existing panel', () => {
-  const safe = new Set(('infinite-zoom illustrations templates find-tools shapes-tool open-export media-tool chart-tool paste-outline ' +
+  const safe = new Set(('open-feature-map infinite-zoom illustrations templates find-tools shapes-tool open-export media-tool chart-tool paste-outline ' +
     'organize-chapters topics-tool layout-gallery deck-styles canvas-background open-layers view-storyboard ' +
     'manage-routes open-checks open-library history-open collection show-shortcuts').split(' '));
   assert.equal(new Set(headings).size, headings.length);

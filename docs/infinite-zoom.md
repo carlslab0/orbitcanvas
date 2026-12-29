@@ -2,6 +2,12 @@
 
 Beginne mit einem Detail, das eine Frage aufwirft. Beim nächsten Kamerastopp bleibt es im Bild und die Umgebung liefert einen Hinweis. Mit jedem Schritt wird ein größerer Zusammenhang sichtbar.
 
+## Werkzeuge auf der Funktionskarte finden
+
+Öffne die [interaktive Karte](https://carlslab0.github.io/orbitcanvas/infinitezoom/?tool=feature-map) oder wähle **Datei → Funktionskarte**. Suche zum Beispiel nach „Motivbibliothek“. Wähle einen Eintrag, um die Anleitung zu lesen. Über die Schaltfläche darunter gelangst du zum passenden Werkzeug, sofern es in der aktuellen Ansicht verfügbar ist. Mit **Esc** schließt du die Karte.
+
+[![Orbit mit acht Bereichen und 40 Funktionen](images/funktionskarte.svg)](https://carlslab0.github.io/orbitcanvas/infinitezoom/?tool=feature-map)
+
 ## Eine Vorlage umgestalten
 
 1. Klicke oben auf **∞ Infinite Zoom**. Auf kleinen Bildschirmen siehst du nur das Unendlichkeitszeichen. Über **Vorlagen → Originale** erreichst du die zehn bisherigen Beispiele.

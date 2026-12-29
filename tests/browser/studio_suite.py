@@ -22,6 +22,7 @@ import ai_keyboard
 import ai_review_labels
 import ai_source_only
 import finder
+import feature_map
 import ai_order
 import ai_outline
 import ai_creative
@@ -96,6 +97,7 @@ def run(browser, work, *, file_urls=True):
             large_backups.exercise(browser, url, work, boundary)
         welcome.import_choices(browser, url)
         finder.localized_commands(browser, url)
+        feature_map.exercise(browser, url)
         ai_ask.export_notes(browser, url)
         smoke.check_small_viewport(browser, url, None)
         for scenario in (local_only, privacy, local_storage, mobile_layout, recap, disclosures, ai_history,

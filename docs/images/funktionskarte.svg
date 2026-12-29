@@ -1,0 +1,300 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1296 672" font-family="Inter, Arial, sans-serif" class="feature-graph" role="img" aria-label="Orbit · Funktionskarte">
+  <title>Orbit · Funktionskarte</title>
+  <defs>
+    <radialGradient id="fm-halo"><stop stop-color="#dfdcff"/><stop offset="1" stop-color="#f8f9ff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="fm-core" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#7662ff"/><stop offset="1" stop-color="#31299f"/></linearGradient>
+    <pattern id="fm-dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="9" cy="9" r="1" fill="#8589ae" opacity=".16"/></pattern>
+  </defs>
+  <rect width="1296" height="672" rx="16" fill="#fafbff"/>
+  <rect width="1296" height="672" rx="16" fill="url(#fm-dots)"/>
+  <circle cx="648" cy="336" r="315" fill="url(#fm-halo)"/>
+  <g fill="none" stroke="#a9a7dc" stroke-opacity=".46" aria-hidden="true">
+    <circle cx="648" cy="336" r="106"/>
+    <circle cx="648" cy="336" r="152" stroke-dasharray="3 7"/>
+    <circle cx="648" cy="336" r="239" stroke-dasharray="2 7"/>
+    <circle cx="648" cy="184" r="5" fill="#8574ec" stroke="white"/>
+    <circle cx="708" cy="567.35" r="6" fill="#e3934c" stroke="white"/>
+    <circle cx="595" cy="427.8" r="4.5" fill="#2cafa1" stroke="white"/>
+  </g>
+  <g color="#5244cb" >
+    <path d="M648 336C534 336 569 84 450 84" fill="none" stroke="#5244cb" stroke-width="4" stroke-linecap="round"/>
+    <path d="M273 84C237 84 253 24 222 24" fill="none" stroke="#5244cb" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="24" r="3.8" fill="#5244cb"/>
+      <text x="209" y="29.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Vorlagen</text>
+    </g>
+<path d="M273 84C237 84 253 54 222 54" fill="none" stroke="#5244cb" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="54" r="3.8" fill="#5244cb"/>
+      <text x="209" y="59.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Gliederung einfügen</text>
+    </g>
+<path d="M273 84C237 84 253 84 222 84" fill="none" stroke="#5244cb" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="84" r="3.8" fill="#5244cb"/>
+      <text x="209" y="89.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">PowerPoint einfügen</text>
+    </g>
+<path d="M273 84C237 84 253 114 222 114" fill="none" stroke="#5244cb" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="114" r="3.8" fill="#5244cb"/>
+      <text x="209" y="119.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">.orbit importieren</text>
+    </g>
+<path d="M273 84C237 84 253 144 222 144" fill="none" stroke="#5244cb" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="144" r="3.8" fill="#5244cb"/>
+      <text x="209" y="149.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Werkzeuge und Text</text>
+    </g>
+    <g transform="translate(269 58)">
+      <rect width="188" height="52" rx="26" fill="#efedff" stroke="#5244cb" stroke-opacity=".25"/>
+      <circle cx="27" cy="26" r="20" fill="#5244cb"/>
+      <g transform="translate(15 14)" color="white"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4z M4 10h16 M10 10v9"/></svg></g>
+      <text x="54" y="32" fill="#5244cb" font-size="17" font-weight="700">Einstieg</text>
+    </g>
+  </g>
+<g color="#076e9b" >
+    <path d="M648 336C534 336 569 252 450 252" fill="none" stroke="#076e9b" stroke-width="4" stroke-linecap="round"/>
+    <path d="M273 252C237 252 253 192 222 192" fill="none" stroke="#076e9b" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="192" r="3.8" fill="#076e9b"/>
+      <text x="209" y="197.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Karte und Folien</text>
+    </g>
+<path d="M273 252C237 252 253 222 222 222" fill="none" stroke="#076e9b" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="222" r="3.8" fill="#076e9b"/>
+      <text x="209" y="227.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Freie Leinwand</text>
+    </g>
+<path d="M273 252C237 252 253 252 222 252" fill="none" stroke="#076e9b" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="252" r="3.8" fill="#076e9b"/>
+      <text x="209" y="257.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Rahmenlayouts</text>
+    </g>
+<path d="M273 252C237 252 253 282 222 282" fill="none" stroke="#076e9b" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="282" r="3.8" fill="#076e9b"/>
+      <text x="209" y="287.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Themenkarten</text>
+    </g>
+<path d="M273 252C237 252 253 312 222 312" fill="none" stroke="#076e9b" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="312" r="3.8" fill="#076e9b"/>
+      <text x="209" y="317.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Ebenen</text>
+    </g>
+    <g transform="translate(269 226)">
+      <rect width="188" height="52" rx="26" fill="#e4f5ff" stroke="#076e9b" stroke-opacity=".25"/>
+      <circle cx="27" cy="26" r="20" fill="#076e9b"/>
+      <g transform="translate(15 14)" color="white"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9V4h5 M16 4h5v5 M3 15v5h5 M16 20h5v-5 M8 8h8v8H8z"/></svg></g>
+      <text x="54" y="32" fill="#076e9b" font-size="17" font-weight="700">Leinwand</text>
+    </g>
+  </g>
+<g color="#08766c" >
+    <path d="M648 336C534 336 569 420 450 420" fill="none" stroke="#08766c" stroke-width="4" stroke-linecap="round"/>
+    <path d="M273 420C237 420 253 360 222 360" fill="none" stroke="#08766c" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="360" r="3.8" fill="#08766c"/>
+      <text x="209" y="365.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Motivbibliothek</text>
+    </g>
+<path d="M273 420C237 420 253 390 222 390" fill="none" stroke="#08766c" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="390" r="3.8" fill="#08766c"/>
+      <text x="209" y="395.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Schaubilder</text>
+    </g>
+<path d="M273 420C237 420 253 420 222 420" fill="none" stroke="#08766c" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="420" r="3.8" fill="#08766c"/>
+      <text x="209" y="425.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Zeichnen</text>
+    </g>
+<path d="M273 420C237 420 253 450 222 450" fill="none" stroke="#08766c" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="450" r="3.8" fill="#08766c"/>
+      <text x="209" y="455.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Diagramme und Tabellen</text>
+    </g>
+<path d="M273 420C237 420 253 480 222 480" fill="none" stroke="#08766c" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="480" r="3.8" fill="#08766c"/>
+      <text x="209" y="485.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Video, Audio und PDF</text>
+    </g>
+    <g transform="translate(269 394)">
+      <rect width="188" height="52" rx="26" fill="#dff7f1" stroke="#08766c" stroke-opacity=".25"/>
+      <circle cx="27" cy="26" r="20" fill="#08766c"/>
+      <g transform="translate(15 14)" color="white"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3z M3 17l6-6 4 4 3-3 5 5 M16 8.5a1 1 0 1 1-2 0 1 1 0 1 1 2 0"/></svg></g>
+      <text x="54" y="32" fill="#08766c" font-size="17" font-weight="700">Grafiken</text>
+    </g>
+  </g>
+<g color="#8841ae" >
+    <path d="M648 336C534 336 569 588 450 588" fill="none" stroke="#8841ae" stroke-width="4" stroke-linecap="round"/>
+    <path d="M273 588C237 588 253 528 222 528" fill="none" stroke="#8841ae" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="528" r="3.8" fill="#8841ae"/>
+      <text x="209" y="533.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Lokale Modelle</text>
+    </g>
+<path d="M273 588C237 588 253 558 222 558" fill="none" stroke="#8841ae" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="558" r="3.8" fill="#8841ae"/>
+      <text x="209" y="563.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Offline gestalten</text>
+    </g>
+<path d="M273 588C237 588 253 588 222 588" fill="none" stroke="#8841ae" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="588" r="3.8" fill="#8841ae"/>
+      <text x="209" y="593.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Folien entwerfen</text>
+    </g>
+<path d="M273 588C237 588 253 618 222 618" fill="none" stroke="#8841ae" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="618" r="3.8" fill="#8841ae"/>
+      <text x="209" y="623.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Texte überarbeiten</text>
+    </g>
+<path d="M273 588C237 588 253 648 222 648" fill="none" stroke="#8841ae" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="222" cy="648" r="3.8" fill="#8841ae"/>
+      <text x="209" y="653.5" text-anchor="end" fill="#222644" font-size="16.5" font-weight="500">Vortrag kürzen</text>
+    </g>
+    <g transform="translate(269 562)">
+      <rect width="188" height="52" rx="26" fill="#f4eaff" stroke="#8841ae" stroke-opacity=".25"/>
+      <circle cx="27" cy="26" r="20" fill="#8841ae"/>
+      <g transform="translate(15 14)" color="white"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4Q11 12 18 13Q11 14 10 22Q9 14 2 13Q9 12 10 4Z M18 2v6 M15 5h6"/></svg></g>
+      <text x="54" y="32" fill="#8841ae" font-size="17" font-weight="700">Orbit KI</text>
+    </g>
+  </g>
+<g color="#b52e64" >
+    <path d="M648 336C762 336 727 84 846 84" fill="none" stroke="#b52e64" stroke-width="4" stroke-linecap="round"/>
+    <path d="M1023 84C1059 84 1043 24 1074 24" fill="none" stroke="#b52e64" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="24" r="3.8" fill="#b52e64"/>
+      <text x="1087" y="29.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Neun Zoomreisen</text>
+    </g>
+<path d="M1023 84C1059 84 1043 54 1074 54" fill="none" stroke="#b52e64" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="54" r="3.8" fill="#b52e64"/>
+      <text x="1087" y="59.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Eigene Zoomreise</text>
+    </g>
+<path d="M1023 84C1059 84 1043 84 1074 84" fill="none" stroke="#b52e64" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="84" r="3.8" fill="#b52e64"/>
+      <text x="1087" y="89.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Kamerastopps</text>
+    </g>
+<path d="M1023 84C1059 84 1043 114 1074 114" fill="none" stroke="#b52e64" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="114" r="3.8" fill="#b52e64"/>
+      <text x="1087" y="119.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Ausschnitt wählen</text>
+    </g>
+<path d="M1023 84C1059 84 1043 144 1074 144" fill="none" stroke="#b52e64" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="144" r="3.8" fill="#b52e64"/>
+      <text x="1087" y="149.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Zoomszenen bearbeiten</text>
+    </g>
+    <g transform="translate(839 58)">
+      <rect width="188" height="52" rx="26" fill="#ffebf3" stroke="#b52e64" stroke-opacity=".25"/>
+      <circle cx="27" cy="26" r="20" fill="#b52e64"/>
+      <g transform="translate(15 14)" color="white"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12C8 6 6 6 4 8S2 16 6 16C10 16 14 8 18 8S23 16 18 16Q15 16 12 12Z"/></svg></g>
+      <text x="54" y="32" fill="#b52e64" font-size="17" font-weight="700">Infinite Zoom</text>
+    </g>
+  </g>
+<g color="#a74812" >
+    <path d="M648 336C762 336 727 252 846 252" fill="none" stroke="#a74812" stroke-width="4" stroke-linecap="round"/>
+    <path d="M1023 252C1059 252 1043 192 1074 192" fill="none" stroke="#a74812" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="192" r="3.8" fill="#a74812"/>
+      <text x="1087" y="197.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Kamerapfad</text>
+    </g>
+<path d="M1023 252C1059 252 1043 222 1074 222" fill="none" stroke="#a74812" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="222" r="3.8" fill="#a74812"/>
+      <text x="1087" y="227.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Abschnitte</text>
+    </g>
+<path d="M1023 252C1059 252 1043 252 1074 252" fill="none" stroke="#a74812" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="252" r="3.8" fill="#a74812"/>
+      <text x="1087" y="257.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Weitere Routen</text>
+    </g>
+<path d="M1023 252C1059 252 1043 282 1074 282" fill="none" stroke="#a74812" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="282" r="3.8" fill="#a74812"/>
+      <text x="1087" y="287.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Animation</text>
+    </g>
+<path d="M1023 252C1059 252 1043 312 1074 312" fill="none" stroke="#a74812" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="312" r="3.8" fill="#a74812"/>
+      <text x="1087" y="317.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Links und Sprünge</text>
+    </g>
+    <g transform="translate(839 226)">
+      <rect width="188" height="52" rx="26" fill="#fff0de" stroke="#a74812" stroke-opacity=".25"/>
+      <circle cx="27" cy="26" r="20" fill="#a74812"/>
+      <g transform="translate(15 14)" color="white"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h12a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h12 M17 15l3 3-3 3"/></svg></g>
+      <text x="54" y="32" fill="#a74812" font-size="17" font-weight="700">Ablauf</text>
+    </g>
+  </g>
+<g color="#3859b7" >
+    <path d="M648 336C762 336 727 420 846 420" fill="none" stroke="#3859b7" stroke-width="4" stroke-linecap="round"/>
+    <path d="M1023 420C1059 420 1043 360 1074 360" fill="none" stroke="#3859b7" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="360" r="3.8" fill="#3859b7"/>
+      <text x="1087" y="365.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Publikumsvorschau</text>
+    </g>
+<path d="M1023 420C1059 420 1043 390 1074 390" fill="none" stroke="#3859b7" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="390" r="3.8" fill="#3859b7"/>
+      <text x="1087" y="395.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Live navigieren</text>
+    </g>
+<path d="M1023 420C1059 420 1043 420 1074 420" fill="none" stroke="#3859b7" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="420" r="3.8" fill="#3859b7"/>
+      <text x="1087" y="425.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Vortragsnotizen</text>
+    </g>
+<path d="M1023 420C1059 420 1043 450 1074 450" fill="none" stroke="#3859b7" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="450" r="3.8" fill="#3859b7"/>
+      <text x="1087" y="455.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Vortrag proben</text>
+    </g>
+<path d="M1023 420C1059 420 1043 480 1074 480" fill="none" stroke="#3859b7" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="480" r="3.8" fill="#3859b7"/>
+      <text x="1087" y="485.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Publikumsfenster</text>
+    </g>
+    <g transform="translate(839 394)">
+      <rect width="188" height="52" rx="26" fill="#eaf0ff" stroke="#3859b7" stroke-opacity=".25"/>
+      <circle cx="27" cy="26" r="20" fill="#3859b7"/>
+      <g transform="translate(15 14)" color="white"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v13H3z M10 8l5 2.5-5 2.5Z M12 17v4 M8 21h8"/></svg></g>
+      <text x="54" y="32" fill="#3859b7" font-size="17" font-weight="700">Vorführen</text>
+    </g>
+  </g>
+<g color="#3d713a" >
+    <path d="M648 336C762 336 727 588 846 588" fill="none" stroke="#3d713a" stroke-width="4" stroke-linecap="round"/>
+    <path d="M1023 588C1059 588 1043 528 1074 528" fill="none" stroke="#3d713a" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="528" r="3.8" fill="#3d713a"/>
+      <text x="1087" y="533.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Kopie speichern</text>
+    </g>
+<path d="M1023 588C1059 588 1043 558 1074 558" fill="none" stroke="#3d713a" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="558" r="3.8" fill="#3d713a"/>
+      <text x="1087" y="563.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Versionsverlauf</text>
+    </g>
+<path d="M1023 588C1059 588 1043 588 1074 588" fill="none" stroke="#3d713a" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="588" r="3.8" fill="#3d713a"/>
+      <text x="1087" y="593.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">PDF und PowerPoint</text>
+    </g>
+<path d="M1023 588C1059 588 1043 618 1074 618" fill="none" stroke="#3d713a" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="618" r="3.8" fill="#3d713a"/>
+      <text x="1087" y="623.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Offline-HTML</text>
+    </g>
+<path d="M1023 588C1059 588 1043 648 1074 648" fill="none" stroke="#3d713a" stroke-opacity=".48" stroke-width="1.6"/>
+    <g>
+      <circle cx="1074" cy="648" r="3.8" fill="#3d713a"/>
+      <text x="1087" y="653.5" text-anchor="start" fill="#222644" font-size="16.5" font-weight="500">Videoexport</text>
+    </g>
+    <g transform="translate(839 562)">
+      <rect width="188" height="52" rx="26" fill="#eaf6e5" stroke="#3d713a" stroke-opacity=".25"/>
+      <circle cx="27" cy="26" r="20" fill="#3d713a"/>
+      <g transform="translate(15 14)" color="white"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h7l2 2h9v12H3Z M12 10v7 M9 14l3 3 3-3"/></svg></g>
+      <text x="54" y="32" fill="#3d713a" font-size="17" font-weight="700">Dateien</text>
+    </g>
+  </g>
+  <g transform="translate(648 336)" aria-hidden="true">
+    <circle r="77" fill="white" stroke="#e0e0ff" stroke-width="2"/>
+    <circle r="70" fill="url(#fm-core)"/>
+    <g transform="translate(0 -18) rotate(-27)">
+      <ellipse rx="39" ry="15" fill="none" stroke="white" stroke-width="3.2"/>
+      <circle r="8" fill="#c6fcff"/><circle cx="38" r="5.5" fill="#ffda91"/>
+    </g>
+    <text text-anchor="middle" y="34" fill="white" font-size="31" font-weight="700" letter-spacing="-1">Orbit</text>
+  </g>
+</svg>

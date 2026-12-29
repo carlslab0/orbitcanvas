@@ -1,5 +1,10 @@
 // German interface messages. Keys are the English source strings.
 export default {
+  'Feature map': 'Funktionskarte',
+  'Search features': 'Funktionen suchen',
+  'Open tool': 'Werkzeug öffnen',
+  'No matching features': 'Keine passenden Funktionen',
+  'Try another term or clear the search.': 'Versuche einen anderen Begriff oder leere das Suchfeld.',
   // Infinite Zoom
   'Edit illustration': 'Illustration bearbeiten',
   'Sunset': 'Abendrot',

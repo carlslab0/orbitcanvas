@@ -17,6 +17,14 @@ Run `python3 serve.py` from this branch and open [Orbit locally](http://127.0.0.
 
 Choose **Infinite Zoom** to explore nine German stories or create a new journey. **Templates → Originals** keeps the ten original examples. **Illustrations** adds 163 vector motifs and 16 editable diagrams to the canvas or a slide. [Anleitung auf Deutsch](docs/infinite-zoom.md)
 
+### Explore the Orbit feature map
+
+[Open the interactive map](https://carlslab0.github.io/orbitcanvas/infinitezoom/?tool=feature-map) or choose **File → Feature map** in the editor. Select a feature to see how to use it. When a tool is available, the button below the map opens it in your current project. Search works in English and German.
+
+[![Orbit feature map with eight branches from getting started to sharing a presentation](docs/images/feature-map.svg)](https://carlslab0.github.io/orbitcanvas/infinitezoom/?tool=feature-map)
+
+[English SVG](docs/images/feature-map.svg) · [Deutsche Funktionskarte](docs/images/funktionskarte.svg)
+
 ## How many fruits are on a strawberry?
 
 Follow a bee to a flower. Zoom in on a single golden dot. Pull back to see how the whole garden fits together. *Bloom* tells the story in six camera stops across [four illustrated frames](docs/images/bloom.png).

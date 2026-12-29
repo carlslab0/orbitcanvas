@@ -50,6 +50,7 @@ const commands = [
   ['open-library','Deck library','folder','open projects'],
   ['history-open','Version history','undo','restore checkpoint'],
   ['show-shortcuts','Keyboard shortcuts','keyboard','hotkeys'],
+  ['open-feature-map','Feature map','topic','features featuremap overview functions tools Funktionsübersicht Funktionen Funktionskarte'],
   ['open-help','Help','help','guide how tutorial'],
 ];
 
