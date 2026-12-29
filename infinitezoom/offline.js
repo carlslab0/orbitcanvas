@@ -3,7 +3,7 @@
 const prefix = 'orbit-static-' + self.registration.scope;
 // Keep each stable release separate from earlier versions and beta caches.
 const version = prefix + '0.51.0-infinitezoom.1';
-const cacheName = version + '-pages-d7158c74dc88d8ce1934b23a6d2b53786b8fc19e' + '-r7';
+const cacheName = version + '-pages-09e6963e47e1aec23885f0decb0cf920e763af11' + '-r11';
 const assets = [
   './',
   // Editor and companion pages
